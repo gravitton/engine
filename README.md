@@ -15,11 +15,18 @@
 [![Go Version][ico-go-version]][link-go]
 [![Software License][ico-license]][link-licence]
 
-A 2D game engine above a replaceable host: the frame loop, the fixed-step simulation and the interpolated presentation
+A 2D game engine above a replaceable driver
 
 <hr>
 
 </div>
+
+## Features
+
+- **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
+- **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
+
+The rules behind them are in the [package documentation][link-go-dev-reference].
 
 ## Installation
 
@@ -30,6 +37,57 @@ go get github.com/gravitton/engine
 ```go
 import "github.com/gravitton/engine"
 ```
+
+## Usage
+
+A game is a scene: the engine ticks it and draws it every display frame, starting from the scene
+its setup returns, run by the driver `main` picks:
+
+```go
+type Scene struct{}
+
+func (Scene) Tick(*engine.Context) {
+}
+
+func (Scene) Draw(list *render.List) {
+	list.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+}
+
+func setup(engine.Services) (engine.Scene, error) {
+	return Scene{}, nil
+}
+
+func main() {
+	if err := engine.Run(engine.Config{Title: "Hello"}, setup, ebitengine.New()); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+The game ends when the user closes the window.
+
+The Ebitengine driver is its own module, so a game that does not run on it never depends on it:
+
+```shell
+go get github.com/gravitton/engine/driver/ebitengine
+```
+
+### Tests
+
+A headless driver runs frames when asked, and keeps what the last one presented:
+
+```go
+d := &headless.Driver{}
+
+e, err := engine.New(setup)
+if err != nil {
+	t.Fatal(err)
+}
+
+err = d.Step(e, 1) // d.Frame holds the clear
+```
+
+Full reference: [pkg.go.dev][link-go-dev-reference].
 
 ## Credits
 
