@@ -1,0 +1,19 @@
+// Package driver is the contract between the engine and the driver underneath it, which owns the
+// window and the frame loop.
+//
+// A [Driver] runs a [Handler], calling it once per display frame. Everything crossing the seam is
+// plain data: one [Input] in, one [Frame] out. Only package main picks a driver, by constructing
+// it; everything else names this package alone. A driver may live in any module, since this
+// package is all it implements.
+//
+// The contract fixes these conventions:
+//   - [Driver.Run] blocks on the calling goroutine, which must be the main one.
+//   - A driver keeps one [Input] and one [Frame] for its lifetime and passes them to every call
+//     of [Handler.Frame], so their slices keep their capacity and the steady-state frame
+//     allocates nothing.
+//   - A driver hands every call the frame as the previous call left it, and never resets it;
+//     the handler does, with [Frame.Reset].
+//   - Everything a [Frame] holds is borrowed until the next call of [Handler.Frame]; the driver
+//     applies the frame after the call returns.
+//   - Colors are premultiplied alpha, as [image/color.RGBA] is.
+package driver
