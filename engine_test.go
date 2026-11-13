@@ -69,8 +69,8 @@ func TestEngine_Frame(t *testing.T) {
 		var log []string
 		d := &headless.Driver{}
 
-		assert.NoError(t, d.Step(start(t, &scripted{log: &log}), 1))
-		assert.Equal(t, log, []string{"tick", "draw"})
+		assert.NoError(t, d.Step(start(t, &scripted{name: "a", log: &log}), 1))
+		assert.Equal(t, log, []string{"a tick", "a draw"})
 		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
 	})
 	t.Run("resets the frame first", func(t *testing.T) {
@@ -78,6 +78,15 @@ func TestEngine_Frame(t *testing.T) {
 
 		assert.NoError(t, d.Step(start(t, &scripted{}), 3))
 		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+	})
+	t.Run("quits once the last scene is popped, presenting nothing", func(t *testing.T) {
+		d := &headless.Driver{}
+		e := start(t, &scripted{script: map[int]func(*engine.Context){2: pop}})
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
+		assert.Empty(t, d.Frame.Clears)
+		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
 	})
 	t.Run("quits on a close request, ticking and presenting nothing", func(t *testing.T) {
 		d := &headless.Driver{}
@@ -92,11 +101,15 @@ func TestEngine_Frame(t *testing.T) {
 	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
 		d := &headless.Driver{}
-		e := start(t, &scripted{})
-		assert.NoError(t, d.Step(e, 1))
+		b := &scripted{}
+		a := &scripted{}
+		e := start(t, a)
+		a.every = push(b, engine.KeepBelowDrawn)
+		b.every = pop
+		assert.NoError(t, d.Step(e, 2))
 
 		allocations := testing.AllocsPerRun(100, func() {
-			_ = d.Step(e, 1)
+			_ = d.Step(e, 2)
 		})
 
 		assert.Equal(t, allocations, 0.0)
@@ -125,16 +138,25 @@ func failing(engine.Services) (engine.Scene, error) {
 	return nil, errSetup
 }
 
-// scripted is a scene that counts its ticks, logs its calls when given a log, and clears the
-// screen.
+// scripted is a scene that runs the step its script holds for each tick number, and its every
+// step on every tick; it clears the screen and logs its calls when given a log.
 type scripted struct {
-	log   *[]string
-	ticks int
+	name   string
+	log    *[]string
+	script map[int]func(*engine.Context)
+	every  func(*engine.Context)
+	ticks  int
 }
 
-func (s *scripted) Tick(*engine.Context) {
-	s.note("tick")
+func (s *scripted) Tick(context *engine.Context) {
 	s.ticks++
+	s.note("tick")
+	if step, ok := s.script[s.ticks]; ok {
+		step(context)
+	}
+	if s.every != nil {
+		s.every(context)
+	}
 }
 
 func (s *scripted) Draw(list *render.List) {
@@ -144,6 +166,22 @@ func (s *scripted) Draw(list *render.List) {
 
 func (s *scripted) note(event string) {
 	if s.log != nil {
-		*s.log = append(*s.log, event)
+		*s.log = append(*s.log, s.name+" "+event)
 	}
+}
+
+func push(scene engine.Scene, flags engine.SceneFlags) func(*engine.Context) {
+	return func(context *engine.Context) {
+		context.Scenes.Push(scene, flags)
+	}
+}
+
+func replace(scene engine.Scene, flags engine.SceneFlags) func(*engine.Context) {
+	return func(context *engine.Context) {
+		context.Scenes.Replace(scene, flags)
+	}
+}
+
+func pop(context *engine.Context) {
+	context.Scenes.Pop()
 }

@@ -25,6 +25,7 @@ A 2D game engine above a replaceable driver
 
 - **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
+- **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath; every change lands after the tick that asks for it.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
 
@@ -40,8 +41,8 @@ import "github.com/gravitton/engine"
 
 ## Usage
 
-A game is a scene: the engine ticks it and draws it every display frame, starting from the scene
-its setup returns, run by the driver `main` picks:
+A game is a stack of scenes: the engine ticks the top one and draws it every display frame, starting
+from the scene its setup returns, run by the driver `main` picks:
 
 ```go
 type Scene struct{}
@@ -64,7 +65,9 @@ func main() {
 }
 ```
 
-The game ends when the user closes the window.
+A scene changes the stack through `context.Scenes`: `Push`, `Pop` and `Replace` land after the tick
+that asks for them. Only the top scene ticks, and one pushed with `KeepBelowDrawn` keeps the scene
+below drawn beneath it. The game ends when the user closes the window or the last scene is popped.
 
 The Ebitengine driver is its own module, so a game that does not run on it never depends on it:
 
