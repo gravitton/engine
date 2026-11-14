@@ -32,17 +32,17 @@ const tick = time.Second / 60
 
 func TestNew(t *testing.T) {
 	t.Run("calls setup once, running no frame", func(t *testing.T) {
-		var log []string
+		var events []string
 		calls := 0
 		_, err := engine.New(engine.Config{}, func(engine.Services) (engine.Scene, error) {
 			calls++
 
-			return &scripted{log: &log}, nil
+			return &scripted{events: &events}, nil
 		})
 
 		assert.NoError(t, err)
 		assert.Equal(t, calls, 1)
-		assert.Empty(t, log)
+		assert.Empty(t, events)
 	})
 	t.Run("returns the error of setup", func(t *testing.T) {
 		e, err := engine.New(engine.Config{}, failing)
@@ -75,166 +75,191 @@ func ExampleNew() {
 
 func TestEngine_Frame(t *testing.T) {
 	t.Run("resets the frame first", func(t *testing.T) {
-		d := headless.New()
+		g := start(t, &scripted{})
 
-		assert.NoError(t, d.Step(start(t, &scripted{}), 3))
-		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+		g.step(3)
+		assert.Equal(t, g.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
 	})
 	t.Run("quits on a close request, ticking and presenting nothing", func(t *testing.T) {
-		d := headless.New()
 		scene := &scripted{}
-		e := start(t, scene)
-		assert.NoError(t, d.Step(e, 1))
-		d.Input.Close = true
+		g := start(t, scene)
+		g.step(1)
+		g.Input.Close = true
 
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
-		assert.Empty(t, d.Frame.Clears)
+		g.quits(1)
+		assert.Empty(t, g.Frame.Clears)
 		assert.Equal(t, scene.ticks, 1)
 	})
 	t.Run("ticks the scene, then fills the frame with what it draws", func(t *testing.T) {
-		var log []string
-		d := headless.New()
+		var events []string
+		g := start(t, &scripted{name: "a", events: &events})
 
-		assert.NoError(t, d.Step(start(t, &scripted{name: "a", log: &log}), 1))
-		assert.Equal(t, log, []string{"a tick", "a draw"})
-		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
-		assert.Length(t, d.Frame.Vertices, 4)
+		g.step(1)
+		assert.Equal(t, events, []string{"a tick", "a draw"})
+		assert.Equal(t, g.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+		assert.Length(t, g.Frame.Vertices, 4)
 	})
 	t.Run("runs no tick in a frame shorter than a tick, and draws it all the same", func(t *testing.T) {
-		var log []string
-		d := headless.New()
-		d.Input.Elapsed = tick / 2
-		scene := &scripted{name: "a", log: &log}
+		var events []string
+		scene := &scripted{name: "a", events: &events}
+		g := start(t, scene)
+		g.Input.Elapsed = tick / 2
 
-		assert.NoError(t, d.Step(start(t, scene), 1))
-		assert.Equal(t, log, []string{"a draw"})
+		g.step(1)
+		assert.Equal(t, events, []string{"a draw"})
 		assert.Equal(t, scene.alpha, 0.5)
 	})
 	t.Run("runs the ticks the time of a frame owes, carrying the rest to the next", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = tick + tick/2
 		scene := &scripted{}
-		e := start(t, scene)
+		g := start(t, scene)
+		g.Input.Elapsed = tick + tick/2
 
-		assert.NoError(t, d.Step(e, 1))
+		g.step(1)
 		assert.Equal(t, scene.ticks, 1)
-		assert.NoError(t, d.Step(e, 1))
+		g.step(1)
 		assert.Equal(t, scene.ticks, 3)
 	})
 	t.Run("runs at most four ticks after a hitch", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = time.Second
 		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = time.Second
 
-		assert.NoError(t, d.Step(start(t, scene), 1))
+		g.step(1)
 		assert.Equal(t, scene.ticks, 4)
 		assert.Equal(t, scene.alpha, 0.0)
 	})
 	t.Run("drops the time beyond the four ticks, keeping none of it for later", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = time.Second
 		scene := &scripted{}
-		e := start(t, scene)
-		assert.NoError(t, d.Step(e, 1))
-		d.Input.Elapsed = tick / 2
+		g := start(t, scene)
+		g.Input.Elapsed = time.Second
+		g.step(1)
+		g.Input.Elapsed = tick / 2
 
-		assert.NoError(t, d.Step(e, 1))
+		g.step(1)
 		assert.Equal(t, scene.ticks, 4)
 		assert.Equal(t, scene.alpha, 0.5)
 	})
 	t.Run("runs no tick for a negative time", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = -time.Second
 		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = -time.Second
 
-		assert.NoError(t, d.Step(start(t, scene), 1))
+		g.step(1)
 		assert.Equal(t, scene.ticks, 0)
 		assert.Equal(t, scene.alpha, 0.0)
 	})
 	t.Run("quits in the tick that pops the last scene, running no further tick", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = 4 * tick
-		scene := &scripted{script: map[int]func(*engine.Context){2: pop}}
+		scene := &scripted{script: script{2: pop}}
+		g := start(t, scene)
+		g.Input.Elapsed = 4 * tick
 
-		assert.ErrorIs(t, d.Step(start(t, scene), 1), driver.ErrQuit)
+		g.quits(1)
 		assert.Equal(t, scene.ticks, 2)
 	})
 	t.Run("quits once the last scene is popped, presenting nothing", func(t *testing.T) {
-		d := headless.New()
-		e := start(t, &scripted{script: map[int]func(*engine.Context){2: pop}})
+		g := start(t, &scripted{script: script{2: pop}})
 
-		assert.NoError(t, d.Step(e, 1))
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
-		assert.Empty(t, d.Frame.Clears)
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
+		g.step(1)
+		g.quits(1)
+		assert.Empty(t, g.Frame.Clears)
+		g.quits(1)
 	})
 	t.Run("draws the top scene the fraction of a tick past its last", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = tick + tick/2
 		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = tick + tick/2
 
-		assert.NoError(t, d.Step(start(t, scene), 1))
+		g.step(1)
 		assert.Equal(t, scene.alpha, 0.5)
 	})
 	t.Run("draws the scenes kept drawn below at their last tick", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = tick + tick/2
 		b := &scripted{}
-		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
+		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
+		g := start(t, a)
+		g.Input.Elapsed = tick + tick/2
 
-		assert.NoError(t, d.Step(start(t, a), 1))
+		g.step(1)
 		assert.Equal(t, a.alpha, 1.0)
 		assert.Equal(t, b.alpha, 0.5)
 	})
 	t.Run("draws the scenes kept ticking below at the fraction of a tick past their last", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Elapsed = tick + tick/2
 		b := &scripted{}
-		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
+		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
+		g := start(t, a)
+		g.Input.Elapsed = tick + tick/2
 
-		assert.NoError(t, d.Step(start(t, a), 1))
+		g.step(1)
 		assert.Equal(t, a.alpha, 0.5)
 		assert.Equal(t, b.alpha, 0.5)
 	})
 	t.Run("gives the recorder what the scenes drew", func(t *testing.T) {
-		d := headless.New()
-		recording := &engine.Recording{}
 		b := &scripted{order: 2}
-		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
-		e, err := engine.New(engine.Config{Recorder: recording}, setup(a))
-		assert.NoError(t, err)
+		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(e, 1))
-		assert.Equal(t, recording.Clears, []color.NRGBA{dark, dark})
-		assert.Equal(t, recording.Commands, []draw.Command{
+		g.step(1)
+		assert.Equal(t, g.recording.Clears, []color.NRGBA{dark, dark})
+		assert.Equal(t, g.recording.Commands, []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{}},
 			{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 2}, Layer: 1},
 		})
 	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
-		d := headless.New()
 		b := &scripted{}
 		a := &scripted{}
-		e, err := engine.New(engine.Config{Recorder: &engine.Recording{}}, setup(a))
-		assert.NoError(t, err)
+		g := start(t, a)
 		a.every = push(b, engine.KeepBelowDrawn)
 		b.every = pop
-		assert.NoError(t, d.Step(e, 2))
+		g.step(2)
 
 		allocations := testing.AllocsPerRun(100, func() {
-			_ = d.Step(e, 2)
+			g.step(2)
 		})
 
 		assert.Equal(t, allocations, 0.0)
 	})
 }
 
-func start(t *testing.T, scene engine.Scene) *engine.Engine {
+// game is a game run by a headless driver: the engine started with a scene, and the recording of
+// what it draws when start made one.
+type game struct {
+	*headless.Driver
+	t         *testing.T
+	engine    *engine.Engine
+	recording *engine.Recording
+}
+
+// start returns the game that starts with the scene, its frames a tick long.
+func start(t *testing.T, scene engine.Scene) *game {
 	t.Helper()
-	e, err := engine.New(engine.Config{}, setup(scene))
+	recording := &engine.Recording{}
+	g := startWith(t, engine.Config{Recorder: recording}, scene)
+	g.recording = recording
+
+	return g
+}
+
+// startWith returns the game of the config that starts with the scene, its frames a tick long,
+// with no recording of its own.
+func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
+	t.Helper()
+	e, err := engine.New(config, setup(scene))
 	assert.NoError(t, err)
 
-	return e
+	return &game{Driver: headless.New(), t: t, engine: e}
+}
+
+// step runs the given number of display frames of the game, failing the test on an error.
+func (g *game) step(frames int) {
+	g.t.Helper()
+	assert.NoError(g.t, g.Step(g.engine, frames))
+}
+
+// quits runs the given number of display frames of the game, failing the test unless the last
+// one quits.
+func (g *game) quits(frames int) {
+	g.t.Helper()
+	assert.ErrorIs(g.t, g.Step(g.engine, frames), driver.ErrQuit)
 }
 
 func setup(scene engine.Scene) engine.Setup {
@@ -251,15 +276,15 @@ func failing(engine.Services) (engine.Scene, error) {
 	return nil, errSetup
 }
 
-// scripted is a scene that runs the step its script holds for each tick number, and its every
-// step on every tick; it clears the screen, draws one sprite at its order, keeps the alpha of its
-// last draw, and logs its calls when given a log.
+// scripted is a scene that runs the action its script holds for each tick number, and its every
+// action on every tick; it clears the screen, draws one sprite at its order, keeps the alpha of its
+// last draw, and notes its calls in its events when given them.
 type scripted struct {
 	name   string
-	log    *[]string
+	events *[]string
 	order  int32
-	script map[int]func(*engine.Context)
-	every  func(*engine.Context)
+	script script
+	every  action
 	ticks  int
 	alpha  float64
 }
@@ -279,22 +304,28 @@ func (s *scripted) Draw(canvas *engine.Canvas, alpha float64) {
 	s.note("draw")
 	s.alpha = alpha
 	canvas.Clear(dark)
-	canvas.Sprite(draw.Solid(geom.Sz(1, 1)), geom.TranslationMatrix(float32(s.order), 0), draw.Style{Order: s.order})
+	canvas.Sprite(unit, at(float32(s.order)), draw.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {
-	if s.log != nil {
-		*s.log = append(*s.log, s.name+" "+event)
+	if s.events != nil {
+		*s.events = append(*s.events, s.name+" "+event)
 	}
 }
 
-func push(scene engine.Scene, flags engine.SceneFlags) func(*engine.Context) {
+// script is what a scripted scene does on the tick of each number, counted from one.
+type script map[int]action
+
+// action is what a scripted scene does in a tick.
+type action func(context *engine.Context)
+
+func push(scene engine.Scene, flags engine.SceneFlags) action {
 	return func(context *engine.Context) {
 		context.Scenes.Push(scene, flags)
 	}
 }
 
-func replace(scene engine.Scene, flags engine.SceneFlags) func(*engine.Context) {
+func replace(scene engine.Scene, flags engine.SceneFlags) action {
 	return func(context *engine.Context) {
 		context.Scenes.Replace(scene, flags)
 	}
@@ -304,11 +335,33 @@ func pop(context *engine.Context) {
 	context.Scenes.Pop()
 }
 
-func orders(frame driver.Frame) []float32 {
-	var xs []float32
-	for i := 0; i < len(frame.Vertices); i += 4 {
-		xs = append(xs, (frame.Vertices[i].Position.X+frame.Vertices[i+2].Position.X)/2)
+// sceneFunc is a scene that draws with the function and does nothing in a tick.
+type sceneFunc func(canvas *engine.Canvas)
+
+func (s sceneFunc) Tick(_ *engine.Context) {
+}
+
+func (s sceneFunc) Draw(canvas *engine.Canvas, _ float64) {
+	s(canvas)
+}
+
+// recorderFunc is a recorder that calls the function.
+type recorderFunc func(drawing engine.Drawing)
+
+func (r recorderFunc) Record(drawing engine.Drawing) {
+	r(drawing)
+}
+
+func at(x float32) geom.Matrix[float32] {
+	return geom.TranslationMatrix[float32](x, 0)
+}
+
+// layers returns the layers of the sprites the recording kept, in the order recorded.
+func layers(recording *engine.Recording) []uint32 {
+	var result []uint32
+	for _, c := range recording.Commands {
+		result = append(result, c.Layer)
 	}
 
-	return xs
+	return result
 }

@@ -5,90 +5,88 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/driver"
-	"github.com/gravitton/engine/driver/headless"
 )
 
 func TestScenes_Push(t *testing.T) {
 	t.Run("draws a pushed scene in the frame that pushes it, and ticks it from the next", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepNone)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "b draw"})
 	})
 	t.Run("draws the scene below beneath one pushed to keep it drawn, whatever their orders", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log, order: -5}
-		a := &scripted{name: "a", log: &log, order: 5, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events, order: -5}
+		a := &scripted{name: "a", events: &events, order: 5, script: script{1: push(b, engine.KeepBelowDrawn)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "a draw", "b draw", "b tick", "a draw", "b draw"})
-		assert.Equal(t, orders(d.Frame), []float32{5, -5})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "a draw", "b draw", "b tick", "a draw", "b draw"})
+		assert.Equal(t, layers(g.recording), []uint32{0, 1})
 	})
 	t.Run("draws only as deep as the scenes keep drawn", func(t *testing.T) {
-		var log []string
-		c := &scripted{name: "c", log: &log}
-		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: push(c, engine.KeepBelowDrawn)}}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := headless.New()
+		var events []string
+		c := &scripted{name: "c", events: &events}
+		b := &scripted{name: "b", events: &events, script: script{1: push(c, engine.KeepBelowDrawn)}}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepNone)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 3))
-		assert.Equal(t, log[len(log)-3:], []string{"c tick", "b draw", "c draw"})
+		g.step(3)
+		assert.Equal(t, events[len(events)-3:], []string{"c tick", "b draw", "c draw"})
 	})
 	t.Run("ticks the scene below before one pushed to keep it ticking", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowTicking)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepBelowTicking)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "b draw", "a tick", "b tick", "b draw"})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "b draw", "a tick", "b tick", "b draw"})
 	})
 	t.Run("ticks only as deep as the scenes keep ticking", func(t *testing.T) {
-		var log []string
-		c := &scripted{name: "c", log: &log}
-		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: push(c, engine.KeepBelowTicking)}}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := headless.New()
+		var events []string
+		c := &scripted{name: "c", events: &events}
+		b := &scripted{name: "b", events: &events, script: script{1: push(c, engine.KeepBelowTicking)}}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepNone)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 3))
-		assert.Equal(t, log[len(log)-3:], []string{"b tick", "c tick", "c draw"})
+		g.step(3)
+		assert.Equal(t, events[len(events)-3:], []string{"b tick", "c tick", "c draw"})
 	})
 	t.Run("keeps the scene below both ticking and drawn with both flags", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "a draw", "b draw", "a tick", "b tick", "a draw", "b draw"})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "a draw", "b draw", "a tick", "b tick", "a draw", "b draw"})
 	})
 	t.Run("applies the changes in the order queued", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		c := &scripted{name: "c", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: func(context *engine.Context) {
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		c := &scripted{name: "c", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: func(context *engine.Context) {
 			context.Scenes.Push(b, engine.KeepNone)
 			context.Scenes.Pop()
 			context.Scenes.Push(c, engine.KeepNone)
 		}}}
-		d := headless.New()
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 1))
-		assert.Equal(t, log, []string{"a tick", "c draw"})
+		g.step(1)
+		assert.Equal(t, events, []string{"a tick", "c draw"})
 	})
 	t.Run("applies a push queued outside a tick after the next one", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &drawPusher{scripted: scripted{name: "a", log: &log}, next: b}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &drawPusher{scripted: scripted{name: "a", events: &events}, next: b}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 3))
-		assert.Equal(t, log, []string{"a tick", "a draw", "a tick", "b draw", "b tick", "b draw"})
+		g.step(3)
+		assert.Equal(t, events, []string{"a tick", "a draw", "a tick", "b draw", "b tick", "b draw"})
 	})
 	t.Run("panics for a nil scene", func(t *testing.T) {
 		var scenes engine.Scenes
@@ -122,55 +120,54 @@ func (p *drawPusher) Draw(canvas *engine.Canvas, alpha float64) {
 
 func TestScenes_Pop(t *testing.T) {
 	t.Run("ticks the scene below again once the top is popped", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: pop}}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events, script: script{1: pop}}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepNone)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 3))
-		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "a draw", "a tick", "a draw"})
+		g.step(3)
+		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "a draw", "a tick", "a draw"})
 	})
 	t.Run("pops the top scene, whichever scene queues it", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowTicking), 2: pop}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: push(b, engine.KeepBelowTicking), 2: pop}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 3))
-		assert.Equal(t, log, []string{"a tick", "b draw", "a tick", "b tick", "a draw", "a tick", "a draw"})
+		g.step(3)
+		assert.Equal(t, events, []string{"a tick", "b draw", "a tick", "b tick", "a draw", "a tick", "a draw"})
 	})
 	t.Run("pops nothing from an empty stack", func(t *testing.T) {
-		d := headless.New()
-		e := start(t, &scripted{script: map[int]func(*engine.Context){1: func(context *engine.Context) {
+		g := start(t, &scripted{script: script{1: func(context *engine.Context) {
 			context.Scenes.Pop()
 			context.Scenes.Pop()
 		}}})
 
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
+		g.quits(1)
 	})
 }
 
 func TestScenes_Replace(t *testing.T) {
 	t.Run("replaces the top scene", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: replace(b, engine.KeepNone)}}
-		d := headless.New()
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: replace(b, engine.KeepNone)}}
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "b draw"})
 	})
 	t.Run("pushes the scene onto an empty stack", func(t *testing.T) {
-		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: func(context *engine.Context) {
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: func(context *engine.Context) {
 			context.Scenes.Pop()
 			context.Scenes.Replace(b, engine.KeepNone)
 		}}}
-		d := headless.New()
+		g := start(t, a)
 
-		assert.NoError(t, d.Step(start(t, a), 2))
-		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "b draw"})
 	})
 	t.Run("panics for a nil scene", func(t *testing.T) {
 		var scenes engine.Scenes

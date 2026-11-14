@@ -12,28 +12,25 @@ import (
 
 func TestTitle_Tick(t *testing.T) {
 	t.Run("shows the title until its time is up", func(t *testing.T) {
-		d := screen()
-		e, recording := start(t, &scene.Title{})
+		g := start(t, &scene.Title{})
 
-		assert.NoError(t, d.Step(e, scene.TitleTicks-1))
-		assert.Length(t, recording.Commands, 1)
+		g.step(scene.TitleTicks - 1)
+		assert.Length(t, g.recording.Commands, 1)
 	})
 	t.Run("gives way to the play", func(t *testing.T) {
-		d := screen()
-		e, recording := start(t, &scene.Title{})
+		g := start(t, &scene.Title{})
 
-		assert.NoError(t, d.Step(e, scene.TitleTicks))
-		assert.Length(t, recording.Commands, 2)
+		g.step(scene.TitleTicks)
+		assert.Length(t, g.recording.Commands, 2)
 	})
 }
 
 func TestTitle_Draw(t *testing.T) {
-	d := screen()
-	e, recording := start(t, &scene.Title{})
+	g := start(t, &scene.Title{})
 
-	assert.NoError(t, d.Step(e, 1))
-	assert.Equal(t, recording.Clears, []color.NRGBA{{R: 24, G: 24, B: 40, A: 255}})
-	assert.Equal(t, recording.Commands, []draw.Command{{
+	g.step(1)
+	assert.Equal(t, g.recording.Clears, []color.NRGBA{{R: 24, G: 24, B: 40, A: 255}})
+	assert.Equal(t, g.recording.Commands, []draw.Command{{
 		Sprite:    draw.Solid(geom.Sz(240, 80)),
 		Transform: at(320, 180),
 		Style:     draw.Style{Tint: draw.TintNRGBA(230, 90, 60, 255)},

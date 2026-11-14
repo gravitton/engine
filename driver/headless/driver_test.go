@@ -68,6 +68,8 @@ func TestDriver_Step(t *testing.T) {
 	})
 }
 
+// counter is a handler that counts its frames, keeps whether the last asked to close, clears every
+// frame once, and returns its error on the frame of its until.
 type counter struct {
 	until  int
 	err    error

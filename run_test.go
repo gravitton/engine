@@ -13,27 +13,27 @@ import (
 
 func TestRun(t *testing.T) {
 	t.Run("hands the window to the driver", func(t *testing.T) {
-		d := &recorder{}
+		d := &stubDriver{}
 		config := engine.Config{Title: "Game", Size: geom.Sz(320, 180)}
 
 		assert.NoError(t, engine.Run(config, setup(&scripted{}), d))
 		assert.Equal(t, d.config, driver.Config{Title: "Game", Size: geom.Sz(320, 180)})
 	})
 	t.Run("returns the error of setup, running nothing", func(t *testing.T) {
-		d := &recorder{}
+		d := &stubDriver{}
 
 		assert.ErrorIs(t, engine.Run(engine.Config{Title: "Game"}, failing, d), errSetup)
 		assert.Equal(t, d.config, driver.Config{})
 	})
 	t.Run("ends once the user asks to close the window", func(t *testing.T) {
-		var log []string
+		var events []string
 		d := &headless.Driver{Input: driver.Input{Close: true}}
 
-		assert.NoError(t, engine.Run(engine.Config{}, setup(&scripted{log: &log}), d))
-		assert.Empty(t, log)
+		assert.NoError(t, engine.Run(engine.Config{}, setup(&scripted{events: &events}), d))
+		assert.Empty(t, events)
 	})
 	t.Run("ends once the last scene is popped", func(t *testing.T) {
-		scene := &scripted{script: map[int]func(*engine.Context){3: pop}}
+		scene := &scripted{script: script{3: pop}}
 
 		assert.NoError(t, engine.Run(engine.Config{}, setup(scene), headless.New()))
 		assert.Equal(t, scene.ticks, 3)
@@ -48,12 +48,13 @@ func ExampleRun() {
 	// Output: <nil>
 }
 
-type recorder struct {
+// stubDriver is a driver that keeps the config it is run with and runs no frame.
+type stubDriver struct {
 	config driver.Config
 }
 
-func (r *recorder) Run(config driver.Config, _ driver.Handler) error {
-	r.config = config
+func (s *stubDriver) Run(config driver.Config, _ driver.Handler) error {
+	s.config = config
 
 	return nil
 }
