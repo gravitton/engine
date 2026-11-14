@@ -22,7 +22,7 @@ func (t *Title) Tick(context *engine.Context) {
 }
 
 // Draw clears the screen and draws the title box in its middle.
-func (t *Title) Draw(list *render.List) {
+func (t *Title) Draw(list *render.List, _ float64) {
 	list.Clear(background)
 	list.Sprite(render.Solid(titleSize), middle(list.Screen()), render.Style{Tint: render.TintNRGBA(230, 90, 60, 255)})
 }

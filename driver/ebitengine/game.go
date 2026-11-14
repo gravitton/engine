@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"time"
 
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
@@ -14,6 +15,7 @@ import (
 // followed by one Draw, so Update runs the frame and Draw presents it.
 type game struct {
 	handler  driver.Handler
+	last     time.Time
 	input    driver.Input
 	frame    driver.Frame
 	fill     color.RGBA
@@ -29,7 +31,14 @@ func newGame(handler driver.Handler) *game {
 	}
 }
 
+// Update measures the time since the previous Update on the monotonic clock, none for the first,
+// and runs the frame.
 func (g *game) Update() error {
+	now := time.Now()
+	if !g.last.IsZero() {
+		g.input.Elapsed = now.Sub(g.last)
+	}
+	g.last = now
 	g.input.Close = ebiten.IsWindowBeingClosed()
 
 	err := g.handler.Frame(&g.input, &g.frame)

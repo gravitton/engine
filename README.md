@@ -25,6 +25,7 @@ A 2D game engine above a replaceable driver
 
 - **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
+- **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath; every change lands after the tick that asks for it.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
 
@@ -42,24 +43,26 @@ import "github.com/gravitton/engine"
 
 ## Usage
 
-A game is a stack of scenes: the engine ticks the top one and draws it every display frame, starting
-from the scene its setup returns, run by the driver `main` picks:
+A game is a stack of scenes: the engine ticks the top one sixty times a second and draws it every
+display frame, starting from the scene its setup returns, run by the driver `main` picks:
 
 ```go
 type Play struct {
-	x int
+	previous, x float64
 }
 
 func (p *Play) Tick(context *engine.Context) {
-	p.x++
+	p.previous = p.x
+	p.x += 2
 	if p.x == 600 {
 		context.Scenes.Push(&Pause{}, engine.KeepBelowDrawn)
 	}
 }
 
-func (p *Play) Draw(list *render.List) {
+func (p *Play) Draw(list *render.List, alpha float64) {
+	x := geom.Lerp(p.previous, p.x, alpha)
 	list.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	list.Sprite(render.Solid(geom.Sz(64, 64)), geom.TranslationMatrix(float32(p.x), 100), render.Style{
+	list.Sprite(render.Solid(geom.Sz(64, 64)), geom.TranslationMatrix(float32(x), 100), render.Style{
 		Tint: render.TintNRGBA(230, 90, 60, 255),
 	})
 }
@@ -75,10 +78,13 @@ func main() {
 }
 ```
 
+`Draw` is given how far the frame is past the last tick, as a fraction of a tick: drawing between
+the last two ticks moves the box smoothly whatever the rate of the display.
+
 A scene changes the stack through `context.Scenes`: `Push`, `Pop` and `Replace` land after the tick
 that asks for them. Only the top scene ticks, and one pushed with `KeepBelowDrawn` keeps the scene
-below drawn beneath it, whatever their orders. The game ends when the user closes the window or the
-last scene is popped.
+below drawn beneath it, whatever their orders, standing still at its last tick. The game ends when
+the user closes the window or the last scene is popped.
 
 The Ebitengine driver is its own module, so a game that does not run on it never depends on it:
 
@@ -88,10 +94,11 @@ go get github.com/gravitton/engine/driver/ebitengine
 
 ### Tests
 
-A headless driver runs frames when asked, and keeps what the last one presented:
+A headless driver runs frames of a sixtieth of a second when asked, and keeps what the last one
+presented:
 
 ```go
-d := &headless.Driver{}
+d := headless.New()
 
 e, err := engine.New(setup)
 if err != nil {

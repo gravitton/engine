@@ -28,24 +28,33 @@ func TestPlay_Tick(t *testing.T) {
 
 func TestPlay_Draw(t *testing.T) {
 	cases := []struct {
-		name  string
-		ticks int
-		x     float32
+		name   string
+		frames int
+		x      float32
 	}{
-		{"has moved one step from the left", 1, 4},
-		{"is halfway across", scene.SlideTicks / 2, 288},
-		{"has crossed to the right", scene.SlideTicks, 576},
-		{"is halfway back", 3 * scene.SlideTicks / 2, 288},
-		{"is back at the left", 2 * scene.SlideTicks, 0},
+		{"starts at the left", 1, 0},
+		{"is halfway across", scene.SlideTicks/2 + 1, 288},
+		{"has crossed to the right", scene.SlideTicks + 1, 576},
+		{"is halfway back", 3*scene.SlideTicks/2 + 1, 288},
+		{"is back at the left", 2*scene.SlideTicks + 1, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			d := screen()
 
-			assert.NoError(t, d.Step(start(t, &scene.Play{}), c.ticks))
+			assert.NoError(t, d.Step(start(t, &scene.Play{}), c.frames))
 			assert.Equal(t, corner(d, 1), geom.Pt(c.x, 148))
 		})
 	}
+	t.Run("draws the box between where its last two ticks left it", func(t *testing.T) {
+		d := screen()
+		e := start(t, &scene.Play{})
+		assert.NoError(t, d.Step(e, scene.SlideTicks/2+1))
+		d.Input.Elapsed /= 2
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.EqualDelta(t, corner(d, 1).X, 290.4, 1e-3)
+	})
 	t.Run("draws the sliding box in front of the one that stays", func(t *testing.T) {
 		d := screen()
 

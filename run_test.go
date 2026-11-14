@@ -35,7 +35,7 @@ func TestRun(t *testing.T) {
 	t.Run("ends once the last scene is popped", func(t *testing.T) {
 		scene := &scripted{script: map[int]func(*engine.Context){3: pop}}
 
-		assert.NoError(t, engine.Run(engine.Config{}, setup(scene), &headless.Driver{}))
+		assert.NoError(t, engine.Run(engine.Config{}, setup(scene), headless.New()))
 		assert.Equal(t, scene.ticks, 3)
 	})
 }

@@ -5,7 +5,6 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/examples/scenes"
 	geom "github.com/gravitton/geometry"
@@ -22,7 +21,10 @@ func start(t *testing.T, first engine.Scene) *engine.Engine {
 }
 
 func screen() *headless.Driver {
-	return &headless.Driver{Input: driver.Input{Window: driver.Window{Size: scenes.Config().Size}}}
+	d := headless.New()
+	d.Input.Window.Size = scenes.Config().Size
+
+	return d
 }
 
 func sprites(d *headless.Driver) int {

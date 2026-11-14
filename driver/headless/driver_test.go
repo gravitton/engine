@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/driver"
@@ -11,6 +12,10 @@ import (
 )
 
 var _ driver.Driver = (*headless.Driver)(nil)
+
+func TestNew(t *testing.T) {
+	assert.Equal(t, headless.New().Input.Elapsed, time.Second/60)
+}
 
 func TestDriver_Run(t *testing.T) {
 	t.Run("returns nil once the handler quits", func(t *testing.T) {

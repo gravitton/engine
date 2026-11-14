@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"log"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
@@ -23,6 +24,9 @@ var (
 )
 
 var errSetup = errors.New("setup")
+
+// tick is the duration of a tick of the engine.
+const tick = time.Second / 60
 
 func TestNew(t *testing.T) {
 	t.Run("calls setup once, running no frame", func(t *testing.T) {
@@ -53,7 +57,7 @@ func TestNew(t *testing.T) {
 }
 
 func ExampleNew() {
-	d := &headless.Driver{}
+	d := headless.New()
 
 	e, err := engine.New(hello)
 	if err != nil {
@@ -66,39 +70,14 @@ func ExampleNew() {
 }
 
 func TestEngine_Frame(t *testing.T) {
-	t.Run("ticks the scene, then fills the frame with what it draws", func(t *testing.T) {
-		var log []string
-		d := &headless.Driver{}
-
-		assert.NoError(t, d.Step(start(t, &scripted{name: "a", log: &log}), 1))
-		assert.Equal(t, log, []string{"a tick", "a draw"})
-		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
-		assert.Length(t, d.Frame.Vertices, 4)
-	})
 	t.Run("resets the frame first", func(t *testing.T) {
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, &scripted{}), 3))
 		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
 	})
-	t.Run("gives the list the size of the window", func(t *testing.T) {
-		d := &headless.Driver{Input: driver.Input{Window: driver.Window{Size: geom.Sz(320, 180)}}}
-		scene := &scripted{}
-
-		assert.NoError(t, d.Step(start(t, scene), 1))
-		assert.Equal(t, scene.screen, geom.Sz(320, 180))
-	})
-	t.Run("quits once the last scene is popped, presenting nothing", func(t *testing.T) {
-		d := &headless.Driver{}
-		e := start(t, &scripted{script: map[int]func(*engine.Context){2: pop}})
-
-		assert.NoError(t, d.Step(e, 1))
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
-		assert.Empty(t, d.Frame.Clears)
-		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
-	})
 	t.Run("quits on a close request, ticking and presenting nothing", func(t *testing.T) {
-		d := &headless.Driver{}
+		d := headless.New()
 		scene := &scripted{}
 		e := start(t, scene)
 		assert.NoError(t, d.Step(e, 1))
@@ -108,8 +87,111 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Empty(t, d.Frame.Clears)
 		assert.Equal(t, scene.ticks, 1)
 	})
+	t.Run("ticks the scene, then fills the frame with what it draws", func(t *testing.T) {
+		var log []string
+		d := headless.New()
+
+		assert.NoError(t, d.Step(start(t, &scripted{name: "a", log: &log}), 1))
+		assert.Equal(t, log, []string{"a tick", "a draw"})
+		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+		assert.Length(t, d.Frame.Vertices, 4)
+	})
+	t.Run("runs no tick in a frame shorter than a tick, and draws it all the same", func(t *testing.T) {
+		var log []string
+		d := headless.New()
+		d.Input.Elapsed = tick / 2
+		scene := &scripted{name: "a", log: &log}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, log, []string{"a draw"})
+		assert.Equal(t, scene.alpha, 0.5)
+	})
+	t.Run("runs the ticks the time of a frame owes, carrying the rest to the next", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = tick + tick/2
+		scene := &scripted{}
+		e := start(t, scene)
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.Equal(t, scene.ticks, 1)
+		assert.NoError(t, d.Step(e, 1))
+		assert.Equal(t, scene.ticks, 3)
+	})
+	t.Run("runs at most four ticks after a hitch", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = time.Second
+		scene := &scripted{}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, scene.ticks, 4)
+		assert.Equal(t, scene.alpha, 0.0)
+	})
+	t.Run("drops the time beyond the four ticks, keeping none of it for later", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = time.Second
+		scene := &scripted{}
+		e := start(t, scene)
+		assert.NoError(t, d.Step(e, 1))
+		d.Input.Elapsed = tick / 2
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.Equal(t, scene.ticks, 4)
+		assert.Equal(t, scene.alpha, 0.5)
+	})
+	t.Run("runs no tick for a negative time", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = -time.Second
+		scene := &scripted{}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, scene.ticks, 0)
+		assert.Equal(t, scene.alpha, 0.0)
+	})
+	t.Run("quits in the tick that pops the last scene, running no further tick", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = 4 * tick
+		scene := &scripted{script: map[int]func(*engine.Context){2: pop}}
+
+		assert.ErrorIs(t, d.Step(start(t, scene), 1), driver.ErrQuit)
+		assert.Equal(t, scene.ticks, 2)
+	})
+	t.Run("quits once the last scene is popped, presenting nothing", func(t *testing.T) {
+		d := headless.New()
+		e := start(t, &scripted{script: map[int]func(*engine.Context){2: pop}})
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
+		assert.Empty(t, d.Frame.Clears)
+		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
+	})
+	t.Run("gives the list the size of the window", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Window.Size = geom.Sz(320, 180)
+		scene := &scripted{}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, scene.screen, geom.Sz(320, 180))
+	})
+	t.Run("draws the top scene the fraction of a tick past its last", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = tick + tick/2
+		scene := &scripted{}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, scene.alpha, 0.5)
+	})
+	t.Run("draws the scenes kept drawn below at their last tick", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = tick + tick/2
+		b := &scripted{}
+		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
+
+		assert.NoError(t, d.Step(start(t, a), 1))
+		assert.Equal(t, a.alpha, 1.0)
+		assert.Equal(t, b.alpha, 0.5)
+	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
-		d := &headless.Driver{}
+		d := headless.New()
 		b := &scripted{}
 		a := &scripted{}
 		e := start(t, a)
@@ -148,8 +230,8 @@ func failing(engine.Services) (engine.Scene, error) {
 }
 
 // scripted is a scene that runs the step its script holds for each tick number, and its every
-// step on every tick; it clears the screen, draws one sprite at its order, and logs its calls
-// when given a log.
+// step on every tick; it clears the screen, draws one sprite at its order, keeps the alpha of its
+// last draw, and logs its calls when given a log.
 type scripted struct {
 	name   string
 	log    *[]string
@@ -157,6 +239,7 @@ type scripted struct {
 	script map[int]func(*engine.Context)
 	every  func(*engine.Context)
 	ticks  int
+	alpha  float64
 	screen geom.Size[int]
 }
 
@@ -171,8 +254,9 @@ func (s *scripted) Tick(context *engine.Context) {
 	}
 }
 
-func (s *scripted) Draw(list *render.List) {
+func (s *scripted) Draw(list *render.List, alpha float64) {
 	s.note("draw")
+	s.alpha = alpha
 	s.screen = list.Screen()
 	list.Clear(dark)
 	list.Sprite(render.Solid(geom.Sz(1, 1)), geom.TranslationMatrix(float32(s.order), 0), render.Style{Order: s.order})

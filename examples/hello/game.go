@@ -26,6 +26,6 @@ func (Scene) Tick(_ *engine.Context) {
 }
 
 // Draw clears the screen to a dark blue.
-func (Scene) Draw(list *render.List) {
+func (Scene) Draw(list *render.List, _ float64) {
 	list.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 }

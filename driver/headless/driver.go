@@ -2,17 +2,24 @@ package headless
 
 import (
 	"errors"
+	"time"
 
 	"github.com/gravitton/engine/driver"
 )
 
 // Driver is a driver whose frames run when asked. Its fields are what the handler sees and what
-// it presented; a test changes and reads them between frames. The zero value is ready to use.
+// it presented; a test changes and reads them between frames. The zero value is ready to use, its
+// frames taking no time.
 type Driver struct {
 	// Input is given to every following frame.
 	Input driver.Input
 	// Frame is what the handler filled on the last frame.
 	Frame driver.Frame
+}
+
+// New returns a headless driver whose every frame lasts a sixtieth of a second.
+func New() *Driver {
+	return &Driver{Input: driver.Input{Elapsed: time.Second / 60}}
 }
 
 // Run runs frames until the handler returns an error, and returns nil for an ErrQuit and any

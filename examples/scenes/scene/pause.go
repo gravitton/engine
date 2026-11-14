@@ -22,7 +22,7 @@ func (p *Pause) Tick(context *engine.Context) {
 }
 
 // Draw covers the screen with a translucent veil, with a box in its middle.
-func (p *Pause) Draw(list *render.List) {
+func (p *Pause) Draw(list *render.List, _ float64) {
 	screen := list.Screen()
 	list.Sprite(render.Solid(screen), middle(screen), render.Style{Tint: render.TintNRGBA(0, 0, 0, 160)})
 	list.Sprite(render.Solid(titleSize), middle(screen), render.Style{Tint: render.TintNRGBA(240, 240, 240, 255)})

@@ -71,18 +71,21 @@ func (s *Scenes) popEntry() {
 	s.entries = s.entries[:last]
 }
 
-// draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
-// of its own.
-func (s *Scenes) draw(list *render.List) {
-	first := len(s.entries) - 1
+// draw draws the top scene alpha past its last tick and the scenes it keeps drawn below it at
+// their last tick, bottom first, each on a layer of its own.
+func (s *Scenes) draw(list *render.List, alpha float64) {
+	top := len(s.entries) - 1
+	first := top
 	for first > 0 && s.entries[first].flags&KeepBelowDrawn != 0 {
 		first--
 	}
 
-	for _, e := range s.entries[first:] {
-		e.scene.Draw(list)
+	for i := first; i < top; i++ {
+		s.entries[i].scene.Draw(list, 1)
 		list.Raise()
 	}
+	s.entries[top].scene.Draw(list, alpha)
+	list.Raise()
 }
 
 func (s *Scenes) isEmpty() bool {

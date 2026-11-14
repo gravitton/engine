@@ -15,7 +15,7 @@ func TestScenes_Push(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log}
 		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
@@ -24,7 +24,7 @@ func TestScenes_Push(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log, order: -5}
 		a := &scripted{name: "a", log: &log, order: 5, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "a draw", "b draw", "b tick", "a draw", "b draw"})
@@ -35,7 +35,7 @@ func TestScenes_Push(t *testing.T) {
 		c := &scripted{name: "c", log: &log}
 		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: push(c, engine.KeepBelowDrawn)}}
 		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 3))
 		assert.Equal(t, log[len(log)-3:], []string{"c tick", "b draw", "c draw"})
@@ -49,7 +49,7 @@ func TestScenes_Push(t *testing.T) {
 			context.Scenes.Pop()
 			context.Scenes.Push(c, engine.KeepNone)
 		}}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 1))
 		assert.Equal(t, log, []string{"a tick", "c draw"})
@@ -58,7 +58,7 @@ func TestScenes_Push(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log}
 		a := &drawPusher{scripted: scripted{name: "a", log: &log}, next: b}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 3))
 		assert.Equal(t, log, []string{"a tick", "a draw", "a tick", "b draw", "b tick", "b draw"})
@@ -85,8 +85,8 @@ func (p *drawPusher) Tick(context *engine.Context) {
 	p.scripted.Tick(context)
 }
 
-func (p *drawPusher) Draw(list *render.List) {
-	p.scripted.Draw(list)
+func (p *drawPusher) Draw(list *render.List, alpha float64) {
+	p.scripted.Draw(list, alpha)
 	if p.next != nil {
 		p.scenes.Push(p.next, engine.KeepNone)
 		p.next = nil
@@ -98,13 +98,13 @@ func TestScenes_Pop(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: pop}}
 		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 3))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "a draw", "a tick", "a draw"})
 	})
 	t.Run("pops nothing from an empty stack", func(t *testing.T) {
-		d := &headless.Driver{}
+		d := headless.New()
 		e := start(t, &scripted{script: map[int]func(*engine.Context){1: func(context *engine.Context) {
 			context.Scenes.Pop()
 			context.Scenes.Pop()
@@ -119,7 +119,7 @@ func TestScenes_Replace(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log}
 		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: replace(b, engine.KeepNone)}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
@@ -131,7 +131,7 @@ func TestScenes_Replace(t *testing.T) {
 			context.Scenes.Pop()
 			context.Scenes.Replace(b, engine.KeepNone)
 		}}}
-		d := &headless.Driver{}
+		d := headless.New()
 
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
