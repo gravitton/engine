@@ -21,6 +21,7 @@ var _ driver.Handler = (*engine.Engine)(nil)
 var (
 	dark              = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
+	faint             = color.NRGBA{R: 128, A: 64}
 	unit              = draw.Solid(geom.Sz(1, 1))
 )
 
@@ -33,7 +34,7 @@ func TestNew(t *testing.T) {
 	t.Run("calls setup once, running no frame", func(t *testing.T) {
 		var log []string
 		calls := 0
-		_, err := engine.New(func(engine.Services) (engine.Scene, error) {
+		_, err := engine.New(engine.Config{}, func(engine.Services) (engine.Scene, error) {
 			calls++
 
 			return &scripted{log: &log}, nil
@@ -44,13 +45,13 @@ func TestNew(t *testing.T) {
 		assert.Empty(t, log)
 	})
 	t.Run("returns the error of setup", func(t *testing.T) {
-		e, err := engine.New(failing)
+		e, err := engine.New(engine.Config{}, failing)
 
 		assert.ErrorIs(t, err, errSetup)
 		assert.Nil(t, e)
 	})
 	t.Run("returns ErrNoScene for a setup without a scene", func(t *testing.T) {
-		e, err := engine.New(setup(nil))
+		e, err := engine.New(engine.Config{}, setup(nil))
 
 		assert.ErrorIs(t, err, engine.ErrNoScene)
 		assert.Nil(t, e)
@@ -60,14 +61,16 @@ func TestNew(t *testing.T) {
 func ExampleNew() {
 	d := headless.New()
 
-	e, err := engine.New(hello)
+	recording := &engine.Recording{}
+
+	e, err := engine.New(engine.Config{Recorder: recording}, hello)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	err = d.Step(e, 1)
-	fmt.Println(err, d.Frame.Clears)
-	// Output: <nil> [{{24 24 40 255}}]
+	fmt.Println(err, recording.Clears, d.Frame.Clears)
+	// Output: <nil> [{24 24 40 255}] [{{24 24 40 255}}]
 }
 
 func TestEngine_Frame(t *testing.T) {
@@ -193,11 +196,27 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Equal(t, a.alpha, 0.5)
 		assert.Equal(t, b.alpha, 0.5)
 	})
+	t.Run("gives the recorder what the scenes drew", func(t *testing.T) {
+		d := headless.New()
+		recording := &engine.Recording{}
+		b := &scripted{order: 2}
+		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
+		e, err := engine.New(engine.Config{Recorder: recording}, setup(a))
+		assert.NoError(t, err)
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.Equal(t, recording.Clears, []color.NRGBA{dark, dark})
+		assert.Equal(t, recording.Commands, []draw.Command{
+			{Sprite: unit, Transform: at(0), Style: draw.Style{}},
+			{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 2}, Layer: 1},
+		})
+	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
 		d := headless.New()
 		b := &scripted{}
 		a := &scripted{}
-		e := start(t, a)
+		e, err := engine.New(engine.Config{Recorder: &engine.Recording{}}, setup(a))
+		assert.NoError(t, err)
 		a.every = push(b, engine.KeepBelowDrawn)
 		b.every = pop
 		assert.NoError(t, d.Step(e, 2))
@@ -212,7 +231,7 @@ func TestEngine_Frame(t *testing.T) {
 
 func start(t *testing.T, scene engine.Scene) *engine.Engine {
 	t.Helper()
-	e, err := engine.New(setup(scene))
+	e, err := engine.New(engine.Config{}, setup(scene))
 	assert.NoError(t, err)
 
 	return e

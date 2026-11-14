@@ -28,6 +28,7 @@ A 2D game engine above a replaceable driver
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
+- **Recorded frames** – what the scenes asked to draw is read back as plain data, so a test asserts a sprite and its transform, not pixels.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
 
@@ -95,18 +96,20 @@ go get github.com/gravitton/engine/driver/ebitengine
 
 ### Tests
 
-A headless driver runs frames of a sixtieth of a second when asked, and keeps what the last one
-presented:
+A headless driver runs frames of a sixtieth of a second when asked, and a recording keeps what the
+scenes drew in the last one, so a test asserts what was asked to be drawn rather than the triangles
+it became:
 
 ```go
 d := headless.New()
+recording := &engine.Recording{}
 
-e, err := engine.New(setup)
+e, err := engine.New(engine.Config{Recorder: recording}, setup)
 if err != nil {
 	t.Fatal(err)
 }
 
-err = d.Step(e, 1) // d.Frame holds the clear and the triangles of the box
+err = d.Step(e, 1) // recording.Commands holds the box, its transform and its style
 ```
 
 Full reference: [pkg.go.dev][link-go-dev-reference].

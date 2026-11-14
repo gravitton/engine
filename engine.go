@@ -14,11 +14,13 @@ type Engine struct {
 	context  Context
 	canvas   Canvas
 	renderer render.Renderer
+	recorder Recorder
 }
 
-// New returns the engine of a stack holding the scene of setup alone, ready to be run by a driver,
-// or the error of setup. It returns ErrNoScene when setup returns neither a scene nor an error.
-func New(setup Setup) (*Engine, error) {
+// New returns the engine of the config and a stack holding the scene of setup alone, ready to be
+// run by a driver, or the error of setup. It returns ErrNoScene when setup returns neither a scene
+// nor an error. The window of the config is the driver's to open.
+func New(config Config, setup Setup) (*Engine, error) {
 	scene, err := setup(Services{})
 	if err != nil {
 		return nil, err
@@ -27,7 +29,10 @@ func New(setup Setup) (*Engine, error) {
 		return nil, ErrNoScene
 	}
 
-	e := &Engine{clock: clock.AtRate(tickRate, maxTicksPerFrame)}
+	e := &Engine{
+		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
+		recorder: config.Recorder,
+	}
 	e.context.Scenes = &e.scenes
 	e.scenes.pushEntry(scene, KeepNone)
 
@@ -36,8 +41,8 @@ func New(setup Setup) (*Engine, error) {
 
 // Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
 // and applying the changes of the stack they queued, and fills the frame with what the scenes
-// draw between the last two ticks. It returns driver.ErrQuit, presenting nothing, when the user
-// asks to close the window or the stack is empty.
+// draw between the last two ticks, which the recorder of the config is given first. It returns
+// driver.ErrQuit, presenting nothing, when the user asks to close the window or the stack is empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if input.Close || e.scenes.isEmpty() {
@@ -55,6 +60,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	e.canvas.reset(input.Window.Size)
 	e.scenes.draw(&e.canvas, e.clock.Alpha())
+	e.canvas.record(e.recorder)
 	e.canvas.flush(&e.renderer, frame)
 
 	return nil

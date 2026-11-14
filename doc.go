@@ -12,6 +12,9 @@
 //
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
 //
+// What the scenes drew in a frame is read back as plain data through a [Recorder] of the [Config],
+// so a test asserts what was asked to be drawn rather than the triangles it became.
+//
 // Once the stack, its queue and the canvas have held the most a frame needs, a frame
 // allocates nothing.
 package engine

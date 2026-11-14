@@ -10,14 +10,17 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func start(t *testing.T, first engine.Scene) *engine.Engine {
+// start returns the engine of a game that starts with the scene, and the recording of what it
+// draws.
+func start(t *testing.T, first engine.Scene) (*engine.Engine, *engine.Recording) {
 	t.Helper()
-	e, err := engine.New(func(engine.Services) (engine.Scene, error) {
+	recording := &engine.Recording{}
+	e, err := engine.New(engine.Config{Recorder: recording}, func(engine.Services) (engine.Scene, error) {
 		return first, nil
 	})
 	assert.NoError(t, err)
 
-	return e
+	return e, recording
 }
 
 func screen() *headless.Driver {
@@ -27,10 +30,6 @@ func screen() *headless.Driver {
 	return d
 }
 
-func sprites(d *headless.Driver) int {
-	return len(d.Frame.Vertices) / 4
-}
-
-func corner(d *headless.Driver, sprite int) geom.Point[float32] {
-	return d.Frame.Vertices[4*sprite].Position
+func at(x, y float32) geom.Matrix[float32] {
+	return geom.TranslationMatrix(x, y)
 }

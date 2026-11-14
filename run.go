@@ -6,7 +6,7 @@ import "github.com/gravitton/engine/driver"
 // scene is popped or the driver fails, and returns the error of New or the failure. It must be
 // called on the main goroutine.
 func Run(config Config, setup Setup, d driver.Driver) error {
-	e, err := New(setup)
+	e, err := New(config, setup)
 	if err != nil {
 		return err
 	}
@@ -14,10 +14,13 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 	return d.Run(config.Config, e)
 }
 
-// Config is the configuration of a game: the window the driver opens, and nothing more yet. Its
-// zero value is an untitled window of the default size.
+// Config is the configuration of a game. Its zero value is an untitled window of the default size,
+// recorded by nothing.
 type Config struct {
+	// Config is the window the driver opens.
 	driver.Config
+	// Recorder is given what the scenes drew in every frame. It may be nil.
+	Recorder Recorder
 }
 
 // Setup returns the scene a game starts with, from the services of the engine, or the error that

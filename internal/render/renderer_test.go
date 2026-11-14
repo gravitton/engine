@@ -2,6 +2,7 @@ package render_test
 
 import (
 	"image/color"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -44,32 +45,32 @@ func TestRenderer_Flush(t *testing.T) {
 	})
 	t.Run("sorts the sprites by order", func(t *testing.T) {
 		frame := flushed(nil,
-			render.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 2}},
-			render.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Order: -1}},
-			render.Command{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 0}},
+			draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 2}},
+			draw.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Order: -1}},
+			draw.Command{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 0}},
 		)
 
 		assert.Equal(t, origins(frame), []float32{1, 2, 0})
 	})
 	t.Run("sorts the sprites by layer before order", func(t *testing.T) {
 		frame := flushed(nil,
-			render.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 9}},
-			render.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Order: -9}, Layer: 1},
+			draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 9}},
+			draw.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Order: -9}, Layer: 1},
 		)
 
 		assert.Equal(t, origins(frame), []float32{0, 1})
 	})
 	t.Run("keeps the order given within an order", func(t *testing.T) {
-		var commands []render.Command
+		var commands []draw.Command
 		for x := range 5 {
-			commands = append(commands, render.Command{Sprite: unit, Transform: at(float32(x)), Style: draw.Style{Order: 1}})
+			commands = append(commands, draw.Command{Sprite: unit, Transform: at(float32(x)), Style: draw.Style{Order: 1}})
 		}
 
 		assert.Equal(t, origins(flushed(nil, commands...)), []float32{0, 1, 2, 3, 4})
 	})
 	t.Run("centres the corners on the origin, clockwise from the top-left", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20).Scale(2, 3)
-		frame := flushed(nil, render.Command{Sprite: draw.Solid(geom.Sz(4, 5)), Transform: transform})
+		frame := flushed(nil, draw.Command{Sprite: draw.Solid(geom.Sz(4, 5)), Transform: transform})
 
 		assert.Equal(t, positions(frame), []geom.Point[float32]{
 			geom.Pt[float32](6, 12.5), geom.Pt[float32](14, 12.5), geom.Pt[float32](14, 27.5), geom.Pt[float32](6, 27.5),
@@ -77,30 +78,30 @@ func TestRenderer_Flush(t *testing.T) {
 	})
 	t.Run("spans the size of the region wherever it starts", func(t *testing.T) {
 		region := draw.Sprite{Region: geom.BoxFromSize(geom.Sz(4, 5)).Translate(geom.Vec(7, 7))}
-		frame := flushed(nil, render.Command{Sprite: region, Transform: geom.IdentityMatrix[float32]()})
+		frame := flushed(nil, draw.Command{Sprite: region, Transform: geom.IdentityMatrix[float32]()})
 
 		assert.Equal(t, positions(frame)[2], geom.Pt[float32](2, 2.5))
 	})
 	t.Run("colors every corner with the tint, premultiplied", func(t *testing.T) {
-		frame := flushed(nil, render.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Tint: draw.TintNRGBA(128, 0, 0, 64)}})
+		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Tint: draw.TintNRGBA(128, 0, 0, 64)}})
 
 		assert.Equal(t, colors(frame), []color.RGBA{faintPremultiplied, faintPremultiplied, faintPremultiplied, faintPremultiplied})
 	})
 	t.Run("draws white untinted", func(t *testing.T) {
-		frame := flushed(nil, render.Command{Sprite: unit, Transform: at(0)})
+		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0)})
 
 		assert.Equal(t, colors(frame), []color.RGBA{white, white, white, white})
 	})
 	t.Run("runs the sprites in one draw of two triangles each", func(t *testing.T) {
-		frame := flushed(nil, render.Command{Sprite: unit, Transform: at(0)}, render.Command{Sprite: unit, Transform: at(1)})
+		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0)}, draw.Command{Sprite: unit, Transform: at(1)})
 
 		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
 		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7})
 	})
 	t.Run("starts a draw where the vertices of one are full", func(t *testing.T) {
-		commands := make([]render.Command, 1<<14+1)
+		commands := make([]draw.Command, 1<<14+1)
 		for i := range commands {
-			commands[i] = render.Command{Sprite: unit, Transform: at(0)}
+			commands[i] = draw.Command{Sprite: unit, Transform: at(0)}
 		}
 		frame := flushed(nil, commands...)
 
@@ -117,7 +118,7 @@ func TestRenderer_Flush(t *testing.T) {
 		var renderer render.Renderer
 		var frame driver.Frame
 		clears := []color.NRGBA{dark}
-		commands := []render.Command{
+		commands := []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}},
 			{Sprite: unit, Transform: at(1)},
 		}
@@ -131,8 +132,34 @@ func TestRenderer_Flush(t *testing.T) {
 	})
 }
 
+func BenchmarkRenderer_Flush(b *testing.B) {
+	for _, c := range []struct {
+		name   string
+		orders int32
+	}{{"one order", 1}, {"many orders", 1 << 20}} {
+		b.Run(c.name, func(b *testing.B) {
+			random := rand.New(rand.NewPCG(1, 2))
+			commands := make([]draw.Command, 10000)
+			for i := range commands {
+				commands[i] = draw.Command{
+					Sprite:    unit,
+					Transform: geom.TranslationMatrix(float32(i), 0),
+					Style:     draw.Style{Order: random.Int32N(c.orders)},
+					Layer:     uint32(random.IntN(4)),
+				}
+			}
+			var renderer render.Renderer
+			var frame driver.Frame
+			for b.Loop() {
+				frame.Reset()
+				renderer.Flush(nil, commands, &frame)
+			}
+		})
+	}
+}
+
 // flushed returns the frame a renderer flushes the clears and commands into.
-func flushed(clears []color.NRGBA, commands ...render.Command) driver.Frame {
+func flushed(clears []color.NRGBA, commands ...draw.Command) driver.Frame {
 	var renderer render.Renderer
 	var frame driver.Frame
 	renderer.Flush(clears, commands, &frame)

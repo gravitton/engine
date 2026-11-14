@@ -7,7 +7,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/examples/scenes"
 	"github.com/gravitton/engine/examples/scenes/scene"
@@ -34,19 +34,20 @@ func TestSetup(t *testing.T) {
 	}
 }
 
-// play runs the game for the given number of frames of the given duration and returns the
-// vertices of the last.
-func play(t *testing.T, frame time.Duration, frames int) []driver.Vertex {
+// play runs the game for the given number of frames of the given duration and returns the sprites
+// of the last.
+func play(t *testing.T, frame time.Duration, frames int) []draw.Command {
 	t.Helper()
 	d := headless.New()
 	d.Input.Elapsed = frame
 	d.Input.Window.Size = scenes.Config().Size
-	e, err := engine.New(scenes.Setup)
+	recording := &engine.Recording{}
+	e, err := engine.New(engine.Config{Recorder: recording}, scenes.Setup)
 	assert.NoError(t, err)
 
 	assert.NoError(t, d.Step(e, frames))
 
-	return d.Frame.Vertices
+	return recording.Commands
 }
 
 func TestConfig(t *testing.T) {

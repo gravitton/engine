@@ -23,41 +23,32 @@ type Renderer struct {
 //
 // The clears keep the order given. The sprites follow their layer, then their order, then the
 // order given, and run in as few draws as their vertices fit.
-func (r *Renderer) Flush(clears []color.NRGBA, commands []Command, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []color.NRGBA, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: premultiplied(c)})
 	}
 
 	r.keys = slices.Grow(r.keys[:0], len(commands))[:len(commands)]
 	for i := range r.keys {
-		r.keys[i] = commands[i].sortKey(i)
+		r.keys[i] = r.key(&commands[i], i)
 	}
 	slices.SortFunc(r.keys, sortKey.compare)
 	for _, k := range r.keys {
-		commands[k.index()].batch(frame)
+		r.batch(&commands[k.index()], frame)
 	}
 }
 
-// Command is one sprite of a display frame, as it was asked.
-type Command struct {
-	// Sprite is what is drawn.
-	Sprite draw.Sprite
-	// Transform maps the sprite, centred on its origin, onto the screen.
-	Transform geom.Matrix[float32]
-	// Style is how the sprite draws.
-	Style draw.Style
-	// Layer sorts the command before its order: a higher layer draws above every lower one.
-	Layer uint32
-}
-
-// sortKey returns where the command lands in the frame, from the index it was given at.
-func (c *Command) sortKey(index int) sortKey {
-	return sortKey{high: uint64(c.Layer)<<32 | uint64(uint32(c.Style.Order)^1<<31), low: uint64(index)}
+// key returns where the command lands in the frame, from the index it was given at.
+func (r *Renderer) key(command *draw.Command, index int) sortKey {
+	return sortKey{
+		high: uint64(command.Layer)<<32 | uint64(uint32(command.Style.Order)^1<<31),
+		low:  uint64(index),
+	}
 }
 
 // batch appends the quad of the command to the last draw of the frame, or to a new one where the
 // last is full.
-func (c *Command) batch(frame *driver.Frame) {
+func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 	last := len(frame.Draws) - 1
 	if last < 0 || frame.Draws[last].Vertices.Count+4 > maxVertices {
 		frame.Draws = append(frame.Draws, driver.Draw{
@@ -69,7 +60,7 @@ func (c *Command) batch(frame *driver.Frame) {
 
 	run := &frame.Draws[last]
 	base := uint16(run.Vertices.Count)
-	frame.Vertices = c.appendQuad(frame.Vertices)
+	frame.Vertices = r.appendQuad(frame.Vertices, command)
 	frame.Indices = append(frame.Indices, base, base+1, base+2, base, base+2, base+3)
 	run.Vertices.Count += 4
 	run.Indices.Count += 6
@@ -77,15 +68,16 @@ func (c *Command) batch(frame *driver.Frame) {
 
 // appendQuad appends the corners of the sprite of the command, centred on the origin of its
 // transform and clockwise from its top-left, to vertices and returns the extended slice.
-func (c *Command) appendQuad(vertices []driver.Vertex) []driver.Vertex {
-	w, h := c.Sprite.Region.Size().Cast[float32]().Scale(0.5).XY()
-	tint := premultiplied(c.Style.Tint.NRGBA())
+func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
+	w, h := command.Sprite.Region.Size().Cast[float32]().Scale(0.5).XY()
+	transform := command.Transform
+	tint := premultiplied(command.Style.Tint.NRGBA())
 
 	return append(vertices,
-		driver.Vertex{Position: geom.Pt(-w, -h).Transform(c.Transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(w, -h).Transform(c.Transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(w, h).Transform(c.Transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(-w, h).Transform(c.Transform), Color: tint},
+		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Color: tint},
+		driver.Vertex{Position: geom.Pt(w, -h).Transform(transform), Color: tint},
+		driver.Vertex{Position: geom.Pt(w, h).Transform(transform), Color: tint},
+		driver.Vertex{Position: geom.Pt(-w, h).Transform(transform), Color: tint},
 	)
 }
 
@@ -112,12 +104,4 @@ func (k sortKey) compare(other sortKey) int {
 	}
 
 	return cmp.Compare(k.low, other.low)
-}
-
-// premultiplied returns the color with every channel multiplied by its alpha, as the standard
-// library does, the low bits dropped.
-func premultiplied(c color.NRGBA) color.RGBA {
-	r, g, b, a := c.RGBA()
-
-	return color.RGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(a >> 8)}
 }

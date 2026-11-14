@@ -12,10 +12,9 @@ import (
 // Canvas is what the scenes record into in one display frame: clears of the screen and sprites.
 // The engine empties it before every frame.
 type Canvas struct {
-	clears   []color.NRGBA
-	commands []render.Command
-	screen   geom.Size[int]
-	layer    uint32
+	drawing Drawing
+	screen  geom.Size[int]
+	layer   uint32
 }
 
 // Screen returns the size of the screen in pixels, the space a transform maps into.
@@ -26,12 +25,12 @@ func (c *Canvas) Screen() geom.Size[int] {
 // Clear records a fill of the screen with the color, which lands before anything is drawn this
 // frame. Of several clears, the last one recorded shows.
 func (c *Canvas) Clear(fill color.NRGBA) {
-	c.clears = append(c.clears, fill)
+	c.drawing.clears = append(c.drawing.clears, fill)
 }
 
 // Sprite records a draw of the sprite, mapped onto the screen by the transform.
 func (c *Canvas) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
-	c.commands = append(c.commands, render.Command{Sprite: sprite, Transform: transform, Style: style, Layer: c.layer})
+	c.drawing.commands = append(c.drawing.commands, draw.Command{Sprite: sprite, Transform: transform, Style: style, Layer: c.layer})
 }
 
 // raise starts a new layer: every sprite recorded after it draws above every sprite recorded
@@ -42,13 +41,38 @@ func (c *Canvas) raise() {
 
 // reset empties the canvas, keeping its capacity, for a screen of the size.
 func (c *Canvas) reset(screen geom.Size[int]) {
-	c.clears = c.clears[:0]
-	c.commands = c.commands[:0]
+	c.drawing.clears = c.drawing.clears[:0]
+	c.drawing.commands = c.drawing.commands[:0]
 	c.screen = screen
 	c.layer = 0
 }
 
+// record gives the recorder, if any, what the canvas recorded.
+func (c *Canvas) record(recorder Recorder) {
+	if recorder != nil {
+		recorder.Record(c.drawing)
+	}
+}
+
 // flush moves what the canvas recorded into the frame through the renderer.
 func (c *Canvas) flush(renderer *render.Renderer, frame *driver.Frame) {
-	renderer.Flush(c.clears, c.commands, frame)
+	renderer.Flush(c.drawing.clears, c.drawing.commands, frame)
+}
+
+// Drawing is what a canvas recorded in one display frame, read through its methods. Its slices
+// are the canvas's, borrowed until the frame ends.
+type Drawing struct {
+	clears   []color.NRGBA
+	commands []draw.Command
+}
+
+// Clears returns the colors of the clears, in the order recorded.
+func (d Drawing) Clears() []color.NRGBA {
+	return d.clears
+}
+
+// Commands returns the sprites, in the order recorded, each on the layer of the scene that drew
+// it: the lowest scene drawn on the first, each scene above on the next.
+func (d Drawing) Commands() []draw.Command {
+	return d.commands
 }
