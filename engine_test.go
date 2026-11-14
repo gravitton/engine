@@ -10,9 +10,9 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
-	"github.com/gravitton/engine/render"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -21,6 +21,7 @@ var _ driver.Handler = (*engine.Engine)(nil)
 var (
 	dark              = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
+	unit              = draw.Solid(geom.Sz(1, 1))
 )
 
 var errSetup = errors.New("setup")
@@ -164,14 +165,6 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Empty(t, d.Frame.Clears)
 		assert.ErrorIs(t, d.Step(e, 1), driver.ErrQuit)
 	})
-	t.Run("gives the list the size of the window", func(t *testing.T) {
-		d := headless.New()
-		d.Input.Window.Size = geom.Sz(320, 180)
-		scene := &scripted{}
-
-		assert.NoError(t, d.Step(start(t, scene), 1))
-		assert.Equal(t, scene.screen, geom.Sz(320, 180))
-	})
 	t.Run("draws the top scene the fraction of a tick past its last", func(t *testing.T) {
 		d := headless.New()
 		d.Input.Elapsed = tick + tick/2
@@ -250,7 +243,6 @@ type scripted struct {
 	every  func(*engine.Context)
 	ticks  int
 	alpha  float64
-	screen geom.Size[int]
 }
 
 func (s *scripted) Tick(context *engine.Context) {
@@ -264,12 +256,11 @@ func (s *scripted) Tick(context *engine.Context) {
 	}
 }
 
-func (s *scripted) Draw(list *render.List, alpha float64) {
+func (s *scripted) Draw(canvas *engine.Canvas, alpha float64) {
 	s.note("draw")
 	s.alpha = alpha
-	s.screen = list.Screen()
-	list.Clear(dark)
-	list.Sprite(render.Solid(geom.Sz(1, 1)), geom.TranslationMatrix(float32(s.order), 0), render.Style{Order: s.order})
+	canvas.Clear(dark)
+	canvas.Sprite(draw.Solid(geom.Sz(1, 1)), geom.TranslationMatrix(float32(s.order), 0), draw.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {

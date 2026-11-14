@@ -2,7 +2,7 @@ package scene
 
 import (
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/render"
+	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -24,10 +24,10 @@ func (b *Banner) Tick(context *engine.Context) {
 }
 
 // Draw draws the strip across the top of the screen.
-func (b *Banner) Draw(list *render.List, _ float64) {
-	screen := list.Screen()
+func (b *Banner) Draw(canvas *engine.Canvas, _ float64) {
+	screen := canvas.Screen()
 	strip := geom.Sz(screen.Width, bannerHeight)
-	list.Sprite(render.Solid(strip), geom.TranslationMatrix(float32(screen.Width)/2, bannerHeight), render.Style{Tint: render.TintNRGBA(240, 200, 60, 255)})
+	canvas.Sprite(draw.Solid(strip), geom.TranslationMatrix(float32(screen.Width)/2, bannerHeight), draw.Style{Tint: draw.TintNRGBA(240, 200, 60, 255)})
 }
 
 // bannerHeight is the height of the strip, and how far below the top of the screen its middle is.

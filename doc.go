@@ -12,6 +12,6 @@
 //
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
 //
-// Once the stack, its queue and the render list have held the most a frame needs, a frame
+// Once the stack, its queue and the canvas have held the most a frame needs, a frame
 // allocates nothing.
 package engine

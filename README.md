@@ -59,11 +59,11 @@ func (p *Play) Tick(context *engine.Context) {
 	}
 }
 
-func (p *Play) Draw(list *render.List, alpha float64) {
+func (p *Play) Draw(canvas *engine.Canvas, alpha float64) {
 	x := geom.Lerp(p.previous, p.x, alpha)
-	list.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	list.Sprite(render.Solid(geom.Sz(64, 64)), geom.TranslationMatrix(float32(x), 100), render.Style{
-		Tint: render.TintNRGBA(230, 90, 60, 255),
+	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	canvas.Sprite(draw.Solid(geom.Sz(64, 64)), geom.TranslationMatrix(float32(x), 100), draw.Style{
+		Tint: draw.TintNRGBA(230, 90, 60, 255),
 	})
 }
 

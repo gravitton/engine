@@ -1,7 +1,5 @@
 package engine
 
-import "github.com/gravitton/engine/render"
-
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
 // that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
 // change queued outside a tick is applied after the next one. The top scene ticks, after the
@@ -78,15 +76,15 @@ func (s *Scenes) popEntry() {
 
 // draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
 // of its own: a scene that ticks alpha past its last tick, one that does not at its last tick.
-func (s *Scenes) draw(list *render.List, alpha float64) {
+func (s *Scenes) draw(canvas *Canvas, alpha float64) {
 	ticking := s.lowest(KeepBelowTicking)
 	for i := s.lowest(KeepBelowDrawn); i < len(s.entries); i++ {
 		at := alpha
 		if i < ticking {
 			at = 1
 		}
-		s.entries[i].scene.Draw(list, at)
-		list.Raise()
+		s.entries[i].scene.Draw(canvas, at)
+		canvas.raise()
 	}
 }
 

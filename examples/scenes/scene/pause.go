@@ -2,7 +2,7 @@ package scene
 
 import (
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/render"
+	"github.com/gravitton/engine/draw"
 )
 
 // PauseTicks is how long a pause lasts.
@@ -22,8 +22,8 @@ func (p *Pause) Tick(context *engine.Context) {
 }
 
 // Draw covers the screen with a translucent veil, with a box in its middle.
-func (p *Pause) Draw(list *render.List, _ float64) {
-	screen := list.Screen()
-	list.Sprite(render.Solid(screen), middle(screen), render.Style{Tint: render.TintNRGBA(0, 0, 0, 160)})
-	list.Sprite(render.Solid(titleSize), middle(screen), render.Style{Tint: render.TintNRGBA(240, 240, 240, 255)})
+func (p *Pause) Draw(canvas *engine.Canvas, _ float64) {
+	screen := canvas.Screen()
+	canvas.Sprite(draw.Solid(screen), middle(screen), draw.Style{Tint: draw.TintNRGBA(0, 0, 0, 160)})
+	canvas.Sprite(draw.Solid(titleSize), middle(screen), draw.Style{Tint: draw.TintNRGBA(240, 240, 240, 255)})
 }

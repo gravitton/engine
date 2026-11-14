@@ -2,7 +2,7 @@ package scene
 
 import (
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/render"
+	"github.com/gravitton/engine/draw"
 )
 
 // TitleTicks is how long the title shows.
@@ -22,7 +22,7 @@ func (t *Title) Tick(context *engine.Context) {
 }
 
 // Draw clears the screen and draws the title box in its middle.
-func (t *Title) Draw(list *render.List, _ float64) {
-	list.Clear(background)
-	list.Sprite(render.Solid(titleSize), middle(list.Screen()), render.Style{Tint: render.TintNRGBA(230, 90, 60, 255)})
+func (t *Title) Draw(canvas *engine.Canvas, _ float64) {
+	canvas.Clear(background)
+	canvas.Sprite(draw.Solid(titleSize), middle(canvas.Screen()), draw.Style{Tint: draw.TintNRGBA(230, 90, 60, 255)})
 }

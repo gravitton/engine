@@ -2,7 +2,7 @@ package scene
 
 import (
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/render"
+	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -49,16 +49,16 @@ func (p *Play) slide() float64 {
 
 // Draw clears the screen and draws both boxes, the sliding one between where its last two ticks
 // left it, recorded first but on the higher order, so it passes in front.
-func (p *Play) Draw(list *render.List, alpha float64) {
-	screen := list.Screen()
-	list.Clear(background)
+func (p *Play) Draw(canvas *engine.Canvas, alpha float64) {
+	screen := canvas.Screen()
+	canvas.Clear(background)
 
 	across := geom.Lerp(p.previous, p.across, alpha)
 	x := float64(boxSize.Width/2) + float64(across*float64(screen.Width-boxSize.Width))
 	y := float64(screen.Height) / 2
-	list.Sprite(render.Solid(boxSize), geom.TranslationMatrix(float32(x), float32(y)), render.Style{Order: 1, Tint: render.TintNRGBA(230, 90, 60, 255)})
+	canvas.Sprite(draw.Solid(boxSize), geom.TranslationMatrix(float32(x), float32(y)), draw.Style{Order: 1, Tint: draw.TintNRGBA(230, 90, 60, 255)})
 
-	list.Sprite(render.Solid(pillarSize), middle(screen), render.Style{Tint: render.TintNRGBA(60, 140, 200, 255)})
+	canvas.Sprite(draw.Solid(pillarSize), middle(screen), draw.Style{Tint: draw.TintNRGBA(60, 140, 200, 255)})
 }
 
 var (

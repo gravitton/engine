@@ -2,15 +2,17 @@ package engine
 
 import (
 	"github.com/gravitton/engine/driver"
-	"github.com/gravitton/engine/render"
+	"github.com/gravitton/engine/internal/clock"
+	"github.com/gravitton/engine/internal/render"
 )
 
 // Engine runs a stack of scenes, as the driver.Handler of its driver. It is made by New; the zero
 // value has no scene and is not ready to use.
 type Engine struct {
-	clock    clock
+	clock    clock.Clock
 	scenes   Scenes
 	context  Context
+	canvas   Canvas
 	renderer render.Renderer
 }
 
@@ -25,7 +27,7 @@ func New(setup Setup) (*Engine, error) {
 		return nil, ErrNoScene
 	}
 
-	e := &Engine{clock: newClock(tickRate, maxTicksPerFrame)}
+	e := &Engine{clock: clock.AtRate(tickRate, maxTicksPerFrame)}
 	e.context.Scenes = &e.scenes
 	e.scenes.pushEntry(scene, KeepNone)
 
@@ -42,8 +44,8 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		return driver.ErrQuit
 	}
 
-	e.clock.advance(input.Elapsed)
-	for e.clock.step() {
+	e.clock.Advance(input.Elapsed)
+	for e.clock.Step() {
 		e.scenes.tick(&e.context)
 		e.scenes.apply()
 		if e.scenes.isEmpty() {
@@ -51,9 +53,9 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		}
 	}
 
-	e.renderer.Resize(input.Window.Size)
-	e.scenes.draw(e.renderer.List(), e.clock.alpha())
-	e.renderer.Flush(frame)
+	e.canvas.reset(input.Window.Size)
+	e.scenes.draw(&e.canvas, e.clock.Alpha())
+	e.canvas.flush(&e.renderer, frame)
 
 	return nil
 }

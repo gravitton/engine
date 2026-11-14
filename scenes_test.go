@@ -7,7 +7,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
-	"github.com/gravitton/engine/render"
 )
 
 func TestScenes_Push(t *testing.T) {
@@ -113,8 +112,8 @@ func (p *drawPusher) Tick(context *engine.Context) {
 	p.scripted.Tick(context)
 }
 
-func (p *drawPusher) Draw(list *render.List, alpha float64) {
-	p.scripted.Draw(list, alpha)
+func (p *drawPusher) Draw(canvas *engine.Canvas, alpha float64) {
+	p.scripted.Draw(canvas, alpha)
 	if p.next != nil {
 		p.scenes.Push(p.next, engine.KeepNone)
 		p.next = nil
