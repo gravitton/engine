@@ -1,5 +1,5 @@
 // Package scene holds the scenes of the game, in the order the stack meets them: the title, the
-// play, and the pause pushed over it.
+// play, and the banner and the pause pushed over it.
 package scene
 
 import (

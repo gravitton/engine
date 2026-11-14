@@ -4,8 +4,9 @@ import "github.com/gravitton/engine/render"
 
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
 // that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
-// change queued outside a tick is applied after the next one. Only the top scene ticks, and
-// popping the last scene ends the game. The zero value is an empty stack with nothing queued.
+// change queued outside a tick is applied after the next one. The top scene ticks, after the
+// scenes it keeps ticking below it, and popping the last scene ends the game. The zero value is an
+// empty stack with nothing queued.
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
@@ -20,7 +21,8 @@ func (s *Scenes) Push(scene Scene, flags SceneFlags) {
 	s.commands = append(s.commands, sceneCommand{operation: scenePush, scene: scene, flags: flags})
 }
 
-// Pop queues the removal of the top scene. Popping an empty stack does nothing.
+// Pop queues the removal of the top scene, whichever scene queues it: a scene ticking below the
+// top pops the top, not itself. Popping an empty stack does nothing.
 func (s *Scenes) Pop() {
 	s.commands = append(s.commands, sceneCommand{operation: scenePop})
 }
@@ -35,8 +37,11 @@ func (s *Scenes) Replace(scene Scene, flags SceneFlags) {
 	s.commands = append(s.commands, sceneCommand{operation: sceneReplace, scene: scene, flags: flags})
 }
 
+// tick ticks the top scene and the scenes it keeps ticking below it, bottom first.
 func (s *Scenes) tick(context *Context) {
-	s.entries[len(s.entries)-1].scene.Tick(context)
+	for _, e := range s.entries[s.lowest(KeepBelowTicking):] {
+		e.scene.Tick(context)
+	}
 }
 
 // apply runs the queued commands in order and empties the queue, keeping its capacity.
@@ -71,21 +76,29 @@ func (s *Scenes) popEntry() {
 	s.entries = s.entries[:last]
 }
 
-// draw draws the top scene alpha past its last tick and the scenes it keeps drawn below it at
-// their last tick, bottom first, each on a layer of its own.
+// draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
+// of its own: a scene that ticks alpha past its last tick, one that does not at its last tick.
 func (s *Scenes) draw(list *render.List, alpha float64) {
-	top := len(s.entries) - 1
-	first := top
-	for first > 0 && s.entries[first].flags&KeepBelowDrawn != 0 {
-		first--
-	}
-
-	for i := first; i < top; i++ {
-		s.entries[i].scene.Draw(list, 1)
+	ticking := s.lowest(KeepBelowTicking)
+	for i := s.lowest(KeepBelowDrawn); i < len(s.entries); i++ {
+		at := alpha
+		if i < ticking {
+			at = 1
+		}
+		s.entries[i].scene.Draw(list, at)
 		list.Raise()
 	}
-	s.entries[top].scene.Draw(list, alpha)
-	list.Raise()
+}
+
+// lowest returns the index of the lowest scene the scenes above it keep by the flag, the top
+// scene's where it keeps nothing by it.
+func (s *Scenes) lowest(flag SceneFlags) int {
+	i := len(s.entries) - 1
+	for i > 0 && s.entries[i].flags&flag != 0 {
+		i--
+	}
+
+	return i
 }
 
 func (s *Scenes) isEmpty() bool {
@@ -99,7 +112,9 @@ type SceneFlags uint8
 const (
 	// KeepBelowDrawn keeps the scene below drawn, beneath this one whatever orders either uses.
 	KeepBelowDrawn SceneFlags = 1 << iota
-	// KeepNone keeps nothing of the scenes below: only the scene is drawn.
+	// KeepBelowTicking keeps the scene below ticking, before this one in every tick.
+	KeepBelowTicking
+	// KeepNone keeps nothing of the scenes below: only the scene is drawn, and only it ticks.
 	KeepNone SceneFlags = 0
 )
 

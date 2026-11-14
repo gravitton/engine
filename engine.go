@@ -32,8 +32,8 @@ func New(setup Setup) (*Engine, error) {
 	return e, nil
 }
 
-// Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the top
-// scene and applying the changes of the stack it queued, and fills the frame with what the scenes
+// Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
+// and applying the changes of the stack they queued, and fills the frame with what the scenes
 // draw between the last two ticks. It returns driver.ErrQuit, presenting nothing, when the user
 // asks to close the window or the stack is empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {

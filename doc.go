@@ -2,13 +2,13 @@
 //
 // A game is a stack of [Scene]s. The simulation runs in ticks of a fixed duration, sixty a second,
 // whatever the rate of the display: each display frame runs the ticks the time since the last one
-// owes, each ticking the top scene and applying the changes of the stack it queued on [Scenes],
-// and then draws the scenes from the lowest one the top keeps drawn, the top interpolated between
-// its last two ticks. After a hitch a frame runs at most four ticks and drops the time beyond them,
-// so the game slows down instead of stalling to catch up. A [Setup] returns the first scene from
-// the [Services] of the engine, and [Run] hands the engine to a driver, which owns the window and
-// calls it; only package main picks the driver. The game ends when the user asks to close the
-// window or its last scene is popped.
+// owes, each ticking the top scene after the scenes it keeps ticking below it and applying the
+// changes of the stack they queued on [Scenes], and then draws the scenes from the lowest one the
+// top keeps drawn, those that tick interpolated between their last two ticks. After a hitch a
+// frame runs at most four ticks and drops the time beyond them, so the game slows down instead of
+// stalling to catch up. A [Setup] returns the first scene from the [Services] of the engine, and
+// [Run] hands the engine to a driver, which owns the window and calls it; only package main picks
+// the driver. The game ends when the user asks to close the window or its last scene is popped.
 //
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
 //

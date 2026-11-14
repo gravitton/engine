@@ -1,5 +1,6 @@
-// Package scenes is a game of three scenes on a stack: a title that gives way to a box sliding
-// across the screen, which a pause covers from time to time, freezing the box beneath it.
+// Package scenes is a game of four scenes on a stack: a title that gives way to a box sliding
+// across the screen, which a pause covers from time to time, freezing the box beneath it, and a
+// banner crosses in between, the box sliding on beneath it.
 package scenes
 
 import (

@@ -24,6 +24,22 @@ func TestPlay_Tick(t *testing.T) {
 		assert.NoError(t, d.Step(e, scene.PauseTicks-1))
 		assert.Equal(t, corner(d, 0), frozen)
 	})
+	t.Run("covers the play with the banner halfway between two pauses", func(t *testing.T) {
+		d := screen()
+
+		assert.NoError(t, d.Step(start(t, &scene.Play{}), scene.PauseEvery/2))
+		assert.Equal(t, sprites(d), 3)
+	})
+	t.Run("slides the box on under the banner", func(t *testing.T) {
+		d := screen()
+		e := start(t, &scene.Play{})
+		assert.NoError(t, d.Step(e, scene.PauseEvery/2))
+		before := corner(d, 1)
+
+		assert.NoError(t, d.Step(e, 1))
+		assert.Equal(t, sprites(d), 3)
+		assert.NotEqual(t, corner(d, 1), before)
+	})
 }
 
 func TestPlay_Draw(t *testing.T) {

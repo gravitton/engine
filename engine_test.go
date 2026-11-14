@@ -190,6 +190,16 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Equal(t, a.alpha, 1.0)
 		assert.Equal(t, b.alpha, 0.5)
 	})
+	t.Run("draws the scenes kept ticking below at the fraction of a tick past their last", func(t *testing.T) {
+		d := headless.New()
+		d.Input.Elapsed = tick + tick/2
+		b := &scripted{}
+		a := &scripted{script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
+
+		assert.NoError(t, d.Step(start(t, a), 1))
+		assert.Equal(t, a.alpha, 0.5)
+		assert.Equal(t, b.alpha, 0.5)
+	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
 		d := headless.New()
 		b := &scripted{}

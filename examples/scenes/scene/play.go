@@ -13,21 +13,26 @@ const (
 	PauseEvery = 240
 )
 
-// Play is a box sliding to and fro across the screen, in front of a box that stays, and a pause
-// pushed above it every PauseEvery ticks.
+// Play is a box sliding to and fro across the screen, in front of a box that stays, with a pause
+// pushed above it every PauseEvery ticks, freezing it, and a banner halfway between two pauses,
+// under which it slides on.
 type Play struct {
 	ticks    int
 	previous float64
 	across   float64
 }
 
-// Tick moves the box on, and pushes the pause when its time comes.
+// Tick moves the box on, and pushes the pause or the banner when its time comes.
 func (p *Play) Tick(context *engine.Context) {
 	p.ticks++
 	p.previous = p.across
 	p.across = p.slide()
-	if p.ticks%PauseEvery == 0 {
+
+	switch p.ticks % PauseEvery {
+	case 0:
 		context.Scenes.Push(&Pause{}, engine.KeepBelowDrawn)
+	case PauseEvery / 2:
+		context.Scenes.Push(&Banner{}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
 	}
 }
 

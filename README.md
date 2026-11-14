@@ -26,7 +26,7 @@ A 2D game engine above a replaceable driver
 - **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
-- **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath; every change lands after the tick that asks for it.
+- **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
@@ -82,9 +82,10 @@ func main() {
 the last two ticks moves the box smoothly whatever the rate of the display.
 
 A scene changes the stack through `context.Scenes`: `Push`, `Pop` and `Replace` land after the tick
-that asks for them. Only the top scene ticks, and one pushed with `KeepBelowDrawn` keeps the scene
-below drawn beneath it, whatever their orders, standing still at its last tick. The game ends when
-the user closes the window or the last scene is popped.
+that asks for them. A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it,
+whatever their orders, and one pushed with `KeepBelowTicking` keeps it ticking, before itself; a
+scene below that does not tick stands still at its last tick. The game ends when the user closes
+the window or the last scene is popped.
 
 The Ebitengine driver is its own module, so a game that does not run on it never depends on it:
 

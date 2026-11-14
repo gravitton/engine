@@ -40,6 +40,34 @@ func TestScenes_Push(t *testing.T) {
 		assert.NoError(t, d.Step(start(t, a), 3))
 		assert.Equal(t, log[len(log)-3:], []string{"c tick", "b draw", "c draw"})
 	})
+	t.Run("ticks the scene below before one pushed to keep it ticking", func(t *testing.T) {
+		var log []string
+		b := &scripted{name: "b", log: &log}
+		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowTicking)}}
+		d := headless.New()
+
+		assert.NoError(t, d.Step(start(t, a), 2))
+		assert.Equal(t, log, []string{"a tick", "b draw", "a tick", "b tick", "b draw"})
+	})
+	t.Run("ticks only as deep as the scenes keep ticking", func(t *testing.T) {
+		var log []string
+		c := &scripted{name: "c", log: &log}
+		b := &scripted{name: "b", log: &log, script: map[int]func(*engine.Context){1: push(c, engine.KeepBelowTicking)}}
+		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepNone)}}
+		d := headless.New()
+
+		assert.NoError(t, d.Step(start(t, a), 3))
+		assert.Equal(t, log[len(log)-3:], []string{"b tick", "c tick", "c draw"})
+	})
+	t.Run("keeps the scene below both ticking and drawn with both flags", func(t *testing.T) {
+		var log []string
+		b := &scripted{name: "b", log: &log}
+		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn|engine.KeepBelowTicking)}}
+		d := headless.New()
+
+		assert.NoError(t, d.Step(start(t, a), 2))
+		assert.Equal(t, log, []string{"a tick", "a draw", "b draw", "a tick", "b tick", "a draw", "b draw"})
+	})
 	t.Run("applies the changes in the order queued", func(t *testing.T) {
 		var log []string
 		b := &scripted{name: "b", log: &log}
@@ -102,6 +130,15 @@ func TestScenes_Pop(t *testing.T) {
 
 		assert.NoError(t, d.Step(start(t, a), 3))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "a draw", "a tick", "a draw"})
+	})
+	t.Run("pops the top scene, whichever scene queues it", func(t *testing.T) {
+		var log []string
+		b := &scripted{name: "b", log: &log}
+		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowTicking), 2: pop}}
+		d := headless.New()
+
+		assert.NoError(t, d.Step(start(t, a), 3))
+		assert.Equal(t, log, []string{"a tick", "b draw", "a tick", "b tick", "a draw", "a tick", "a draw"})
 	})
 	t.Run("pops nothing from an empty stack", func(t *testing.T) {
 		d := headless.New()
