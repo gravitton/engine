@@ -46,6 +46,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		return driver.ErrQuit
 	}
 
+	e.renderer.Resize(input.Window.Size)
 	e.scenes.draw(e.renderer.List())
 	e.renderer.Flush(frame)
 

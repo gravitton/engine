@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased](https://github.com/gravitton/engine/commits/main)
 ### Added
-- `driver`, the contract between the engine and the driver that owns the window: `Driver`, `Handler`, `Config`, `Input` with the close request, `Frame` with screen clears, and `ErrQuit`
+- `driver`, the contract between the engine and the driver that owns the window: `Driver`, `Handler`, `Config`, `Input` with the size of the window and the close request, `Frame` with screen clears and runs of triangles (`Vertex`, `Draw`, `Span`), and `ErrQuit`
 - `driver/headless`, a driver with no window whose frames run when a test asks
 - `driver/ebitengine`, the driver over Ebitengine at the pixel density of the display, as a nested module
-- `render.List` with `Clear`, and `render.Renderer`, which moves what the list recorded into the driver's frame
+- `render.List` with `Clear`, `Sprite` and `Raise`; `Sprite` and `Solid`, drawn centred on their transform; `Style` with an order and a `Tint` from `TintNRGBA`; and `render.Renderer`, which sorts what the list recorded by layer, each `Raise` starting one above the last, then by order, and batches it into the driver's frame
 - `engine.Run`, `engine.New`, `Config`, `Setup`, `Services`, `Scene`, `Context` and `ErrNoScene`: a stack of scenes started from the scene of a setup, its top ticked and drawn once per display frame above the scenes it keeps drawn, changed after the tick through `Scenes` with `Push`, `Pop` and `Replace`, and `SceneFlags` with `KeepNone` and `KeepBelowDrawn`
-- `examples/hello`, a window cleared to one color
+- `examples/hello`, a window cleared to one color, and `examples/scenes`, a title, a sliding box and a pause on a stack

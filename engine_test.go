@@ -12,6 +12,7 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/render"
+	geom "github.com/gravitton/geometry"
 )
 
 var _ driver.Handler = (*engine.Engine)(nil)
@@ -72,12 +73,20 @@ func TestEngine_Frame(t *testing.T) {
 		assert.NoError(t, d.Step(start(t, &scripted{name: "a", log: &log}), 1))
 		assert.Equal(t, log, []string{"a tick", "a draw"})
 		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+		assert.Length(t, d.Frame.Vertices, 4)
 	})
 	t.Run("resets the frame first", func(t *testing.T) {
 		d := &headless.Driver{}
 
 		assert.NoError(t, d.Step(start(t, &scripted{}), 3))
 		assert.Equal(t, d.Frame.Clears, []driver.Clear{{Color: darkPremultiplied}})
+	})
+	t.Run("gives the list the size of the window", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Window: driver.Window{Size: geom.Sz(320, 180)}}}
+		scene := &scripted{}
+
+		assert.NoError(t, d.Step(start(t, scene), 1))
+		assert.Equal(t, scene.screen, geom.Sz(320, 180))
 	})
 	t.Run("quits once the last scene is popped, presenting nothing", func(t *testing.T) {
 		d := &headless.Driver{}
@@ -139,13 +148,16 @@ func failing(engine.Services) (engine.Scene, error) {
 }
 
 // scripted is a scene that runs the step its script holds for each tick number, and its every
-// step on every tick; it clears the screen and logs its calls when given a log.
+// step on every tick; it clears the screen, draws one sprite at its order, and logs its calls
+// when given a log.
 type scripted struct {
 	name   string
 	log    *[]string
+	order  int32
 	script map[int]func(*engine.Context)
 	every  func(*engine.Context)
 	ticks  int
+	screen geom.Size[int]
 }
 
 func (s *scripted) Tick(context *engine.Context) {
@@ -161,7 +173,9 @@ func (s *scripted) Tick(context *engine.Context) {
 
 func (s *scripted) Draw(list *render.List) {
 	s.note("draw")
+	s.screen = list.Screen()
 	list.Clear(dark)
+	list.Sprite(render.Solid(geom.Sz(1, 1)), geom.TranslationMatrix(float32(s.order), 0), render.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {
@@ -184,4 +198,13 @@ func replace(scene engine.Scene, flags engine.SceneFlags) func(*engine.Context) 
 
 func pop(context *engine.Context) {
 	context.Scenes.Pop()
+}
+
+func orders(frame driver.Frame) []float32 {
+	var xs []float32
+	for i := 0; i < len(frame.Vertices); i += 4 {
+		xs = append(xs, (frame.Vertices[i].Position.X+frame.Vertices[i+2].Position.X)/2)
+	}
+
+	return xs
 }

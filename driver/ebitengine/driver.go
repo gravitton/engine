@@ -21,5 +21,5 @@ func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetScreenClearedEveryFrame(false)
 
-	return ebiten.RunGame(&game{handler: handler})
+	return ebiten.RunGame(newGame(handler))
 }

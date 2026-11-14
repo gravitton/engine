@@ -20,14 +20,15 @@ func TestScenes_Push(t *testing.T) {
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "b draw", "b tick", "b draw"})
 	})
-	t.Run("draws the scene below first when pushed to keep it drawn", func(t *testing.T) {
+	t.Run("draws the scene below beneath one pushed to keep it drawn, whatever their orders", func(t *testing.T) {
 		var log []string
-		b := &scripted{name: "b", log: &log}
-		a := &scripted{name: "a", log: &log, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
+		b := &scripted{name: "b", log: &log, order: -5}
+		a := &scripted{name: "a", log: &log, order: 5, script: map[int]func(*engine.Context){1: push(b, engine.KeepBelowDrawn)}}
 		d := &headless.Driver{}
 
 		assert.NoError(t, d.Step(start(t, a), 2))
 		assert.Equal(t, log, []string{"a tick", "a draw", "b draw", "b tick", "a draw", "b draw"})
+		assert.Equal(t, orders(d.Frame), []float32{5, -5})
 	})
 	t.Run("draws only as deep as the scenes keep drawn", func(t *testing.T) {
 		var log []string

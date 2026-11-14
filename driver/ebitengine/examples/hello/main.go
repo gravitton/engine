@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	if err := engine.Run(engine.Config{Title: "Hello"}, hello.Setup, ebitengine.New()); err != nil {
+	if err := engine.Run(hello.Config(), hello.Setup, ebitengine.New()); err != nil {
 		log.Fatal(err)
 	}
 }

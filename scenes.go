@@ -71,7 +71,8 @@ func (s *Scenes) popEntry() {
 	s.entries = s.entries[:last]
 }
 
-// draw draws the top scene and the scenes it keeps drawn below it, bottom first.
+// draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
+// of its own.
 func (s *Scenes) draw(list *render.List) {
 	first := len(s.entries) - 1
 	for first > 0 && s.entries[first].flags&KeepBelowDrawn != 0 {
@@ -80,6 +81,7 @@ func (s *Scenes) draw(list *render.List) {
 
 	for _, e := range s.entries[first:] {
 		e.scene.Draw(list)
+		list.Raise()
 	}
 }
 
@@ -92,7 +94,7 @@ func (s *Scenes) isEmpty() bool {
 type SceneFlags uint8
 
 const (
-	// KeepBelowDrawn keeps the scene below drawn, beneath this one.
+	// KeepBelowDrawn keeps the scene below drawn, beneath this one whatever orders either uses.
 	KeepBelowDrawn SceneFlags = 1 << iota
 	// KeepNone keeps nothing of the scenes below: only the scene is drawn.
 	KeepNone SceneFlags = 0
