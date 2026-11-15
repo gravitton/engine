@@ -1,0 +1,48 @@
+// Package tracker turns the input of each display frame into the state of input of each tick.
+package tracker
+
+import (
+	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
+)
+
+// Tracker turns the input of each display frame into the state of input of each tick. What happens
+// between ticks, the buttons pressed and released and the wheel scrolled, adds up from Sample to
+// Sample until Clear, so a frame that runs no tick loses none of it, and of several ticks in one
+// frame only the first sees it. The zero value is ready to use, with nothing held before the
+// first Sample.
+type Tracker struct {
+	state input.State
+}
+
+// Sample adds the input of a display frame to the state of the next tick.
+func (t *Tracker) Sample(report *driver.Input) {
+	t.state.Keys = t.track(t.state.Keys, report.Keys)
+	t.state.Mouse.Buttons = t.track(t.state.Mouse.Buttons, report.MouseButtons)
+	t.state.Mouse.Cursor = report.Cursor
+	t.state.Mouse.Wheel = t.state.Mouse.Wheel.Add(report.Wheel)
+}
+
+// State returns the state of input of the next tick.
+func (t *Tracker) State() input.State {
+	return t.state
+}
+
+// Clear clears what a tick has seen of the state: the buttons pressed and released, and the
+// wheel scrolled.
+func (t *Tracker) Clear() {
+	t.state.Keys = input.Buttons[input.Key]{Held: t.state.Keys.Held}
+	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Buttons.Held}
+	t.state.Mouse.Wheel = geom.Vector[float64]{}
+}
+
+// track returns the buttons with those held now, adding the presses and releases since those it
+// held before.
+func (t *Tracker) track[E ~uint8](buttons input.Buttons[E], held input.Set[E]) input.Buttons[E] {
+	return input.Buttons[E]{
+		Held:     held,
+		Pressed:  buttons.Pressed.Union(held.Difference(buttons.Held)),
+		Released: buttons.Released.Union(buttons.Held.Difference(held)),
+	}
+}

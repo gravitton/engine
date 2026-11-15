@@ -10,6 +10,12 @@
 // [Run] hands the engine to a driver, which owns the window and calls it; only package main picks
 // the driver. The game ends when the user asks to close the window or its last scene is popped.
 //
+// A tick reads the input in the Input of its [Context], device by device: the keys and mouse
+// buttons held, and those pressed and released since the previous tick, where the cursor is on the
+// screen, and how far the wheel scrolled since the previous tick. Of several ticks a frame runs,
+// only the first sees a button pressed or released and the wheel scrolled, and a frame that runs
+// no tick keeps them for the next one, so a press is seen once and no scroll is lost.
+//
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
 //
 // What the scenes drew in a frame is read back as plain data through a [Recorder] of the [Config],

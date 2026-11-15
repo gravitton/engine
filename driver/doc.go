@@ -16,4 +16,7 @@
 //   - Everything a [Frame] holds is borrowed until the next call of [Handler.Frame]; the driver
 //     applies the frame after the call returns.
 //   - Colors are premultiplied alpha, as [image/color.RGBA] is.
+//   - The input devices are reported as they are at the frame, and the wheel as it scrolled since
+//     the previous one, in the values of package input, the key at a position named the same
+//     whatever the layout of the keyboard.
 package driver

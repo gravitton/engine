@@ -27,6 +27,7 @@ A 2D game engine above a replaceable driver
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
+- **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, a key named by its place on the keyboard whatever its layout; a press reaches one tick, however many a frame runs.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
 - **Recorded frames** – what the scenes asked to draw is read back as plain data, so a test asserts a sprite and its transform, not pixels.
 
@@ -54,8 +55,13 @@ type Play struct {
 
 func (p *Play) Tick(context *engine.Context) {
 	p.previous = p.x
-	p.x += 2
-	if p.x == 600 {
+	if context.Input.Keys.Held.Contains(input.KeyArrowRight) {
+		p.x += 4
+	}
+	if context.Input.Mouse.Buttons.Held.Contains(input.MouseButtonLeft) {
+		p.x = context.Input.Mouse.Cursor.X
+	}
+	if context.Input.Keys.Pressed.Contains(input.KeyEscape) {
 		context.Scenes.Push(&Pause{}, engine.KeepBelowDrawn)
 	}
 }
@@ -78,6 +84,11 @@ func main() {
 	}
 }
 ```
+
+A tick reads the input in `context.Input`, device by device: the keys and the mouse buttons held,
+and those pressed and released since the previous tick, the cursor in the pixels the canvas draws
+in, and the wheel scrolled since the previous tick. A press reaches one tick, the first after it,
+however many ticks a frame runs.
 
 `Draw` is given how far the frame is past the last tick, as a fraction of a tick: drawing between
 the last two ticks moves the box smoothly whatever the rate of the display.

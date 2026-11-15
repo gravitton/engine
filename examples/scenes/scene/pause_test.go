@@ -6,20 +6,28 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/scenes/scene"
+	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
 
 func TestPause_Tick(t *testing.T) {
-	t.Run("covers the screen until its time is up", func(t *testing.T) {
+	t.Run("covers the screen until Escape is pressed", func(t *testing.T) {
 		g := start(t, &scene.Pause{})
 
-		g.step(scene.PauseTicks - 1)
+		g.step(10)
 		assert.Length(t, g.recording.Commands, 2)
 	})
-	t.Run("pops at its end", func(t *testing.T) {
+	t.Run("pops when Escape is pressed", func(t *testing.T) {
 		g := start(t, &scene.Pause{})
+		g.Input.Keys = input.SetOf(input.KeyEscape)
 
-		g.quits(scene.PauseTicks)
+		g.quits(1)
+	})
+	t.Run("pops when the right mouse button is pressed", func(t *testing.T) {
+		g := start(t, &scene.Pause{})
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
+
+		g.quits(1)
 	})
 }
 

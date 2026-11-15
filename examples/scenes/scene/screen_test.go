@@ -29,7 +29,7 @@ func start(t *testing.T, first engine.Scene) *game {
 	})
 	assert.NoError(t, err)
 	d := headless.New()
-	d.Input.Window.Size = scenes.Config().Size
+	d.Input.Screen = scenes.Config().Size
 
 	return &game{Driver: d, t: t, engine: e, recording: recording}
 }

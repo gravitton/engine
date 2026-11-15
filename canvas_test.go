@@ -15,7 +15,7 @@ func TestCanvas_Screen(t *testing.T) {
 	g := start(t, sceneFunc(func(canvas *engine.Canvas) {
 		screen = canvas.Screen()
 	}))
-	g.Input.Window.Size = geom.Sz(320, 180)
+	g.Input.Screen = geom.Sz(320, 180)
 
 	g.step(1)
 	assert.Equal(t, screen, geom.Sz(320, 180))

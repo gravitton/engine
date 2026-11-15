@@ -4,12 +4,14 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/render"
+	"github.com/gravitton/engine/internal/tracker"
 )
 
 // Engine runs a stack of scenes, as the driver.Handler of its driver. It is made by New; the zero
 // value has no scene and is not ready to use.
 type Engine struct {
 	clock    clock.Clock
+	tracker  tracker.Tracker
 	scenes   Scenes
 	context  Context
 	canvas   Canvas
@@ -40,25 +42,30 @@ func New(config Config, setup Setup) (*Engine, error) {
 }
 
 // Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
-// and applying the changes of the stack they queued, and fills the frame with what the scenes
-// draw between the last two ticks, which the recorder of the config is given first. It returns
-// driver.ErrQuit, presenting nothing, when the user asks to close the window or the stack is empty.
+// with the screen and the input of the tick and applying the changes of the stack they queued,
+// and fills the frame with what the scenes draw between the last two ticks, which the recorder of
+// the config is given first. It returns driver.ErrQuit, presenting nothing, when the user asks to
+// close the window or the stack is empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if input.Close || e.scenes.isEmpty() {
 		return driver.ErrQuit
 	}
 
+	e.tracker.Sample(input)
+	e.context.Screen = input.Screen
 	e.clock.Advance(input.Elapsed)
 	for e.clock.Step() {
+		e.context.Input = e.tracker.State()
 		e.scenes.tick(&e.context)
+		e.tracker.Clear()
 		e.scenes.apply()
 		if e.scenes.isEmpty() {
 			return driver.ErrQuit
 		}
 	}
 
-	e.canvas.reset(input.Window.Size)
+	e.canvas.reset(input.Screen)
 	e.scenes.draw(&e.canvas, e.clock.Alpha())
 	e.canvas.record(e.recorder)
 	e.canvas.flush(&e.renderer, frame)

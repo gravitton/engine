@@ -13,6 +13,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
+	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -192,6 +193,70 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Equal(t, a.alpha, 0.5)
 		assert.Equal(t, b.alpha, 0.5)
 	})
+	t.Run("gives every tick the screen", func(t *testing.T) {
+		var screens []geom.Size[int]
+		scene := &scripted{every: func(context *engine.Context) {
+			screens = append(screens, context.Screen)
+		}}
+		g := start(t, scene)
+		g.Input.Elapsed = 2 * tick
+		g.Input.Screen = geom.Sz(800, 600)
+
+		g.step(1)
+		assert.Equal(t, screens, []geom.Size[int]{geom.Sz(800, 600), geom.Sz(800, 600)})
+	})
+	t.Run("gives every tick the keys held and the cursor", func(t *testing.T) {
+		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = 2 * tick
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.Input.Cursor = geom.Pt(10.0, 20.0)
+
+		g.step(1)
+		for _, state := range scene.inputs {
+			assert.Equal(t, state.Keys.Held, input.SetOf(input.KeySpace))
+			assert.Equal(t, state.Mouse.Cursor, geom.Pt(10.0, 20.0))
+		}
+	})
+	t.Run("gives a press and a scroll to the first tick of the frame alone", func(t *testing.T) {
+		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = 2 * tick
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Input.Wheel = geom.Vec(0.0, 1.0)
+
+		g.step(1)
+		assert.Equal(t, scene.inputs[0].Mouse.Buttons.Pressed, input.SetOf(input.MouseButtonLeft))
+		assert.Equal(t, scene.inputs[0].Mouse.Wheel, geom.Vec(0.0, 1.0))
+		assert.Equal(t, scene.inputs[1].Mouse.Buttons.Pressed, input.Set[input.MouseButton]{})
+		assert.Equal(t, scene.inputs[1].Mouse.Wheel, geom.Vector[float64]{})
+	})
+	t.Run("gives a release to the first tick after the key goes up", func(t *testing.T) {
+		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(1)
+		g.Input.Keys = input.Set[input.Key]{}
+
+		g.step(1)
+		assert.Equal(t, scene.inputs[1].Keys, input.Buttons[input.Key]{Released: input.SetOf(input.KeySpace)})
+	})
+	t.Run("keeps the press, the release and the scroll of a frame that runs no tick for the next tick", func(t *testing.T) {
+		scene := &scripted{}
+		g := start(t, scene)
+		g.Input.Elapsed = tick / 2
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.Input.Wheel = geom.Vec(0.0, 1.0)
+		g.step(1)
+		g.Input.Keys = input.Set[input.Key]{}
+
+		g.step(1)
+		assert.Equal(t, scene.inputs[0].Keys, input.Buttons[input.Key]{
+			Pressed:  input.SetOf(input.KeySpace),
+			Released: input.SetOf(input.KeySpace),
+		})
+		assert.Equal(t, scene.inputs[0].Mouse.Wheel, geom.Vec(0.0, 2.0))
+	})
 	t.Run("gives the recorder what the scenes drew", func(t *testing.T) {
 		b := &scripted{order: 2}
 		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
@@ -278,7 +343,7 @@ func failing(engine.Services) (engine.Scene, error) {
 
 // scripted is a scene that runs the action its script holds for each tick number, and its every
 // action on every tick; it clears the screen, draws one sprite at its order, keeps the alpha of its
-// last draw, and notes its calls in its events when given them.
+// last draw and the input of every tick, and notes its calls in its events when given them.
 type scripted struct {
 	name   string
 	events *[]string
@@ -286,11 +351,13 @@ type scripted struct {
 	script script
 	every  action
 	ticks  int
+	inputs []input.State
 	alpha  float64
 }
 
 func (s *scripted) Tick(context *engine.Context) {
 	s.ticks++
+	s.inputs = append(s.inputs, context.Input)
 	s.note("tick")
 	if step, ok := s.script[s.ticks]; ok {
 		step(context)

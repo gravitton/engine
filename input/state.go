@@ -1,0 +1,36 @@
+package input
+
+import geom "github.com/gravitton/geometry"
+
+// State is the input of one tick, by device. The zero value is nothing held, pressed or
+// scrolled, with the cursor at the origin.
+type State struct {
+	// Keys are the keys held, pressed and released.
+	Keys Buttons[Key]
+	// Mouse is the state of the mouse.
+	Mouse Mouse
+}
+
+// Mouse is the state of the mouse at a tick.
+type Mouse struct {
+	// Buttons are the mouse buttons held, pressed and released.
+	Buttons Buttons[MouseButton]
+	// Cursor is where the cursor is, in pixels of the screen, the space the canvas draws in; it
+	// lies outside the screen while the cursor is outside the window.
+	Cursor geom.Point[float64]
+	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a
+	// trackpad, with positive Y scrolling up, as the system reports it.
+	Wheel geom.Vector[float64]
+}
+
+// Buttons is the state of one kind of button at a tick: those held, and those pressed and released
+// since the previous tick. A button pressed and released between two ticks is in both Pressed and
+// Released, and not held. The zero value is nothing held, pressed or released.
+type Buttons[E ~uint8] struct {
+	// Held are the buttons held.
+	Held Set[E]
+	// Pressed are the buttons pressed since the previous tick.
+	Pressed Set[E]
+	// Released are the buttons released since the previous tick.
+	Released Set[E]
+}

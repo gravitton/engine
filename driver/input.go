@@ -3,23 +3,30 @@ package driver
 import (
 	"time"
 
+	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
 
-// Input is the state of the window at one display frame: a snapshot, not an event stream, so it
-// can be recorded as it is.
+// Input is the state of the window and its devices at one display frame: a snapshot, not an event
+// stream, so it can be recorded as it is.
 type Input struct {
 	// Elapsed is the time since the previous display frame, zero on the first.
 	Elapsed time.Duration
-	// Window is the state of the window.
-	Window Window
+	// Screen is the size of the screen in pixels, the space of every Vertex position.
+	Screen geom.Size[int]
+
+	// Keys are the keys held.
+	Keys input.Set[input.Key]
+	// MouseButtons are the mouse buttons held.
+	MouseButtons input.Set[input.MouseButton]
+	// Cursor is where the cursor is, in pixels of the screen, outside it while the cursor is
+	// outside the window.
+	Cursor geom.Point[float64]
+	// Wheel is how far the wheel scrolled since the previous display frame, in notches, fractional
+	// on a trackpad, with positive Y scrolling up.
+	Wheel geom.Vector[float64]
+
 	// Close is set while the user asks to close the window. The driver forwards the request
 	// instead of acting on it: the window stays open until the handler returns ErrQuit.
 	Close bool
-}
-
-// Window is the state of the window at one display frame.
-type Window struct {
-	// Size is the size of the screen in pixels, the space of every Vertex position.
-	Size geom.Size[int]
 }

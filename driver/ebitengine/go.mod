@@ -5,6 +5,7 @@ go 1.27
 replace github.com/gravitton/engine => ../..
 
 require (
+	github.com/gravitton/assert v1.7.0
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/geometry v1.18.0
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
