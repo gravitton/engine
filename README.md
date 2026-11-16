@@ -23,7 +23,7 @@ A 2D game engine above a replaceable driver
 
 ## Features
 
-- **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
+- **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine or raylib, or a headless driver in tests.
 - **Conformance suite** – every driver is held to the same pixels: a suite draws the rules of the contract, reads the screen back and checks them.
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
@@ -112,10 +112,12 @@ whatever their orders, and one pushed with `KeepBelowTicking` keeps it ticking, 
 scene below that does not tick stands still at its last tick. The game ends when the user closes
 the window or the last scene is popped.
 
-The Ebitengine driver is its own module, so a game that does not run on it never depends on it:
+Each driver over a library is its own module, so a game never depends on a library it does not
+run on:
 
 ```shell
 go get github.com/gravitton/engine/driver/ebitengine
+go get github.com/gravitton/engine/driver/raylib
 ```
 
 ### Tests

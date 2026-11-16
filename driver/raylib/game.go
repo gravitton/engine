@@ -1,0 +1,44 @@
+package raylib
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/gravitton/engine/driver"
+)
+
+// game is the loop of a handler on raylib, each display frame an update and then a draw.
+type game struct {
+	handler  driver.Handler
+	input    driver.Input
+	frame    driver.Frame
+	clock    clock
+	sampler  sampler
+	renderer *renderer
+}
+
+func newGame(handler driver.Handler) *game {
+	return &game{handler: handler, renderer: newRenderer()}
+}
+
+// update measures the time since the previous frame, none for the first, samples the input with
+// the capture the previous draw read, runs the frame and applies its textures. It returns the error
+// of the handler as it is.
+func (g *game) update() error {
+	g.input.Elapsed = g.clock.elapsed()
+	g.sampler.sample(&g.input)
+	g.input.Capture = g.renderer.capture
+
+	if err := g.handler.Frame(&g.input, &g.frame); err != nil {
+		return err
+	}
+
+	g.renderer.apply(&g.frame)
+
+	return nil
+}
+
+// draw presents the frame on the screen, and reads the screen back when the frame asks for it.
+func (g *game) draw() {
+	rl.BeginDrawing()
+	g.renderer.draw(&g.frame, g.input.Screen)
+	rl.EndDrawing()
+}
