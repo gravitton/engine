@@ -16,6 +16,9 @@
 // only the first sees a button pressed or released and the wheel scrolled, and a frame that runs
 // no tick keeps them for the next one, so a press is seen once and no scroll is lost.
 //
+// A game creates its textures from images through the [Textures] of its [Services], in its setup or
+// later; what it creates reaches the driver with the next display frame.
+//
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
 //
 // What the scenes drew in a frame is read back as plain data through a [Recorder] of the [Config],

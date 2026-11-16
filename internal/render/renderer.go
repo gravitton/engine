@@ -22,7 +22,8 @@ type Renderer struct {
 // what it holds.
 //
 // The clears keep the order given. The sprites follow their layer, then their order, then the
-// order given, and run in as few draws as their vertices fit.
+// order given, and run in as few draws as they fit: a draw ends where the texture changes or its
+// vertices are full.
 func (r *Renderer) Flush(clears []color.NRGBA, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: premultiplied(c)})
@@ -47,11 +48,13 @@ func (r *Renderer) key(command *draw.Command, index int) sortKey {
 }
 
 // batch appends the quad of the command to the last draw of the frame, or to a new one where the
-// last is full.
+// last is of another texture or full.
 func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
+	texture := command.Sprite.Texture.ID
 	last := len(frame.Draws) - 1
-	if last < 0 || frame.Draws[last].Vertices.Count+4 > maxVertices {
+	if last < 0 || frame.Draws[last].Texture != texture || frame.Draws[last].Vertices.Count+4 > maxVertices {
 		frame.Draws = append(frame.Draws, driver.Draw{
+			Texture:  texture,
 			Vertices: driver.Span{First: uint32(len(frame.Vertices))},
 			Indices:  driver.Span{First: uint32(len(frame.Indices))},
 		})
@@ -67,17 +70,19 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 }
 
 // appendQuad appends the corners of the sprite of the command, centred on the origin of its
-// transform and clockwise from its top-left, to vertices and returns the extended slice.
+// transform and clockwise from its top-left, each with the texel of its region at that corner, to
+// vertices and returns the extended slice.
 func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
-	w, h := command.Sprite.Region.Size().Cast[float32]().Scale(0.5).XY()
+	region := command.Sprite.Region.Cast[float32]()
+	w, h := region.Size().Scale(0.5).XY()
 	transform := command.Transform
 	tint := premultiplied(command.Style.Tint.NRGBA())
 
 	return append(vertices,
-		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(w, -h).Transform(transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(w, h).Transform(transform), Color: tint},
-		driver.Vertex{Position: geom.Pt(-w, h).Transform(transform), Color: tint},
+		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Texel: region.Min, Color: tint},
+		driver.Vertex{Position: geom.Pt(w, -h).Transform(transform), Texel: geom.Pt(region.Max.X, region.Min.Y), Color: tint},
+		driver.Vertex{Position: geom.Pt(w, h).Transform(transform), Texel: region.Max, Color: tint},
+		driver.Vertex{Position: geom.Pt(-w, h).Transform(transform), Texel: geom.Pt(region.Min.X, region.Max.Y), Color: tint},
 	)
 }
 

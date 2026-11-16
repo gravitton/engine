@@ -28,6 +28,7 @@ A 2D game engine above a replaceable driver
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, a key named by its place on the keyboard whatever its layout; a press reaches one tick, however many a frame runs.
+- **Textures** – a picture becomes a texture in one call, and a sprite is a region of it, drawn texel for texel or scaled.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
 - **Recorded frames** – what the scenes asked to draw is read back as plain data, so a test asserts a sprite and its transform, not pixels.
 
@@ -50,6 +51,7 @@ display frame, starting from the scene its setup returns, run by the driver `mai
 
 ```go
 type Play struct {
+	crate       draw.Texture
 	previous, x float64
 }
 
@@ -69,13 +71,19 @@ func (p *Play) Tick(context *engine.Context) {
 func (p *Play) Draw(canvas *engine.Canvas, alpha float64) {
 	x := geom.Lerp(p.previous, p.x, alpha)
 	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	canvas.Sprite(draw.Solid(geom.Sz(64, 64)), geom.TranslationMatrix(float32(x), 100), draw.Style{
-		Tint: draw.TintNRGBA(230, 90, 60, 255),
-	})
+	canvas.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
 }
 
-func setup(engine.Services) (engine.Scene, error) {
-	return &Play{}, nil
+//go:embed assets/crate.png
+var cratePNG []byte
+
+func setup(services engine.Services) (engine.Scene, error) {
+	picture, err := png.Decode(bytes.NewReader(cratePNG))
+	if err != nil {
+		return nil, err
+	}
+
+	return &Play{crate: services.Textures.CreateFromImage(picture)}, nil
 }
 
 func main() {
@@ -90,8 +98,12 @@ and those pressed and released since the previous tick, the cursor in the pixels
 in, and the wheel scrolled since the previous tick. A press reaches one tick, the first after it,
 however many ticks a frame runs.
 
+A texture is created from an image through the services, in the setup or later, and reaches the
+driver with the next frame. A sprite is a region of it, drawn one pixel per texel unless its
+transform scales it, and `draw.Solid` is a sprite of plain white that its tint colors.
+
 `Draw` is given how far the frame is past the last tick, as a fraction of a tick: drawing between
-the last two ticks moves the box smoothly whatever the rate of the display.
+the last two ticks moves the crate smoothly whatever the rate of the display.
 
 A scene changes the stack through `context.Scenes`: `Push`, `Pop` and `Replace` land after the tick
 that asks for them. A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it,
@@ -120,7 +132,7 @@ if err != nil {
 	t.Fatal(err)
 }
 
-err = d.Step(e, 1) // recording.Commands holds the box, its transform and its style
+err = d.Step(e, 1) // recording.Commands holds the crate, its transform and its style
 ```
 
 Full reference: [pkg.go.dev][link-go-dev-reference].

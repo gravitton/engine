@@ -7,8 +7,12 @@ import (
 )
 
 // Frame is what one display frame presents. The screen starts every frame transparent black; a
-// driver applies the Clears in order, then the Draws in order.
+// driver applies the Creates, then the Uploads, then the Clears in order, then the Draws in order.
 type Frame struct {
+	// Creates are the textures to create.
+	Creates []TextureCreate
+	// Uploads are the pixels to write into textures.
+	Uploads []Upload
 	// Clears are the fills of the screen with one color.
 	Clears []Clear
 	// Vertices are the corners the Draws span.
@@ -21,10 +25,33 @@ type Frame struct {
 
 // Reset truncates every slice of the frame to zero length, keeping its capacity.
 func (f *Frame) Reset() {
+	f.Creates = f.Creates[:0]
+	f.Uploads = f.Uploads[:0]
 	f.Clears = f.Clears[:0]
 	f.Vertices = f.Vertices[:0]
 	f.Indices = f.Indices[:0]
 	f.Draws = f.Draws[:0]
+}
+
+// TextureID names a texture. The engine assigns the IDs, counting from one; the zero ID is plain
+// opaque white, so a draw of solid colors needs no texture of its own.
+type TextureID uint32
+
+// TextureCreate is the request for a texture, transparent black until uploaded.
+type TextureCreate struct {
+	// ID is the name the draws and uploads give the texture.
+	ID TextureID
+	// Size is the size of the texture in texels.
+	Size geom.Size[int]
+}
+
+// Upload is the pixels of a whole texture, which replace what it held.
+type Upload struct {
+	// Texture is the texture written.
+	Texture TextureID
+	// Pixels are premultiplied RGBA, four bytes per texel, rows tightly packed, so their length is
+	// four times the area of the texture.
+	Pixels []byte
 }
 
 // Clear is the fill of the whole screen with one color, unblended.
@@ -37,15 +64,21 @@ type Clear struct {
 type Vertex struct {
 	// Position is where the corner lands, in pixels from the top-left of the screen.
 	Position geom.Point[float32]
+	// Texel is the point of the texture of the draw at the corner, in texels from its top-left,
+	// read for every texture but the zero one.
+	Texel geom.Point[float32]
 	// Color is the premultiplied color of the corner, blended across the triangle.
 	Color color.RGBA
 }
 
-// Draw is a run of triangles drawn source over the screen, on premultiplied colors.
+// Draw is a run of triangles of one texture drawn source over the screen, on premultiplied colors:
+// each texel multiplied by the color of its corner.
 //
 // Vertices spans Frame.Vertices, at most 65 536 of them, and Indices spans Frame.Indices, three
 // per triangle, each relative to Vertices.First.
 type Draw struct {
+	// Texture is the texture the triangles sample.
+	Texture TextureID
 	// Vertices is the run of Frame.Vertices the triangles index.
 	Vertices Span
 	// Indices is the run of Frame.Indices of the triangles.

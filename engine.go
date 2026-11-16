@@ -13,6 +13,7 @@ type Engine struct {
 	clock    clock.Clock
 	tracker  tracker.Tracker
 	scenes   Scenes
+	textures Textures
 	context  Context
 	canvas   Canvas
 	renderer render.Renderer
@@ -23,7 +24,11 @@ type Engine struct {
 // run by a driver, or the error of setup. It returns ErrNoScene when setup returns neither a scene
 // nor an error. The window of the config is the driver's to open.
 func New(config Config, setup Setup) (*Engine, error) {
-	scene, err := setup(Services{})
+	e := &Engine{
+		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
+		recorder: config.Recorder,
+	}
+	scene, err := setup(Services{Textures: &e.textures})
 	if err != nil {
 		return nil, err
 	}
@@ -31,10 +36,6 @@ func New(config Config, setup Setup) (*Engine, error) {
 		return nil, ErrNoScene
 	}
 
-	e := &Engine{
-		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
-		recorder: config.Recorder,
-	}
 	e.context.Scenes = &e.scenes
 	e.scenes.pushEntry(scene, KeepNone)
 
@@ -43,9 +44,10 @@ func New(config Config, setup Setup) (*Engine, error) {
 
 // Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
 // with the screen and the input of the tick and applying the changes of the stack they queued,
-// and fills the frame with what the scenes draw between the last two ticks, which the recorder of
-// the config is given first. It returns driver.ErrQuit, presenting nothing, when the user asks to
-// close the window or the stack is empty.
+// and fills the frame with the textures created since the last frame and what the scenes draw
+// between the last two ticks, which the recorder of the config is given first. It returns
+// driver.ErrQuit, presenting nothing, when the user asks to close the window or the stack is
+// empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if input.Close || e.scenes.isEmpty() {
@@ -68,6 +70,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	e.canvas.reset(input.Screen)
 	e.scenes.draw(&e.canvas, e.clock.Alpha())
 	e.canvas.record(e.recorder)
+	e.textures.flush(frame)
 	e.canvas.flush(&e.renderer, frame)
 
 	return nil

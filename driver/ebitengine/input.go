@@ -1,9 +1,52 @@
 package ebitengine
 
 import (
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
+
+// sampler reads what Ebitengine reports of the devices and the window into the input of a frame.
+type sampler struct {
+	pressed []ebiten.Key
+}
+
+// sample sets the keys and mouse buttons held, the cursor, the wheel and whether the window is
+// being closed.
+func (s *sampler) sample(report *driver.Input) {
+	report.Keys = s.heldKeys()
+	report.MouseButtons = s.heldMouseButtons()
+	report.Cursor = geom.Pt(ebiten.CursorPositionF())
+	report.Wheel = geom.Vec(ebiten.Wheel())
+	report.Close = ebiten.IsWindowBeingClosed()
+}
+
+// heldKeys returns the keys Ebitengine reports held, through a buffer of the sampler so that it
+// allocates nothing once it has room.
+func (s *sampler) heldKeys() input.Set[input.Key] {
+	s.pressed = inpututil.AppendPressedKeys(s.pressed[:0])
+
+	var held input.Set[input.Key]
+	for _, key := range s.pressed {
+		held = held.Add(keys[key])
+	}
+
+	return held
+}
+
+// heldMouseButtons returns the mouse buttons Ebitengine reports held.
+func (s *sampler) heldMouseButtons() input.Set[input.MouseButton] {
+	var held input.Set[input.MouseButton]
+	for ebitenButton, button := range mouseButtons {
+		if ebiten.IsMouseButtonPressed(ebitenButton) {
+			held = held.Add(button)
+		}
+	}
+
+	return held
+}
 
 // keys holds, for every Ebitengine key, the key at its position, which Ebitengine names the same.
 // A key it does not hold, such as one of the keys Ebitengine reports for either side, looks up as

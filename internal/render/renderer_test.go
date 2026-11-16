@@ -19,6 +19,8 @@ var (
 	faintPremultiplied = color.RGBA{R: 32, A: 64}
 	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	unit               = draw.Solid(geom.Sz(1, 1))
+	sheet              = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
+	other              = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
 )
 
 func TestRenderer_Flush(t *testing.T) {
@@ -82,6 +84,14 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, positions(frame)[2], geom.Pt[float32](2, 2.5))
 	})
+	t.Run("gives every corner the texel of the region at it", func(t *testing.T) {
+		region := draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(4, 8), geom.Sz(4, 2))}
+		frame := flushed(nil, draw.Command{Sprite: region, Transform: at(0)})
+
+		assert.Equal(t, texels(frame), []geom.Point[float32]{
+			geom.Pt[float32](4, 8), geom.Pt[float32](8, 8), geom.Pt[float32](8, 10), geom.Pt[float32](4, 10),
+		})
+	})
 	t.Run("colors every corner with the tint, premultiplied", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Tint: draw.TintNRGBA(128, 0, 0, 64)}})
 
@@ -97,6 +107,24 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
 		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7})
+	})
+	t.Run("runs the sprites of one texture in one draw of it", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Sprite: sheet.Sprite(), Transform: at(0)}, draw.Command{Sprite: sheet.Sprite(), Transform: at(1)})
+
+		assert.Equal(t, frame.Draws, []driver.Draw{{Texture: 1, Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
+	})
+	t.Run("starts a draw where the texture changes, keeping the order", func(t *testing.T) {
+		frame := flushed(nil,
+			draw.Command{Sprite: sheet.Sprite(), Transform: at(0)},
+			draw.Command{Sprite: other.Sprite(), Transform: at(1)},
+			draw.Command{Sprite: sheet.Sprite(), Transform: at(2)},
+		)
+
+		assert.Equal(t, frame.Draws, []driver.Draw{
+			{Texture: 1, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
+			{Texture: 2, Vertices: driver.Span{First: 4, Count: 4}, Indices: driver.Span{First: 6, Count: 6}},
+			{Texture: 1, Vertices: driver.Span{First: 8, Count: 4}, Indices: driver.Span{First: 12, Count: 6}},
+		})
 	})
 	t.Run("starts a draw where the vertices of one are full", func(t *testing.T) {
 		commands := make([]draw.Command, 1<<14+1)
@@ -184,6 +212,15 @@ func positions(frame driver.Frame) []geom.Point[float32] {
 	var points []geom.Point[float32]
 	for _, vertex := range frame.Vertices {
 		points = append(points, vertex.Position)
+	}
+
+	return points
+}
+
+func texels(frame driver.Frame) []geom.Point[float32] {
+	var points []geom.Point[float32]
+	for _, vertex := range frame.Vertices {
+		points = append(points, vertex.Texel)
 	}
 
 	return points

@@ -8,8 +8,11 @@ import (
 // TitleTicks is how long the title shows.
 const TitleTicks = 90
 
-// Title is the first scene: a box in the middle of the screen, until the play takes its place.
+// Title is the first scene: a box in the middle of the screen, until the play of the crate takes
+// its place.
 type Title struct {
+	// Crate is the texture of the crate the play moves.
+	Crate draw.Texture
 	ticks int
 }
 
@@ -17,7 +20,7 @@ type Title struct {
 func (t *Title) Tick(context *engine.Context) {
 	t.ticks++
 	if t.ticks == TitleTicks {
-		context.Scenes.Replace(&Play{}, engine.KeepNone)
+		context.Scenes.Replace(&Play{Crate: t.Crate}, engine.KeepNone)
 	}
 }
 

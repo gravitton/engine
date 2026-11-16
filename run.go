@@ -27,5 +27,8 @@ type Config struct {
 // keeps the game from starting.
 type Setup func(services Services) (Scene, error)
 
-// Services are the services of the engine a game keeps for the lifetime of its scenes, none yet.
-type Services struct{}
+// Services are the services of the engine a game keeps for the lifetime of its scenes.
+type Services struct {
+	// Textures creates the textures the scenes draw.
+	Textures *Textures
+}

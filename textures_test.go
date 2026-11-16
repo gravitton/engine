@@ -1,0 +1,117 @@
+package engine_test
+
+import (
+	"image"
+	"image/color"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/driver/headless"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestTextures_CreateFromImage(t *testing.T) {
+	t.Run("returns textures of the size of their images, numbered from one", func(t *testing.T) {
+		var textures []draw.Texture
+		created(t, func(services engine.Services) {
+			textures = append(textures, services.Textures.CreateFromImage(picture(2, 1)))
+			textures = append(textures, services.Textures.CreateFromImage(picture(3, 4)))
+		})
+
+		assert.Equal(t, textures, []draw.Texture{{ID: 1, Size: geom.Sz(2, 1)}, {ID: 2, Size: geom.Sz(3, 4)}})
+	})
+	t.Run("creates the texture in the first frame", func(t *testing.T) {
+		d := created(t, func(services engine.Services) {
+			services.Textures.CreateFromImage(picture(2, 1))
+		})
+
+		assert.Equal(t, d.Frame.Creates, []driver.TextureCreate{{ID: 1, Size: geom.Sz(2, 1)}})
+	})
+	t.Run("uploads the pixels premultiplied, row by row", func(t *testing.T) {
+		d := created(t, func(services engine.Services) {
+			services.Textures.CreateFromImage(picture(2, 1))
+		})
+
+		assert.Equal(t, d.Frame.Uploads, []driver.Upload{{Texture: 1, Pixels: []byte{32, 0, 0, 64, 0, 255, 0, 255}}})
+	})
+	t.Run("reads the image from the corner of its bounds", func(t *testing.T) {
+		d := created(t, func(services engine.Services) {
+			services.Textures.CreateFromImage(picture(2, 1).SubImage(image.Rect(1, 0, 2, 1)))
+		})
+
+		assert.Equal(t, d.Frame.Uploads[0].Pixels, []byte{0, 255, 0, 255})
+	})
+	t.Run("creates the texture once", func(t *testing.T) {
+		d := created(t, func(services engine.Services) {
+			services.Textures.CreateFromImage(picture(2, 1))
+		})
+		assert.NoError(t, d.Step(d.engine, 1))
+
+		assert.Empty(t, d.Frame.Creates)
+		assert.Empty(t, d.Frame.Uploads)
+	})
+	t.Run("creates the texture of a tick in the frame of the tick", func(t *testing.T) {
+		var services engine.Services
+		e, err := engine.New(engine.Config{}, func(s engine.Services) (engine.Scene, error) {
+			services = s
+
+			return &scripted{script: script{2: func(*engine.Context) {
+				services.Textures.CreateFromImage(picture(2, 1))
+			}}}, nil
+		})
+		assert.NoError(t, err)
+		d := headless.New()
+		d.Input.Elapsed = tick
+		assert.NoError(t, d.Step(e, 2))
+
+		assert.Equal(t, d.Frame.Creates, []driver.TextureCreate{{ID: 1, Size: geom.Sz(2, 1)}})
+	})
+	t.Run("returns the zero texture for an empty image, creating nothing", func(t *testing.T) {
+		var texture draw.Texture
+		d := created(t, func(services engine.Services) {
+			texture = services.Textures.CreateFromImage(image.NewNRGBA(image.Rect(0, 0, 0, 3)))
+		})
+
+		assert.Equal(t, texture, draw.Texture{})
+		assert.Empty(t, d.Frame.Creates)
+		assert.Empty(t, d.Frame.Uploads)
+	})
+}
+
+// creating is a headless driver that has run the first frame of an engine.
+type creating struct {
+	*headless.Driver
+	engine *engine.Engine
+}
+
+// created returns the driver that has run the first frame of the engine whose setup does what
+// create does with the services.
+func created(t *testing.T, create func(services engine.Services)) creating {
+	t.Helper()
+	e, err := engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		create(services)
+
+		return &scripted{}, nil
+	})
+	assert.NoError(t, err)
+	d := headless.New()
+	assert.NoError(t, d.Step(e, 1))
+
+	return creating{Driver: d, engine: e}
+}
+
+// picture returns an image of the size, its first pixel a faint red and the others opaque green.
+func picture(width, height int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
+			img.SetNRGBA(x, y, color.NRGBA{G: 255, A: 255})
+		}
+	}
+	img.SetNRGBA(0, 0, faint)
+
+	return img
+}

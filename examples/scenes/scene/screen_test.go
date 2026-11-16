@@ -5,9 +5,11 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/examples/scenes"
+	"github.com/gravitton/engine/examples/scenes/scene"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -49,6 +51,14 @@ func (g *game) quits(frames int) {
 
 func at(x, y float32) geom.Matrix[float32] {
 	return geom.TranslationMatrix(x, y)
+}
+
+// crate is a texture of the size of the crate of the example.
+var crate = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
+
+// crateAt returns the transform of the crate centred at the point.
+func crateAt(x, y float32) geom.Matrix[float32] {
+	return at(x, y).Scale(scene.CrateScale, scene.CrateScale)
 }
 
 // layers returns the layers of the sprites the recording kept, in the order recorded.

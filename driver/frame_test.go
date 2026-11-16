@@ -13,6 +13,8 @@ func TestFrame_Reset(t *testing.T) {
 		frame := filled(1, 1)
 		frame.Reset()
 
+		assert.Empty(t, frame.Creates)
+		assert.Empty(t, frame.Uploads)
 		assert.Empty(t, frame.Clears)
 		assert.Empty(t, frame.Vertices)
 		assert.Empty(t, frame.Indices)
@@ -22,6 +24,8 @@ func TestFrame_Reset(t *testing.T) {
 		frame := filled(3, 8)
 		frame.Reset()
 
+		assert.Equal(t, cap(frame.Creates), 8)
+		assert.Equal(t, cap(frame.Uploads), 8)
 		assert.Equal(t, cap(frame.Clears), 8)
 		assert.Equal(t, cap(frame.Vertices), 8)
 		assert.Equal(t, cap(frame.Indices), 8)
@@ -31,6 +35,8 @@ func TestFrame_Reset(t *testing.T) {
 
 func filled(length, capacity int) driver.Frame {
 	frame := driver.Frame{
+		Creates:  make([]driver.TextureCreate, length, capacity),
+		Uploads:  make([]driver.Upload, length, capacity),
 		Clears:   make([]driver.Clear, length, capacity),
 		Vertices: make([]driver.Vertex, length, capacity),
 		Indices:  make([]uint16, length, capacity),

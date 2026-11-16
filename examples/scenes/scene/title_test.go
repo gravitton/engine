@@ -17,11 +17,11 @@ func TestTitle_Tick(t *testing.T) {
 		g.step(scene.TitleTicks - 1)
 		assert.Length(t, g.recording.Commands, 1)
 	})
-	t.Run("gives way to the play", func(t *testing.T) {
-		g := start(t, &scene.Title{})
+	t.Run("gives way to the play of its crate", func(t *testing.T) {
+		g := start(t, &scene.Title{Crate: crate})
 
 		g.step(scene.TitleTicks)
-		assert.Length(t, g.recording.Commands, 2)
+		assert.Equal(t, g.recording.Commands[0].Sprite, crate.Sprite())
 	})
 }
 
