@@ -53,6 +53,10 @@ type stubDriver struct {
 	config driver.Config
 }
 
+func (s *stubDriver) Features() driver.Features {
+	return driver.Features{}
+}
+
 func (s *stubDriver) Run(config driver.Config, _ driver.Handler) error {
 	s.config = config
 

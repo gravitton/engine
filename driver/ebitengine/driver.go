@@ -13,6 +13,11 @@ func New() *Driver {
 	return &Driver{}
 }
 
+// Features returns the capture, read back from the screen once it is drawn.
+func (d *Driver) Features() driver.Features {
+	return driver.Features{Capture: true}
+}
+
 // Run opens the window and runs the handler until it quits or Ebitengine fails.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	ebiten.SetWindowTitle(config.Title)

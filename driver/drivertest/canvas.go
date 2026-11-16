@@ -1,0 +1,83 @@
+package drivertest
+
+import (
+	"image/color"
+
+	"github.com/gravitton/engine/driver"
+	geom "github.com/gravitton/geometry"
+)
+
+// canvas fills the frame of a case, naming the textures it creates after those of the cases
+// before it.
+type canvas struct {
+	frame  *driver.Frame
+	screen geom.Size[int]
+	next   *driver.TextureID
+}
+
+// create asks for a texture of the size and returns its ID.
+func (c *canvas) create(size geom.Size[int]) driver.TextureID {
+	*c.next++
+	c.frame.Creates = append(c.frame.Creates, driver.TextureCreate{ID: *c.next, Size: size})
+
+	return *c.next
+}
+
+// created returns the ID of the texture created last, by this case or an earlier frame of it.
+func (c *canvas) created() driver.TextureID {
+	return *c.next
+}
+
+// upload fills the texture with the colors, row by row.
+func (c *canvas) upload(texture driver.TextureID, colors ...color.RGBA) {
+	pixels := make([]byte, 0, 4*len(colors))
+	for _, texel := range colors {
+		pixels = append(pixels, texel.R, texel.G, texel.B, texel.A)
+	}
+	c.frame.Uploads = append(c.frame.Uploads, driver.Upload{Texture: texture, Pixels: pixels})
+}
+
+// clear fills the screen with the color.
+func (c *canvas) clear(fill color.RGBA) {
+	c.frame.Clears = append(c.frame.Clears, driver.Clear{Color: fill})
+}
+
+// quad is a box of the screen drawn from a box of a texture in one color, as two triangles, after
+// a number of vertices its draw spans and none of its indices name.
+type quad struct {
+	box     geom.Box[float32]
+	texture driver.TextureID
+	texels  geom.Box[float32]
+	color   color.RGBA
+	reverse bool
+	after   int
+}
+
+// quad draws the quad, its triangles clockwise on screen, or counter-clockwise when reversed.
+func (c *canvas) quad(q quad) {
+	first := uint32(len(c.frame.Vertices))
+	c.frame.Vertices = append(c.frame.Vertices, make([]driver.Vertex, q.after)...)
+	corners := [4][2]geom.Point[float32]{
+		{q.box.Min, q.texels.Min},
+		{geom.Pt(q.box.Max.X, q.box.Min.Y), geom.Pt(q.texels.Max.X, q.texels.Min.Y)},
+		{q.box.Max, q.texels.Max},
+		{geom.Pt(q.box.Min.X, q.box.Max.Y), geom.Pt(q.texels.Min.X, q.texels.Max.Y)},
+	}
+	for _, corner := range corners {
+		c.frame.Vertices = append(c.frame.Vertices, driver.Vertex{Position: corner[0], Texel: corner[1], Color: q.color})
+	}
+
+	indices := [6]uint16{0, 1, 2, 0, 2, 3}
+	if q.reverse {
+		indices = [6]uint16{0, 2, 1, 0, 3, 2}
+	}
+	for i := range indices {
+		indices[i] += uint16(q.after)
+	}
+	c.frame.Draws = append(c.frame.Draws, driver.Draw{
+		Texture:  q.texture,
+		Vertices: driver.Span{First: first, Count: uint32(q.after) + 4},
+		Indices:  driver.Span{First: uint32(len(c.frame.Indices)), Count: 6},
+	})
+	c.frame.Indices = append(c.frame.Indices, indices[:]...)
+}

@@ -1,0 +1,221 @@
+package drivertest
+
+import (
+	"fmt"
+	"image/color"
+
+	"github.com/gravitton/engine/driver"
+	geom "github.com/gravitton/geometry"
+)
+
+var (
+	black = color.RGBA{A: 255}
+	red   = color.RGBA{R: 255, A: 255}
+	green = color.RGBA{G: 255, A: 255}
+	blue  = color.RGBA{B: 255, A: 255}
+	white = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	gray  = color.RGBA{R: 128, G: 128, B: 128, A: 128}
+)
+
+// testCase is one rule of the contract: the frames that draw it, the last captured, and the check
+// of the pixels it captured.
+type testCase struct {
+	name   string
+	frames []func(c *canvas)
+	check  func(p *pixels)
+}
+
+// failuresOf checks the capture the input of the frame after the case brought back: one of the
+// screen it reports, large enough to hold the cases.
+func (c testCase) failuresOf(input *driver.Input) []string {
+	capture := input.Capture
+	switch {
+	case len(capture.Pixels) == 0:
+		return []string{"the capture asked for did not arrive with the next frame"}
+	case capture.Size != input.Screen:
+		return []string{fmt.Sprintf("the capture is of %v, not of the screen of %v", capture.Size, input.Screen)}
+	case len(capture.Pixels) != 4*capture.Size.Area():
+		return []string{fmt.Sprintf("the capture of %v holds %d bytes, not %d", capture.Size, len(capture.Pixels), 4*capture.Size.Area())}
+	case capture.Size.Width < side || capture.Size.Height < side:
+		return []string{fmt.Sprintf("the screen of %v is smaller than the %d by %d pixels the cases draw in", capture.Size, side, side)}
+	}
+
+	p := &pixels{capture: capture}
+	c.check(p)
+
+	return p.failures
+}
+
+// cases returns the cases of the suite, in the order they run.
+func cases() []testCase {
+	return []testCase{
+		{
+			name: "clears fill the whole screen in order",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(red)
+				c.clear(color.RGBA{R: 10, G: 20, B: 30, A: 255})
+			}},
+			check: func(p *pixels) {
+				p.expect("the top-left", 0, 0, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+				p.expect("the middle of the cases", side/2, side/2, color.RGBA{R: 10, G: 20, B: 30, A: 255})
+				p.expectLast("the bottom-right of the screen", color.RGBA{R: 10, G: 20, B: 30, A: 255})
+			},
+		},
+		{
+			name: "the screen starts every frame transparent black",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					c.quad(quad{box: box(0, 0, float32(c.screen.Width), float32(c.screen.Height)), color: red})
+				},
+				func(c *canvas) {},
+			},
+			check: func(p *pixels) {
+				p.expect("drawn red a frame ago", side/2, side/2, black)
+				p.expectLast("the bottom-right, drawn red a frame ago", black)
+			},
+		},
+		{
+			name: "the origin is the top-left and a pixel is covered at its center",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 8, 16), color: red})
+			}},
+			check: func(p *pixels) {
+				p.expect("inside, at the top-left", 0, 0, red)
+				p.expect("the last pixel covered", 7, 15, red)
+				p.expect("the first column not covered", 8, 15, black)
+				p.expect("the first row not covered", 7, 16, black)
+				p.expect("the bottom-left stays clear", 2, 60, black)
+				p.expect("the top-right stays clear", 60, 2, black)
+			},
+		},
+		{
+			name: "both windings are drawn",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 16, 16), color: red})
+				c.quad(quad{box: box(32, 0, 48, 16), color: green, reverse: true})
+			}},
+			check: func(p *pixels) {
+				p.expect("clockwise", 8, 8, red)
+				p.expect("counter-clockwise", 40, 8, green)
+			},
+		},
+		{
+			name: "draws are drawn in order",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 32, 16), color: red})
+				c.quad(quad{box: box(16, 0, 48, 16), color: green})
+			}},
+			check: func(p *pixels) {
+				p.expect("the first alone", 8, 8, red)
+				p.expect("the second over the first", 24, 8, green)
+				p.expect("the second alone", 40, 8, green)
+			},
+		},
+		{
+			name: "a draw indexes every vertex of the most it may span",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 16, 16), color: red})
+				c.quad(quad{box: box(32, 0, 48, 16), color: green, after: 1<<16 - 4})
+			}},
+			check: func(p *pixels) {
+				p.expect("a draw of four", 8, 8, red)
+				p.expect("the last four of the most", 40, 8, green)
+			},
+		},
+		{
+			name: "the zero texture is white whatever the texels, tinted by premultiplied colors",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 16, 16), texels: box(0, 0, 500, 500), color: color.RGBA{R: 40, G: 80, B: 120, A: 160}})
+			}},
+			check: func(p *pixels) {
+				p.expect("tinted white", 8, 8, color.RGBA{R: 40, G: 80, B: 120, A: 160})
+			},
+		},
+		{
+			name: "texels count from the top-left of the texture, in texels",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(2, 2))
+				c.upload(texture, red, green, blue, white)
+				c.quad(quad{texture: texture, box: box(0, 0, 32, 32), texels: box(0, 0, 2, 2), color: white})
+				c.quad(quad{texture: texture, box: box(32, 32, 64, 64), texels: box(1, 0, 2, 1), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("the first texel, top-left", 8, 8, red)
+				p.expect("the second texel, top-right", 24, 8, green)
+				p.expect("the third texel, bottom-left", 8, 24, blue)
+				p.expect("the fourth texel, bottom-right", 24, 24, white)
+				p.expect("a region of one texel", 48, 48, green)
+			},
+		},
+		{
+			name: "a texture starts transparent black",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(1, 1))
+				c.clear(blue)
+				c.quad(quad{texture: texture, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("the screen beneath it", 8, 8, blue)
+			},
+		},
+		{
+			name: "a texture keeps its pixels from frame to frame",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					texture := c.create(geom.Sz(1, 1))
+					c.upload(texture, green)
+				},
+				func(c *canvas) {
+					c.quad(quad{texture: c.created(), box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+				},
+			},
+			check: func(p *pixels) {
+				p.expect("uploaded a frame ago", 8, 8, green)
+			},
+		},
+		{
+			name: "an upload replaces the whole texture",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					texture := c.create(geom.Sz(2, 1))
+					c.upload(texture, red, red)
+				},
+				func(c *canvas) {
+					c.upload(c.created(), green, blue)
+					c.quad(quad{texture: c.created(), box: box(0, 0, 32, 16), texels: box(0, 0, 2, 1), color: white})
+				},
+			},
+			check: func(p *pixels) {
+				p.expect("the first texel", 8, 8, green)
+				p.expect("the second texel", 24, 8, blue)
+			},
+		},
+		{
+			name: "the tint multiplies the texel",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(1, 1))
+				c.upload(texture, color.RGBA{R: 200, G: 100, B: 50, A: 255})
+				c.quad(quad{texture: texture, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: gray})
+			}},
+			check: func(p *pixels) {
+				p.expect("the texel times the tint", 8, 8, color.RGBA{R: 100, G: 50, B: 25, A: 128})
+			},
+		},
+		{
+			name: "a draw is premultiplied source over the screen",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(blue)
+				c.quad(quad{box: box(0, 0, 32, 64), color: gray})
+			}},
+			check: func(p *pixels) {
+				p.expect("the source plus the screen times one minus its alpha", 8, 8, color.RGBA{R: 128, G: 128, B: 255, A: 255})
+				p.expect("the screen beside it", 48, 8, blue)
+			},
+		},
+	}
+}
+
+// box returns the box of the corners.
+func box(left, top, right, bottom float32) geom.Box[float32] {
+	return geom.Bx(geom.Pt(left, top), geom.Pt(right, bottom))
+}

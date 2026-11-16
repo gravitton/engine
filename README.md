@@ -24,6 +24,7 @@ A 2D game engine above a replaceable driver
 ## Features
 
 - **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine, or a headless driver in tests.
+- **Conformance suite** – every driver is held to the same pixels: a suite draws the rules of the contract, reads the screen back and checks them.
 - **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
 - **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
@@ -133,6 +134,22 @@ if err != nil {
 }
 
 err = d.Step(e, 1) // recording.Commands holds the crate, its transform and its style
+```
+
+A driver is checked against the contract by the conformance suite, run from its `TestMain` on the
+main goroutine and reported from a test:
+
+```go
+var outcome = drivertest.Pending()
+
+func TestMain(m *testing.M) {
+	outcome = drivertest.Run(mydriver.New())
+	os.Exit(m.Run())
+}
+
+func TestDriver(t *testing.T) {
+	outcome.Report(t)
+}
 ```
 
 Full reference: [pkg.go.dev][link-go-dev-reference].

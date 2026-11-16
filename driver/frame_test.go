@@ -20,6 +20,12 @@ func TestFrame_Reset(t *testing.T) {
 		assert.Empty(t, frame.Indices)
 		assert.Empty(t, frame.Draws)
 	})
+	t.Run("asks for no capture", func(t *testing.T) {
+		frame := filled(1, 1)
+		frame.Reset()
+
+		assert.False(t, frame.Capture)
+	})
 	t.Run("keeps the capacity", func(t *testing.T) {
 		frame := filled(3, 8)
 		frame.Reset()
@@ -41,6 +47,7 @@ func filled(length, capacity int) driver.Frame {
 		Vertices: make([]driver.Vertex, length, capacity),
 		Indices:  make([]uint16, length, capacity),
 		Draws:    make([]driver.Draw, length, capacity),
+		Capture:  true,
 	}
 	frame.Clears[0].Color = color.RGBA{A: 255}
 

@@ -4,6 +4,9 @@ import geom "github.com/gravitton/geometry"
 
 // Driver is the frame loop of one window.
 type Driver interface {
+	// Features returns what the driver provides beyond the contract, the same for its
+	// lifetime.
+	Features() Features
 	// Run opens the window of config and calls handler.Frame once per display frame until Frame
 	// returns an error. An ErrQuit ends Run with nil; any other error is returned as it is, as
 	// is a failure of the driver. A request to close the window arrives as Input.Close and
@@ -16,6 +19,13 @@ type Handler interface {
 	// Frame reads the input of one display frame and fills frame with what to present. It
 	// returns ErrQuit, possibly wrapped, to end the loop.
 	Frame(input *Input, frame *Frame) error
+}
+
+// Features is what a driver provides beyond the contract. A driver without one ignores what
+// asks for it.
+type Features struct {
+	// Capture is whether the driver answers Frame.Capture.
+	Capture bool
 }
 
 // Config is the window a driver opens. Its zero value is an untitled window of the default size.

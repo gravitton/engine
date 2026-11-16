@@ -3,18 +3,29 @@ package headless_test
 import (
 	"errors"
 	"fmt"
+	"image/color"
 	"testing"
 	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/driver/drivertest"
 	"github.com/gravitton/engine/driver/headless"
+	geom "github.com/gravitton/geometry"
 )
 
 var _ driver.Driver = (*headless.Driver)(nil)
 
+func TestDriver(t *testing.T) {
+	drivertest.Run(&headless.Driver{Input: driver.Input{Screen: geom.Sz(128, 128)}}).Report(t)
+}
+
 func TestNew(t *testing.T) {
 	assert.Equal(t, headless.New().Input.Elapsed, time.Second/60)
+}
+
+func TestDriver_Features(t *testing.T) {
+	assert.Equal(t, headless.New().Features(), driver.Features{Capture: true})
 }
 
 func TestDriver_Run(t *testing.T) {
@@ -66,6 +77,46 @@ func TestDriver_Step(t *testing.T) {
 		assert.ErrorIs(t, (&headless.Driver{}).Step(handler, 5), driver.ErrQuit)
 		assert.Equal(t, handler.frames, 2)
 	})
+	t.Run("captures the screen a frame asks for", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(2, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Clears = append(frame.Clears, driver.Clear{Color: color.RGBA{R: 1, G: 2, B: 3, A: 4}})
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Capture, driver.Capture{Size: geom.Sz(2, 1), Pixels: []byte{1, 2, 3, 4, 1, 2, 3, 4}})
+	})
+	t.Run("empties the capture on a frame that asks for none", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(2, 1), Capture: driver.Capture{Size: geom.Sz(2, 1), Pixels: make([]byte, 8)}}}
+
+		assert.NoError(t, d.Step(painter(func(*driver.Frame) {}), 1))
+		assert.Equal(t, d.Input.Capture.Size, geom.Size[int]{})
+		assert.Empty(t, d.Input.Capture.Pixels)
+	})
+	t.Run("draws nothing of a triangle with no area", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Vertices = append(frame.Vertices,
+				driver.Vertex{Position: geom.Pt[float32](0, 0), Color: color.RGBA{A: 255}},
+				driver.Vertex{Position: geom.Pt[float32](1, 1), Color: color.RGBA{A: 255}},
+			)
+			frame.Indices = append(frame.Indices, 0, 1, 1)
+			frame.Draws = append(frame.Draws, driver.Draw{Vertices: driver.Span{Count: 2}, Indices: driver.Span{Count: 3}})
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Capture.Pixels, []byte{0, 0, 0, 0})
+	})
+}
+
+// painter is a handler that fills every frame, reset, with its function.
+type painter func(frame *driver.Frame)
+
+func (p painter) Frame(_ *driver.Input, frame *driver.Frame) error {
+	frame.Reset()
+	p(frame)
+
+	return nil
 }
 
 // counter is a handler that counts its frames, keeps whether the last asked to close, clears every

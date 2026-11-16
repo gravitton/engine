@@ -11,23 +11,25 @@ import (
 // game is the ebiten.Game of a handler. With the TPS synced to the display, every Update is
 // followed by one Draw, so Update runs the frame and Draw presents it.
 type game struct {
-	handler   driver.Handler
-	input     driver.Input
-	frame     driver.Frame
-	clock     clock
-	sampler   sampler
-	presenter presenter
+	handler  driver.Handler
+	input    driver.Input
+	frame    driver.Frame
+	clock    clock
+	sampler  sampler
+	renderer renderer
 }
 
 func newGame(handler driver.Handler) *game {
-	return &game{handler: handler, presenter: newPresenter()}
+	return &game{handler: handler, renderer: newRenderer()}
 }
 
-// Update measures the time since the previous Update, none for the first, samples the input, runs
-// the frame and applies its textures, so none is lost to a skipped Draw.
+// Update measures the time since the previous Update, none for the first, samples the input with
+// the capture the previous Draw read, runs the frame and applies its textures, so none is lost to
+// a skipped Draw.
 func (g *game) Update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
+	g.input.Capture = g.renderer.capture
 
 	err := g.handler.Frame(&g.input, &g.frame)
 	if errors.Is(err, driver.ErrQuit) {
@@ -37,14 +39,14 @@ func (g *game) Update() error {
 		return err
 	}
 
-	g.presenter.apply(&g.frame)
+	g.renderer.apply(&g.frame)
 
 	return nil
 }
 
-// Draw presents the frame on the screen.
+// Draw presents the frame on the screen, and reads the screen back when the frame asks for it.
 func (g *game) Draw(screen *ebiten.Image) {
-	g.presenter.draw(screen, &g.frame)
+	g.renderer.draw(screen, &g.frame)
 }
 
 // Layout is never called, Ebitengine calling LayoutF instead; it is LayoutF rounded up.

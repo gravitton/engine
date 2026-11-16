@@ -7,7 +7,8 @@ import (
 )
 
 // Frame is what one display frame presents. The screen starts every frame transparent black; a
-// driver applies the Creates, then the Uploads, then the Clears in order, then the Draws in order.
+// driver applies the Creates, then the Uploads, then the Clears in order, then the Draws in order,
+// and captures the screen last.
 type Frame struct {
 	// Creates are the textures to create.
 	Creates []TextureCreate
@@ -21,9 +22,13 @@ type Frame struct {
 	Indices []uint16
 	// Draws are the runs of triangles to draw.
 	Draws []Draw
+	// Capture asks for the pixels of the screen once the draws are done, which a driver with
+	// Features.Capture hands back in the Input.Capture of the next frame.
+	Capture bool
 }
 
-// Reset truncates every slice of the frame to zero length, keeping its capacity.
+// Reset truncates every slice of the frame to zero length, keeping its capacity, and asks for no
+// capture.
 func (f *Frame) Reset() {
 	f.Creates = f.Creates[:0]
 	f.Uploads = f.Uploads[:0]
@@ -31,6 +36,7 @@ func (f *Frame) Reset() {
 	f.Vertices = f.Vertices[:0]
 	f.Indices = f.Indices[:0]
 	f.Draws = f.Draws[:0]
+	f.Capture = false
 }
 
 // TextureID names a texture. The engine assigns the IDs, counting from one; the zero ID is plain

@@ -3,28 +3,31 @@ package ebitengine
 import (
 	"image"
 	"image/color"
+	"slices"
 
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// presenter keeps the textures of the engine as Ebitengine images and draws frames with them.
-type presenter struct {
+// renderer keeps the textures of the engine as Ebitengine images, draws frames with them and
+// keeps the capture of the last, its pixels in a buffer it reuses.
+type renderer struct {
 	textures map[driver.TextureID]*ebiten.Image
 	fill     color.RGBA
 	vertices []ebiten.Vertex
 	options  ebiten.DrawTrianglesOptions
+	capture  driver.Capture
 }
 
-func newPresenter() presenter {
-	return presenter{options: ebiten.DrawTrianglesOptions{ColorScaleMode: ebiten.ColorScaleModePremultipliedAlpha}}
+func newRenderer() renderer {
+	return renderer{options: ebiten.DrawTrianglesOptions{ColorScaleMode: ebiten.ColorScaleModePremultipliedAlpha}}
 }
 
 // apply creates the textures of the frame and writes their uploads. On its first call, once the
 // graphics are ready, it makes the white image of the zero texture, whose texels are sampled at
 // its middle, away from the edges a filter would blend.
-func (p *presenter) apply(frame *driver.Frame) {
+func (p *renderer) apply(frame *driver.Frame) {
 	if p.textures == nil {
 		white := p.newImage(image.Rect(0, 0, 3, 3))
 		white.Fill(image.White)
@@ -39,10 +42,10 @@ func (p *presenter) apply(frame *driver.Frame) {
 }
 
 // draw clears the screen itself, Ebitengine's own clear being off, so the frame's clears are the
-// only pass over every pixel, and then draws the triangles from their textures. A clear's color
-// is passed through the fill field, since a pointer boxes into a color.Color without the
-// allocation the value would cost.
-func (p *presenter) draw(screen *ebiten.Image, frame *driver.Frame) {
+// only pass over every pixel, draws the triangles from their textures, and captures the screen.
+// A clear's color is passed through the fill field, since a pointer boxes into a color.Color
+// without the allocation the value would cost.
+func (p *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
 	if len(frame.Clears) == 0 {
 		screen.Clear()
 	}
@@ -55,16 +58,33 @@ func (p *presenter) draw(screen *ebiten.Image, frame *driver.Frame) {
 		p.vertices = p.appendVertices(p.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
 		screen.DrawTriangles(p.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], p.textures[run.Texture], &p.options)
 	}
+
+	p.captureScreen(screen, frame.Capture)
+}
+
+// captureScreen reads the pixels of the screen into the capture when asked, which Ebitengine keeps
+// premultiplied as the contract does, or empties it.
+func (p *renderer) captureScreen(screen *ebiten.Image, asked bool) {
+	if asked {
+		size := geom.Sz(screen.Bounds().Dx(), screen.Bounds().Dy())
+		length := 4 * size.Area()
+		pixels := slices.Grow(p.capture.Pixels[:0], length)[:length]
+		screen.ReadPixels(pixels)
+		p.capture = driver.Capture{Size: size, Pixels: pixels}
+		return
+	}
+
+	p.capture = driver.Capture{Pixels: p.capture.Pixels[:0]}
 }
 
 // newImage returns an image of the bounds that Ebitengine's atlas never repacks.
-func (p *presenter) newImage(bounds image.Rectangle) *ebiten.Image {
+func (p *renderer) newImage(bounds image.Rectangle) *ebiten.Image {
 	return ebiten.NewImageWithOptions(bounds, &ebiten.NewImageOptions{Unmanaged: true})
 }
 
 // appendVertices appends the vertices as Ebitengine takes them, sampling their texels, or the
 // middle of the white image for a white draw, to dst and returns the extended slice.
-func (p *presenter) appendVertices(dst []ebiten.Vertex, vertices []driver.Vertex, white bool) []ebiten.Vertex {
+func (p *renderer) appendVertices(dst []ebiten.Vertex, vertices []driver.Vertex, white bool) []ebiten.Vertex {
 	for _, v := range vertices {
 		texel := v.Texel
 		if white {

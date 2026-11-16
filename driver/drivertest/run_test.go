@@ -1,0 +1,168 @@
+package drivertest_test
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/driver/drivertest"
+	"github.com/gravitton/engine/driver/headless"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestRun(t *testing.T) {
+	t.Setenv(drivertest.SkipVariable, "")
+
+	t.Run("passes a driver that keeps the contract", func(t *testing.T) {
+		r := report(drivertest.Run(screen(128)))
+
+		assert.Equal(t, r.fatal, "")
+		assert.Empty(t, r.errors)
+	})
+	t.Run("skips while the variable is set", func(t *testing.T) {
+		t.Setenv(drivertest.SkipVariable, "1")
+
+		assert.Equal(t, report(drivertest.Run(screen(128))).skipped, "drivertest: DRIVERTEST_SKIP is set")
+	})
+	t.Run("fails a driver that does not capture", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{}))
+
+		assert.Equal(t, r.fatal, "drivertest: the driver does not capture, so nothing it draws can be checked")
+	})
+	t.Run("fails a driver that stops before the last case", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, frames: 3}))
+
+		assert.Equal(t, r.fatal, "drivertest: the driver stopped after 1 of 13 cases")
+	})
+	t.Run("fails with the error of the driver", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, err: errors.New("no display")}))
+
+		assert.Equal(t, r.fatal, "no display")
+	})
+	t.Run("fails every case whose capture does not arrive", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, frame: func(frame *driver.Frame) {
+			frame.Capture = false
+		}}))
+
+		assert.Length(t, r.errors, 13)
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture asked for did not arrive with the next frame")
+	})
+	t.Run("fails a capture of another size than the screen", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, input: func(input *driver.Input) {
+			input.Capture.Size = geom.Sz(1, 1)
+		}}))
+
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture is of 1x1, not of the screen of 128x128")
+	})
+	t.Run("fails a capture of fewer bytes than its size", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, input: func(input *driver.Input) {
+			input.Capture.Pixels = input.Capture.Pixels[:min(4, len(input.Capture.Pixels))]
+		}}))
+
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture of 128x128 holds 4 bytes, not 65536")
+	})
+	t.Run("fails a screen too small for the cases", func(t *testing.T) {
+		r := report(drivertest.Run(screen(32)))
+
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the screen of 32x32 is smaller than the 64 by 64 pixels the cases draw in")
+	})
+	t.Run("fails every pixel that is not what the contract says", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, frame: func(frame *driver.Frame) {
+			frame.Draws = frame.Draws[:0]
+		}}))
+
+		assert.Contains(t, r.errors, "both windings are drawn: counter-clockwise: the pixel (40, 8) is {0 0 0 0}, not the color of {0 255 0 255}")
+		assert.NotContains(t, r.errors, "both windings are drawn: clockwise: the pixel (8, 8) is {0 0 0 0}, not the color of {0 0 0 255}")
+	})
+}
+
+func TestPending(t *testing.T) {
+	r := report(drivertest.Pending())
+
+	assert.Equal(t, r.fatal, "drivertest: the suite did not run; call Run from TestMain")
+}
+
+// faulty is a headless driver with a screen of 128 by 128 pixels, its capture as given, that
+// changes the input of every frame before the handler reads it and the frame after the handler
+// fills it, and stops after a number of frames when given one, or fails with its error.
+type faulty struct {
+	capture bool
+	input   func(input *driver.Input)
+	frame   func(frame *driver.Frame)
+	frames  int
+	err     error
+}
+
+func (f *faulty) Features() driver.Features {
+	return driver.Features{Capture: f.capture}
+}
+
+func (f *faulty) Run(config driver.Config, handler driver.Handler) error {
+	if f.err != nil {
+		return f.err
+	}
+
+	d := screen(128)
+	faulted := &faulted{handler: handler, faulty: f}
+	if f.frames > 0 {
+		return d.Step(faulted, f.frames)
+	}
+
+	return d.Run(config, faulted)
+}
+
+// faulted is the handler of a faulty driver.
+type faulted struct {
+	handler driver.Handler
+	faulty  *faulty
+}
+
+func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
+	if f.faulty.input != nil {
+		f.faulty.input(input)
+	}
+	err := f.handler.Frame(input, frame)
+	if f.faulty.frame != nil {
+		f.faulty.frame(frame)
+	}
+
+	return err
+}
+
+// screen returns a headless driver with a square screen of the side.
+func screen(side int) *headless.Driver {
+	return &headless.Driver{Input: driver.Input{Screen: geom.Sz(side, side)}}
+}
+
+// reporter is a test that keeps what an outcome reports to it.
+type reporter struct {
+	testing.TB
+	skipped string
+	fatal   string
+	errors  []string
+}
+
+func (r *reporter) Helper() {
+}
+
+func (r *reporter) Skipf(format string, args ...any) {
+	r.skipped = fmt.Sprintf(format, args...)
+}
+
+func (r *reporter) Fatal(args ...any) {
+	r.fatal = fmt.Sprint(args...)
+}
+
+func (r *reporter) Errorf(format string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+}
+
+// report returns what the outcome reports.
+func report(outcome drivertest.Outcome) *reporter {
+	r := &reporter{}
+	outcome.Report(r)
+
+	return r
+}
