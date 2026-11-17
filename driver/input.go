@@ -35,12 +35,12 @@ type Input struct {
 	Capture Capture
 }
 
-// Capture is the pixels of the screen after the draws of a frame: premultiplied RGBA, four bytes
-// per pixel, rows tightly packed from the top one. Their alpha is the driver's own, since no window
-// shows it.
+// Capture is the pixels of the screen after the draws of a frame. Their alpha is the driver's own,
+// since no window shows it.
 type Capture struct {
 	// Size is the size of the screen in pixels.
 	Size geom.Size[int]
-	// Pixels are the pixels of the screen, four times its area in bytes.
+	// Pixels are premultiplied RGBA, four bytes per pixel, rows tightly packed from the top one, so
+	// their length is four times the area of the screen.
 	Pixels []byte
 }

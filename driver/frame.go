@@ -79,15 +79,13 @@ type Vertex struct {
 
 // Draw is a run of triangles of one texture drawn source over the screen, on premultiplied colors:
 // each texel multiplied by the color of its corner.
-//
-// Vertices spans Frame.Vertices, at most 65 536 of them, and Indices spans Frame.Indices, three
-// per triangle, each relative to Vertices.First.
 type Draw struct {
 	// Texture is the texture the triangles sample.
 	Texture TextureID
-	// Vertices is the run of Frame.Vertices the triangles index.
+	// Vertices is the run of Frame.Vertices the triangles index, at most 65 536 of them.
 	Vertices Span
-	// Indices is the run of Frame.Indices of the triangles.
+	// Indices is the run of Frame.Indices of the triangles, three per triangle, each relative to
+	// Vertices.First.
 	Indices Span
 }
 

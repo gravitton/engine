@@ -23,9 +23,8 @@ type Mouse struct {
 	Wheel geom.Vector[float64]
 }
 
-// Buttons is the state of one kind of button at a tick: those held, and those pressed and released
-// since the previous tick. A button pressed and released between two ticks is in both Pressed and
-// Released, and not held. The zero value is nothing held, pressed or released.
+// Buttons is the state of one kind of button at a tick. A button pressed and released between two
+// ticks is in both Pressed and Released, and not held. The zero value is nothing held, pressed or released.
 type Buttons[E ~uint8] struct {
 	// Held are the buttons held.
 	Held Set[E]
