@@ -38,18 +38,18 @@ func (c *Canvas) Viewport(camera draw.Camera) Viewport {
 	return Viewport{canvas: c, view: camera.Matrix(c.screen)}
 }
 
-// raise starts a new layer: every sprite recorded after it draws above every sprite recorded
-// before it, whatever their orders.
-func (c *Canvas) raise() {
-	c.layer++
-}
-
 // reset empties the canvas, keeping its capacity, for a screen of the size.
 func (c *Canvas) reset(screen geom.Size[int]) {
 	c.drawing.clears = c.drawing.clears[:0]
 	c.drawing.commands = c.drawing.commands[:0]
 	c.screen = screen
 	c.layer = 0
+}
+
+// raise starts a new layer: every sprite recorded after it draws above every sprite recorded
+// before it, whatever their orders.
+func (c *Canvas) raise() {
+	c.layer++
 }
 
 // record gives the recorder, if any, what the canvas recorded.

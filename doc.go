@@ -19,6 +19,12 @@
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //
+// A scene draws by recording onto the [Canvas]: clears of the screen and sprites, placed on the
+// screen by a transform or, through the [Viewport] of a camera, in the world. Nothing is drawn as
+// it is recorded. The sprites of a frame are sorted by the scene that drew them, a scene above
+// every scene below it, then by the order of their style, lowest first, then by the order they
+// were recorded in.
+//
 // Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene, and Viewport.Sprite with
 // [ErrNoCanvas] for the zero viewport.
 //
@@ -27,4 +33,7 @@
 //
 // Once the stack, its queue and the canvas have held the most a frame needs, a frame
 // allocates nothing.
+//
+// Nothing here is safe for concurrent use: the driver calls the engine on the main goroutine, and
+// the scenes, their canvas and the services are used on it alone.
 package engine

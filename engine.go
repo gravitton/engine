@@ -7,6 +7,13 @@ import (
 	"github.com/gravitton/engine/internal/tracker"
 )
 
+const (
+	// tickRate is the number of ticks per second.
+	tickRate = 60
+	// maxTicksPerFrame bounds the catch-up ticks of a display frame after a hitch.
+	maxTicksPerFrame = 4
+)
+
 // Engine runs a stack of scenes, as the driver.Handler of its driver. It is made by New; the zero
 // value has no scene and is not ready to use.
 type Engine struct {
@@ -75,10 +82,3 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	return nil
 }
-
-const (
-	// tickRate is the number of ticks per second.
-	tickRate = 60
-	// maxTicksPerFrame bounds the catch-up ticks of a display frame after a hitch.
-	maxTicksPerFrame = 4
-)

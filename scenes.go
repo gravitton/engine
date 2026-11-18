@@ -108,12 +108,12 @@ func (s *Scenes) isEmpty() bool {
 type SceneFlags uint8
 
 const (
-	// KeepBelowDrawn keeps the scene below drawn, beneath this one whatever orders either uses.
-	KeepBelowDrawn SceneFlags = 1 << iota
-	// KeepBelowTicking keeps the scene below ticking, before this one in every tick.
-	KeepBelowTicking
 	// KeepNone keeps nothing of the scenes below: only the scene is drawn, and only it ticks.
 	KeepNone SceneFlags = 0
+	// KeepBelowDrawn keeps the scene below drawn, beneath this one whatever orders either uses.
+	KeepBelowDrawn SceneFlags = 1 << (iota - 1)
+	// KeepBelowTicking keeps the scene below ticking, before this one in every tick.
+	KeepBelowTicking
 )
 
 // sceneEntry is a scene on the stack, with the flags it was pushed with.

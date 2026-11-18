@@ -70,7 +70,7 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, origins(flushed(nil, commands...)), []float32{0, 1, 2, 3, 4})
 	})
-	t.Run("centres the corners on the origin, clockwise from the top-left", func(t *testing.T) {
+	t.Run("centers the corners on the origin, clockwise from the top-left", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20).Scale(2, 3)
 		frame := flushed(nil, draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 5)), Transform: transform})
 

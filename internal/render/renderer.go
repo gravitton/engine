@@ -12,6 +12,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
+const maxVertices = 1 << 16
+
 // Renderer moves the clears and sprites of a display frame into the frame of a driver. The zero
 // value is ready to use.
 type Renderer struct {
@@ -26,7 +29,7 @@ type Renderer struct {
 // vertices are full.
 func (r *Renderer) Flush(clears []color.NRGBA, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
-		frame.Clears = append(frame.Clears, driver.Clear{Color: premultiplied(c)})
+		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
 	}
 
 	r.keys = slices.Grow(r.keys[:0], len(commands))[:len(commands)]
@@ -42,7 +45,7 @@ func (r *Renderer) Flush(clears []color.NRGBA, commands []draw.Command, frame *d
 // key returns where the command lands in the frame, from the index it was given at.
 func (r *Renderer) key(command *draw.Command, index int) sortKey {
 	return sortKey{
-		high: uint64(command.Layer)<<32 | uint64(uint32(command.Style.Order)^1<<31),
+		high: uint64(command.Layer)<<32 | uint64(uint32(command.Style.Order)^(1<<31)),
 		low:  uint64(index),
 	}
 }
@@ -69,14 +72,14 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 	run.Indices.Count += 6
 }
 
-// appendQuad appends the corners of the sprite of the command, centred on the origin of its
+// appendQuad appends the corners of the sprite of the command, centered on the origin of its
 // transform and clockwise from its top-left, each with the texel of its region at that corner, to
 // vertices and returns the extended slice.
 func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
 	region := command.Sprite.Region.Cast[float32]()
 	w, h := region.Size().Scale(0.5).XY()
 	transform := command.Transform
-	tint := premultiplied(command.Style.Tint.NRGBA())
+	tint := r.premultiplied(command.Style.Tint.NRGBA())
 
 	return append(vertices,
 		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Texel: region.Min, Color: tint},
@@ -86,8 +89,13 @@ func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) [
 	)
 }
 
-// maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
-const maxVertices = 1 << 16
+// premultiplied returns the color with every channel multiplied by its alpha, as the standard
+// library does, the low bits dropped.
+func (r *Renderer) premultiplied(c color.NRGBA) color.RGBA {
+	red, green, blue, alpha := c.RGBA()
+
+	return color.RGBA{R: uint8(red >> 8), G: uint8(green >> 8), B: uint8(blue >> 8), A: uint8(alpha >> 8)}
+}
 
 // sortKey is where a command lands in the frame, packed so that two comparisons order it: high
 // holds its layer in the upper half and its order in the lower, biased so the unsigned half sorts
