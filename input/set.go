@@ -50,3 +50,8 @@ func (s Set[E]) Difference(set Set[E]) Set[E] {
 func (s Set[E]) Contains(element E) bool {
 	return s.bits[element/64]&(1<<(element%64)) != 0
 }
+
+// IsEmpty reports whether the set holds no element.
+func (s Set[E]) IsEmpty() bool {
+	return s == Set[E]{}
+}

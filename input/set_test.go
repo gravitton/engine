@@ -78,3 +78,22 @@ func TestSet_Contains(t *testing.T) {
 		assert.False(t, input.SetOf(input.KeyA).Contains(input.KeyNone))
 	})
 }
+
+func TestSet_IsEmpty(t *testing.T) {
+	t.Run("is true for the zero set", func(t *testing.T) {
+		assert.True(t, input.Set[input.Key]{}.IsEmpty())
+	})
+	t.Run("is true for a set of the none alone", func(t *testing.T) {
+		assert.True(t, input.SetOf(input.KeyNone).IsEmpty())
+	})
+	t.Run("is false for a set of any element", func(t *testing.T) {
+		for _, key := range input.Keys() {
+			assert.False(t, input.SetOf(key).IsEmpty(), key.String()+": ")
+		}
+	})
+	t.Run("is true once every element is taken away", func(t *testing.T) {
+		set := input.SetOf(input.KeyA, input.KeyNumpadEqual)
+
+		assert.True(t, set.Difference(set).IsEmpty())
+	})
+}

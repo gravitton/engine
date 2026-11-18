@@ -9,6 +9,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
+	"github.com/gravitton/geometry/geomtest"
 )
 
 func TestKeyboard(t *testing.T) {
@@ -30,7 +31,7 @@ func TestKeyboard(t *testing.T) {
 
 			g.Step(10)
 			expected := before.Add(row.way.Vector[float32](10 * speed))
-			assert.Less(t, enginetest.Center(g.Commands()[0]).DistanceTo(expected), 1e-3)
+			geomtest.AssertPoint(t, enginetest.Center(g.Commands()[0]), expected)
 		})
 	}
 	t.Run("switches the color once however long Space is held", func(t *testing.T) {
@@ -49,6 +50,19 @@ func TestKeyboard(t *testing.T) {
 
 		g.Press(input.KeySpace)
 		assert.Equal(t, tint(g), first)
+	})
+	t.Run("lights the screen while any key is held", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setup)
+		g.Step(1)
+		dark := g.Clears()[0]
+		g.Input.Keys = input.SetOf(input.KeyQ)
+		g.Step(1)
+		lit := g.Clears()[0]
+
+		g.Input.Keys = input.Set[input.Key]{}
+		g.Step(1)
+		assert.NotEqual(t, lit, dark)
+		assert.Equal(t, g.Clears()[0], dark)
 	})
 }
 
