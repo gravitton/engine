@@ -21,7 +21,7 @@ func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	index := len(s.results)
 	if s.step == len(s.cases[index].frames) {
-		s.results = append(s.results, result{name: s.cases[index].name, failures: s.cases[index].failuresOf(input)})
+		s.results = append(s.results, result{name: s.cases[index].name, failures: s.cases[index].failures(input)})
 		s.step = 0
 		index++
 	}

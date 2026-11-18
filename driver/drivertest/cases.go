@@ -25,9 +25,9 @@ type testCase struct {
 	check  func(p *pixels)
 }
 
-// failuresOf checks the capture the input of the frame after the case brought back: one of the
+// failures checks the capture the input of the frame after the case brought back: one of the
 // screen it reports, large enough to hold the cases.
-func (c testCase) failuresOf(input *driver.Input) []string {
+func (c testCase) failures(input *driver.Input) []string {
 	capture := input.Capture
 	switch {
 	case len(capture.Pixels) == 0:

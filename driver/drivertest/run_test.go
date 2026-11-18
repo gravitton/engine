@@ -18,7 +18,7 @@ func TestRun(t *testing.T) {
 	t.Run("passes a driver that keeps the contract", func(t *testing.T) {
 		r := report(drivertest.Run(screen(128)))
 
-		assert.Equal(t, r.fatal, "")
+		assert.Empty(t, r.fatal)
 		assert.Empty(t, r.errors)
 	})
 	t.Run("skips while the variable is set", func(t *testing.T) {
