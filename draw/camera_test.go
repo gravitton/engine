@@ -35,20 +35,20 @@ func TestCameraFitting(t *testing.T) {
 	bounds := geom.BoxFromMinMax(geom.Pt(-20.0, 10.0), geom.Pt(180.0, 60.0))
 
 	t.Run("centers the camera on the bounds", func(t *testing.T) {
-		assert.Equal(t, draw.CameraFitting(bounds, geom.Sz(400, 300)).Center, geom.Pt(80.0, 35.0))
+		assert.Equal(t, draw.CameraFitting(geom.Sz(400, 300), bounds).Center, geom.Pt(80.0, 35.0))
 	})
 	t.Run("zooms to the axis that fits tighter", func(t *testing.T) {
-		assert.Equal(t, draw.CameraFitting(bounds, geom.Sz(400, 300)).Zoom, 2)
-		assert.Equal(t, draw.CameraFitting(bounds, geom.Sz(1000, 50)).Zoom, 1)
+		assert.Equal(t, draw.CameraFitting(geom.Sz(400, 300), bounds).Zoom, 2)
+		assert.Equal(t, draw.CameraFitting(geom.Sz(1000, 50), bounds).Zoom, 1)
 	})
 	t.Run("shows the bounds whole on a screen of the size", func(t *testing.T) {
-		camera := draw.CameraFitting(bounds, screen)
+		camera := draw.CameraFitting(screen, bounds)
 		view := camera.WorldView(screen).Bounds()
 
 		assert.True(t, view.ContainsBox(bounds))
 	})
 	t.Run("leaves an even margin for a size smaller than the screen", func(t *testing.T) {
-		camera := draw.CameraFitting(bounds, screen.Grow(-2*20))
+		camera := draw.CameraFitting(screen.Grow(-2*20), bounds)
 		box := geom.BoxFromMinMax(camera.ScreenAt(screen, bounds.Min), camera.ScreenAt(screen, bounds.Max))
 
 		geomtest.AssertNumber(t, min(box.Min.X, box.Min.Y, float64(screen.Width)-box.Max.X, float64(screen.Height)-box.Max.Y), 20)
@@ -58,14 +58,14 @@ func TestCameraFitting(t *testing.T) {
 	t.Run("zooms to one for bounds with no area", func(t *testing.T) {
 		point := geom.BoxFromMinMax(geom.Pt(5.0, 5.0), geom.Pt(5.0, 5.0))
 
-		assert.Equal(t, draw.CameraFitting(point, screen), draw.Camera{Center: geom.Pt(5.0, 5.0), Zoom: 1})
+		assert.Equal(t, draw.CameraFitting(screen, point), draw.Camera{Center: geom.Pt(5.0, 5.0), Zoom: 1})
 	})
 	t.Run("zooms to one for a screen with no area", func(t *testing.T) {
-		assert.Equal(t, draw.CameraFitting(bounds, geom.Sz(-10, 300)).Zoom, 1)
+		assert.Equal(t, draw.CameraFitting(geom.Sz(-10, 300), bounds).Zoom, 1)
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = draw.CameraFitting(bounds, screen)
+			sinkCamera = draw.CameraFitting(screen, bounds)
 		})
 
 		assert.Equal(t, allocs, 0.0)
@@ -75,7 +75,7 @@ func TestCameraFitting(t *testing.T) {
 func BenchmarkCameraFitting(b *testing.B) {
 	bounds := geom.BoxFromMinMax(geom.Pt(-20.0, 10.0), geom.Pt(180.0, 60.0))
 	for range b.N {
-		sinkCamera = draw.CameraFitting(bounds, screen)
+		sinkCamera = draw.CameraFitting(screen, bounds)
 	}
 }
 

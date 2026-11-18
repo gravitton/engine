@@ -49,13 +49,13 @@ func TestCanvas_Sprite(t *testing.T) {
 	t.Run("records every sprite in order, as asked", func(t *testing.T) {
 		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
 			canvas.Sprite(unit, at(1), draw.Style{Order: 2})
-			canvas.Sprite(draw.Solid(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.TintNRGBA(24, 24, 40, 255)})
+			canvas.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.RGB(24, 24, 40)})
 		}))
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands, []draw.Command{
 			{Sprite: unit, Transform: at(1), Style: draw.Style{Order: 2}},
-			{Sprite: draw.Solid(geom.Sz(2, 4)), Transform: at(0), Style: draw.Style{Tint: draw.TintNRGBA(24, 24, 40, 255)}},
+			{Sprite: draw.SolidSprite(geom.Sz(2, 4)), Transform: at(0), Style: draw.Style{Tint: draw.RGB(24, 24, 40)}},
 		})
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestCanvas_Sprite(t *testing.T) {
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Sprite(draw.Solid(geom.Sz(2, 4)), at(10), draw.Style{})
+			canvas.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(10), draw.Style{})
 		}))
 
 		g.step(1)

@@ -97,5 +97,5 @@ func (v *view) at(bounds geom.Box[float64], screen geom.Size[int], alpha float64
 
 // fitted returns the camera that fits the bounds to the screen within the margin.
 func fitted(bounds geom.Box[float64], screen geom.Size[int]) draw.Camera {
-	return draw.CameraFitting(bounds, screen.Grow(-2*margin))
+	return draw.CameraFitting(screen.Grow(-2*margin), bounds)
 }

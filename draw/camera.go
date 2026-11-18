@@ -7,7 +7,8 @@ import (
 )
 
 // Camera maps the world onto the screen: its center to the middle of the screen, zoomed and turned
-// about it. The zero value maps the world origin to the middle of the screen, one pixel per unit.
+// about it. A method that turns the camera stores its angle normalized to [0, 2π). The zero value
+// maps the world origin to the middle of the screen, one pixel per unit.
 type Camera struct {
 	// Center is the point of the world at the middle of the screen.
 	Center geom.Point[float64]
@@ -17,14 +18,15 @@ type Camera struct {
 	// other way on the screen.
 	Angle float64
 	// PixelPerfect rounds the translation of the mapping to whole pixels, so whole units land on
-	// whole pixels at a whole zoom, unturned.
+	// whole pixels at a whole zoom, unturned. A method that changes the camera about a point or a
+	// view of the screen then holds it to half a pixel.
 	PixelPerfect bool
 }
 
 // CameraFitting returns the unturned camera centered on the bounds, at the largest zoom that shows
 // them whole on a screen of the size, and at the zoom of one for bounds or a screen with no area.
 // A size smaller than the screen drawn on leaves an even margin around them.
-func CameraFitting(bounds geom.Box[float64], screen geom.Size[int]) Camera {
+func CameraFitting(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 	zoom := bounds.Size().FitFactor(screen.Float())
 	if zoom <= 0 {
 		zoom = 1
@@ -49,35 +51,32 @@ func (c Camera) MoveTo(point geom.Point[float64]) Camera {
 }
 
 // MoveAt returns the camera with its center at the point of the world under the point of a screen
-// of the size. On a PixelPerfect camera the point is taken to half a pixel.
+// of the size.
 func (c Camera) MoveAt(screen geom.Size[int], point geom.Point[float64]) Camera {
 	return c.MoveTo(c.unrounded().WorldAt(screen, point))
 }
 
-// Clamp returns the camera moved the least that keeps the bounding box of its view of a screen of the
-// size within the bounds, and centered on them along an axis where that box is the larger. On a
-// PixelPerfect camera the box keeps within the bounds to half a pixel.
+// Clamp returns the camera moved the least that keeps the bounding box of its view of a screen of
+// the size within the bounds, and centered on them along an axis where that box is the larger.
 func (c Camera) Clamp(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 	view := c.unrounded().WorldView(screen).Bounds()
 
 	return c.Translate(view.Clamp(bounds).Center().Subtract(view.Center()))
 }
 
-// Rotate returns the camera turned by the angle in radians about its center. The stored angle is
-// normalized to [0, 2π).
+// Rotate returns the camera turned by the angle in radians about its center.
 func (c Camera) Rotate(angle float64) Camera {
 	return Camera{c.Center, c.Zoom, geom.NormalizeAngle(c.Angle + angle), c.PixelPerfect}
 }
 
 // RotateAround returns the camera turned by the angle in radians about the pivot, which keeps its
-// place on the screen. The stored angle is normalized to [0, 2π).
+// place on the screen.
 func (c Camera) RotateAround(pivot geom.Point[float64], angle float64) Camera {
 	return c.Rotate(angle).MoveTo(c.Center.RotateAround(pivot, angle))
 }
 
 // RotateAt returns the camera turned by the angle in radians about the point of a screen of the
-// size, which keeps the point of the world under it. The stored angle is normalized to [0, 2π). On
-// a PixelPerfect camera the point is kept to half a pixel.
+// size, which keeps the point of the world under it.
 func (c Camera) RotateAt(screen geom.Size[int], point geom.Point[float64], angle float64) Camera {
 	return c.RotateAround(c.unrounded().WorldAt(screen, point), angle)
 }
@@ -93,21 +92,20 @@ func (c Camera) ZoomAround(pivot geom.Point[float64], factor float64) Camera {
 }
 
 // ZoomAt returns the camera zoomed by the factor about the point of a screen of the size, which
-// keeps the point of the world under it. A factor of zero returns the camera. On a PixelPerfect
-// camera the point is kept to half a pixel.
+// keeps the point of the world under it. A factor of zero returns the camera.
 func (c Camera) ZoomAt(screen geom.Size[int], point geom.Point[float64], factor float64) Camera {
 	return c.ZoomAround(c.unrounded().WorldAt(screen, point), factor)
 }
 
-// unrounded returns the camera with PixelPerfect off, whose mapping the methods taking a screen keep
-// to, since a move changes how the translation rounds.
+// unrounded returns the camera with PixelPerfect off, whose mapping the methods taking a screen
+// keep to, since a move changes how the translation rounds.
 func (c Camera) unrounded() Camera {
 	return Camera{c.Center, c.Zoom, c.Angle, false}
 }
 
 // Lerp returns the camera the fraction t of the way to the given one: its center and zoom along a
 // straight line, the zero zoom taken as one unless both are zero, its angle the shorter way
-// round, normalized to [0, 2π), and PixelPerfect of this camera.
+// round, and PixelPerfect of this camera.
 func (c Camera) Lerp(camera Camera, t float64) Camera {
 	return Camera{c.Center.Lerp(camera.Center, t), c.lerpZoom(camera, t), geom.NormalizeAngle(geom.LerpAngle(c.Angle, camera.Angle, t)), c.PixelPerfect}
 }

@@ -50,12 +50,12 @@ func (k *keyboard) Tick(context *engine.Context) {
 func (k *keyboard) Draw(canvas *engine.Canvas, alpha float64) {
 	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
-	tint := draw.TintNRGBA(240, 130, 60, 255)
+	tint := draw.RGB(240, 130, 60)
 	if k.blue {
-		tint = draw.TintNRGBA(90, 170, 250, 255)
+		tint = draw.RGB(90, 170, 250)
 	}
 	screen := canvas.Screen()
 	at := geom.Pt(float64(screen.Width)/2, float64(screen.Height)/2).Add(k.previous.Lerp(k.offset, alpha))
 	transform := geom.TranslationMatrix(float32(at.X), float32(at.Y))
-	canvas.Sprite(draw.Solid(geom.Sz(60, 60)), transform, draw.Style{Tint: tint})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(60, 60)), transform, draw.Style{Tint: tint})
 }

@@ -18,7 +18,7 @@ func TestBox(t *testing.T) {
 	assert.Length(t, g.Commands(), 1)
 	box := g.Commands()[0]
 	t.Run("draws a solid sprite", func(t *testing.T) {
-		assert.Equal(t, box.Sprite, draw.Solid(geom.Sz(120, 80)))
+		assert.Equal(t, box.Sprite, draw.SolidSprite(geom.Sz(120, 80)))
 	})
 	t.Run("centres it on the screen", func(t *testing.T) {
 		assert.Equal(t, enginetest.Center(box), geom.Pt[float32](320, 180))

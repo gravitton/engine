@@ -128,7 +128,7 @@ func (m *tilemap) Draw(canvas *engine.Canvas, alpha float64) {
 	from := scout
 	for _, index := range m.walk.ahead(alpha) {
 		to := g.Cell(index).Center()
-		world.Sprite(draw.Solid(geom.Sz(1, 1)), lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: pathTint})
+		world.Sprite(draw.SolidSprite(geom.Sz(1, 1)), lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: pathTint})
 		from = to
 	}
 
@@ -226,8 +226,8 @@ var layoutKeys = []input.Key{input.KeyDigit1, input.KeyDigit2, input.KeyDigit3, 
 
 var (
 	background = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
-	unseen     = draw.TintNRGBA(110, 110, 140, 255)
-	pathTint   = draw.TintNRGBA(250, 200, 80, 255)
-	goalTint   = draw.TintNRGBA(90, 170, 250, 255)
-	scoutTint  = draw.TintNRGBA(250, 130, 60, 255)
+	unseen     = draw.RGB(110, 110, 140)
+	pathTint   = draw.RGB(250, 200, 80)
+	goalTint   = draw.RGB(90, 170, 250)
+	scoutTint  = draw.RGB(250, 130, 60)
 )

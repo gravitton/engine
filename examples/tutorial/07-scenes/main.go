@@ -43,7 +43,7 @@ func (title) Tick(context *engine.Context) {
 
 func (title) Draw(canvas *engine.Canvas, _ float64) {
 	canvas.Clear(background)
-	canvas.Sprite(draw.Solid(geom.Sz(240, 80)), middle(canvas.Screen()), draw.Style{Tint: draw.TintNRGBA(90, 170, 250, 255)})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(240, 80)), middle(canvas.Screen()), draw.Style{Tint: draw.RGB(90, 170, 250)})
 }
 
 type play struct {
@@ -65,7 +65,7 @@ func (p *play) Tick(context *engine.Context) {
 
 func (p *play) Draw(canvas *engine.Canvas, alpha float64) {
 	canvas.Clear(background)
-	canvas.Sprite(draw.Solid(geom.Sz(size, size)), p.box(canvas.Screen(), alpha), draw.Style{Tint: draw.TintNRGBA(240, 130, 60, 255)})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), p.box(canvas.Screen(), alpha), draw.Style{Tint: draw.RGB(240, 130, 60)})
 }
 
 func (p *play) box(screen geom.Size[int], alpha float64) geom.Matrix[float32] {
@@ -85,7 +85,7 @@ func (pause) Tick(context *engine.Context) {
 
 func (pause) Draw(canvas *engine.Canvas, _ float64) {
 	screen := canvas.Screen()
-	canvas.Sprite(draw.Solid(screen), middle(screen), draw.Style{Tint: draw.TintNRGBA(0, 0, 0, 160)})
+	canvas.Sprite(draw.SolidSprite(screen), middle(screen), draw.Style{Tint: draw.NRGBA(0, 0, 0, 160)})
 }
 
 type minimap struct {
@@ -102,8 +102,8 @@ func (m minimap) Draw(canvas *engine.Canvas, alpha float64) {
 	screen := canvas.Screen()
 	corner := geom.TranslationMatrix(float32(screen.Width)*(1-minimapZoom)-16, 16).Scale(minimapZoom, minimapZoom)
 
-	canvas.Sprite(draw.Solid(screen), corner.Multiply(middle(screen)), draw.Style{Tint: draw.TintNRGBA(0, 0, 0, 200)})
-	canvas.Sprite(draw.Solid(geom.Sz(size, size)), corner.Multiply(m.play.box(screen, alpha)), draw.Style{Tint: draw.TintNRGBA(240, 130, 60, 255)})
+	canvas.Sprite(draw.SolidSprite(screen), corner.Multiply(middle(screen)), draw.Style{Tint: draw.NRGBA(0, 0, 0, 200)})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), corner.Multiply(m.play.box(screen, alpha)), draw.Style{Tint: draw.RGB(240, 130, 60)})
 }
 
 func middle(screen geom.Size[int]) geom.Matrix[float32] {

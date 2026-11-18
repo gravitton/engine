@@ -6,7 +6,7 @@ import geom "github.com/gravitton/geometry"
 type Command struct {
 	// Sprite is what is drawn.
 	Sprite Sprite
-	// Transform maps the sprite, centred on its origin, onto the screen.
+	// Transform maps the sprite, centered on its origin, onto the screen.
 	Transform geom.Matrix[float32]
 	// Style is how the sprite draws.
 	Style Style

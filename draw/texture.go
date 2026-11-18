@@ -5,8 +5,8 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Texture is a texture of the driver, which the engine creates. The zero value is plain opaque
-// white, of no size.
+// Texture is a texture of the driver, named by the ID it was created with. The zero value is plain
+// opaque white, of no size.
 type Texture struct {
 	// ID is the name of the texture in the driver's frame.
 	ID driver.TextureID

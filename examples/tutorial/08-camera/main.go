@@ -76,17 +76,17 @@ func (f *field) Draw(canvas *engine.Canvas, alpha float64) {
 
 	for row := -4; row <= 4; row++ {
 		for column := -4; column <= 4; column++ {
-			tint := draw.TintNRGBA(240, 130, 60, 255)
+			tint := draw.RGB(240, 130, 60)
 			if (row+column)%2 != 0 {
-				tint = draw.TintNRGBA(90, 170, 250, 255)
+				tint = draw.RGB(90, 170, 250)
 			}
 			transform := geom.TranslationMatrix(float32(column*spacing), float32(row*spacing))
-			world.Sprite(draw.Solid(geom.Sz(60, 60)), transform, draw.Style{Order: orderBox, Tint: tint})
+			world.Sprite(draw.SolidSprite(geom.Sz(60, 60)), transform, draw.Style{Order: orderBox, Tint: tint})
 		}
 	}
 
 	for _, mark := range f.marks {
 		transform := geom.TranslationMatrix(float32(mark.X), float32(mark.Y))
-		world.Sprite(draw.Solid(geom.Sz(12, 12)), transform, draw.Style{Order: orderMark})
+		world.Sprite(draw.SolidSprite(geom.Sz(12, 12)), transform, draw.Style{Order: orderMark})
 	}
 }

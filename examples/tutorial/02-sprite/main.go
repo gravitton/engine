@@ -32,5 +32,5 @@ func (box) Draw(canvas *engine.Canvas, _ float64) {
 
 	screen := canvas.Screen()
 	transform := geom.TranslationMatrix(float32(screen.Width)/2, float32(screen.Height)/2).Rotate(math.Pi / 4)
-	canvas.Sprite(draw.Solid(geom.Sz(120, 80)), transform, draw.Style{Tint: draw.TintNRGBA(240, 130, 60, 255)})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(120, 80)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
 }

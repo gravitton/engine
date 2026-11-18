@@ -122,8 +122,8 @@ func TestGame_Commands(t *testing.T) {
 
 	t.Run("returns the sprites of the last frame", func(t *testing.T) {
 		assert.Equal(t, commands, []draw.Command{
-			{Sprite: draw.Solid(geom.Sz(1, 1)), Transform: geom.TranslationMatrix[float32](7, 9)},
-			{Sprite: draw.Solid(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
+			{Sprite: draw.SolidSprite(geom.Sz(1, 1)), Transform: geom.TranslationMatrix[float32](7, 9)},
+			{Sprite: draw.SolidSprite(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
 		})
 	})
 	t.Run("returns a copy the frames after it leave as it is", func(t *testing.T) {
@@ -140,7 +140,7 @@ func TestGame_CommandsOfOrder(t *testing.T) {
 
 	t.Run("returns the sprites of the order", func(t *testing.T) {
 		assert.Equal(t, g.CommandsOfOrder(1), []draw.Command{
-			{Sprite: draw.Solid(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
+			{Sprite: draw.SolidSprite(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
 		})
 	})
 	t.Run("returns none for an order nothing is drawn in", func(t *testing.T) {
@@ -149,7 +149,7 @@ func TestGame_CommandsOfOrder(t *testing.T) {
 }
 
 func TestCenter(t *testing.T) {
-	command := draw.Command{Sprite: draw.Solid(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
+	command := draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
 
 	assert.Equal(t, enginetest.Center(command), geom.Pt[float32](5, 6))
 }
@@ -189,8 +189,8 @@ func (p *probe) Tick(context *engine.Context) {
 
 func (p *probe) Draw(canvas *engine.Canvas, _ float64) {
 	canvas.Clear(color.NRGBA{R: 1, G: 2, B: 3, A: 255})
-	canvas.Sprite(draw.Solid(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
-	canvas.Sprite(draw.Solid(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
+	canvas.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
 }
 
 // setupOf returns the setup that starts with the scene.

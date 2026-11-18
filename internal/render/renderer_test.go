@@ -18,7 +18,7 @@ var (
 	faint              = color.NRGBA{R: 128, A: 64}
 	faintPremultiplied = color.RGBA{R: 32, A: 64}
 	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	unit               = draw.Solid(geom.Sz(1, 1))
+	unit               = draw.SolidSprite(geom.Sz(1, 1))
 	sheet              = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
 	other              = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
 )
@@ -72,7 +72,7 @@ func TestRenderer_Flush(t *testing.T) {
 	})
 	t.Run("centres the corners on the origin, clockwise from the top-left", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20).Scale(2, 3)
-		frame := flushed(nil, draw.Command{Sprite: draw.Solid(geom.Sz(4, 5)), Transform: transform})
+		frame := flushed(nil, draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 5)), Transform: transform})
 
 		assert.Equal(t, positions(frame), []geom.Point[float32]{
 			geom.Pt[float32](6, 12.5), geom.Pt[float32](14, 12.5), geom.Pt[float32](14, 27.5), geom.Pt[float32](6, 27.5),
@@ -93,7 +93,7 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 	})
 	t.Run("colors every corner with the tint, premultiplied", func(t *testing.T) {
-		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Tint: draw.TintNRGBA(128, 0, 0, 64)}})
+		frame := flushed(nil, draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Tint: draw.NRGBA(128, 0, 0, 64)}})
 
 		assert.Equal(t, colors(frame), []color.RGBA{faintPremultiplied, faintPremultiplied, faintPremultiplied, faintPremultiplied})
 	})

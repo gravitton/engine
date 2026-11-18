@@ -8,6 +8,6 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestSolid(t *testing.T) {
-	assert.Equal(t, draw.Solid(geom.Sz(4, 5)).Region, geom.BoxFromSize(geom.Sz(4, 5)))
+func TestSolidSprite(t *testing.T) {
+	assert.Equal(t, draw.SolidSprite(geom.Sz(4, 5)).Region, geom.BoxFromSize(geom.Sz(4, 5)))
 }

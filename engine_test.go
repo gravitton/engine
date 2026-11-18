@@ -23,7 +23,7 @@ var (
 	dark              = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
 	faint             = color.NRGBA{R: 128, A: 64}
-	unit              = draw.Solid(geom.Sz(1, 1))
+	unit              = draw.SolidSprite(geom.Sz(1, 1))
 )
 
 var errSetup = errors.New("setup")
