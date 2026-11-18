@@ -115,7 +115,7 @@ func TestViewport_Sprite(t *testing.T) {
 		g.Input.Screen = geom.Sz(320, 180)
 
 		g.step(1)
-		assert.Equal(t, len(g.recording.Commands), 3)
+		assert.Length(t, g.recording.Commands, 3)
 		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](160, 90).Multiply(at(2)))
 	})
 	t.Run("panics for the zero viewport", func(t *testing.T) {

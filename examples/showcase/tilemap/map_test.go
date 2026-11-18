@@ -12,6 +12,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
+	"github.com/gravitton/geometry/geomtest"
 )
 
 func TestNewMap(t *testing.T) {
@@ -57,7 +58,7 @@ func TestTilemap_Tick(t *testing.T) {
 
 		tile := g.tiles()[0]
 		assert.Equal(t, tile.Sprite.Texture, hexagon)
-		assert.EqualDelta(t, tile.Transform.A, 0, 1e-6)
+		geomtest.AssertNumber(t, tile.Transform.A, 0)
 		assert.NotEqual(t, tile.Transform.B, 0)
 	})
 	t.Run("switches back to squares with 1", func(t *testing.T) {
@@ -91,7 +92,7 @@ func TestTilemap_Tick(t *testing.T) {
 		g.Input.Screen = geom.Sz(2*margin, 300)
 
 		g.Step(1)
-		assertNear(t, g.spacing(), cellWidth)
+		geomtest.AssertNumber(t, g.spacing(), cellWidth)
 	})
 	t.Run("frames the map before the first tick", func(t *testing.T) {
 		g := start(t)
@@ -110,7 +111,7 @@ func TestTilemap_Tick(t *testing.T) {
 		g.Input.Screen = geom.Sz(400, 800)
 
 		g.Step(1)
-		assertNear(t, g.spacing(), spacing)
+		geomtest.AssertNumber(t, g.spacing(), spacing)
 	})
 	t.Run("zooms about the cursor with the wheel", func(t *testing.T) {
 		g := start(t)
@@ -123,8 +124,8 @@ func TestTilemap_Tick(t *testing.T) {
 		g.Input.Wheel = geom.Vector[float64]{}
 
 		g.Step(1)
-		assertNear(t, g.spacing(), spacing*zoomStep)
-		assert.Less(t, enginetest.Center(g.tile(3, 3)).DistanceTo(cursor), 1e-2)
+		geomtest.AssertNumber(t, g.spacing(), spacing*zoomStep)
+		geomtest.AssertPoint(t, enginetest.Center(g.tile(3, 3)), cursor)
 	})
 	t.Run("zooms in no further than maxZoom and out no further than minZoom", func(t *testing.T) {
 		for _, scroll := range []float64{100, -100} {
@@ -137,9 +138,9 @@ func TestTilemap_Tick(t *testing.T) {
 
 			g.Step(1)
 			if scroll > 0 {
-				assertNear(t, g.spacing(), spacing*maxZoom)
+				geomtest.AssertNumber(t, g.spacing(), spacing*maxZoom)
 			} else {
-				assertNear(t, g.spacing(), spacing*minZoom)
+				geomtest.AssertNumber(t, g.spacing(), spacing*minZoom)
 			}
 		}
 	})
@@ -155,7 +156,7 @@ func TestTilemap_Tick(t *testing.T) {
 		g.Input.MouseButtons = input.Set[input.MouseButton]{}
 
 		g.Step(1)
-		assert.Less(t, enginetest.Center(g.tile(0, 0)).DistanceTo(before.Add(geom.Vec[float32](40, 25))), 1e-2)
+		geomtest.AssertPoint(t, enginetest.Center(g.tile(0, 0)), before.Add(geom.Vec[float32](40, 25)))
 	})
 	t.Run("turns a quarter turn in turnTicks with Q or E held", func(t *testing.T) {
 		for key, way := range map[input.Key]float32{input.KeyQ: -1, input.KeyE: 1} {
@@ -168,8 +169,8 @@ func TestTilemap_Tick(t *testing.T) {
 
 			g.Step(1)
 			turned := g.across()
-			assert.EqualDelta(t, turned.X, 0, 1e-2, key.String()+": ")
-			assertNear(t, float64(turned.Y*way), -float64(across.X))
+			geomtest.AssertNumber(t, turned.X, 0, key.String()+": ")
+			geomtest.AssertNumber(t, turned.Y*way, -across.X)
 		}
 	})
 	t.Run("turns not at all with Q and E held", func(t *testing.T) {
@@ -210,7 +211,7 @@ func TestTilemap_Tick(t *testing.T) {
 		target := enginetest.Center(g.tile(0, 8))
 
 		g.Click(input.MouseButtonLeft, target.Float())
-		assert.Less(t, enginetest.Center(g.goal()).DistanceTo(target), 1e-2)
+		geomtest.AssertPoint(t, enginetest.Center(g.goal()), target)
 	})
 	t.Run("steps only across the sides of a square to start with", func(t *testing.T) {
 		g := start(t)
@@ -314,8 +315,8 @@ func TestTilemap_Draw(t *testing.T) {
 		path := g.CommandsOfOrder(orderPath)
 		from, _ := ends(path[0])
 		_, to := ends(path[len(path)-1])
-		assert.Less(t, from.DistanceTo(enginetest.Center(g.scout())), 1e-3)
-		assert.Less(t, to.DistanceTo(enginetest.Center(g.goal())), 1e-3)
+		geomtest.AssertPoint(t, from, enginetest.Center(g.scout()))
+		geomtest.AssertPoint(t, to, enginetest.Center(g.goal()))
 	})
 	reference := playFor(t, tick, 3*stepTicks)
 	for _, frame := range []time.Duration{tick / 2, 2 * tick, 3 * tick} {
@@ -402,20 +403,14 @@ func (g *game) hasDiagonalStep() bool {
 
 // spacing returns the distance on the screen between the centers of the first two cells of the top
 // row in the last frame.
-func (g *game) spacing() float64 {
-	return float64(enginetest.Center(g.tile(0, 0)).DistanceTo(enginetest.Center(g.tile(1, 0))))
+func (g *game) spacing() float32 {
+	return float32(enginetest.Center(g.tile(0, 0)).DistanceTo(enginetest.Center(g.tile(1, 0))))
 }
 
 // across returns the vector on the screen from the center of the first cell of the top row to the
 // second in the last frame.
 func (g *game) across() geom.Vector[float32] {
 	return enginetest.Center(g.tile(1, 0)).Subtract(enginetest.Center(g.tile(0, 0)))
-}
-
-// assertNear asserts that actual is expected to a thousandth of it.
-func assertNear(t *testing.T, actual, expected float64) {
-	t.Helper()
-	assert.EqualDelta(t, actual, expected, math.Abs(expected)/1000)
 }
 
 // ends returns the ends of the line of the path the command draws.
