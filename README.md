@@ -123,21 +123,26 @@ go get github.com/gravitton/engine/driver/raylib
 
 ### Tests
 
-A headless driver runs frames of a sixtieth of a second when asked, and a recording keeps what the
-scenes drew in the last one, so a test asserts what was asked to be drawn rather than the triangles
-it became:
+`enginetest` runs a game in a test on a headless driver, a sixtieth of a second a frame, with the
+input the test sets, and reads back what the scenes drew in the last frame, so a test asserts what
+was asked to be drawn rather than the triangles it became:
 
 ```go
-d := headless.New()
-recording := &engine.Recording{}
+func TestPlay(t *testing.T) {
+	g := enginetest.Start(t, config, setup)
+	g.Press(input.KeyArrowRight)
+	g.Click(input.MouseButtonLeft, geom.Pt(200.0, 100.0))
 
-e, err := engine.New(engine.Config{Recorder: recording}, setup)
-if err != nil {
-	t.Fatal(err)
+	g.Step(10)
+	crate := g.CommandsOfOrder(orderCrate)[0]
+	if enginetest.Center(crate) != geom.Pt[float32](240, 100) {
+		t.Error("the crate is not where it was clicked")
+	}
 }
-
-err = d.Step(e, 1) // recording.Commands holds the crate, its transform and its style
 ```
+
+The engine runs the same way on `driver/headless` alone, with a `Recording` in its config, where a
+test needs the frames the driver is given.
 
 A driver is checked against the contract by the conformance suite, run from its `TestMain` on the
 main goroutine and reported from a test:

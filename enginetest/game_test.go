@@ -1,0 +1,221 @@
+package enginetest_test
+
+import (
+	"fmt"
+	"image/color"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/enginetest"
+	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestStart(t *testing.T) {
+	t.Run("puts the game on the screen of the config", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{Config: driver.Config{Size: geom.Sz(64, 48)}}, setupOf(&probe{}))
+
+		assert.Equal(t, g.Input.Screen, geom.Sz(64, 48))
+	})
+	t.Run("puts the game on the default screen of a config without a size", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+
+		assert.Equal(t, g.Input.Screen, geom.Sz(640, 360))
+	})
+	t.Run("records the frames in place of the recorder of the config", func(t *testing.T) {
+		recorded := 0
+		g := enginetest.Start(t, engine.Config{Recorder: recorderFunc(func(engine.Drawing) {
+			recorded++
+		})}, setupOf(&probe{}))
+
+		g.Step(1)
+		assert.Equal(t, recorded, 0)
+		assert.Length(t, g.Commands(), 2)
+	})
+	t.Run("fails the test on an error of the setup", func(t *testing.T) {
+		failing := &failures{TB: t}
+
+		enginetest.Start(failing, engine.Config{}, func(engine.Services) (engine.Scene, error) {
+			return nil, fmt.Errorf("no scene")
+		})
+		assert.Equal(t, failing.messages, []string{"enginetest: the setup failed: no scene"})
+	})
+}
+
+func TestGame_Step(t *testing.T) {
+	t.Run("runs the frames", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		g.Step(3)
+		assert.Equal(t, p.ticks, 3)
+	})
+	t.Run("fails the test on an error of a frame", func(t *testing.T) {
+		failing := &failures{TB: t}
+		g := enginetest.Start(failing, engine.Config{}, setupOf(&probe{quits: true}))
+
+		g.Step(2)
+		assert.Equal(t, failing.messages, []string{"enginetest: a frame failed: driver: quit"})
+	})
+}
+
+func TestGame_Press(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Press(input.KeySpace)
+	assert.Equal(t, p.pressed, []input.Key{input.KeySpace})
+	assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+}
+
+func TestGame_Hold(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Hold(input.KeySpace, 3)
+	assert.Equal(t, p.spaceHeld, 3)
+	assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+}
+
+func TestGame_Click(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Click(input.MouseButtonLeft, geom.Pt(3.0, 4.0))
+	assert.Equal(t, p.clicks, []geom.Point[float64]{geom.Pt(3.0, 4.0)})
+	assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+}
+
+func TestGame_Drag(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Drag(input.MouseButtonRight, geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0))
+	assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0)})
+	assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+}
+
+func TestGame_Scroll(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Scroll(2, geom.Pt(6.0, 8.0))
+	assert.Equal(t, p.scrolled, 2)
+	assert.Equal(t, g.Input.Cursor, geom.Pt(6.0, 8.0))
+	assert.Equal(t, g.Input.Wheel, geom.Vector[float64]{})
+}
+
+func TestGame_Clears(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+
+	g.Step(1)
+	assert.Equal(t, g.Clears(), []color.NRGBA{{R: 1, G: 2, B: 3, A: 255}})
+}
+
+func TestGame_Commands(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+	g.Step(1)
+	commands := g.Commands()
+
+	t.Run("returns the sprites of the last frame", func(t *testing.T) {
+		assert.Equal(t, commands, []draw.Command{
+			{Sprite: draw.Solid(geom.Sz(1, 1)), Transform: geom.TranslationMatrix[float32](7, 9)},
+			{Sprite: draw.Solid(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("returns a copy the frames after it leave as it is", func(t *testing.T) {
+		g.Step(1)
+		g.Commands()[0].Style.Order = 5
+
+		assert.Equal(t, commands[0].Style.Order, int32(0))
+	})
+}
+
+func TestGame_CommandsOfOrder(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+	g.Step(1)
+
+	t.Run("returns the sprites of the order", func(t *testing.T) {
+		assert.Equal(t, g.CommandsOfOrder(1), []draw.Command{
+			{Sprite: draw.Solid(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("returns none for an order nothing is drawn in", func(t *testing.T) {
+		assert.Empty(t, g.CommandsOfOrder(2))
+	})
+}
+
+func TestCenter(t *testing.T) {
+	command := draw.Command{Sprite: draw.Solid(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
+
+	assert.Equal(t, enginetest.Center(command), geom.Pt[float32](5, 6))
+}
+
+// probe is a scene that notes the input of its ticks, draws one clear and a sprite of each of two
+// orders, and quits on its second tick when asked to.
+type probe struct {
+	quits     bool
+	ticks     int
+	pressed   []input.Key
+	spaceHeld int
+	clicks    []geom.Point[float64]
+	held      []geom.Point[float64]
+	scrolled  float64
+}
+
+func (p *probe) Tick(context *engine.Context) {
+	p.ticks++
+	keys, mouse := context.Input.Keys, context.Input.Mouse
+	if keys.Pressed.Contains(input.KeySpace) {
+		p.pressed = append(p.pressed, input.KeySpace)
+	}
+	if keys.Held.Contains(input.KeySpace) {
+		p.spaceHeld++
+	}
+	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+		p.clicks = append(p.clicks, mouse.Cursor)
+	}
+	if mouse.Buttons.Held.Contains(input.MouseButtonRight) {
+		p.held = append(p.held, mouse.Cursor)
+	}
+	p.scrolled += mouse.Wheel.Y
+	if p.quits && p.ticks == 2 {
+		context.Scenes.Pop()
+	}
+}
+
+func (p *probe) Draw(canvas *engine.Canvas, _ float64) {
+	canvas.Clear(color.NRGBA{R: 1, G: 2, B: 3, A: 255})
+	canvas.Sprite(draw.Solid(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
+	canvas.Sprite(draw.Solid(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
+}
+
+// setupOf returns the setup that starts with the scene.
+func setupOf(scene engine.Scene) engine.Setup {
+	return func(engine.Services) (engine.Scene, error) {
+		return scene, nil
+	}
+}
+
+// recorderFunc is a recorder that calls the function.
+type recorderFunc func(drawing engine.Drawing)
+
+func (r recorderFunc) Record(drawing engine.Drawing) {
+	r(drawing)
+}
+
+// failures is a test that notes the messages it is failed with and goes on.
+type failures struct {
+	testing.TB
+	messages []string
+}
+
+func (f *failures) Helper() {
+}
+
+func (f *failures) Fatalf(format string, args ...any) {
+	f.messages = append(f.messages, fmt.Sprintf(format, args...))
+}
