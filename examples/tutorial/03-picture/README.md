@@ -1,0 +1,20 @@
+# Picture
+
+The crate, drawn whole four pixels a texel, and its top-left quarter alone eight pixels a texel.
+
+New since [sprite](../02-sprite): the setup gets the engine's services and creates a texture from an
+embedded PNG with `Services.Textures`. `Texture.Sprite` is the sprite of the whole texture, and a
+`draw.Sprite` of a smaller `Region` draws only those texels; the transform scales a texel to
+several pixels.
+
+## Run
+
+```shell
+go -C examples run ./tutorial/03-picture
+```
+
+## Input
+
+| Input              | Action |
+|--------------------|--------|
+| Closing the window | Quits  |

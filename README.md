@@ -113,11 +113,37 @@ whatever their orders, and one pushed with `KeepBelowTicking` keeps it ticking, 
 scene below that does not tick stands still at its last tick. The game ends when the user closes
 the window or the last scene is popped.
 
+A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto
+the box of the cell, so a tile of the cell's shape drawn under it fills the cell on every layout:
+
+```go
+for cell := range level.All() {
+	canvas.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
+}
+```
+
+A camera maps the world onto the screen: its center to the middle, zoomed and turned about it.
+The sprites of the world are drawn through the canvas seen through it, the rest straight onto the
+screen, and the cursor is taken back into the world through `WorldAt`. A change takes points of the
+world, `ZoomAround` a pivot, or of the screen with the `At` forms, `ZoomAt` the cursor, and `Lerp`
+draws the camera between two ticks:
+
+```go
+camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
+world := canvas.Viewport(camera)
+world.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
+
+clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))
+```
+
 Each driver over a library is its own module, so a game never depends on a library it does not
 run on:
 
 ```shell
 go get github.com/gravitton/engine/driver/ebitengine
+```
+
+```shell
 go get github.com/gravitton/engine/driver/raylib
 ```
 
@@ -160,6 +186,9 @@ func TestDriver(t *testing.T) {
 }
 ```
 
+The [examples](examples) teach the engine a step at a time, each a program of its own with its
+test.
+
 Full reference: [pkg.go.dev][link-go-dev-reference].
 
 ## Credits
@@ -186,3 +215,5 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 [link-workflow]:            https://github.com/gravitton/engine/actions
 [link-go-dev-reference]:    https://pkg.go.dev/github.com/gravitton/engine
 [link-coverage]:            https://coveralls.io/github/gravitton/engine
+
+[link-grid]:                https://github.com/gravitton/grid

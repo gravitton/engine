@@ -1,0 +1,31 @@
+module github.com/gravitton/engine/examples
+
+go 1.27
+
+replace (
+	github.com/gravitton/engine => ..
+	github.com/gravitton/engine/driver/ebitengine => ../driver/ebitengine
+	github.com/gravitton/engine/driver/raylib => ../driver/raylib
+)
+
+require (
+	github.com/gravitton/assert v1.7.0
+	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
+	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
+	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
+	github.com/gravitton/geometry v1.19.0
+	github.com/gravitton/grid v1.4.0
+)
+
+require (
+	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
+	github.com/ebitengine/hideconsole v1.0.0 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
+	github.com/gen2brain/raylib-go/raylib v0.62.2 // indirect
+	github.com/gravitton/container v1.0.1 // indirect
+	github.com/gravitton/hexagon v1.8.1 // indirect
+	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
+	github.com/jupiterrider/ffi v0.8.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+)
