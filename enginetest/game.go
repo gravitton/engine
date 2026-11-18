@@ -3,7 +3,8 @@
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
 // rather than the pixels they became.
 //
-// Every method fails the test it was given on an error of the game, through Fatalf.
+// Every method fails the test the game was started with on an error of the game, through Fatalf,
+// so a game is started in the test or the section that steps it.
 package enginetest
 
 import (
@@ -32,7 +33,7 @@ type Game struct {
 }
 
 // Start returns the game of the setup and the config, its recorder replaced by the game's own, on
-// a screen of the size of its window, failing the test on an error of the setup.
+// a screen of the size of its window.
 func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	t.Helper()
 	recording := &engine.Recording{}
@@ -47,7 +48,7 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	return &Game{Input: &d.Input, t: t, driver: d, engine: e, recording: recording}
 }
 
-// Step runs the given number of frames, failing the test on an error.
+// Step runs the given number of frames.
 func (g *Game) Step(frames int) {
 	g.t.Helper()
 	if err := g.driver.Step(g.engine, frames); err != nil {
@@ -55,43 +56,54 @@ func (g *Game) Step(frames int) {
 	}
 }
 
-// Press holds the key for a frame and lets it go for the next.
+// Press holds the key for a frame and lets it go for the next, beside the keys the test holds.
 func (g *Game) Press(key input.Key) {
 	g.t.Helper()
 	g.Hold(key, 1)
 }
 
-// Hold holds the key for the given number of frames and lets it go for the next.
+// Hold holds the key for the given number of frames and lets it go for the next, beside the keys
+// the test holds.
 func (g *Game) Hold(key input.Key, frames int) {
 	g.t.Helper()
-	g.Input.Keys = input.SetOf(key)
+	g.Input.Keys = g.Input.Keys.Add(key)
 	g.Step(frames)
-	g.Input.Keys = input.Set[input.Key]{}
+	g.Input.Keys = g.Input.Keys.Difference(input.SetOf(key))
 	g.Step(1)
 }
 
 // Click moves the cursor to the point, holds the mouse button there for a frame and lets it go for
-// the next.
+// the next, beside the buttons the test holds.
 func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
 	g.t.Helper()
 	g.Input.Cursor = point
-	g.Input.MouseButtons = input.SetOf(button)
+	g.press(button)
 	g.Step(1)
-	g.Input.MouseButtons = input.Set[input.MouseButton]{}
+	g.release(button)
 	g.Step(1)
 }
 
 // Drag holds the mouse button at the point from for a frame, moves the cursor to the point to for
-// the next, and lets the button go for the one after.
+// the next, and lets the button go for the one after, beside the buttons the test holds.
 func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
 	g.t.Helper()
 	g.Input.Cursor = from
-	g.Input.MouseButtons = input.SetOf(button)
+	g.press(button)
 	g.Step(1)
 	g.Input.Cursor = to
 	g.Step(1)
-	g.Input.MouseButtons = input.Set[input.MouseButton]{}
+	g.release(button)
 	g.Step(1)
+}
+
+// press adds the mouse button to those held.
+func (g *Game) press(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)
+}
+
+// release takes the mouse button from those held.
+func (g *Game) release(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
 }
 
 // Scroll scrolls the wheel up the notches at the point for a frame, down for a negative number, and
@@ -116,8 +128,8 @@ func (g *Game) Commands() []draw.Command {
 	return slices.Clone(g.recording.Commands)
 }
 
-// CommandsOfOrder returns the sprites of the last frame drawn in the order of the given style, in
-// the order recorded.
+// CommandsOfOrder returns the sprites of the last frame whose style has the given order, in the
+// order recorded.
 func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 	var commands []draw.Command
 	for _, command := range g.recording.Commands {
@@ -129,7 +141,7 @@ func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 	return commands
 }
 
-// Center returns the point of the screen the sprite of the command is drawn centred on.
+// Center returns the point of the screen the sprite of the command is drawn centered on.
 func Center(command draw.Command) geom.Point[float32] {
 	return command.Transform.Translation().Point()
 }

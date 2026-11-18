@@ -8,7 +8,6 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -16,7 +15,7 @@ import (
 
 func TestStart(t *testing.T) {
 	t.Run("puts the game on the screen of the config", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{Config: driver.Config{Size: geom.Sz(64, 48)}}, setupOf(&probe{}))
+		g := enginetest.Start(t, engine.Config{Size: geom.Sz(64, 48)}, setupOf(&probe{}))
 
 		assert.Equal(t, g.Input.Screen, geom.Sz(64, 48))
 	})
@@ -63,39 +62,79 @@ func TestGame_Step(t *testing.T) {
 }
 
 func TestGame_Press(t *testing.T) {
-	p := &probe{}
-	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+	t.Run("presses the key once and lets it go", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Press(input.KeySpace)
 
-	g.Press(input.KeySpace)
-	assert.Equal(t, p.pressed, []input.Key{input.KeySpace})
-	assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+		assert.Equal(t, p.pressed, []input.Key{input.KeySpace})
+		assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+	})
+	t.Run("keeps the keys the test holds", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+		g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		g.Press(input.KeySpace)
+
+		assert.Equal(t, g.Input.Keys, input.SetOf(input.KeyShiftLeft))
+	})
 }
 
 func TestGame_Hold(t *testing.T) {
-	p := &probe{}
-	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+	t.Run("holds the key for the frames and lets it go", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Hold(input.KeySpace, 3)
 
-	g.Hold(input.KeySpace, 3)
-	assert.Equal(t, p.spaceHeld, 3)
-	assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+		assert.Equal(t, p.spaceHeld, 3)
+		assert.Equal(t, g.Input.Keys, input.Set[input.Key]{})
+	})
+	t.Run("holds the key beside the keys the test holds", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		g.Hold(input.KeySpace, 3)
+
+		assert.Equal(t, p.shiftHeld, 4)
+		assert.Equal(t, g.Input.Keys, input.SetOf(input.KeyShiftLeft))
+	})
 }
 
 func TestGame_Click(t *testing.T) {
-	p := &probe{}
-	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+	t.Run("clicks at the point and lets the button go", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Click(input.MouseButtonLeft, geom.Pt(3.0, 4.0))
 
-	g.Click(input.MouseButtonLeft, geom.Pt(3.0, 4.0))
-	assert.Equal(t, p.clicks, []geom.Point[float64]{geom.Pt(3.0, 4.0)})
-	assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+		assert.Equal(t, p.clicks, []geom.Point[float64]{geom.Pt(3.0, 4.0)})
+		assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+	})
+	t.Run("keeps the buttons the test holds", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
+		g.Click(input.MouseButtonLeft, geom.Pt(3.0, 4.0))
+
+		assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(3.0, 4.0), geom.Pt(3.0, 4.0)})
+		assert.Equal(t, g.Input.MouseButtons, input.SetOf(input.MouseButtonRight))
+	})
 }
 
 func TestGame_Drag(t *testing.T) {
-	p := &probe{}
-	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+	t.Run("holds the button from the one point to the other and lets it go", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Drag(input.MouseButtonRight, geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0))
 
-	g.Drag(input.MouseButtonRight, geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0))
-	assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0)})
-	assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+		assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0)})
+		assert.Equal(t, g.Input.MouseButtons, input.Set[input.MouseButton]{})
+	})
+	t.Run("keeps the buttons the test holds", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Drag(input.MouseButtonRight, geom.Pt(1.0, 2.0), geom.Pt(5.0, 7.0))
+
+		assert.Equal(t, g.Input.MouseButtons, input.SetOf(input.MouseButtonLeft))
+	})
 }
 
 func TestGame_Scroll(t *testing.T) {
@@ -161,6 +200,7 @@ type probe struct {
 	ticks     int
 	pressed   []input.Key
 	spaceHeld int
+	shiftHeld int
 	clicks    []geom.Point[float64]
 	held      []geom.Point[float64]
 	scrolled  float64
@@ -174,6 +214,9 @@ func (p *probe) Tick(context *engine.Context) {
 	}
 	if keys.Held.Contains(input.KeySpace) {
 		p.spaceHeld++
+	}
+	if keys.Held.Contains(input.KeyShiftLeft) {
+		p.shiftHeld++
 	}
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
 		p.clicks = append(p.clicks, mouse.Cursor)
