@@ -19,7 +19,8 @@
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //
-// Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene.
+// Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene, and Viewport.Sprite with
+// [ErrNoCanvas] for the zero viewport.
 //
 // What the scenes drew in a frame is read back as plain data through a [Recorder] of the [Config],
 // so a test asserts what was asked to be drawn rather than the triangles it became.

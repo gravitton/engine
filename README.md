@@ -30,6 +30,7 @@ A 2D game engine above a replaceable driver
 - **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, a key named by its place on the keyboard whatever its layout; a press reaches one tick, however many a frame runs.
 - **Textures** – a picture becomes a texture in one call, and a sprite is a region of it, drawn texel for texel or scaled.
+- **Camera** – the world drawn through one value, panned, and zoomed and turned about a point, with the cursor taken back into the world.
 - **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
 - **Recorded frames** – what the scenes asked to draw is read back as plain data, so a test asserts a sprite and its transform, not pixels.
 

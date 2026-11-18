@@ -33,6 +33,11 @@ func (c *Canvas) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], styl
 	c.drawing.commands = append(c.drawing.commands, draw.Command{Sprite: sprite, Transform: transform, Style: style, Layer: c.layer})
 }
 
+// Viewport returns the canvas seen through the camera, for the sprites of the world.
+func (c *Canvas) Viewport(camera draw.Camera) Viewport {
+	return Viewport{canvas: c, view: camera.Matrix(c.screen)}
+}
+
 // raise starts a new layer: every sprite recorded after it draws above every sprite recorded
 // before it, whatever their orders.
 func (c *Canvas) raise() {
@@ -57,6 +62,24 @@ func (c *Canvas) record(recorder Recorder) {
 // flush moves what the canvas recorded into the frame through the renderer.
 func (c *Canvas) flush(renderer *render.Renderer, frame *driver.Frame) {
 	renderer.Flush(c.drawing.clears, c.drawing.commands, frame)
+}
+
+// Viewport is a canvas seen through a camera: the sprites it records are placed in the world and
+// mapped onto the screen by the camera, at the size of the screen when Canvas.Viewport made it. It
+// lasts the Draw it is made in; its zero value has no canvas to record into.
+type Viewport struct {
+	canvas *Canvas
+	view   geom.Matrix[float32]
+}
+
+// Sprite records a draw of the sprite, placed in the world by the transform and mapped onto the
+// screen by the camera. It panics with ErrNoCanvas for the zero viewport.
+func (v Viewport) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
+	if v.canvas == nil {
+		panic(ErrNoCanvas)
+	}
+
+	v.canvas.Sprite(sprite, v.view.Multiply(transform), style)
 }
 
 // Drawing is what a canvas recorded in one display frame, read through its methods. Its slices

@@ -81,6 +81,50 @@ func TestCanvas_Sprite(t *testing.T) {
 	})
 }
 
+func TestCanvas_Viewport(t *testing.T) {
+	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
+		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
+		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+			canvas.Viewport(camera).Sprite(unit, at(3), draw.Style{Order: 1})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{
+			{Sprite: unit, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
+		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+			canvas.Viewport(draw.Camera{}).Sprite(unit, at(0), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](160, 90))
+	})
+}
+
+func TestViewport_Sprite(t *testing.T) {
+	t.Run("records among the sprites of the canvas, in order", func(t *testing.T) {
+		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+			world := canvas.Viewport(draw.Camera{})
+			canvas.Sprite(unit, at(1), draw.Style{})
+			world.Sprite(unit, at(2), draw.Style{})
+			canvas.Sprite(unit, at(3), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, len(g.recording.Commands), 3)
+		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](160, 90).Multiply(at(2)))
+	})
+	t.Run("panics for the zero viewport", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			engine.Viewport{}.Sprite(unit, at(0), draw.Style{})
+		}, engine.ErrNoCanvas)
+	})
+}
+
 func TestDrawing_Clears(t *testing.T) {
 	var clears []color.NRGBA
 	recorder := recorderFunc(func(drawing engine.Drawing) {
