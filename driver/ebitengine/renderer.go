@@ -27,17 +27,17 @@ func newRenderer() renderer {
 // apply creates the textures of the frame and writes their uploads. On its first call, once the
 // graphics are ready, it makes the white image of the zero texture, whose texels are sampled at
 // its middle, away from the edges a filter would blend.
-func (p *renderer) apply(frame *driver.Frame) {
-	if p.textures == nil {
-		white := p.newImage(image.Rect(0, 0, 3, 3))
+func (r *renderer) apply(frame *driver.Frame) {
+	if r.textures == nil {
+		white := r.newImage(image.Rect(0, 0, 3, 3))
 		white.Fill(image.White)
-		p.textures = map[driver.TextureID]*ebiten.Image{0: white}
+		r.textures = map[driver.TextureID]*ebiten.Image{0: white}
 	}
 	for _, create := range frame.Creates {
-		p.textures[create.ID] = p.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
+		r.textures[create.Texture] = r.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
 	}
 	for _, upload := range frame.Uploads {
-		p.textures[upload.Texture].WritePixels(upload.Pixels)
+		r.textures[upload.Texture].WritePixels(upload.Pixels)
 	}
 }
 
@@ -45,46 +45,46 @@ func (p *renderer) apply(frame *driver.Frame) {
 // only pass over every pixel, draws the triangles from their textures, and captures the screen.
 // A clear's color is passed through the fill field, since a pointer boxes into a color.Color
 // without the allocation the value would cost.
-func (p *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
+func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
 	if len(frame.Clears) == 0 {
 		screen.Clear()
 	}
 	for _, c := range frame.Clears {
-		p.fill = c.Color
-		screen.Fill(&p.fill)
+		r.fill = c.Color
+		screen.Fill(&r.fill)
 	}
 
 	for _, run := range frame.Draws {
-		p.vertices = p.appendVertices(p.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
-		screen.DrawTriangles(p.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], p.textures[run.Texture], &p.options)
+		r.vertices = r.appendVertices(r.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
+		screen.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], r.textures[run.Texture], &r.options)
 	}
 
-	p.captureScreen(screen, frame.Capture)
+	r.captureScreen(screen, frame.Capture)
 }
 
 // captureScreen reads the pixels of the screen into the capture when asked, which Ebitengine keeps
 // premultiplied as the contract does, or empties it.
-func (p *renderer) captureScreen(screen *ebiten.Image, asked bool) {
+func (r *renderer) captureScreen(screen *ebiten.Image, asked bool) {
 	if asked {
 		size := geom.Sz(screen.Bounds().Dx(), screen.Bounds().Dy())
 		length := 4 * size.Area()
-		pixels := slices.Grow(p.capture.Pixels[:0], length)[:length]
+		pixels := slices.Grow(r.capture.Pixels[:0], length)[:length]
 		screen.ReadPixels(pixels)
-		p.capture = driver.Capture{Size: size, Pixels: pixels}
+		r.capture = driver.Capture{Size: size, Pixels: pixels}
 		return
 	}
 
-	p.capture = driver.Capture{Pixels: p.capture.Pixels[:0]}
+	r.capture = driver.Capture{Pixels: r.capture.Pixels[:0]}
 }
 
 // newImage returns an image of the bounds that Ebitengine's atlas never repacks.
-func (p *renderer) newImage(bounds image.Rectangle) *ebiten.Image {
+func (r *renderer) newImage(bounds image.Rectangle) *ebiten.Image {
 	return ebiten.NewImageWithOptions(bounds, &ebiten.NewImageOptions{Unmanaged: true})
 }
 
 // appendVertices appends the vertices as Ebitengine takes them, sampling their texels, or the
 // middle of the white image for a white draw, to dst and returns the extended slice.
-func (p *renderer) appendVertices(dst []ebiten.Vertex, vertices []driver.Vertex, white bool) []ebiten.Vertex {
+func (r *renderer) appendVertices(dst []ebiten.Vertex, vertices []driver.Vertex, white bool) []ebiten.Vertex {
 	for _, v := range vertices {
 		texel := v.Texel
 		if white {

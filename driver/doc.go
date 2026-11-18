@@ -16,9 +16,11 @@
 //   - Everything a [Frame] holds is borrowed until the next call of [Handler.Frame]; the driver
 //     applies the frame after the call returns.
 //   - Colors are premultiplied alpha, as [image/color.RGBA] is, pixels included.
-//   - Texture IDs are assigned by the engine, and a texture is created before the uploads and
+//   - Texture IDs are assigned by the handler, and a texture is created before the uploads and
 //     draws of its frame. Texels are counted from the top-left of the texture, not normalized.
 //   - The input devices are reported as they are at the frame, and the wheel as it scrolled since
 //     the previous one, in the values of package input, the key at a position named the same
 //     whatever the layout of the keyboard.
+//   - The driver alone reads the wall clock, into [Input.Elapsed]; a handler counts on nothing
+//     else for time.
 package driver

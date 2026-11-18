@@ -2,7 +2,7 @@ package engine
 
 import (
 	"image"
-	stddraw "image/draw"
+	imagedraw "image/draw"
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
@@ -14,24 +14,24 @@ import (
 // may create its textures in its setup, before the first one.
 type Textures struct {
 	last    driver.TextureID
-	creates []driver.TextureCreate
+	creates []driver.Create
 	uploads []driver.Upload
 }
 
 // CreateFromImage returns a texture of the size of the image, holding its pixels, and the zero
 // texture for an empty image. It allocates the pixels converted to premultiplied RGBA.
-func (t *Textures) CreateFromImage(img image.Image) draw.Texture {
-	bounds := img.Bounds()
+func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
+	bounds := picture.Bounds()
 	if bounds.Empty() {
 		return draw.Texture{}
 	}
 
 	rgba := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	stddraw.Draw(rgba, rgba.Rect, img, bounds.Min, stddraw.Src)
+	imagedraw.Draw(rgba, rgba.Rect, picture, bounds.Min, imagedraw.Src)
 
 	t.last++
 	texture := draw.Texture{ID: t.last, Size: geom.SizeFromImage[int](bounds)}
-	t.creates = append(t.creates, driver.TextureCreate{ID: texture.ID, Size: texture.Size})
+	t.creates = append(t.creates, driver.Create{Texture: texture.ID, Size: texture.Size})
 	t.uploads = append(t.uploads, driver.Upload{Texture: texture.ID, Pixels: rgba.Pix})
 
 	return texture

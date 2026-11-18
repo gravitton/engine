@@ -19,12 +19,13 @@ type Mouse struct {
 	// lies outside the screen while the cursor is outside the window.
 	Cursor geom.Point[float64]
 	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a
-	// trackpad, with positive Y scrolling up, as the system reports it.
+	// trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]
 }
 
 // Buttons is the state of one kind of button at a tick. A button pressed and released between two
-// ticks is in both Pressed and Released, and not held. The zero value is nothing held, pressed or released.
+// ticks is in both Pressed and Released, and not held. The zero value is nothing held, pressed or
+// released.
 type Buttons[E ~uint8] struct {
 	// Held are the buttons held.
 	Held Set[E]

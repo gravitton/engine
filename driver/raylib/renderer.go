@@ -84,42 +84,42 @@ type buffers struct {
 }
 
 func newRenderer() *renderer {
-	p := &renderer{textures: map[driver.TextureID]rl.Texture2D{}, uniform: make([]float32, 2)}
-	p.shader = rl.LoadShaderFromMemory(vertexShader, fragmentShader)
-	p.screen = rl.GetShaderLocation(p.shader, "screenSize")
-	p.size = rl.GetShaderLocation(p.shader, "textureSize")
-	p.allocate(1<<12, 3<<11)
+	r := &renderer{textures: map[driver.TextureID]rl.Texture2D{}, uniform: make([]float32, 2)}
+	r.shader = rl.LoadShaderFromMemory(vertexShader, fragmentShader)
+	r.screen = rl.GetShaderLocation(r.shader, "screenSize")
+	r.size = rl.GetShaderLocation(r.shader, "textureSize")
+	r.allocate(1<<12, 3<<11)
 
-	return p
+	return r
 }
 
 // unload frees the textures, the buffers and the shader.
-func (p *renderer) unload() {
-	for _, texture := range p.textures {
+func (r *renderer) unload() {
+	for _, texture := range r.textures {
 		rl.UnloadTexture(texture)
 	}
-	p.free()
-	rl.UnloadShader(p.shader)
+	r.free()
+	rl.UnloadShader(r.shader)
 }
 
 // apply creates the textures of the frame, transparent black and clamped at their edges, and
 // writes their uploads.
-func (p *renderer) apply(frame *driver.Frame) {
+func (r *renderer) apply(frame *driver.Frame) {
 	for _, create := range frame.Creates {
 		image := rl.GenImageColor(create.Size.Width, create.Size.Height, color.RGBA{})
 		texture := rl.LoadTextureFromImage(image)
 		rl.UnloadImage(image)
 		rl.SetTextureWrap(texture, rl.WrapClamp)
-		p.textures[create.ID] = texture
+		r.textures[create.Texture] = texture
 	}
 	for _, upload := range frame.Uploads {
-		rl.UpdateTexture(p.textures[upload.Texture], upload.Pixels)
+		rl.UpdateTexture(r.textures[upload.Texture], upload.Pixels)
 	}
 }
 
 // draw clears the screen and fills it with the clears and the draws of the frame, blended
 // premultiplied, and captures the screen.
-func (p *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
+func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 	rl.ClearBackground(color.RGBA{})
 	for _, c := range frame.Clears {
 		rl.ClearColor(c.Color.R, c.Color.G, c.Color.B, c.Color.A)
@@ -127,28 +127,28 @@ func (p *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 	}
 
 	if len(frame.Draws) > 0 {
-		p.drawTriangles(frame, screen)
+		r.drawTriangles(frame, screen)
 	}
 
-	p.captureScreen(frame.Capture)
+	r.captureScreen(frame.Capture)
 }
 
 // drawTriangles uploads the vertices and indices of the frame once and draws every run of them
 // from its texture, then gives raylib back its own state.
-func (p *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
+func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 	rl.DrawRenderBatchActive()
-	p.upload(frame)
+	r.upload(frame)
 	rl.SetBlendFactors(glOne, glOneMinusSrcAlpha, glFuncAdd)
 	rl.SetBlendMode(rl.BlendCustom)
 	rl.DisableBackfaceCulling()
 
-	rl.EnableShader(p.shader.ID)
-	rl.EnableVertexArray(p.buffers.array)
-	rl.EnableVertexBuffer(p.buffers.vertices)
-	p.set(p.screen, float32(screen.Width), float32(screen.Height))
+	rl.EnableShader(r.shader.ID)
+	rl.EnableVertexArray(r.buffers.array)
+	rl.EnableVertexBuffer(r.buffers.vertices)
+	r.set(r.screen, float32(screen.Width), float32(screen.Height))
 	for _, run := range frame.Draws {
-		p.bind(run.Texture)
-		p.point(run.Vertices.First)
+		r.bind(run.Texture)
+		r.point(run.Vertices.First)
 		rl.DrawVertexArrayElements(int32(run.Indices.First), int32(run.Indices.Count), nil)
 	}
 
@@ -159,58 +159,58 @@ func (p *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 
 // upload writes the vertices and indices of the frame into the buffers, growing them first when
 // they are too small.
-func (p *renderer) upload(frame *driver.Frame) {
-	if len(frame.Vertices) > p.buffers.capacities[0] || len(frame.Indices) > p.buffers.capacities[1] {
-		p.free()
-		p.allocate(max(len(frame.Vertices), 2*p.buffers.capacities[0]), max(len(frame.Indices), 2*p.buffers.capacities[1]))
+func (r *renderer) upload(frame *driver.Frame) {
+	if len(frame.Vertices) > r.buffers.capacities[0] || len(frame.Indices) > r.buffers.capacities[1] {
+		r.free()
+		r.allocate(max(len(frame.Vertices), 2*r.buffers.capacities[0]), max(len(frame.Indices), 2*r.buffers.capacities[1]))
 	}
-	rl.EnableVertexArray(p.buffers.array)
-	rl.UpdateVertexBuffer(p.buffers.vertices, frame.Vertices, 0)
-	rl.UpdateVertexBufferElements(p.buffers.indices, frame.Indices, 0)
+	rl.EnableVertexArray(r.buffers.array)
+	rl.UpdateVertexBuffer(r.buffers.vertices, frame.Vertices, 0)
+	rl.UpdateVertexBufferElements(r.buffers.indices, frame.Indices, 0)
 }
 
 // allocate creates the vertex array and its buffers, of the capacities.
-func (p *renderer) allocate(vertices, indices int) {
-	p.buffers.array = rl.LoadVertexArray()
-	rl.EnableVertexArray(p.buffers.array)
-	p.buffers.vertices = rl.LoadVertexBuffer(make([]driver.Vertex, vertices), true)
-	p.buffers.indices = rl.LoadVertexBufferElement(make([]uint16, indices), true)
+func (r *renderer) allocate(vertices, indices int) {
+	r.buffers.array = rl.LoadVertexArray()
+	rl.EnableVertexArray(r.buffers.array)
+	r.buffers.vertices = rl.LoadVertexBuffer(make([]driver.Vertex, vertices), true)
+	r.buffers.indices = rl.LoadVertexBufferElement(make([]uint16, indices), true)
 	rl.EnableVertexAttribute(attributePosition)
 	rl.EnableVertexAttribute(attributeTexel)
 	rl.EnableVertexAttribute(attributeColor)
 	rl.DisableVertexArray()
-	p.buffers.capacities = [2]int{vertices, indices}
+	r.buffers.capacities = [2]int{vertices, indices}
 }
 
 // free deletes the vertex array and its buffers.
-func (p *renderer) free() {
-	rl.UnloadVertexBuffer(p.buffers.vertices)
-	rl.UnloadVertexBuffer(p.buffers.indices)
-	rl.UnloadVertexArray(p.buffers.array)
+func (r *renderer) free() {
+	rl.UnloadVertexBuffer(r.buffers.vertices)
+	rl.UnloadVertexBuffer(r.buffers.indices)
+	rl.UnloadVertexArray(r.buffers.array)
 }
 
 // bind samples the texture of the ID, or raylib's white one for the zero ID, in texels.
-func (p *renderer) bind(id driver.TextureID) {
+func (r *renderer) bind(id driver.TextureID) {
 	texture, size := rl.GetTextureIdDefault(), geom.Sz[float32](1, 1)
 	if id != 0 {
-		t := p.textures[id]
+		t := r.textures[id]
 		texture, size = t.ID, geom.Sz(float32(t.Width), float32(t.Height))
 	}
 
 	rl.ActiveTextureSlot(0)
 	rl.EnableTexture(texture)
-	p.set(p.size, size.Width, size.Height)
+	r.set(r.size, size.Width, size.Height)
 }
 
 // set sets the vector uniform at the location of the shader.
-func (p *renderer) set(location int32, x, y float32) {
-	p.uniform[0], p.uniform[1] = x, y
-	rl.SetShaderValue(p.shader, location, p.uniform, rl.ShaderUniformVec2)
+func (r *renderer) set(location int32, x, y float32) {
+	r.uniform[0], r.uniform[1] = x, y
+	rl.SetShaderValue(r.shader, location, r.uniform, rl.ShaderUniformVec2)
 }
 
 // point points the attributes of the shader at the vertices from the index, which the indices of
 // a draw count from.
-func (p *renderer) point(first uint32) {
+func (r *renderer) point(first uint32) {
 	offset := int32(first) * vertexStride
 	rl.SetVertexAttribute(attributePosition, 2, glFloat, false, vertexStride, offset)
 	rl.SetVertexAttribute(attributeTexel, 2, glFloat, false, vertexStride, offset+vertexTexel)
@@ -218,19 +218,19 @@ func (p *renderer) point(first uint32) {
 }
 
 // captureScreen reads the pixels of the screen into the capture when asked, or empties it.
-func (p *renderer) captureScreen(asked bool) {
+func (r *renderer) captureScreen(asked bool) {
 	if asked {
 		image := rl.LoadImageFromScreen()
 		colors := rl.LoadImageColors(image)
-		pixels := slices.Grow(p.capture.Pixels[:0], 4*len(colors))
+		pixels := slices.Grow(r.capture.Pixels[:0], 4*len(colors))
 		for _, c := range colors {
 			pixels = append(pixels, c.R, c.G, c.B, c.A)
 		}
-		p.capture = driver.Capture{Size: geom.Sz(int(image.Width), int(image.Height)), Pixels: pixels}
+		r.capture = driver.Capture{Size: geom.Sz(int(image.Width), int(image.Height)), Pixels: pixels}
 		rl.UnloadImageColors(colors)
 		rl.UnloadImage(image)
 		return
 	}
 
-	p.capture = driver.Capture{Pixels: p.capture.Pixels[:0]}
+	r.capture = driver.Capture{Pixels: r.capture.Pixels[:0]}
 }

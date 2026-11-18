@@ -14,7 +14,7 @@ type Driver interface {
 	Run(config Config, handler Handler) error
 }
 
-// Handler is the engine as a driver sees it.
+// Handler is what a driver runs: the game, as a driver sees it.
 type Handler interface {
 	// Frame reads the input of one display frame and fills frame with what to present. It
 	// returns ErrQuit, possibly wrapped, to end the loop.

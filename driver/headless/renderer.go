@@ -17,23 +17,23 @@ type renderer struct {
 // apply creates the textures of the frame and copies their uploads, since the pixels of a frame are
 // borrowed. On its first call it makes the zero texture, a single white texel every texel of a
 // draw clamps to.
-func (p *renderer) apply(frame *driver.Frame) {
-	if p.textures == nil {
-		p.textures = map[driver.TextureID]texture{0: {size: geom.Sz(1, 1), pixels: []byte{255, 255, 255, 255}}}
+func (r *renderer) apply(frame *driver.Frame) {
+	if r.textures == nil {
+		r.textures = map[driver.TextureID]texture{0: {size: geom.Sz(1, 1), pixels: []byte{255, 255, 255, 255}}}
 	}
 	for _, create := range frame.Creates {
-		p.textures[create.ID] = texture{size: create.Size, pixels: make([]byte, 4*create.Size.Area())}
+		r.textures[create.Texture] = texture{size: create.Size, pixels: make([]byte, 4*create.Size.Area())}
 	}
 	for _, upload := range frame.Uploads {
-		copy(p.textures[upload.Texture].pixels, upload.Pixels)
+		copy(r.textures[upload.Texture].pixels, upload.Pixels)
 	}
 }
 
 // draw fills the capture with the screen of the given size the frame draws when it asks for one,
 // and otherwise empties it, drawing nothing, since no window would show it.
-func (p *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
+func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
 	if frame.Capture {
-		p.rasterize(frame, screen, capture)
+		r.rasterize(frame, screen, capture)
 		return
 	}
 
@@ -42,7 +42,7 @@ func (p *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *dri
 
 // rasterize draws the clears and the draws of the frame on a transparent screen of the given size,
 // in the pixels of the capture.
-func (p *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
+func (r *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
 	length := 4 * screen.Area()
 	pixels := slices.Grow(capture.Pixels[:0], length)[:length]
 	clear(pixels)
@@ -56,7 +56,7 @@ func (p *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture
 		vertices := frame.Vertices[run.Vertices.First : run.Vertices.First+run.Vertices.Count]
 		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
 		for i := 0; i+2 < len(indices); i += 3 {
-			target.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, p.textures[run.Texture])
+			target.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, r.textures[run.Texture])
 		}
 	}
 }

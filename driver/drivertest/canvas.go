@@ -18,7 +18,7 @@ type canvas struct {
 // create asks for a texture of the size and returns its ID.
 func (c *canvas) create(size geom.Size[int]) driver.TextureID {
 	*c.next++
-	c.frame.Creates = append(c.frame.Creates, driver.TextureCreate{ID: *c.next, Size: size})
+	c.frame.Creates = append(c.frame.Creates, driver.Create{Texture: *c.next, Size: size})
 
 	return *c.next
 }

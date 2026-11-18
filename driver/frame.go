@@ -11,7 +11,7 @@ import (
 // and captures the screen last.
 type Frame struct {
 	// Creates are the textures to create.
-	Creates []TextureCreate
+	Creates []Create
 	// Uploads are the pixels to write into textures.
 	Uploads []Upload
 	// Clears are the fills of the screen with one color.
@@ -27,10 +27,11 @@ type Frame struct {
 	Capture bool
 }
 
-// Reset truncates every slice of the frame to zero length, keeping its capacity, and asks for no
-// capture.
+// Reset truncates every slice of the frame to zero length, keeping its capacity, lets go of the
+// pixels of its uploads, and asks for no capture.
 func (f *Frame) Reset() {
 	f.Creates = f.Creates[:0]
+	clear(f.Uploads)
 	f.Uploads = f.Uploads[:0]
 	f.Clears = f.Clears[:0]
 	f.Vertices = f.Vertices[:0]
@@ -39,14 +40,14 @@ func (f *Frame) Reset() {
 	f.Capture = false
 }
 
-// TextureID names a texture. The engine assigns the IDs, counting from one; the zero ID is plain
+// TextureID names a texture. The handler assigns the IDs, counting from one; the zero ID is plain
 // opaque white, so a draw of solid colors needs no texture of its own.
 type TextureID uint32
 
-// TextureCreate is the request for a texture, transparent black until uploaded.
-type TextureCreate struct {
-	// ID is the name the draws and uploads give the texture.
-	ID TextureID
+// Create is the request for a texture, transparent black until uploaded.
+type Create struct {
+	// Texture is the name the draws and uploads give the texture.
+	Texture TextureID
 	// Size is the size of the texture in texels.
 	Size geom.Size[int]
 }

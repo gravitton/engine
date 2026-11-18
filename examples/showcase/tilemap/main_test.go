@@ -16,5 +16,5 @@ func TestSetup(t *testing.T) {
 	d := headless.New()
 
 	assert.NoError(t, d.Step(e, 1))
-	assert.Equal(t, d.Frame.Creates, []driver.TextureCreate{{ID: 1, Size: geom.Sz(64, 16)}, {ID: 2, Size: geom.Sz(64, 14)}})
+	assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(64, 16)}, {Texture: 2, Size: geom.Sz(64, 14)}})
 }

@@ -28,7 +28,7 @@ func TestTextures_CreateFromImage(t *testing.T) {
 			services.Textures.CreateFromImage(picture(2, 1))
 		})
 
-		assert.Equal(t, d.Frame.Creates, []driver.TextureCreate{{ID: 1, Size: geom.Sz(2, 1)}})
+		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(2, 1)}})
 	})
 	t.Run("uploads the pixels premultiplied, row by row", func(t *testing.T) {
 		d := created(t, func(services engine.Services) {
@@ -67,7 +67,7 @@ func TestTextures_CreateFromImage(t *testing.T) {
 		d.Input.Elapsed = tick
 		assert.NoError(t, d.Step(e, 2))
 
-		assert.Equal(t, d.Frame.Creates, []driver.TextureCreate{{ID: 1, Size: geom.Sz(2, 1)}})
+		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(2, 1)}})
 	})
 	t.Run("returns the zero texture for an empty image, creating nothing", func(t *testing.T) {
 		var texture draw.Texture

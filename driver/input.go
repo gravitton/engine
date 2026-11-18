@@ -23,7 +23,7 @@ type Input struct {
 	// outside the window.
 	Cursor geom.Point[float64]
 	// Wheel is how far the wheel scrolled since the previous display frame, in notches, fractional
-	// on a trackpad, with positive Y scrolling up.
+	// on a trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]
 
 	// Close is set while the user asks to close the window. The driver forwards the request

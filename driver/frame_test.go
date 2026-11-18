@@ -20,6 +20,12 @@ func TestFrame_Reset(t *testing.T) {
 		assert.Empty(t, frame.Indices)
 		assert.Empty(t, frame.Draws)
 	})
+	t.Run("lets go of the pixels of its uploads", func(t *testing.T) {
+		frame := filled(1, 1)
+		frame.Reset()
+
+		assert.Empty(t, frame.Uploads[:1][0].Pixels)
+	})
 	t.Run("asks for no capture", func(t *testing.T) {
 		frame := filled(1, 1)
 		frame.Reset()
@@ -41,7 +47,7 @@ func TestFrame_Reset(t *testing.T) {
 
 func filled(length, capacity int) driver.Frame {
 	frame := driver.Frame{
-		Creates:  make([]driver.TextureCreate, length, capacity),
+		Creates:  make([]driver.Create, length, capacity),
 		Uploads:  make([]driver.Upload, length, capacity),
 		Clears:   make([]driver.Clear, length, capacity),
 		Vertices: make([]driver.Vertex, length, capacity),
@@ -49,6 +55,7 @@ func filled(length, capacity int) driver.Frame {
 		Draws:    make([]driver.Draw, length, capacity),
 		Capture:  true,
 	}
+	frame.Uploads[0].Pixels = []byte{1, 2, 3, 4}
 	frame.Clears[0].Color = color.RGBA{A: 255}
 
 	return frame
