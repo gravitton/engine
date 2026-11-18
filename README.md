@@ -23,16 +23,12 @@ A 2D game engine above a replaceable driver
 
 ## Features
 
-- **Replaceable driver** – the game never names the library under it; only `main` picks Ebitengine or raylib, or a headless driver in tests.
-- **Conformance suite** – every driver is held to the same pixels: a suite draws the rules of the contract, reads the screen back and checks them.
-- **Plain data across the seam** – one input in and one frame out per display frame, so a frame is inspected as data, not pixels.
-- **Fixed-step simulation** – the game ticks sixty times a second at any display rate and is drawn between its last two ticks, so it moves the same and smoothly on every screen.
-- **A stack of scenes** – a pause pushed over the play freezes it and keeps it drawn beneath, a banner lets it run on; every change lands after the tick that asks for it.
-- **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, a key named by its place on the keyboard whatever its layout; a press reaches one tick, however many a frame runs.
-- **Textures** – a picture becomes a texture in one call, and a sprite is a region of it, drawn texel for texel or scaled.
-- **Camera** – the world drawn through one value, panned, and zoomed and turned about a point, with the cursor taken back into the world.
-- **Sorted, batched drawing** – sprites are recorded in any order, sorted by their layer and order, and drawn in as few draws as they fit.
-- **Recorded frames** – what the scenes asked to draw is read back as plain data, so a test asserts a sprite and its transform, not pixels.
+- **Replaceable driver** – the game never names the library under it: `main` picks Ebitengine, raylib or the headless driver, and every driver passes the same conformance suite.
+- **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
+- **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
+- **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel; a press reaches one tick, however many a frame runs.
+- **Sprites and a camera** – textures from images, sprites tinted, sorted and batched, on the screen or in a world seen through a camera.
+- **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw, not pixels.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
 
@@ -48,8 +44,8 @@ import "github.com/gravitton/engine"
 
 ## Usage
 
-A game is a stack of scenes: the engine ticks the top one sixty times a second and draws it every
-display frame, starting from the scene its setup returns, run by the driver `main` picks:
+A game is a stack of scenes. The engine ticks the top one sixty times a second and draws it every
+display frame, starting from the scene its setup returns, on the driver `main` picks:
 
 ```go
 type Play struct {
@@ -61,12 +57,6 @@ func (p *Play) Tick(context *engine.Context) {
 	p.previous = p.x
 	if context.Input.Keys.Held.Contains(input.KeyArrowRight) {
 		p.x += 4
-	}
-	if context.Input.Mouse.Buttons.Held.Contains(input.MouseButtonLeft) {
-		p.x = context.Input.Mouse.Cursor.X
-	}
-	if context.Input.Keys.Pressed.Contains(input.KeyEscape) {
-		context.Scenes.Push(&Pause{}, engine.KeepBelowDrawn)
 	}
 }
 
@@ -95,26 +85,57 @@ func main() {
 }
 ```
 
-A tick reads the input in `context.Input`, device by device: the keys and the mouse buttons held,
-and those pressed and released since the previous tick, the cursor in the pixels the canvas draws
-in, and the wheel scrolled since the previous tick. A press reaches one tick, the first after it,
-however many ticks a frame runs.
+`Tick` advances the game by one tick of a fixed duration. `Draw` is given how far the frame is past
+the last tick, as a fraction of a tick: drawing between the last two ticks moves the crate smoothly
+whatever the rate of the display.
 
-A texture is created from an image through the services, in the setup or later, and reaches the
-driver with the next frame. A sprite is a region of it, drawn one pixel per texel unless its
-transform scales it, and `draw.Solid` is a sprite of plain white that its tint colors.
+### Input
 
-`Draw` is given how far the frame is past the last tick, as a fraction of a tick: drawing between
-the last two ticks moves the crate smoothly whatever the rate of the display.
+A tick reads the input in `context.Input`, device by device. `Held` is what is down at the tick,
+`Pressed` and `Released` what changed since the tick before; a press reaches one tick, the first
+after it, however many ticks a frame runs:
 
-A scene changes the stack through `context.Scenes`: `Push`, `Pop` and `Replace` land after the tick
-that asks for them. A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it,
-whatever their orders, and one pushed with `KeepBelowTicking` keeps it ticking, before itself; a
-scene below that does not tick stands still at its last tick. The game ends when the user closes
-the window or the last scene is popped.
+```go
+keys, mouse := context.Input.Keys, context.Input.Mouse
+
+if keys.Pressed.Contains(input.KeySpace) {
+	p.jump()
+}
+if !keys.Held.IsEmpty() {
+	p.wake()
+}
+if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	p.target = mouse.Cursor
+}
+p.zoom += mouse.Wheel.Y
+```
+
+A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
+pixels the canvas draws in, and the wheel is what it scrolled since the tick before.
+
+### Drawing
+
+A scene draws by recording onto the canvas; nothing is drawn as it is recorded. A sprite is a
+region of a texture, drawn centered on its transform, a matrix of [`gravitton/geometry`][link-geometry],
+one pixel per texel unless the transform scales it. Its style gives it a tint and an order:
+
+```go
+sheet := services.Textures.CreateFromImage(picture)
+tile := draw.Sprite{Texture: sheet, Region: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))}
+
+canvas.Sprite(tile, geom.TranslationMatrix[float32](200, 100), draw.Style{})
+canvas.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float32](200, 100), draw.Style{
+	Tint:  draw.RGB(240, 130, 60),
+	Order: 1,
+})
+```
+
+A texture is created in the setup or later and reaches the driver with the next frame.
+`draw.SolidSprite` is plain white, which its tint colors. The sprites of a frame are sorted by
+their order, lowest beneath, and drawn in as few draws as they fit.
 
 A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto
-the box of the cell, so a tile of the cell's shape drawn under it fills the cell on every layout:
+the box of the cell, so a tile drawn under it fills the cell on every layout:
 
 ```go
 for cell := range level.All() {
@@ -122,11 +143,11 @@ for cell := range level.All() {
 }
 ```
 
-A camera maps the world onto the screen: its center to the middle, zoomed and turned about it.
-The sprites of the world are drawn through the canvas seen through it, the rest straight onto the
-screen, and the cursor is taken back into the world through `WorldAt`. A change takes points of the
-world, `ZoomAround` a pivot, or of the screen with the `At` forms, `ZoomAt` the cursor, and `Lerp`
-draws the camera between two ticks:
+### Camera
+
+A camera maps the world onto the screen: its center to the middle, zoomed and turned about it. The
+sprites of the world are drawn through the canvas seen through it, the rest straight onto the
+screen, and the cursor is taken back into the world through `WorldAt`:
 
 ```go
 camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
@@ -135,6 +156,27 @@ world.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Sty
 
 clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))
 ```
+
+A change takes a point of the world, as `ZoomAround` a pivot, or of the screen with the `At` forms,
+as `ZoomAt` the cursor. `Lerp` draws the camera between two ticks.
+
+### Scenes
+
+A scene changes the stack through `context.Scenes`; `Push`, `Pop` and `Replace` land after the tick
+that asks for them:
+
+```go
+if context.Input.Keys.Pressed.Contains(input.KeyEscape) {
+	context.Scenes.Push(&Pause{}, engine.KeepBelowDrawn)
+}
+```
+
+A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it, whatever their
+orders, and one pushed with `KeepBelowTicking` keeps it ticking, before itself; a scene below that
+does not tick stands still at its last tick. The game ends when the user closes the window or the
+last scene is popped.
+
+### Drivers
 
 Each driver over a library is its own module, so a game never depends on a library it does not
 run on:
@@ -147,31 +189,8 @@ go get github.com/gravitton/engine/driver/ebitengine
 go get github.com/gravitton/engine/driver/raylib
 ```
 
-### Tests
-
-`enginetest` runs a game in a test on a headless driver, a sixtieth of a second a frame, with the
-input the test sets, and reads back what the scenes drew in the last frame, so a test asserts what
-was asked to be drawn rather than the triangles it became:
-
-```go
-func TestPlay(t *testing.T) {
-	g := enginetest.Start(t, config, setup)
-	g.Press(input.KeyArrowRight)
-	g.Click(input.MouseButtonLeft, geom.Pt(200.0, 100.0))
-
-	g.Step(10)
-	crate := g.CommandsOfOrder(orderCrate)[0]
-	if enginetest.Center(crate) != geom.Pt[float32](240, 100) {
-		t.Error("the crate is not where it was clicked")
-	}
-}
-```
-
-The engine runs the same way on `driver/headless` alone, with a `Recording` in its config, where a
-test needs the frames the driver is given.
-
-A driver is checked against the contract by the conformance suite, run from its `TestMain` on the
-main goroutine and reported from a test:
+A driver written elsewhere implements the `driver` package alone and is checked against it by the
+conformance suite, run from its `TestMain` on the main goroutine and reported from a test:
 
 ```go
 var outcome = drivertest.Pending()
@@ -185,6 +204,26 @@ func TestDriver(t *testing.T) {
 	outcome.Report(t)
 }
 ```
+
+### Tests
+
+`enginetest` runs a game in a test on the headless driver, a sixtieth of a second a frame, with the
+input the test sets, and reads back what the scenes drew in the last frame:
+
+```go
+func TestPlay(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setup)
+	g.Hold(input.KeyArrowRight, 10)
+
+	crate := g.Commands()[0]
+	if enginetest.Center(crate) != geom.Pt[float32](40, 100) {
+		t.Error("the crate did not move four pixels a tick")
+	}
+}
+```
+
+The engine runs the same way on `driver/headless` alone, with a `Recording` in its config, where a
+test needs the frames the driver is given.
 
 The [examples](examples) teach the engine a step at a time, each a program of its own with its
 test.
@@ -216,4 +255,5 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 [link-go-dev-reference]:    https://pkg.go.dev/github.com/gravitton/engine
 [link-coverage]:            https://coveralls.io/github/gravitton/engine
 
+[link-geometry]:            https://github.com/gravitton/geometry
 [link-grid]:                https://github.com/gravitton/grid
