@@ -1,8 +1,6 @@
 package raylib
 
 import (
-	"errors"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 	"github.com/gravitton/engine/driver"
 )
@@ -37,12 +35,8 @@ func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	defer g.renderer.unload()
 
 	for {
-		err := g.update()
-		if errors.Is(err, driver.ErrQuit) {
-			return nil
-		}
-		if err != nil {
-			return err
+		if err := g.update(); err != nil {
+			return g.result(err)
 		}
 
 		g.draw()

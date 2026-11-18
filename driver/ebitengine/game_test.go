@@ -1,0 +1,54 @@
+package ebitengine
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/driver"
+	geom "github.com/gravitton/geometry"
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+func TestGame_Result(t *testing.T) {
+	t.Run("terminates for an ErrQuit", func(t *testing.T) {
+		assert.ErrorIs(t, (&game{}).result(driver.ErrQuit), ebiten.Termination)
+	})
+	t.Run("terminates for a wrapped ErrQuit", func(t *testing.T) {
+		assert.ErrorIs(t, (&game{}).result(fmt.Errorf("done: %w", driver.ErrQuit)), ebiten.Termination)
+	})
+	t.Run("returns any other error as it is", func(t *testing.T) {
+		failure := errors.New("failure")
+
+		assert.Same(t, (&game{}).result(failure), failure)
+	})
+}
+
+func TestGame_Layout(t *testing.T) {
+	g := unmonitored()
+
+	assert.Equal(t, geom.Sz(g.Layout(641, 360)), geom.Sz(641, 360))
+}
+
+func TestGame_LayoutF(t *testing.T) {
+	t.Run("makes the screen the outside size on no monitor", func(t *testing.T) {
+		g := unmonitored()
+
+		assert.Equal(t, geom.Sz(g.LayoutF(640, 360)), geom.Sz(640.0, 360.0))
+		assert.Equal(t, g.input.Screen, geom.Sz(640, 360))
+	})
+	t.Run("rounds the screen of the input up", func(t *testing.T) {
+		g := unmonitored()
+		g.LayoutF(640.25, 359.5)
+
+		assert.Equal(t, g.input.Screen, geom.Sz(641, 360))
+	})
+}
+
+// unmonitored returns a game whose window is on no monitor.
+func unmonitored() *game {
+	return &game{monitor: func() *ebiten.MonitorType {
+		return nil
+	}}
+}

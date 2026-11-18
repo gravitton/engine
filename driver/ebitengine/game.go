@@ -17,10 +17,11 @@ type game struct {
 	clock    clock
 	sampler  sampler
 	renderer renderer
+	monitor  func() *ebiten.MonitorType
 }
 
 func newGame(handler driver.Handler) *game {
-	return &game{handler: handler, renderer: newRenderer()}
+	return &game{handler: handler, renderer: newRenderer(), monitor: ebiten.Monitor}
 }
 
 // Update measures the time since the previous Update, none for the first, samples the input with
@@ -31,17 +32,23 @@ func (g *game) Update() error {
 	g.sampler.sample(&g.input)
 	g.input.Capture = g.renderer.capture
 
-	err := g.handler.Frame(&g.input, &g.frame)
-	if errors.Is(err, driver.ErrQuit) {
-		return ebiten.Termination
-	}
-	if err != nil {
-		return err
+	if err := g.handler.Frame(&g.input, &g.frame); err != nil {
+		return g.result(err)
 	}
 
 	g.renderer.apply(&g.frame)
 
 	return nil
+}
+
+// result returns what Update ends the game with for the error of the handler: Termination for an
+// ErrQuit, which RunGame turns into nil, and any other error as it is.
+func (g *game) result(err error) error {
+	if errors.Is(err, driver.ErrQuit) {
+		return ebiten.Termination
+	}
+
+	return err
 }
 
 // Draw presents the frame on the screen, and reads the screen back when the frame asks for it.
@@ -66,7 +73,7 @@ func (g *game) LayoutF(outsideWidth, outsideHeight float64) (float64, float64) {
 
 // deviceScaleFactor returns the scale of the monitor of the window, or 1 when there is none.
 func (g *game) deviceScaleFactor() float64 {
-	monitor := ebiten.Monitor()
+	monitor := g.monitor()
 	if monitor == nil {
 		return 1
 	}

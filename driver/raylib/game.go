@@ -1,6 +1,8 @@
 package raylib
 
 import (
+	"errors"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 	"github.com/gravitton/engine/driver"
 )
@@ -34,6 +36,16 @@ func (g *game) update() error {
 	g.renderer.apply(&g.frame)
 
 	return nil
+}
+
+// result returns what Run returns for the error of the handler: nil for an ErrQuit, and any other
+// error as it is.
+func (g *game) result(err error) error {
+	if errors.Is(err, driver.ErrQuit) {
+		return nil
+	}
+
+	return err
 }
 
 // draw presents the frame on the screen, and reads the screen back when the frame asks for it.
