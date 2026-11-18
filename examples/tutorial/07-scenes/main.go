@@ -16,12 +16,16 @@ import (
 )
 
 const (
-	speed       = 4
-	size        = 60
-	minimapZoom = 0.25
+	speed         = 4
+	side          = 60
+	minimapZoom   = 0.25
+	minimapMargin = 16
 )
 
-var background = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+var (
+	background = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	boxTint    = draw.RGB(240, 130, 60)
+)
 
 func main() {
 	if err := engine.Run(engine.Config{Title: "Scenes"}, setup, window.New()); err != nil {
@@ -52,23 +56,23 @@ type play struct {
 
 func (p *play) Tick(context *engine.Context) {
 	p.gone.Set(p.gone.Current() + speed)
-	keys := context.Input.Keys.Pressed
-	if keys.Contains(input.KeyEscape) {
+	pressed := context.Input.Keys.Pressed
+	if pressed.Contains(input.KeyEscape) {
 		context.Scenes.Push(pause{}, engine.KeepBelowDrawn)
 	}
-	if keys.Contains(input.KeyTab) {
+	if pressed.Contains(input.KeyTab) {
 		context.Scenes.Push(minimap{play: p}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
 	}
 }
 
 func (p *play) Draw(canvas *engine.Canvas, alpha float64) {
 	canvas.Clear(background)
-	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), p.box(canvas.Screen(), alpha), draw.Style{Tint: draw.RGB(240, 130, 60)})
+	canvas.Sprite(draw.SolidSprite(geom.SzU(side)), p.boxMatrix(canvas.Screen(), alpha), draw.Style{Tint: boxTint})
 }
 
-func (p *play) box(screen geom.Size[int], alpha float64) geom.Matrix[float32] {
+func (p *play) boxMatrix(screen geom.Size[int], alpha float64) geom.Matrix[float32] {
 	gone := p.gone.At(alpha, geom.Lerp)
-	x := math.Mod(gone, float64(screen.Width+size)) - size/2
+	x := math.Mod(gone, float64(screen.Width+side)) - side/2
 
 	return geom.TranslationMatrix(float32(x), float32(screen.Height)/2)
 }
@@ -90,7 +94,7 @@ type minimap struct {
 	play *play
 }
 
-func (m minimap) Tick(context *engine.Context) {
+func (minimap) Tick(context *engine.Context) {
 	if !context.Input.Keys.Held.Contains(input.KeyTab) {
 		context.Scenes.Pop()
 	}
@@ -98,10 +102,10 @@ func (m minimap) Tick(context *engine.Context) {
 
 func (m minimap) Draw(canvas *engine.Canvas, alpha float64) {
 	screen := canvas.Screen()
-	corner := geom.TranslationMatrix(float32(screen.Width)*(1-minimapZoom)-16, 16).Scale(minimapZoom, minimapZoom)
+	corner := geom.TranslationMatrix(float32(screen.Width)*(1-minimapZoom)-minimapMargin, minimapMargin).Scale(minimapZoom, minimapZoom)
 
 	canvas.Sprite(draw.SolidSprite(screen), corner.Multiply(middle(screen)), draw.Style{Tint: draw.NRGBA(0, 0, 0, 200)})
-	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), corner.Multiply(m.play.box(screen, alpha)), draw.Style{Tint: draw.RGB(240, 130, 60)})
+	canvas.Sprite(draw.SolidSprite(geom.SzU(side)), corner.Multiply(m.play.boxMatrix(screen, alpha)), draw.Style{Tint: boxTint})
 }
 
 func middle(screen geom.Size[int]) geom.Matrix[float32] {

@@ -14,9 +14,9 @@ import (
 
 func TestKeyboard(t *testing.T) {
 	for _, row := range []struct {
-		name string
-		keys input.Set[input.Key]
-		way  geom.Direction
+		name      string
+		keys      input.Set[input.Key]
+		direction geom.Direction
 	}{
 		{"right", input.SetOf(input.KeyArrowRight), geom.DirectionRight},
 		{"right and up", input.SetOf(input.KeyArrowRight, input.KeyArrowUp), geom.DirectionUpRight},
@@ -30,7 +30,7 @@ func TestKeyboard(t *testing.T) {
 			before := enginetest.Center(g.Commands()[0])
 
 			g.Step(10)
-			expected := before.Add(row.way.Vector[float32](10 * speed))
+			expected := before.Add(row.direction.Vector[float32](10 * speed))
 			geomtest.AssertPoint(t, enginetest.Center(g.Commands()[0]), expected)
 		})
 	}

@@ -35,13 +35,13 @@ type keyboard struct {
 
 func (k *keyboard) Tick(context *engine.Context) {
 	keys := context.Input.Keys
-	way := geom.DirectionFromAxes(
+	direction := geom.DirectionFromAxes(
 		keys.Held.Contains(input.KeyArrowLeft),
 		keys.Held.Contains(input.KeyArrowRight),
 		keys.Held.Contains(input.KeyArrowUp),
 		keys.Held.Contains(input.KeyArrowDown),
 	)
-	k.offset.Set(k.offset.Current().Add(way.Vector[float64](speed)))
+	k.offset.Set(k.offset.Current().Add(direction.Vector[float64](speed)))
 	if keys.Pressed.Contains(input.KeySpace) {
 		k.blue = !k.blue
 	}
@@ -62,5 +62,5 @@ func (k *keyboard) Draw(canvas *engine.Canvas, alpha float64) {
 	screen := canvas.Screen()
 	at := geom.Pt(float64(screen.Width)/2, float64(screen.Height)/2).Add(k.offset.At(alpha, geom.Vector[float64].Lerp))
 	transform := geom.TranslationMatrix(float32(at.X), float32(at.Y))
-	canvas.Sprite(draw.SolidSprite(geom.Sz(60, 60)), transform, draw.Style{Tint: tint})
+	canvas.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Tint: tint})
 }

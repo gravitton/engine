@@ -22,7 +22,7 @@ func TestMotion(t *testing.T) {
 	t.Run("wraps the box round once it has left the screen", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 
-		g.Step((640+size)/speed + 1)
+		g.Step((640+side)/speed + 1)
 		assert.Less(t, x(g), 0)
 	})
 	reference := after(t, tick)

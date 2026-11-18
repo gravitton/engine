@@ -16,7 +16,7 @@ import (
 
 const (
 	speed = 4
-	size  = 60
+	side  = 60
 )
 
 func main() {
@@ -42,7 +42,7 @@ func (m *motion) Draw(canvas *engine.Canvas, alpha float64) {
 
 	screen := canvas.Screen()
 	gone := m.gone.At(alpha, geom.Lerp)
-	x := math.Mod(gone, float64(screen.Width+size)) - size/2
+	x := math.Mod(gone, float64(screen.Width+side)) - side/2
 	transform := geom.TranslationMatrix(float32(x), float32(screen.Height)/2)
-	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
+	canvas.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
 }
