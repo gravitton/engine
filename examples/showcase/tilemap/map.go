@@ -128,7 +128,7 @@ func (m *tilemap) Draw(canvas *engine.Canvas, alpha float64) {
 	from := scout
 	for _, index := range m.walk.ahead(alpha) {
 		to := g.Cell(index).Center()
-		world.Sprite(draw.SolidSprite(geom.Sz(1, 1)), lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: pathTint})
+		world.Sprite(draw.SolidSprite(geom.SzU(1)), lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: pathTint})
 		from = to
 	}
 
@@ -210,9 +210,9 @@ func switched(movement grid.Movement) grid.Movement {
 
 // lineMatrix returns the transform of a solid pixel onto the line of the path along the segment.
 func lineMatrix(segment geom.Segment[float64]) geom.Matrix[float32] {
-	middle := segment.Midpoint().Cast[float32]()
+	line := geom.Rect(segment.Midpoint(), geom.Sz(segment.Length(), pathWidth), segment.Angle())
 
-	return geom.TRSMatrix(middle.X, middle.Y, segment.Angle(), float32(segment.Length()), pathWidth)
+	return line.Matrix().Cast[float32]()
 }
 
 // pathWidth is the width of the line of the path in units of the world, a tenth of a cell.
