@@ -49,19 +49,20 @@ display frame, starting from the scene its setup returns, on the driver `main` p
 
 ```go
 type Play struct {
-	crate       draw.Texture
-	previous, x float64
+	crate draw.Texture
+	x     engine.Interpolated[float64]
 }
 
 func (p *Play) Tick(context *engine.Context) {
-	p.previous = p.x
+	x := p.x.Current()
 	if context.Input.Keys.Held.Contains(input.KeyArrowRight) {
-		p.x += 4
+		x += 4
 	}
+	p.x.Set(x)
 }
 
 func (p *Play) Draw(canvas *engine.Canvas, alpha float64) {
-	x := geom.Lerp(p.previous, p.x, alpha)
+	x := p.x.At(alpha, geom.Lerp)
 	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 	canvas.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
 }
@@ -87,7 +88,8 @@ func main() {
 
 `Tick` advances the game by one tick of a fixed duration. `Draw` is given how far the frame is past
 the last tick, as a fraction of a tick: drawing between the last two ticks moves the crate smoothly
-whatever the rate of the display.
+whatever the rate of the display. `Interpolated` keeps a value at both ticks, set once a tick, and
+`Reset` jumps it with nothing drawn between.
 
 ### Input
 

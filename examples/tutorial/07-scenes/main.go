@@ -47,13 +47,11 @@ func (title) Draw(canvas *engine.Canvas, _ float64) {
 }
 
 type play struct {
-	gone     float64
-	previous float64
+	gone engine.Interpolated[float64]
 }
 
 func (p *play) Tick(context *engine.Context) {
-	p.previous = p.gone
-	p.gone += speed
+	p.gone.Set(p.gone.Current() + speed)
 	keys := context.Input.Keys.Pressed
 	if keys.Contains(input.KeyEscape) {
 		context.Scenes.Push(pause{}, engine.KeepBelowDrawn)
@@ -69,7 +67,7 @@ func (p *play) Draw(canvas *engine.Canvas, alpha float64) {
 }
 
 func (p *play) box(screen geom.Size[int], alpha float64) geom.Matrix[float32] {
-	gone := geom.Lerp(p.previous, p.gone, alpha)
+	gone := p.gone.At(alpha, geom.Lerp)
 	x := math.Mod(gone, float64(screen.Width+size)) - size/2
 
 	return geom.TranslationMatrix(float32(x), float32(screen.Height)/2)

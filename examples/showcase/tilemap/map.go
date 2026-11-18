@@ -97,7 +97,7 @@ func (m *tilemap) Tick(context *engine.Context) {
 
 	mouse := context.Input.Mouse
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		m.route(m.grid().IndexAt(m.view.camera.WorldAt(context.Screen, mouse.Cursor)))
+		m.route(m.grid().IndexAt(m.view.camera.Current().WorldAt(context.Screen, mouse.Cursor)))
 	}
 
 	cell := m.walk.cell()

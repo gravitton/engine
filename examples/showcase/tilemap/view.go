@@ -26,11 +26,10 @@ const (
 // where its last two ticks left it, and what it needs of the tick before: whether it has framed the
 // map yet, its zoom against the one that fits it, and where the cursor was.
 type view struct {
-	camera   draw.Camera
-	previous draw.Camera
-	framed   bool
-	level    float64
-	cursor   geom.Point[float64]
+	camera engine.Interpolated[draw.Camera]
+	framed bool
+	level  float64
+	cursor geom.Point[float64]
 }
 
 // advance moves the camera a tick on: framing the bounds on the first tick, then turned by Q and E
@@ -39,50 +38,56 @@ func (v *view) advance(bounds geom.Box[float64], context *engine.Context) {
 	if !v.framed {
 		v.frame(bounds, context.Screen)
 	}
-	v.previous = v.camera
 
-	v.turn(context.Input.Keys.Held)
-	v.pan(context.Screen, context.Input.Mouse)
-	v.zoom(context.Screen, context.Input.Mouse)
+	camera := v.turn(v.camera.Current(), context.Input.Keys.Held)
+	camera = v.pan(camera, context.Input.Mouse)
+	v.camera.Set(v.zoom(camera, context.Screen, context.Input.Mouse))
 }
 
-// frame sets the camera that fits the bounds to the screen, unturned.
+// frame sets the camera that fits the bounds to the screen, unturned, with nothing drawn between
+// it and the camera before.
 func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int]) {
-	v.camera = fitted(bounds, screen)
+	v.camera.Reset(fitted(bounds, screen))
 	v.level = 1
 	v.framed = true
 }
 
-// turn turns the camera with Q and E held: a quarter turn in turnTicks, Q against increasing angle
-// and E by it, and not at all for both.
-func (v *view) turn(keys input.Set[input.Key]) {
+// turn returns the camera turned with Q and E held: a quarter turn in turnTicks, Q against
+// increasing angle and E by it, and not at all for both.
+func (v *view) turn(camera draw.Camera, keys input.Set[input.Key]) draw.Camera {
 	if keys.Contains(input.KeyQ) {
-		v.camera = v.camera.Rotate(-math.Pi / 2 / turnTicks)
+		camera = camera.Rotate(-math.Pi / 2 / turnTicks)
 	}
 	if keys.Contains(input.KeyE) {
-		v.camera = v.camera.Rotate(math.Pi / 2 / turnTicks)
+		camera = camera.Rotate(math.Pi / 2 / turnTicks)
 	}
+
+	return camera
 }
 
-// pan moves the camera with the right mouse button dragged, keeping the point of the world under
-// the cursor as it moves, and keeps where the cursor is for the next tick.
-func (v *view) pan(screen geom.Size[int], mouse input.Mouse) {
+// pan returns the camera moved with the right mouse button dragged, keeping the point of the world
+// under the cursor as it moves, and keeps where the cursor is for the next tick.
+func (v *view) pan(camera draw.Camera, mouse input.Mouse) draw.Camera {
 	buttons := mouse.Buttons
 	if buttons.Held.Contains(input.MouseButtonRight) && !buttons.Pressed.Contains(input.MouseButtonRight) {
-		v.camera = v.camera.Pan(mouse.Cursor.Subtract(v.cursor))
+		camera = camera.Pan(mouse.Cursor.Subtract(v.cursor))
 	}
 	v.cursor = mouse.Cursor
+
+	return camera
 }
 
-// zoom zooms the camera about the cursor by zoomStep a notch of the wheel scrolled up, and out a
-// notch scrolled down, between minZoom and maxZoom of the zoom that fits the map.
-func (v *view) zoom(screen geom.Size[int], mouse input.Mouse) {
+// zoom returns the camera zoomed about the cursor by zoomStep a notch of the wheel scrolled up,
+// and out a notch scrolled down, between minZoom and maxZoom of the zoom that fits the map.
+func (v *view) zoom(camera draw.Camera, screen geom.Size[int], mouse input.Mouse) draw.Camera {
 	if mouse.Wheel.Y == 0 {
-		return
+		return camera
 	}
 	level := min(max(v.level*math.Pow(zoomStep, mouse.Wheel.Y), minZoom), maxZoom)
-	v.camera = v.camera.ZoomAt(screen, mouse.Cursor, level/v.level)
+	camera = camera.ZoomAt(screen, mouse.Cursor, level/v.level)
 	v.level = level
+
+	return camera
 }
 
 // at returns the camera to draw through between where its last two ticks left it, or the one that
@@ -92,7 +97,7 @@ func (v *view) at(bounds geom.Box[float64], screen geom.Size[int], alpha float64
 		return fitted(bounds, screen)
 	}
 
-	return v.previous.Lerp(v.camera, alpha)
+	return v.camera.At(alpha, draw.Camera.Lerp)
 }
 
 // fitted returns the camera that fits the bounds to the screen within the margin.

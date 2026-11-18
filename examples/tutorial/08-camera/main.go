@@ -38,41 +38,40 @@ func setup(engine.Services) (engine.Scene, error) {
 }
 
 type field struct {
-	camera   draw.Camera
-	previous draw.Camera
-	cursor   geom.Point[float64]
-	marks    []geom.Point[float64]
+	camera engine.Interpolated[draw.Camera]
+	cursor geom.Point[float64]
+	marks  []geom.Point[float64]
 }
 
 func (f *field) Tick(context *engine.Context) {
 	screen, keys, mouse := context.Screen, context.Input.Keys, context.Input.Mouse
-	f.previous = f.camera
+	camera := f.camera.Current()
 
-	if keys.Pressed.Contains(input.KeyR) {
-		f.camera = draw.Camera{}
-	}
 	if keys.Held.Contains(input.KeyQ) {
-		f.camera = f.camera.RotateAt(screen, mouse.Cursor, -turnStep)
+		camera = camera.RotateAt(screen, mouse.Cursor, -turnStep)
 	}
 	if keys.Held.Contains(input.KeyE) {
-		f.camera = f.camera.RotateAt(screen, mouse.Cursor, turnStep)
+		camera = camera.RotateAt(screen, mouse.Cursor, turnStep)
 	}
 
 	if mouse.Buttons.Held.Contains(input.MouseButtonRight) && !mouse.Buttons.Pressed.Contains(input.MouseButtonRight) {
-		f.camera = f.camera.Pan(mouse.Cursor.Subtract(f.cursor))
+		camera = camera.Pan(mouse.Cursor.Subtract(f.cursor))
 	}
 	f.cursor = mouse.Cursor
 
-	f.camera = f.camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y))
+	f.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
+	if keys.Pressed.Contains(input.KeyR) {
+		f.camera.Reset(draw.Camera{})
+	}
 
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		f.marks = append(f.marks, f.camera.WorldAt(screen, mouse.Cursor))
+		f.marks = append(f.marks, f.camera.Current().WorldAt(screen, mouse.Cursor))
 	}
 }
 
 func (f *field) Draw(canvas *engine.Canvas, alpha float64) {
 	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	world := canvas.Viewport(f.previous.Lerp(f.camera, alpha))
+	world := canvas.Viewport(f.camera.At(alpha, draw.Camera.Lerp))
 
 	for row := -4; row <= 4; row++ {
 		for column := -4; column <= 4; column++ {

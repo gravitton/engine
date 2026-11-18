@@ -30,20 +30,18 @@ func setup(engine.Services) (engine.Scene, error) {
 }
 
 type motion struct {
-	gone     float64
-	previous float64
+	gone engine.Interpolated[float64]
 }
 
 func (m *motion) Tick(*engine.Context) {
-	m.previous = m.gone
-	m.gone += speed
+	m.gone.Set(m.gone.Current() + speed)
 }
 
 func (m *motion) Draw(canvas *engine.Canvas, alpha float64) {
 	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
 	screen := canvas.Screen()
-	gone := geom.Lerp(m.previous, m.gone, alpha)
+	gone := m.gone.At(alpha, geom.Lerp)
 	x := math.Mod(gone, float64(screen.Width+size)) - size/2
 	transform := geom.TranslationMatrix(float32(x), float32(screen.Height)/2)
 	canvas.Sprite(draw.SolidSprite(geom.Sz(size, size)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
