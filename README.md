@@ -27,7 +27,7 @@ A 2D game engine above a replaceable driver
 - **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel; a press reaches one tick, however many a frame runs.
-- **Sprites and a camera** – textures from images, sprites tinted, sorted and batched, on the screen or in a world seen through a camera.
+- **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw, not pixels.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
@@ -162,6 +162,25 @@ clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Curs
 A change takes a point of the world, as `ZoomAround` a pivot, or of the screen with the `At` forms,
 as `ZoomAt` the cursor. `Lerp` draws the camera between two ticks.
 
+### Text
+
+Text is drawn with a font of [`golang.org/x/image/font`][link-x-image], a TrueType or OpenType face
+of one size baked in the setup with the runes it will draw, or with the basic font, a fixed face of
+the printable ASCII runes that needs no file. Its glyphs are drawn as sprites, from the top-left
+corner of the text at the origin of the transform, onto the screen or through a camera into the
+world:
+
+```go
+parsed, err := opentype.Parse(ttf)
+face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 18, DPI: 72})
+font := text.FontFromFace(face, services.Textures, "0123456789 Score:")
+
+font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float32](12, 12), draw.Style{Order: 1})
+```
+
+A rune the font was not baked with draws nothing. `Measure` gives the size of the text as `Draw`
+lays it out, and `LineHeight` the distance between two lines.
+
 ### Scenes
 
 A scene changes the stack through `context.Scenes`; `Push`, `Pop` and `Replace` land after the tick
@@ -259,3 +278,4 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 
 [link-geometry]:            https://github.com/gravitton/geometry
 [link-grid]:                https://github.com/gravitton/grid
+[link-x-image]:             https://pkg.go.dev/golang.org/x/image/font

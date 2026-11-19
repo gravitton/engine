@@ -2,3 +2,5 @@ github.com/gravitton/assert v1.7.0 h1:DzkPN5bKV/Cj6bx4qVkb0nOnslGwKTjDEy+Qf2khbw
 github.com/gravitton/assert v1.7.0/go.mod h1:yVqrLcw3zNJ/nttsqylX+C5Z12Yow7cC6ZB4k92pHik=
 github.com/gravitton/geometry v1.20.0 h1:ZsuHccz+EgVXkN8sGlnt9e29vGB7aJt+9gghTuI2N/Q=
 github.com/gravitton/geometry v1.20.0/go.mod h1:ovbbv4SMi8Sw8bVkRLPVpE5w4PACOTD4w9JkJYqfmj4=
+golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=
+golang.org/x/image v0.48.0/go.mod h1:mmtg64iqJKGqEgy+r13dfybl85tmxUd2lMnmaiSdWYY=

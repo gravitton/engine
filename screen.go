@@ -9,12 +9,19 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// Target is what sprites are recorded onto: the Screen, and a View of it, the world.
+type Target interface {
+	// Sprite records a draw of the sprite, centered on the origin of the transform.
+	Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style)
+}
+
 // Screen is what the scenes record onto in one display frame: clears of the screen and sprites.
 // The engine empties it before every frame.
 type Screen struct {
-	drawing Drawing
-	size    geom.Size[int]
-	layer   uint32
+	drawing     Drawing
+	size        geom.Size[int]
+	layer       uint32
+	projections []projection
 }
 
 // Size returns the size of the screen in pixels, the space a transform maps into.
@@ -35,7 +42,9 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], styl
 
 // View returns the screen seen through the camera, for the sprites of the world.
 func (s *Screen) View(camera draw.Camera) View {
-	return View{screen: s, matrix: camera.Matrix(s.size)}
+	s.projections = append(s.projections, projection{screen: s, matrix: camera.Matrix(s.size)})
+
+	return View{projection: &s.projections[len(s.projections)-1]}
 }
 
 // reset empties the screen, keeping its capacity, for a screen of the size.
@@ -44,6 +53,7 @@ func (s *Screen) reset(size geom.Size[int]) {
 	s.drawing.commands = s.drawing.commands[:0]
 	s.size = size
 	s.layer = 0
+	s.projections = s.projections[:0]
 }
 
 // raise starts a new layer: every sprite recorded after it draws above every sprite recorded
@@ -66,20 +76,29 @@ func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
 
 // View is the screen seen through a camera: the sprites it records are placed in the world and
 // mapped onto the screen by the camera, at the size of the screen when Screen.View made it. It
-// lasts the Draw it is made in; its zero value has no screen to record onto.
+// lasts the Draw it is made in, after which the screen reuses it for a view of a later frame; its
+// zero value has no screen to record onto.
 type View struct {
-	screen *Screen
-	matrix geom.Matrix[float32]
+	projection *projection
 }
 
 // Sprite records a draw of the sprite, placed in the world by the transform and mapped onto the
 // screen by the camera. It panics with ErrNoScreen for the zero view.
 func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
-	if v.screen == nil {
+	if v.projection == nil {
 		panic(ErrNoScreen)
 	}
 
-	v.screen.Sprite(sprite, v.matrix.Multiply(transform), style)
+	v.projection.screen.Sprite(sprite, v.projection.matrix.Multiply(transform), style)
+}
+
+// projection is what a view maps through: the screen and the matrix of its camera. The screen
+// keeps those of a frame in one slice it reuses, and a view points into it, so a view, a single
+// pointer, is held as a Target without a copy. A view made before the slice grew points into the
+// array it outgrew, which nothing writes again, so it still reads its own.
+type projection struct {
+	screen *Screen
+	matrix geom.Matrix[float32]
 }
 
 // Drawing is what a screen recorded in one display frame, read through its methods. Its slices

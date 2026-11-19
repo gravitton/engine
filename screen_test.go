@@ -10,6 +10,11 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+var (
+	_ engine.Target = (*engine.Screen)(nil)
+	_ engine.Target = engine.View{}
+)
+
 func TestScreen_Size(t *testing.T) {
 	var size geom.Size[int]
 	g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -101,6 +106,32 @@ func TestScreen_View(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](160, 90))
+	})
+	t.Run("keeps each view of a frame its own camera", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			left := screen.View(draw.Camera{Center: geom.Pt(10.0, 0.0)})
+			right := screen.View(draw.Camera{Center: geom.Pt(-10.0, 0.0)})
+			left.Sprite(unit, at(0), draw.Style{})
+			right.Sprite(unit, at(0), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](150, 90))
+		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](170, 90))
+	})
+	t.Run("allocates nothing drawn through as a target once the screen has held as many", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			for _, target := range [2]engine.Target{screen.View(draw.Camera{}), screen.View(draw.Camera{Zoom: 2})} {
+				target.Sprite(unit, at(0), draw.Style{})
+			}
+		}))
+		g.step(1)
+
+		allocations := testing.AllocsPerRun(100, func() {
+			g.step(1)
+		})
+		assert.Equal(t, allocations, 0.0)
 	})
 }
 

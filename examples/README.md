@@ -27,6 +27,7 @@ A ladder of small games, each adding one idea to the one before. Read them in or
 8. [camera](tutorial/08-camera) – a field of boxes in the world: a camera that pans, zooms and turns.
 9. [collide](tutorial/09-collide) – a ball bouncing off boxes: a contact, its normal and its depth.
 10. [random](tutorial/10-random) – boxes scattered at random: a seeded source the scene holds.
+11. [text](tutorial/11-text) – a heading, Czech and a count in a TrueType font: faces baked once, measured and drawn as sprites.
 
 ## Showcase
 
