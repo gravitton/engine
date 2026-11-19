@@ -69,9 +69,9 @@ func (f *field) Tick(context *engine.Context) {
 	}
 }
 
-func (f *field) Draw(canvas *engine.Canvas, alpha float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	world := canvas.Viewport(f.camera.At(alpha, draw.Camera.Lerp))
+func (f *field) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	world := screen.View(f.camera.At(alpha, draw.Camera.Lerp))
 
 	for row := -4; row <= 4; row++ {
 		for column := -4; column <= 4; column++ {

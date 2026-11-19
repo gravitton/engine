@@ -110,11 +110,11 @@ func (m *tilemap) Tick(context *engine.Context) {
 // Draw clears the screen and draws through the camera the tiles of the cells, those the scout does
 // not see darkened, the path ahead of it, the goal and the scout, the camera and the scout between
 // where their last two ticks left them.
-func (m *tilemap) Draw(canvas *engine.Canvas, alpha float64) {
-	canvas.Clear(background)
+func (m *tilemap) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(background)
 	layout := m.layouts[m.current]
 	g := layout.grid
-	world := canvas.Viewport(m.view.at(g.Bounds(), canvas.Screen(), alpha))
+	world := screen.View(m.view.at(g.Bounds(), screen.Size(), alpha))
 
 	for cell := range g.All() {
 		tint := draw.Tint{}

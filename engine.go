@@ -22,7 +22,7 @@ type Engine struct {
 	scenes   Scenes
 	textures Textures
 	context  Context
-	canvas   Canvas
+	screen   Screen
 	renderer render.Renderer
 	recorder Recorder
 }
@@ -74,11 +74,11 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		}
 	}
 
-	e.canvas.reset(input.Screen)
-	e.scenes.draw(&e.canvas, e.clock.Alpha())
-	e.canvas.record(e.recorder)
+	e.screen.reset(input.Screen)
+	e.scenes.draw(&e.screen, e.clock.Alpha())
+	e.screen.record(e.recorder)
 	e.textures.flush(frame)
-	e.canvas.flush(&e.renderer, frame)
+	e.screen.flush(&e.renderer, frame)
 
 	return nil
 }

@@ -37,12 +37,12 @@ func (m *motion) Tick(*engine.Context) {
 	m.gone.Set(m.gone.Current() + speed)
 }
 
-func (m *motion) Draw(canvas *engine.Canvas, alpha float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (m *motion) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
-	screen := canvas.Screen()
+	size := screen.Size()
 	gone := m.gone.At(alpha, geom.Lerp)
-	x := math.Mod(gone, float64(screen.Width+side)) - side/2
-	transform := geom.TranslationMatrix(float32(x), float32(screen.Height)/2)
-	canvas.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
+	x := math.Mod(gone, float64(size.Width+side)) - side/2
+	transform := geom.TranslationMatrix(float32(x), float32(size.Height)/2)
+	screen.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
 }

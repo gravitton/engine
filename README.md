@@ -61,10 +61,10 @@ func (p *Play) Tick(context *engine.Context) {
 	p.x.Set(x)
 }
 
-func (p *Play) Draw(canvas *engine.Canvas, alpha float64) {
+func (p *Play) Draw(screen *engine.Screen, alpha float64) {
 	x := p.x.At(alpha, geom.Lerp)
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
-	canvas.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
 }
 
 //go:embed assets/crate.png
@@ -113,11 +113,11 @@ p.zoom += mouse.Wheel.Y
 ```
 
 A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
-pixels the canvas draws in, and the wheel is what it scrolled since the tick before.
+pixels the screen is drawn in, and the wheel is what it scrolled since the tick before.
 
 ### Drawing
 
-A scene draws by recording onto the canvas; nothing is drawn as it is recorded. A sprite is a
+A scene draws by recording onto the screen; nothing is drawn as it is recorded. A sprite is a
 region of a texture, drawn centered on its transform, a matrix of [`gravitton/geometry`][link-geometry],
 one pixel per texel unless the transform scales it. Its style gives it a tint and an order:
 
@@ -125,8 +125,8 @@ one pixel per texel unless the transform scales it. Its style gives it a tint an
 sheet := services.Textures.CreateFromImage(picture)
 tile := draw.Sprite{Texture: sheet, Region: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))}
 
-canvas.Sprite(tile, geom.TranslationMatrix[float32](200, 100), draw.Style{})
-canvas.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float32](200, 100), draw.Style{
+screen.Sprite(tile, geom.TranslationMatrix[float32](200, 100), draw.Style{})
+screen.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float32](200, 100), draw.Style{
 	Tint:  draw.RGB(240, 130, 60),
 	Order: 1,
 })
@@ -141,19 +141,19 @@ the box of the cell, so a tile drawn under it fills the cell on every layout:
 
 ```go
 for cell := range level.All() {
-	canvas.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
+	screen.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
 }
 ```
 
 ### Camera
 
 A camera maps the world onto the screen: its center to the middle, zoomed and turned about it. The
-sprites of the world are drawn through the canvas seen through it, the rest straight onto the
+sprites of the world are drawn onto the view of the screen through it, the rest straight onto the
 screen, and the cursor is taken back into the world through `WorldAt`:
 
 ```go
 camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
-world := canvas.Viewport(camera)
+world := screen.View(camera)
 world.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
 
 clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))

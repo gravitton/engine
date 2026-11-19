@@ -110,8 +110,8 @@ func (p *drawPusher) Tick(context *engine.Context) {
 	p.scripted.Tick(context)
 }
 
-func (p *drawPusher) Draw(canvas *engine.Canvas, alpha float64) {
-	p.scripted.Draw(canvas, alpha)
+func (p *drawPusher) Draw(screen *engine.Screen, alpha float64) {
+	p.scripted.Draw(screen, alpha)
 	if p.next != nil {
 		p.scenes.Push(p.next, engine.KeepNone)
 		p.next = nil

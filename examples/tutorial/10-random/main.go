@@ -72,10 +72,10 @@ func (f *field) shade(random *rand.Rand) uint8 {
 	return uint8(minShade + random.IntN(256-minShade))
 }
 
-func (f *field) Draw(canvas *engine.Canvas, _ float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (f *field) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
 	for _, b := range f.boxes {
-		canvas.Sprite(draw.SolidSprite(geom.SzU(1)), b.bounds.Matrix().Cast[float32](), draw.Style{Tint: b.tint})
+		screen.Sprite(draw.SolidSprite(geom.SzU(1)), b.bounds.Matrix().Cast[float32](), draw.Style{Tint: b.tint})
 	}
 }

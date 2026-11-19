@@ -4,7 +4,7 @@ A field of nine by nine boxes in the world, seen through a camera that pans, zoo
 marks where it is clicked.
 
 New since [scenes](../07-scenes): the boxes are placed in the world rather than on the screen, and
-`draw.Camera` maps the world onto the screen: every box is drawn on `canvas.Viewport` of it,
+`draw.Camera` maps the world onto the screen: every box is drawn onto `screen.View` of it,
 `WorldAt` takes the cursor back into the world, `Pan` moves the world by how far the dragged
 cursor moved, and `ZoomAt` and `RotateAt` zoom and turn keeping the point under the cursor where it
 is; the zero camera is where it starts and where R puts it back. The camera changes in `Tick` and

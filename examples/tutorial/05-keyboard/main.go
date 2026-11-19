@@ -48,19 +48,19 @@ func (k *keyboard) Tick(context *engine.Context) {
 	k.lit = !keys.Held.IsEmpty()
 }
 
-func (k *keyboard) Draw(canvas *engine.Canvas, alpha float64) {
+func (k *keyboard) Draw(screen *engine.Screen, alpha float64) {
 	fill := color.NRGBA{R: 24, G: 24, B: 40, A: 255}
 	if k.lit {
 		fill = color.NRGBA{R: 40, G: 40, B: 64, A: 255}
 	}
-	canvas.Clear(fill)
+	screen.Clear(fill)
 
 	tint := draw.RGB(240, 130, 60)
 	if k.blue {
 		tint = draw.RGB(90, 170, 250)
 	}
-	screen := canvas.Screen()
-	at := geom.Pt(float64(screen.Width)/2, float64(screen.Height)/2).Add(k.offset.At(alpha, geom.Vector[float64].Lerp))
+	size := screen.Size()
+	at := geom.Pt(float64(size.Width)/2, float64(size.Height)/2).Add(k.offset.At(alpha, geom.Vector[float64].Lerp))
 	transform := geom.TranslationMatrix(float32(at.X), float32(at.Y))
-	canvas.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Tint: tint})
+	screen.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Tint: tint})
 }

@@ -9,7 +9,7 @@ import (
 type Context struct {
 	// Scenes is the stack of scenes, changed after the tick.
 	Scenes *Scenes
-	// Screen is the size of the screen in pixels, the space of the cursor and of the canvas.
+	// Screen is the size of the screen in pixels, the space of the cursor and of what the scenes draw.
 	Screen geom.Size[int]
 	// Input is the state of input of the tick, device by device.
 	Input input.State

@@ -10,22 +10,22 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestCanvas_Screen(t *testing.T) {
-	var screen geom.Size[int]
-	g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-		screen = canvas.Screen()
+func TestScreen_Size(t *testing.T) {
+	var size geom.Size[int]
+	g := start(t, sceneFunc(func(screen *engine.Screen) {
+		size = screen.Size()
 	}))
 	g.Input.Screen = geom.Sz(320, 180)
 
 	g.step(1)
-	assert.Equal(t, screen, geom.Sz(320, 180))
+	assert.Equal(t, size, geom.Sz(320, 180))
 }
 
-func TestCanvas_Clear(t *testing.T) {
+func TestScreen_Clear(t *testing.T) {
 	t.Run("records every clear in order", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Clear(dark)
-			canvas.Clear(faint)
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Clear(dark)
+			screen.Clear(faint)
 		}))
 
 		g.step(1)
@@ -33,9 +33,9 @@ func TestCanvas_Clear(t *testing.T) {
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
 		first := true
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			if first {
-				canvas.Clear(dark)
+				screen.Clear(dark)
 				first = false
 			}
 		}))
@@ -45,11 +45,11 @@ func TestCanvas_Clear(t *testing.T) {
 	})
 }
 
-func TestCanvas_Sprite(t *testing.T) {
+func TestScreen_Sprite(t *testing.T) {
 	t.Run("records every sprite in order, as asked", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Sprite(unit, at(1), draw.Style{Order: 2})
-			canvas.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.RGB(24, 24, 40)})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Sprite(unit, at(1), draw.Style{Order: 2})
+			screen.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.RGB(24, 24, 40)})
 		}))
 
 		g.step(1)
@@ -60,9 +60,9 @@ func TestCanvas_Sprite(t *testing.T) {
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
 		first := true
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			if first {
-				canvas.Sprite(unit, at(0), draw.Style{})
+				screen.Sprite(unit, at(0), draw.Style{})
 				first = false
 			}
 		}))
@@ -71,8 +71,8 @@ func TestCanvas_Sprite(t *testing.T) {
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(10), draw.Style{})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(10), draw.Style{})
 		}))
 
 		g.step(1)
@@ -81,11 +81,11 @@ func TestCanvas_Sprite(t *testing.T) {
 	})
 }
 
-func TestCanvas_Viewport(t *testing.T) {
+func TestScreen_View(t *testing.T) {
 	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Viewport(camera).Sprite(unit, at(3), draw.Style{Order: 1})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.View(camera).Sprite(unit, at(3), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -94,8 +94,8 @@ func TestCanvas_Viewport(t *testing.T) {
 		})
 	})
 	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Viewport(draw.Camera{}).Sprite(unit, at(0), draw.Style{})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.View(draw.Camera{}).Sprite(unit, at(0), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -104,13 +104,13 @@ func TestCanvas_Viewport(t *testing.T) {
 	})
 }
 
-func TestViewport_Sprite(t *testing.T) {
-	t.Run("records among the sprites of the canvas, in order", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			world := canvas.Viewport(draw.Camera{})
-			canvas.Sprite(unit, at(1), draw.Style{})
+func TestView_Sprite(t *testing.T) {
+	t.Run("records among the sprites of the screen, in order", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			world := screen.View(draw.Camera{})
+			screen.Sprite(unit, at(1), draw.Style{})
 			world.Sprite(unit, at(2), draw.Style{})
-			canvas.Sprite(unit, at(3), draw.Style{})
+			screen.Sprite(unit, at(3), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -118,10 +118,10 @@ func TestViewport_Sprite(t *testing.T) {
 		assert.Length(t, g.recording.Commands, 3)
 		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](160, 90).Multiply(at(2)))
 	})
-	t.Run("panics for the zero viewport", func(t *testing.T) {
+	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Viewport{}.Sprite(unit, at(0), draw.Style{})
-		}, engine.ErrNoCanvas)
+			engine.View{}.Sprite(unit, at(0), draw.Style{})
+		}, engine.ErrNoScreen)
 	})
 }
 
@@ -130,8 +130,8 @@ func TestDrawing_Clears(t *testing.T) {
 	recorder := recorderFunc(func(drawing engine.Drawing) {
 		clears = append(clears, drawing.Clears()...)
 	})
-	g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(canvas *engine.Canvas) {
-		canvas.Clear(dark)
+	g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+		screen.Clear(dark)
 	}))
 
 	g.step(1)
@@ -145,8 +145,8 @@ func TestDrawing_Commands(t *testing.T) {
 			seen = append(seen, c.Layer)
 		}
 	})
-	b := sceneFunc(func(canvas *engine.Canvas) {
-		canvas.Sprite(unit, at(1), draw.Style{})
+	b := sceneFunc(func(screen *engine.Screen) {
+		screen.Sprite(unit, at(1), draw.Style{})
 	})
 	a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
 	g := startWith(t, engine.Config{Recorder: recorder}, a)

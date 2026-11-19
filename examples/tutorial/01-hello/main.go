@@ -24,6 +24,6 @@ type hello struct{}
 func (hello) Tick(*engine.Context) {
 }
 
-func (hello) Draw(canvas *engine.Canvas, _ float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (hello) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 }

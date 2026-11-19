@@ -367,11 +367,11 @@ func (s *scripted) Tick(context *engine.Context) {
 	}
 }
 
-func (s *scripted) Draw(canvas *engine.Canvas, alpha float64) {
+func (s *scripted) Draw(screen *engine.Screen, alpha float64) {
 	s.note("draw")
 	s.alpha = alpha
-	canvas.Clear(dark)
-	canvas.Sprite(unit, at(float32(s.order)), draw.Style{Order: s.order})
+	screen.Clear(dark)
+	screen.Sprite(unit, at(float32(s.order)), draw.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {
@@ -403,13 +403,13 @@ func pop(context *engine.Context) {
 }
 
 // sceneFunc is a scene that draws with the function and does nothing in a tick.
-type sceneFunc func(canvas *engine.Canvas)
+type sceneFunc func(screen *engine.Screen)
 
 func (s sceneFunc) Tick(_ *engine.Context) {
 }
 
-func (s sceneFunc) Draw(canvas *engine.Canvas, _ float64) {
-	s(canvas)
+func (s sceneFunc) Draw(screen *engine.Screen, _ float64) {
+	s(screen)
 }
 
 // recorderFunc is a recorder that calls the function.

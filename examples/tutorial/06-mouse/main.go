@@ -45,15 +45,15 @@ func (b *boxes) Tick(context *engine.Context) {
 	}
 }
 
-func (b *boxes) Draw(canvas *engine.Canvas, _ float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (b *boxes) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
 	for _, c := range b.copies {
-		b.draw(canvas, c, draw.RGB(90, 170, 250))
+		b.draw(screen, c, draw.RGB(90, 170, 250))
 	}
-	b.draw(canvas, b.box, draw.RGB(240, 130, 60))
+	b.draw(screen, b.box, draw.RGB(240, 130, 60))
 }
 
-func (b *boxes) draw(canvas *engine.Canvas, box geom.Rectangle[float64], tint draw.Tint) {
-	canvas.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
+func (b *boxes) draw(screen *engine.Screen, box geom.Rectangle[float64], tint draw.Tint) {
+	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
 }

@@ -230,10 +230,10 @@ func (p *probe) Tick(context *engine.Context) {
 	}
 }
 
-func (p *probe) Draw(canvas *engine.Canvas, _ float64) {
-	canvas.Clear(color.NRGBA{R: 1, G: 2, B: 3, A: 255})
-	canvas.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
-	canvas.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
+func (p *probe) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(color.NRGBA{R: 1, G: 2, B: 3, A: 255})
+	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
+	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
 }
 
 // setupOf returns the setup that starts with the scene.

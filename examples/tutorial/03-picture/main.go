@@ -40,13 +40,13 @@ type pictures struct {
 func (pictures) Tick(*engine.Context) {
 }
 
-func (p pictures) Draw(canvas *engine.Canvas, _ float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (p pictures) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
-	screen := canvas.Screen()
-	x, y := float32(screen.Width)/3, float32(screen.Height)/2
-	canvas.Sprite(p.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
+	size := screen.Size()
+	x, y := float32(size.Width)/3, float32(size.Height)/2
+	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
 
 	quarter := draw.Sprite{Texture: p.crate, Region: geom.BoxFromSize(p.crate.Size.Scale(0.5))}
-	canvas.Sprite(quarter, geom.TranslationMatrix(2*x, y).Scale(8, 8), draw.Style{})
+	screen.Sprite(quarter, geom.TranslationMatrix(2*x, y).Scale(8, 8), draw.Style{})
 }

@@ -13,9 +13,9 @@ var _ engine.Recorder = (*engine.Recording)(nil)
 
 func TestRecording_Record(t *testing.T) {
 	t.Run("keeps what the scenes drew", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Clear(dark)
-			canvas.Sprite(unit, at(1), draw.Style{Order: 1})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Clear(dark)
+			screen.Sprite(unit, at(1), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -24,13 +24,13 @@ func TestRecording_Record(t *testing.T) {
 	})
 	t.Run("keeps only the last frame", func(t *testing.T) {
 		frames := 0
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			frames++
 			if frames == 1 {
-				canvas.Clear(dark)
-				canvas.Sprite(unit, at(0), draw.Style{})
+				screen.Clear(dark)
+				screen.Sprite(unit, at(0), draw.Style{})
 			}
-			canvas.Clear(faint)
+			screen.Clear(faint)
 		}))
 
 		g.step(2)
@@ -45,18 +45,18 @@ func TestRecording_Record(t *testing.T) {
 				recording.Record(drawing)
 			}
 		})
-		g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(canvas *engine.Canvas) {
+		g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
 			frames++
-			canvas.Sprite(unit, at(float32(frames)), draw.Style{})
+			screen.Sprite(unit, at(float32(frames)), draw.Style{})
 		}))
 
 		g.step(2)
 		assert.Equal(t, recording.Commands[0].Transform, at(1))
 	})
 	t.Run("allocates nothing once it has room", func(t *testing.T) {
-		g := start(t, sceneFunc(func(canvas *engine.Canvas) {
-			canvas.Clear(dark)
-			canvas.Sprite(unit, at(0), draw.Style{})
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Clear(dark)
+			screen.Sprite(unit, at(0), draw.Style{})
 		}))
 		g.step(1)
 

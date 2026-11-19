@@ -103,17 +103,17 @@ func (c *court) bounce(ball geom.Circle[float64], obstacle geom.Box[float64]) ge
 	return ball.Translate(contact.Separation())
 }
 
-func (c *court) Draw(canvas *engine.Canvas, alpha float64) {
-	canvas.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+func (c *court) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
 
 	for _, box := range c.boxes {
-		c.fill(canvas, box, draw.RGB(90, 170, 250))
+		c.fill(screen, box, draw.RGB(90, 170, 250))
 	}
 	ball := c.ball.At(alpha, geom.Circle[float64].Lerp).Center
 	transform := geom.TranslationMatrix(float32(ball.X), float32(ball.Y))
-	canvas.Sprite(c.disc.Sprite(), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
+	screen.Sprite(c.disc.Sprite(), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
 }
 
-func (c *court) fill(canvas *engine.Canvas, box geom.Box[float64], tint draw.Tint) {
-	canvas.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
+func (c *court) fill(screen *engine.Screen, box geom.Box[float64], tint draw.Tint) {
+	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
 }
