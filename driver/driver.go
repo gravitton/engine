@@ -2,6 +2,10 @@ package driver
 
 import geom "github.com/gravitton/geometry"
 
+// SampleRate is the number of sample frames a second of every audio stream, one sample per
+// channel each.
+const SampleRate = 48000
+
 // Driver is the frame loop of one window.
 type Driver interface {
 	// Features returns what the driver provides beyond the contract, the same for its
@@ -21,11 +25,23 @@ type Handler interface {
 	Frame(input *Input, frame *Frame) error
 }
 
+// Mixer is a Handler that sounds. A driver with Features.Audio plays it while Run runs, pulling
+// it on a goroutine of its own, and stops before Run returns; any other driver never calls it.
+type Mixer interface {
+	Handler
+	// Mix fills every sample with the next sound of the handler, interleaved stereo, left then
+	// right, at SampleRate, each in [-1, 1]. It is given an even number of samples, never none,
+	// and may run while Frame runs, but never while another Mix does.
+	Mix(samples []float32)
+}
+
 // Features is what a driver provides beyond the contract. A driver without one ignores what
 // asks for it.
 type Features struct {
 	// Capture is whether the driver answers Frame.Capture.
 	Capture bool
+	// Audio is whether the driver plays a Handler that is a Mixer.
+	Audio bool
 }
 
 // Config is the window a driver opens. Its zero value is an untitled window of the default size.

@@ -76,6 +76,26 @@ func TestRun(t *testing.T) {
 		assert.Contains(t, r.errors, "both windings are drawn: counter-clockwise: the pixel (40, 8) is {0 0 0 0}, not the color of {0 255 0 255}")
 		assert.NotContains(t, r.errors, "both windings are drawn: clockwise: the pixel (8, 8) is {0 0 0 0}, not the color of {0 0 0 255}")
 	})
+	t.Run("passes a driver with audio that mixes in whole sample frames", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true, mix: 2}))
+
+		assert.Empty(t, r.errors)
+	})
+	t.Run("fails a driver with audio that never mixes", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true}))
+
+		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: the handler was never mixed while the cases ran"})
+	})
+	t.Run("fails a driver with audio that mixes no whole sample frames", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true, mix: 3}))
+
+		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: 17 of 17 mixes were given an odd number of samples or none"})
+	})
+	t.Run("checks no audio of a driver without it", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, mix: 3}))
+
+		assert.Empty(t, r.errors)
+	})
 }
 
 func TestPending(t *testing.T) {
@@ -86,9 +106,13 @@ func TestPending(t *testing.T) {
 
 // faulty is a headless driver with a screen of 128 by 128 pixels, its capture as given, that
 // changes the input of every frame before the handler reads it and the frame after the handler
-// fills it, and stops after a number of frames when given one, or fails with its error.
+// fills it, mixes the handler in the number of samples after every frame when given one, and stops
+// after a number of frames when given one, or fails with its error. Its audio is the feature it
+// reports, whatever it mixes.
 type faulty struct {
 	capture bool
+	audio   bool
+	mix     int
 	input   func(input *driver.Input)
 	frame   func(frame *driver.Frame)
 	frames  int
@@ -96,7 +120,10 @@ type faulty struct {
 }
 
 func (f *faulty) Features() driver.Features {
-	return driver.Features{Capture: f.capture}
+	return driver.Features{
+		Capture: f.capture,
+		Audio:   f.audio,
+	}
 }
 
 func (f *faulty) Run(config driver.Config, handler driver.Handler) error {
@@ -127,13 +154,19 @@ func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
 	if f.faulty.frame != nil {
 		f.faulty.frame(frame)
 	}
+	if f.faulty.mix > 0 {
+		f.handler.(driver.Mixer).Mix(make([]float32, f.faulty.mix))
+	}
 
 	return err
 }
 
-// screen returns a headless driver with a square screen of the side.
+// screen returns a headless driver of New with a square screen of the side.
 func screen(side int) *headless.Driver {
-	return &headless.Driver{Input: driver.Input{Screen: geom.Sz(side, side)}}
+	d := headless.New()
+	d.Input.Screen = geom.Sz(side, side)
+
+	return d
 }
 
 // reporter is a test that keeps what an outcome reports to it.

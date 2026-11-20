@@ -2,6 +2,7 @@ package headless
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/gravitton/engine/driver"
@@ -15,8 +16,12 @@ type Driver struct {
 	Input driver.Input
 	// Frame is what the handler filled on the last frame.
 	Frame driver.Frame
+	// Samples are what a handler that is a driver.Mixer mixed after the last frame, as long as
+	// the frame lasted, empty for any other handler.
+	Samples []float32
 
 	renderer renderer
+	owed     time.Duration
 }
 
 // New returns a headless driver whose every frame lasts a sixtieth of a second.
@@ -24,9 +29,13 @@ func New() *Driver {
 	return &Driver{Input: driver.Input{Elapsed: time.Second / 60}}
 }
 
-// Features returns the capture, drawn in software on a screen of the size of Input.Screen.
+// Features returns the capture, drawn in software on a screen of the size of Input.Screen, and the
+// audio, mixed after every frame on the goroutine that runs it.
 func (d *Driver) Features() driver.Features {
-	return driver.Features{Capture: true}
+	return driver.Features{
+		Capture: true,
+		Audio:   true,
+	}
 }
 
 // Run runs frames until the handler returns an error, and returns nil for an ErrQuit and any
@@ -55,13 +64,35 @@ func (d *Driver) Step(handler driver.Handler, frames int) error {
 	return nil
 }
 
-// frame runs one frame of the handler and presents it.
+// frame runs one frame of the handler, presents it and mixes the sound it lasted.
 func (d *Driver) frame(handler driver.Handler) error {
 	if err := handler.Frame(&d.Input, &d.Frame); err != nil {
 		return err
 	}
 	d.renderer.apply(&d.Frame)
 	d.renderer.draw(&d.Frame, d.Input.Screen, &d.Input.Capture)
+	d.mix(handler)
 
 	return nil
+}
+
+// mix fills the samples with the sample frames of the elapsed time from the handler, if it is a
+// mixer, none for a negative time. The time short of a whole sample frame is owed to the next
+// frame, so frames of any length mix as many sample frames as the time they add up to.
+func (d *Driver) mix(handler driver.Handler) {
+	d.Samples = d.Samples[:0]
+	mixer, ok := handler.(driver.Mixer)
+	if !ok {
+		return
+	}
+
+	d.owed += max(0, d.Input.Elapsed) * driver.SampleRate
+	frames := int(d.owed / time.Second)
+	d.owed %= time.Second
+	if frames == 0 {
+		return
+	}
+
+	d.Samples = slices.Grow(d.Samples, 2*frames)[:2*frames]
+	mixer.Mix(d.Samples)
 }

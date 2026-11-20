@@ -17,7 +17,10 @@ import (
 var _ driver.Driver = (*headless.Driver)(nil)
 
 func TestDriver(t *testing.T) {
-	drivertest.Run(&headless.Driver{Input: driver.Input{Screen: geom.Sz(128, 128)}}).Report(t)
+	d := headless.New()
+	d.Input.Screen = geom.Sz(128, 128)
+
+	drivertest.Run(d).Report(t)
 }
 
 func TestNew(t *testing.T) {
@@ -25,7 +28,10 @@ func TestNew(t *testing.T) {
 }
 
 func TestDriver_Features(t *testing.T) {
-	assert.Equal(t, headless.New().Features(), driver.Features{Capture: true})
+	assert.Equal(t, headless.New().Features(), driver.Features{
+		Capture: true,
+		Audio:   true,
+	})
 }
 
 func TestDriver_Run(t *testing.T) {
@@ -107,6 +113,44 @@ func TestDriver_Step(t *testing.T) {
 		}), 1))
 		assert.Equal(t, d.Input.Capture.Pixels, []byte{0, 0, 0, 0})
 	})
+	t.Run("mixes a mixer for as long as each frame lasted", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Elapsed: 5 * time.Millisecond}}
+		m := &mixer{}
+
+		assert.NoError(t, d.Step(m, 2))
+		assert.Equal(t, m.counts, []int{480, 480})
+		assert.Length(t, d.Samples, 480)
+		assert.Equal(t, d.Samples[479], float32(2))
+	})
+	t.Run("owes a frame the time short of a sample frame", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Elapsed: 10 * time.Microsecond}}
+		m := &mixer{}
+
+		assert.NoError(t, d.Step(m, 1))
+		assert.Empty(t, d.Samples)
+		assert.NoError(t, d.Step(m, 24))
+		assert.Equal(t, sum(m.counts), 24)
+	})
+	t.Run("mixes nothing of a negative time", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Elapsed: -time.Second}}
+		m := &mixer{}
+
+		assert.NoError(t, d.Step(m, 1))
+		assert.Empty(t, m.counts)
+	})
+	t.Run("mixes nothing for a handler that is no mixer", func(t *testing.T) {
+		d := headless.New()
+		d.Samples = make([]float32, 4)
+
+		assert.NoError(t, d.Step(painter(func(*driver.Frame) {}), 1))
+		assert.Empty(t, d.Samples)
+	})
+	t.Run("mixes nothing of a frame that fails", func(t *testing.T) {
+		m := &mixer{err: driver.ErrQuit}
+
+		assert.ErrorIs(t, headless.New().Step(m, 1), driver.ErrQuit)
+		assert.Empty(t, m.counts)
+	})
 }
 
 // painter is a handler that fills every frame, reset, with its function.
@@ -117,6 +161,36 @@ func (p painter) Frame(_ *driver.Input, frame *driver.Frame) error {
 	p(frame)
 
 	return nil
+}
+
+// mixer is a handler that returns its error from every frame and keeps the number of samples of
+// every mix, filling each with the number of the mix.
+type mixer struct {
+	err    error
+	counts []int
+}
+
+func (m *mixer) Frame(_ *driver.Input, frame *driver.Frame) error {
+	frame.Reset()
+
+	return m.err
+}
+
+func (m *mixer) Mix(samples []float32) {
+	m.counts = append(m.counts, len(samples))
+	for i := range samples {
+		samples[i] = float32(len(m.counts))
+	}
+}
+
+// sum returns the sum of the numbers.
+func sum(numbers []int) int {
+	total := 0
+	for _, n := range numbers {
+		total += n
+	}
+
+	return total
 }
 
 // counter is a handler that counts its frames, keeps whether the last asked to close, clears every

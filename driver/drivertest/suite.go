@@ -1,6 +1,11 @@
 package drivertest
 
-import "github.com/gravitton/engine/driver"
+import (
+	"fmt"
+	"sync/atomic"
+
+	"github.com/gravitton/engine/driver"
+)
 
 // side is the length of the square at the top-left of the screen the cases draw in, in pixels.
 const side = 64
@@ -12,6 +17,8 @@ type suite struct {
 	results []result
 	step    int
 	next    driver.TextureID
+	mixes   atomic.Int64
+	uneven  atomic.Int64
 }
 
 // Frame checks the capture of the case whose frames are done, and runs the next frame of the next
@@ -35,4 +42,28 @@ func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Capture = s.step == len(frames)
 
 	return nil
+}
+
+// Mix fills the samples with silence, counting the mixes and those given an odd number of samples
+// or none.
+func (s *suite) Mix(samples []float32) {
+	s.mixes.Add(1)
+	if len(samples) == 0 || len(samples)%2 == 1 {
+		s.uneven.Add(1)
+	}
+	clear(samples)
+}
+
+// audio returns the result of the audio of a driver that has it: mixed while the cases ran, every
+// mix given whole sample frames.
+func (s *suite) audio() result {
+	var failures []string
+	if s.mixes.Load() == 0 {
+		failures = append(failures, "the handler was never mixed while the cases ran")
+	}
+	if uneven := s.uneven.Load(); uneven > 0 {
+		failures = append(failures, fmt.Sprintf("%d of %d mixes were given an odd number of samples or none", uneven, s.mixes.Load()))
+	}
+
+	return result{name: "a driver with audio mixes the handler it runs", failures: failures}
 }

@@ -6,7 +6,8 @@
 // centers of pixels, both windings, the white zero texture, texels, uploads, tints and
 // premultiplied blending. It compares the colors alone, the alpha of a screen being the driver's
 // own, within a tolerance of two in every channel. It needs a driver with Features.Capture and a
-// screen of at least 64 by 64 pixels.
+// screen of at least 64 by 64 pixels. Of a driver with Features.Audio, it checks too that the
+// handler is mixed while the cases run, in whole sample frames.
 //
 // A driver runs on the main goroutine, where tests do not, so a driver runs the suite from its
 // TestMain and reports from a test:
@@ -51,6 +52,9 @@ func Run(d driver.Driver) Outcome {
 	err := d.Run(driver.Config{Title: "drivertest", Size: geom.Sz(2*side, 2*side)}, s)
 	if err == nil && len(s.results) < len(s.cases) {
 		err = fmt.Errorf("drivertest: the driver stopped after %d of %d cases", len(s.results), len(s.cases))
+	}
+	if d.Features().Audio {
+		s.results = append(s.results, s.audio())
 	}
 
 	return Outcome{err: err, results: s.results}
