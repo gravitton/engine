@@ -27,15 +27,22 @@
 // every scene below it, then by the order of their style, lowest first, then by the order they
 // were recorded in.
 //
-// Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene, and View.Sprite with
-// [ErrNoScreen] for the zero view.
+// A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
+// setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
+// with audio as the driver pulls it. On a driver without audio a game plays silent.
 //
-// What the scenes drew in a frame is read back as plain data through a [Recorder] of the [Config],
-// so a test asserts what was asked to be drawn rather than the triangles it became.
+// Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene, View.Sprite with
+// [ErrNoScreen] for the zero view, Audio.Load with [ErrNoFormat] for a buffer of no format it
+// loads, and Audio.Play with [ErrNoClip] for a clip it did not load.
 //
-// Once the stack, its queue, the screen and its views have held the most a frame needs, a frame
-// allocates nothing.
+// What the scenes drew and played in a frame is read back as plain data through a [Recorder] of
+// the [Config], so a test asserts what was asked to be drawn and played rather than the triangles
+// and samples it became.
 //
-// Nothing here is safe for concurrent use: the driver calls the engine on the main goroutine, and
-// the scenes, their screen and the services are used on it alone.
+// Once the stack, its queue, the screen and its views and the clips played have held the most a
+// frame needs, a frame allocates nothing, and mixing never does.
+//
+// Only Audio is safe for concurrent use, since the driver mixes it on a goroutine of its own. The
+// rest is not: the driver calls the engine on the main goroutine, and the scenes, their screen and
+// the textures are used on it alone.
 package engine

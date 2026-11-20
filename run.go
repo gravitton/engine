@@ -31,4 +31,6 @@ type Setup func(services Services) (Scene, error)
 type Services struct {
 	// Textures creates the textures the scenes draw.
 	Textures *Textures
+	// Audio plays the clips the scenes sound.
+	Audio *Audio
 }

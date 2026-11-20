@@ -8,4 +8,9 @@ var (
 	ErrNoScene = errors.New("engine: no scene")
 	// ErrNoScreen is the panic of View.Sprite on a view Screen.View did not make.
 	ErrNoScreen = errors.New("engine: view with no screen")
+	// ErrNoFormat is the panic of Audio.Load given a buffer of other than one or two channels or of
+	// no sample rate.
+	ErrNoFormat = errors.New("engine: buffer of no format")
+	// ErrNoClip is the panic of Audio.Play given a clip it did not load.
+	ErrNoClip = errors.New("engine: clip not loaded")
 )

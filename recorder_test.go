@@ -6,7 +6,9 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/driver/headless"
 )
 
 var _ engine.Recorder = (*engine.Recording)(nil)
@@ -42,7 +44,7 @@ func TestRecording_Record(t *testing.T) {
 		frames := 0
 		recorder := recorderFunc(func(drawing engine.Drawing) {
 			if frames == 1 {
-				recording.Record(drawing)
+				recording.Record(drawing, nil)
 			}
 		})
 		g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
@@ -52,6 +54,31 @@ func TestRecording_Record(t *testing.T) {
 
 		g.step(2)
 		assert.Equal(t, recording.Commands[0].Transform, at(1))
+	})
+	t.Run("keeps the clips the ticks of the frame played, in the order asked", func(t *testing.T) {
+		g, clip := played(t)
+		g.Input.Elapsed = 2 * tick
+
+		g.step(1)
+		assert.Equal(t, g.recording.Plays, []audio.Play{{Clip: clip, Playback: audio.Playback{Pan: 1}}, {Clip: clip, Playback: audio.Playback{Pan: 2}}})
+	})
+	t.Run("keeps no clips of a frame that runs no tick", func(t *testing.T) {
+		g, _ := played(t)
+		g.step(1)
+		g.Input.Elapsed = 0
+
+		g.step(1)
+		assert.Empty(t, g.recording.Plays)
+	})
+	t.Run("allocates nothing for the clips played once it has room", func(t *testing.T) {
+		g, _ := played(t)
+		g.step(1)
+
+		allocations := testing.AllocsPerRun(100, func() {
+			g.step(1)
+		})
+
+		assert.Equal(t, allocations, 0.0)
 	})
 	t.Run("allocates nothing once it has room", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -66,4 +93,29 @@ func TestRecording_Record(t *testing.T) {
 
 		assert.Equal(t, allocations, 0.0)
 	})
+}
+
+// played returns a recorded game whose scene plays the clip it returns every tick, panned by the
+// number of the tick.
+func played(t *testing.T) (*game, audio.Clip) {
+	t.Helper()
+	var (
+		sounds *engine.Audio
+		clip   audio.Clip
+	)
+	ticks := 0
+	scene := &scripted{every: func(*engine.Context) {
+		ticks++
+		sounds.Play(clip, audio.Playback{Pan: float32(ticks)})
+	}}
+	recording := &engine.Recording{}
+	e, err := engine.New(engine.Config{Recorder: recording}, func(services engine.Services) (engine.Scene, error) {
+		sounds = services.Audio
+		clip = sounds.Load(mono(0.5))
+
+		return scene, nil
+	})
+	assert.NoError(t, err)
+
+	return &game{Driver: headless.New(), t: t, engine: e, recording: recording}, clip
 }

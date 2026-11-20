@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/render"
@@ -14,13 +15,15 @@ const (
 	maxTicksPerFrame = 4
 )
 
-// Engine runs a stack of scenes, as the driver.Handler of its driver. It is made by New; the zero
+// Engine runs a stack of scenes, as the driver.Mixer of its driver. It is made by New; the zero
 // value has no scene and is not ready to use.
 type Engine struct {
 	clock    clock.Clock
 	tracker  tracker.Tracker
 	scenes   Scenes
 	textures Textures
+	audio    Audio
+	plays    []audio.Play
 	context  Context
 	screen   Screen
 	renderer render.Renderer
@@ -35,7 +38,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
 		recorder: config.Recorder,
 	}
-	scene, err := setup(Services{Textures: &e.textures})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})
 	if err != nil {
 		return nil, err
 	}
@@ -52,9 +55,9 @@ func New(config Config, setup Setup) (*Engine, error) {
 // Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
 // with the screen and the input of the tick and applying the changes of the stack they queued,
 // and fills the frame with the textures created since the last frame and what the scenes draw
-// between the last two ticks, which the recorder of the config is given first. It returns
-// driver.ErrQuit, presenting nothing, when the user asks to close the window or the stack is
-// empty.
+// between the last two ticks, which the recorder of the config is given first with the clips the
+// ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
+// window or the stack is empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if input.Close || e.scenes.isEmpty() {
@@ -74,11 +77,26 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		}
 	}
 
+	e.plays = e.audio.played(e.plays)
+
 	e.screen.reset(input.Screen)
 	e.scenes.draw(&e.screen, e.clock.Alpha())
-	e.screen.record(e.recorder)
+	e.record()
 	e.textures.flush(frame)
 	e.screen.flush(&e.renderer, frame)
 
 	return nil
+}
+
+// record gives the recorder of the config, if any, what the scenes drew and played in the frame.
+func (e *Engine) record() {
+	if e.recorder != nil {
+		e.recorder.Record(e.screen.drawing, e.plays)
+	}
+}
+
+// Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for
+// it on a goroutine of its own.
+func (e *Engine) Mix(samples []float32) {
+	e.audio.mix(samples)
 }

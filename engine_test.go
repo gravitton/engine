@@ -10,6 +10,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
@@ -415,7 +416,7 @@ func (s sceneFunc) Draw(screen *engine.Screen, _ float64) {
 // recorderFunc is a recorder that calls the function.
 type recorderFunc func(drawing engine.Drawing)
 
-func (r recorderFunc) Record(drawing engine.Drawing) {
+func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
 	r(drawing)
 }
 

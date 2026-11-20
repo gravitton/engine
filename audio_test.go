@@ -1,0 +1,408 @@
+package engine_test
+
+import (
+	"math"
+	"sync"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
+)
+
+var _ driver.Mixer = (*engine.Engine)(nil)
+
+func TestAudio_Load(t *testing.T) {
+	t.Run("returns clips numbered from one", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.Equal(t, a.Load(mono(0.5)), audio.Clip(1))
+		assert.Equal(t, a.Load(mono(0.5)), audio.Clip(2))
+	})
+	t.Run("plays mono in both channels", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5, -0.25)), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 4), []float32{0.5, 0.5, -0.25, -0.25})
+	})
+	t.Run("keeps the channels of stereo apart", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(audio.Buffer{SampleRate: driver.SampleRate, Channels: 2, Samples: []float32{0.5, -0.25}}), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 2), []float32{0.5, -0.25})
+	})
+	t.Run("resamples another rate linearly, the last frame held", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(audio.Buffer{SampleRate: driver.SampleRate / 2, Channels: 1, Samples: []float32{0, 1}}), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 10), []float32{0, 0, 0.5, 0.5, 1, 1, 1, 1, 0, 0})
+	})
+	t.Run("resamples to the same bits on every architecture", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(audio.Buffer{SampleRate: 44100, Channels: 1, Samples: []float32{0.1, 0.7, -0.3}}), audio.Playback{})
+
+		var bits []uint32
+		for _, sample := range mixed(e, 8) {
+			bits = append(bits, math.Float32bits(sample))
+		}
+		assert.Equal(t, bits, []uint32{0x3dcccccd, 0x3dcccccd, 0x3f26b852, 0x3f26b852, 0xbe0ccccc, 0xbe0ccccc, 0xbe99999a, 0xbe99999a})
+	})
+	t.Run("takes a NaN sample as silence and an infinite one as the loudest of its sign", func(t *testing.T) {
+		e, a := sounding(t)
+		nan, inf := float32(math.NaN()), float32(math.Inf(1))
+		a.Play(a.Load(mono(nan, inf, -inf)), audio.Playback{})
+		a.Play(a.Load(mono(0.25, 0, 0)), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 6), []float32{0.25, 0.25, 1, 1, -1, -1})
+	})
+	t.Run("returns a clip of a buffer of no samples that plays nothing", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono()), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 2), []float32{0, 0})
+	})
+	t.Run("panics for a buffer of more than two channels", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.PanicsWith(t, func() {
+			a.Load(audio.Buffer{SampleRate: driver.SampleRate, Channels: 3})
+		}, engine.ErrNoFormat)
+	})
+	t.Run("panics for a buffer of no channels", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.PanicsWith(t, func() {
+			a.Load(audio.Buffer{SampleRate: driver.SampleRate})
+		}, engine.ErrNoFormat)
+	})
+	t.Run("panics for a buffer of no sample rate", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.PanicsWith(t, func() {
+			a.Load(audio.Buffer{Channels: 1, Samples: []float32{1}})
+		}, engine.ErrNoFormat)
+	})
+}
+
+func TestAudio_Play(t *testing.T) {
+	t.Run("returns the voices it plays in, numbered from one", func(t *testing.T) {
+		_, a := sounding(t)
+		clip := a.Load(mono(0.5))
+
+		assert.Equal(t, a.Play(clip, audio.Playback{}), audio.Voice(1))
+		assert.Equal(t, a.Play(clip, audio.Playback{}), audio.Voice(2))
+	})
+	t.Run("returns the zero voice for the zero clip", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.Equal(t, a.Play(0, audio.Playback{}), audio.Voice(0))
+	})
+	t.Run("returns the zero voice for a clip it drops", func(t *testing.T) {
+		_, a := sounding(t)
+		clip := a.Load(mono(0.5))
+		for range 64 {
+			a.Play(clip, audio.Playback{})
+		}
+
+		assert.Equal(t, a.Play(clip, audio.Playback{}), audio.Voice(0))
+	})
+	t.Run("mixes silence with nothing playing", func(t *testing.T) {
+		e, _ := sounding(t)
+
+		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
+	})
+	t.Run("plays the clip on across mixes and ends it with the clip", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.1, 0.2, 0.3)), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 4), []float32{0.1, 0.1, 0.2, 0.2})
+		assert.Equal(t, mixed(e, 4), []float32{0.3, 0.3, 0, 0})
+		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
+	})
+	t.Run("plays a looping clip again from its start, within one mix and across them", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.1, 0.2)), audio.Playback{Loop: true})
+
+		assert.Equal(t, mixed(e, 6), []float32{0.1, 0.1, 0.2, 0.2, 0.1, 0.1})
+		assert.Equal(t, mixed(e, 4), []float32{0.2, 0.2, 0.1, 0.1})
+	})
+	t.Run("ends a looping clip of no samples", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono()), audio.Playback{Loop: true})
+		clip := a.Load(mono(1.0 / 128))
+		mixed(e, 2)
+		for range 64 {
+			a.Play(clip, audio.Playback{})
+		}
+
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("keeps the place of a looping clip from a clip played beyond the most", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.25)), audio.Playback{Loop: true})
+		clip := a.Load(mono(1.0 / 128))
+		mixed(e, 2)
+		for range 64 {
+			a.Play(clip, audio.Playback{})
+		}
+
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.25+63.0/128), 1e-6)
+	})
+	t.Run("leaves the last sample of an odd number silent", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5, 0.5)), audio.Playback{})
+
+		assert.Equal(t, mixed(e, 3), []float32{0.5, 0.5, 0})
+	})
+	t.Run("changes the loudness by the decibels", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: -20})
+
+		samples := mixed(e, 2)
+		assert.EqualDelta(t, samples[0], 0.05, 1e-6)
+		assert.EqualDelta(t, samples[1], 0.05, 1e-6)
+	})
+	t.Run("silences the clip at negative infinity", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: float32(math.Inf(-1))})
+
+		assert.Equal(t, mixed(e, 2), []float32{0, 0})
+	})
+	t.Run("pans to the left, the right silent", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: -1})
+
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0})
+	})
+	t.Run("pans halfway to the right, the left at half", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: 0.5})
+
+		assert.Equal(t, mixed(e, 2), []float32{0.25, 0.5})
+	})
+	t.Run("takes a NaN pan as centered, leaving the other clips as they are", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: float32(math.NaN())})
+		a.Play(a.Load(mono(0.25)), audio.Playback{Pan: -1})
+
+		assert.Equal(t, mixed(e, 2), []float32{0.75, 0.5})
+	})
+	t.Run("takes a NaN volume as zero", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: float32(math.NaN())})
+
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("takes a pan beyond the right as the right", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: 3})
+
+		assert.Equal(t, mixed(e, 2), []float32{0, 0.5})
+	})
+	t.Run("sums the clips playing and clamps the sum", func(t *testing.T) {
+		e, a := sounding(t)
+		loud, quiet := a.Load(mono(0.75, -0.75)), a.Load(mono(0.5, -0.125))
+		a.Play(loud, audio.Playback{})
+		a.Play(quiet, audio.Playback{})
+
+		assert.Equal(t, mixed(e, 4), []float32{1, 1, -0.875, -0.875})
+	})
+	t.Run("drops a clip beyond the most that play at once", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(1.0 / 128))
+		for range 65 {
+			a.Play(clip, audio.Playback{})
+		}
+
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("plays nothing of the zero clip", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(0, audio.Playback{})
+
+		assert.Equal(t, mixed(e, 2), []float32{0, 0})
+	})
+	t.Run("panics for a clip it did not load", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.PanicsWith(t, func() {
+			a.Play(1, audio.Playback{})
+		}, engine.ErrNoClip)
+	})
+	t.Run("may be played while it is mixed", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(0.25, 0.25, 0.25, 0.25))
+
+		var group sync.WaitGroup
+		group.Go(func() {
+			samples := make([]float32, 64)
+			for range 100 {
+				e.Mix(samples)
+			}
+		})
+		for range 100 {
+			a.Play(clip, audio.Playback{})
+		}
+		group.Wait()
+	})
+}
+
+func TestAudio_Stop(t *testing.T) {
+	t.Run("ends the voice and leaves the others playing", func(t *testing.T) {
+		e, a := sounding(t)
+		loud, quiet := a.Load(mono(0.5, 0.5)), a.Load(mono(0.25, 0.25))
+		voice := a.Play(loud, audio.Playback{})
+		a.Play(quiet, audio.Playback{})
+
+		a.Stop(voice)
+		assert.Equal(t, mixed(e, 4), []float32{0.25, 0.25, 0.25, 0.25})
+	})
+	t.Run("ends a looping voice", func(t *testing.T) {
+		e, a := sounding(t)
+		voice := a.Play(a.Load(mono(0.5)), audio.Playback{Loop: true})
+		mixed(e, 4)
+
+		a.Stop(voice)
+		assert.Equal(t, mixed(e, 2), []float32{0, 0})
+	})
+	t.Run("frees the place of the voice for the next clip", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(1.0 / 128))
+		voices := make([]audio.Voice, 64)
+		for i := range voices {
+			voices[i] = a.Play(clip, audio.Playback{Loop: true})
+		}
+
+		a.Stop(voices[10])
+		assert.Equal(t, a.Play(clip, audio.Playback{Loop: true}), audio.Voice(65))
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.5), 1e-6)
+	})
+	t.Run("leaves alone a clip playing where a voice that ended played", func(t *testing.T) {
+		e, a := sounding(t)
+		ended := a.Play(a.Load(mono(0.5)), audio.Playback{})
+		mixed(e, 2)
+		a.Play(a.Load(mono(0.25)), audio.Playback{})
+
+		a.Stop(ended)
+		assert.Equal(t, mixed(e, 2), []float32{0.25, 0.25})
+	})
+	t.Run("stops nothing for the zero voice", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{})
+
+		a.Stop(0)
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("may stop while it is mixed", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(0.25, 0.25))
+
+		var group sync.WaitGroup
+		group.Go(func() {
+			samples := make([]float32, 64)
+			for range 100 {
+				e.Mix(samples)
+			}
+		})
+		for range 100 {
+			a.Stop(a.Play(clip, audio.Playback{Loop: true}))
+		}
+		group.Wait()
+	})
+}
+
+func TestAudio_SetVolume(t *testing.T) {
+	t.Run("leaves every clip as it is until it is set", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: -20})
+
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.05), 1e-6)
+	})
+	t.Run("changes the loudness of the clips playing by the decibels, beside their own", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5, 0.5)), audio.Playback{Volume: -20})
+		a.Play(a.Load(mono(0.25, 0.25)), audio.Playback{})
+
+		a.SetVolume(-20)
+		samples := mixed(e, 2)
+		assert.EqualDelta(t, samples[0], float32(0.03), 1e-6)
+		assert.EqualDelta(t, samples[1], float32(0.03), 1e-6)
+	})
+	t.Run("changes the loudness of the clips played later", func(t *testing.T) {
+		e, a := sounding(t)
+		a.SetVolume(-20)
+		a.Play(a.Load(mono(0.5)), audio.Playback{})
+
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.05), 1e-6)
+	})
+	t.Run("silences everything at negative infinity", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(1, -1)), audio.Playback{Volume: 20})
+
+		a.SetVolume(float32(math.Inf(-1)))
+		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
+	})
+	t.Run("takes NaN as zero", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{})
+
+		a.SetVolume(float32(math.NaN()))
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("clamps a sum made louder", func(t *testing.T) {
+		e, a := sounding(t)
+		a.SetVolume(20)
+		a.Play(a.Load(mono(0.5, -0.05)), audio.Playback{})
+
+		samples := mixed(e, 4)
+		assert.Equal(t, samples[:2], []float32{1, 1})
+		assert.EqualDelta(t, samples[2], float32(-0.5), 1e-6)
+	})
+	t.Run("may be set while it is mixed", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.25, 0.25)), audio.Playback{Loop: true})
+
+		var group sync.WaitGroup
+		group.Go(func() {
+			samples := make([]float32, 64)
+			for range 100 {
+				e.Mix(samples)
+			}
+		})
+		for i := range 100 {
+			a.SetVolume(-float32(i))
+		}
+		group.Wait()
+	})
+}
+
+// sounding returns an engine and the audio of its services.
+func sounding(t *testing.T) (*engine.Engine, *engine.Audio) {
+	t.Helper()
+	var services engine.Services
+	e, err := engine.New(engine.Config{}, func(s engine.Services) (engine.Scene, error) {
+		services = s
+
+		return &scripted{}, nil
+	})
+	assert.NoError(t, err)
+
+	return e, services.Audio
+}
+
+// mixed returns the given number of samples the engine mixes next, from samples of garbage.
+func mixed(e *engine.Engine, count int) []float32 {
+	samples := make([]float32, count)
+	for i := range samples {
+		samples[i] = 7
+	}
+	e.Mix(samples)
+
+	return samples
+}
+
+// mono returns the buffer of one channel of the samples at the rate of the stream.
+func mono(samples ...float32) audio.Buffer {
+	return audio.Buffer{SampleRate: driver.SampleRate, Channels: 1, Samples: samples}
+}

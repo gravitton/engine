@@ -62,13 +62,6 @@ func (s *Screen) raise() {
 	s.layer++
 }
 
-// record gives the recorder, if any, what the screen recorded.
-func (s *Screen) record(recorder Recorder) {
-	if recorder != nil {
-		recorder.Record(s.drawing)
-	}
-}
-
 // flush moves what the screen recorded into the frame through the renderer.
 func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
 	renderer.Flush(s.drawing.clears, s.drawing.commands, frame)

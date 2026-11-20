@@ -7,6 +7,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
@@ -187,6 +188,27 @@ func TestGame_CommandsOfOrder(t *testing.T) {
 	})
 }
 
+func TestGame_Plays(t *testing.T) {
+	var clip audio.Clip
+	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		clip = services.Audio.Load(audio.Buffer{SampleRate: 8000, Channels: 1, Samples: []float32{1}})
+
+		return &chime{audio: services.Audio, clip: clip}, nil
+	})
+	g.Step(1)
+	plays := g.Plays()
+
+	t.Run("returns the clips the last frame played", func(t *testing.T) {
+		assert.Equal(t, plays, []audio.Play{{Clip: clip, Playback: audio.Playback{Pan: -1}}})
+	})
+	t.Run("returns a copy the frames after it leave as it is", func(t *testing.T) {
+		g.Step(1)
+		g.Plays()[0].Playback.Pan = 1
+
+		assert.Equal(t, plays[0].Playback.Pan, float32(-1))
+	})
+}
+
 func TestCenter(t *testing.T) {
 	command := draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
 
@@ -236,6 +258,19 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
 }
 
+// chime is a scene that plays its clip on the left every tick.
+type chime struct {
+	audio *engine.Audio
+	clip  audio.Clip
+}
+
+func (c *chime) Tick(*engine.Context) {
+	c.audio.Play(c.clip, audio.Playback{Pan: -1})
+}
+
+func (c *chime) Draw(*engine.Screen, float64) {
+}
+
 // setupOf returns the setup that starts with the scene.
 func setupOf(scene engine.Scene) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
@@ -246,7 +281,7 @@ func setupOf(scene engine.Scene) engine.Setup {
 // recorderFunc is a recorder that calls the function.
 type recorderFunc func(drawing engine.Drawing)
 
-func (r recorderFunc) Record(drawing engine.Drawing) {
+func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
 	r(drawing)
 }
 

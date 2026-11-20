@@ -28,7 +28,8 @@ A 2D game engine above a replaceable driver
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel; a press reaches one tick, however many a frame runs.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
-- **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw, not pixels.
+- **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
+- **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
 
@@ -186,6 +187,28 @@ drew among the sprites of a frame, so a test asserts the words rather than the g
 assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Score: 3"})
 ```
 
+### Sound
+
+A clip is sound decoded into a buffer from a WAV file, or from a QOA file a fifth of its size,
+loaded once through the audio of the services and played from a tick, from its start, at a volume in
+decibels and panned between the channels:
+
+```go
+knockSound, err := audio.DecodeWAV(bytes.NewReader(knockWAV))
+musicSound, err := audio.DecodeQOA(bytes.NewReader(musicQOA))
+knock, music := services.Audio.Load(knockSound), services.Audio.Load(musicSound)
+tune := services.Audio.Play(music, audio.Playback{Volume: -9, Loop: true})
+
+p.audio.Play(knock, audio.Playback{Volume: -6, Pan: -0.5})
+p.audio.Stop(tune)
+```
+
+`Play` returns the voice a clip plays in, and `Stop` ends it, a looping tune as well as a short
+knock. `SetVolume` turns the whole mix louder or quieter, the clips playing and those played later.
+The engine mixes every clip playing into the stereo stream of the driver, which pulls it on a thread
+of its own; the audio is the one part of the engine safe for concurrent use. On a driver without
+audio the game plays silent.
+
 ### Scenes
 
 A scene changes the stack through `context.Scenes`; `Push`, `Pop` and `Replace` land after the tick
@@ -234,7 +257,7 @@ func TestDriver(t *testing.T) {
 ### Tests
 
 `enginetest` runs a game in a test on the headless driver, a sixtieth of a second a frame, with the
-input the test sets, and reads back what the scenes drew in the last frame:
+input the test sets, and reads back what the scenes drew and played in the last frame:
 
 ```go
 func TestPlay(t *testing.T) {
@@ -248,8 +271,9 @@ func TestPlay(t *testing.T) {
 }
 ```
 
-The engine runs the same way on `driver/headless` alone, with a `Recording` in its config, where a
-test needs the frames the driver is given.
+`g.Plays()` gives the clips the frame played with their playback, so a test asserts a sound was
+asked for rather than the samples it became. The engine runs the same way on `driver/headless`
+alone, with a `Recording` in its config, where a test needs the frames the driver is given.
 
 The [examples](examples) teach the engine a step at a time, each a program of its own with its
 test.

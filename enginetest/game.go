@@ -1,7 +1,7 @@
 // Package enginetest runs a game in its tests: started from its setup on a headless driver, stepped
 // a frame at a time with the input the test sets, and read back from the recording of its last
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
-// rather than the pixels they became.
+// rather than the pixels they became, and the clips it asked to play rather than their samples.
 //
 // Every method fails the test the game was started with on an error of the game, through Fatalf,
 // so a game is started in the test or the section that steps it.
@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
@@ -139,6 +140,11 @@ func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 	}
 
 	return commands
+}
+
+// Plays returns a copy of the clips the ticks of the last frame played, in the order asked.
+func (g *Game) Plays() []audio.Play {
+	return slices.Clone(g.recording.Plays)
 }
 
 // Center returns the point of the screen the sprite of the command is drawn centered on.
