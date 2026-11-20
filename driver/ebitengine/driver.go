@@ -1,25 +1,45 @@
 package ebitengine
 
 import (
+	"io"
+
 	"github.com/gravitton/engine/driver"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/audio"
 )
 
 // Driver runs a handler on Ebitengine.
-type Driver struct{}
+type Driver struct {
+	speaker speaker
+}
 
 // New returns the Ebitengine driver.
 func New() *Driver {
-	return &Driver{}
+	return &Driver{speaker: speaker{player: func(source io.Reader) (*audio.Player, error) {
+		return audio.NewContext(driver.SampleRate).NewPlayerF32(source)
+	}}}
 }
 
-// Features returns the capture, read back from the screen once it is drawn.
+// Features returns the capture, read back from the screen once it is drawn, and the audio.
 func (d *Driver) Features() driver.Features {
-	return driver.Features{Capture: true}
+	return driver.Features{
+		Capture: true,
+		Audio:   true,
+	}
 }
 
-// Run opens the window and runs the handler until it quits or Ebitengine fails.
+// Run opens the window and runs the handler until it quits or Ebitengine fails, playing a handler
+// that is a driver.Mixer as long. It returns the error of Ebitengine's player when it cannot play
+// it.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
+	if mixer, ok := handler.(driver.Mixer); ok {
+		player, err := d.speaker.play(mixer)
+		if err != nil {
+			return err
+		}
+		defer player.PauseAndStopReading()
+	}
+
 	ebiten.SetWindowTitle(config.Title)
 	ebiten.SetWindowSize(config.WindowSize().XY())
 	ebiten.SetTPS(ebiten.SyncWithFPS)

@@ -21,11 +21,13 @@ require (
 require (
 	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
+	github.com/ebitengine/oto/v3 v3.5.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/gen2brain/raylib-go/raylib v0.63.0 // indirect
 	github.com/gravitton/container v1.0.2 // indirect
 	github.com/gravitton/hexagon v1.9.0 // indirect
 	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
+	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/jupiterrider/ffi v0.8.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
