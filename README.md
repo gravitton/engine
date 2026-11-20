@@ -179,7 +179,12 @@ font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float32
 ```
 
 A rune the font was not baked with draws nothing. `Measure` gives the size of the text as `Draw`
-lays it out, and `LineHeight` the distance between two lines.
+lays it out, and `LineHeight` the distance between two lines. `Texts` reads back the texts the font
+drew among the sprites of a frame, so a test asserts the words rather than the glyphs:
+
+```go
+assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Score: 3"})
+```
 
 ### Scenes
 

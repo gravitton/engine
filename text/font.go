@@ -3,6 +3,7 @@ package text
 import (
 	"image"
 	imagedraw "image/draw"
+	"iter"
 	"math"
 	"slices"
 	"strings"
@@ -25,6 +26,7 @@ const (
 // measures nothing.
 type Font struct {
 	glyphs map[rune]glyph
+	runes  map[draw.Sprite]rune
 	kerns  map[pair]float32
 	ascent float32
 	height float32
@@ -36,6 +38,7 @@ func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font 
 	metrics := face.Metrics()
 	f := Font{
 		glyphs: map[rune]glyph{},
+		runes:  map[draw.Sprite]rune{},
 		kerns:  map[pair]float32{},
 		ascent: float32(metrics.Ascent.Ceil()),
 		height: float32(metrics.Height.Ceil()),
@@ -66,57 +69,6 @@ func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font 
 // baked with the printable ASCII runes.
 func BasicFont(textures *engine.Textures) Font {
 	return FontFromFace(basicfont.Face7x13, textures, printableASCII)
-}
-
-// mask returns the coverage of the glyph of the rune copied out of the face, which may reuse its
-// own, and false for a glyph that covers nothing.
-func (f *Font) mask(r rune, bounds image.Rectangle, picture image.Image, at image.Point) (mask, bool) {
-	pixels := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	imagedraw.DrawMask(pixels, pixels.Rect, image.Opaque, image.Point{}, picture, at, imagedraw.Src)
-	if !slices.ContainsFunc(pixels.Pix, func(value byte) bool { return value != 0 }) {
-		return mask{}, false
-	}
-
-	return mask{rune: r, bounds: bounds, pixels: pixels}, true
-}
-
-// bake packs the masks into one picture, made a texture, and gives each glyph its region.
-func (f *Font) bake(textures *engine.Textures, masks []mask) {
-	packing := newShelves(masks)
-	regions := make([]geom.Box[int], len(masks))
-	for i, m := range masks {
-		size := geom.SizeFromImage[int](m.bounds)
-		regions[i] = geom.BoxFromMin(packing.place(size), size)
-	}
-
-	atlas := image.NewAlpha(image.Rect(0, 0, packing.width, packing.height()))
-	for i, m := range masks {
-		imagedraw.Draw(atlas, regions[i].Rectangle().Rectangle(), m.pixels, image.Point{}, imagedraw.Src)
-	}
-	texture := textures.CreateFromImage(atlas)
-
-	for i, m := range masks {
-		g := f.glyphs[m.rune]
-		g.sprite = draw.Sprite{Texture: texture, Region: regions[i]}
-		g.center = geom.BoxFromImage[float32](m.bounds).Center().Vector()
-		f.glyphs[m.rune] = g
-	}
-}
-
-// kern keeps the kerning of every pair of baked runes the face kerns.
-func (f *Font) kern(face font.Face) {
-	for previous := range f.glyphs {
-		for next := range f.glyphs {
-			if kern := face.Kern(previous, next); kern != 0 {
-				f.kerns[pair{previous: previous, next: next}] = f.float(kern)
-			}
-		}
-	}
-}
-
-// float returns the value of a 26.6 fixed-point number.
-func (f *Font) float(value fixed.Int26_6) float32 {
-	return float32(value) / 64
 }
 
 // LineHeight returns the distance between the baselines of two lines.
@@ -171,6 +123,86 @@ func (f Font) Draw(target engine.Target, text string, transform geom.Matrix[floa
 		pen.X += g.advance
 		previous = r
 	}
+}
+
+// Texts returns an iterator over the texts the font drew among the commands, read back from their
+// glyphs in the order recorded. A glyph continues the text of the one before it where it is drawn
+// in the same style, on the same layer and through the same transform but for where it sits, and
+// sits where Draw puts it after that glyph: on the same line, read with as many spaces as fill a
+// gap, or at the start of a line some line heights below, read with as many newlines. Any other
+// glyph starts a text, and a command of no glyph of the font is skipped. Positions match within
+// half a unit, a line starts where the first glyph of its text sits, and the spaces that lead or
+// end a text and the runes the font was not baked with are not read back.
+func (f Font) Texts(commands []draw.Command) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		var text reader
+		for _, command := range commands {
+			r, ok := f.runes[command.Sprite]
+			if !ok || text.follow(command, r) {
+				continue
+			}
+
+			if text.Len() > 0 && !yield(text.String()) {
+				return
+			}
+			text.start(f, command, r)
+		}
+		if text.Len() > 0 {
+			yield(text.String())
+		}
+	}
+}
+
+// mask returns the coverage of the glyph of the rune copied out of the face, which may reuse its
+// own, and false for a glyph that covers nothing.
+func (f *Font) mask(r rune, bounds image.Rectangle, picture image.Image, at image.Point) (mask, bool) {
+	pixels := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	imagedraw.DrawMask(pixels, pixels.Rect, image.Opaque, image.Point{}, picture, at, imagedraw.Src)
+	if !slices.ContainsFunc(pixels.Pix, func(value byte) bool { return value != 0 }) {
+		return mask{}, false
+	}
+
+	return mask{rune: r, bounds: bounds, pixels: pixels}, true
+}
+
+// bake packs the masks into one picture, made a texture, and gives each glyph its region.
+func (f *Font) bake(textures *engine.Textures, masks []mask) {
+	packing := newShelves(masks)
+	regions := make([]geom.Box[int], len(masks))
+	for i, m := range masks {
+		size := geom.SizeFromImage[int](m.bounds)
+		regions[i] = geom.BoxFromMin(packing.place(size), size)
+	}
+
+	atlas := image.NewAlpha(image.Rect(0, 0, packing.width, packing.height()))
+	for i, m := range masks {
+		imagedraw.Draw(atlas, regions[i].Rectangle().Rectangle(), m.pixels, image.Point{}, imagedraw.Src)
+	}
+	texture := textures.CreateFromImage(atlas)
+
+	for i, m := range masks {
+		g := f.glyphs[m.rune]
+		g.sprite = draw.Sprite{Texture: texture, Region: regions[i]}
+		g.center = geom.BoxFromImage[float32](m.bounds).Center().Vector()
+		f.glyphs[m.rune] = g
+		f.runes[g.sprite] = m.rune
+	}
+}
+
+// kern keeps the kerning of every pair of baked runes the face kerns.
+func (f *Font) kern(face font.Face) {
+	for previous := range f.glyphs {
+		for next := range f.glyphs {
+			if kern := face.Kern(previous, next); kern != 0 {
+				f.kerns[pair{previous: previous, next: next}] = f.float(kern)
+			}
+		}
+	}
+}
+
+// float returns the value of a 26.6 fixed-point number.
+func (f *Font) float(value fixed.Int26_6) float32 {
+	return float32(value) / 64
 }
 
 // kerning returns how far the pair moves the pen, nothing after the start of a line.
@@ -236,4 +268,115 @@ func (s *shelves) place(size geom.Size[int]) geom.Point[int] {
 // height returns the height the rows placed so far take.
 func (s *shelves) height() int {
 	return s.next.Y + s.tallest
+}
+
+// reader is a text being read back from its glyphs: the text read so far, the font, the first
+// glyph, the inverse of its transform without the translation, and the pen after the last glyph
+// and its rune, the pen of the first glyph at the origin. Its zero value follows no glyph.
+type reader struct {
+	strings.Builder
+	font     Font
+	first    draw.Command
+	center   geom.Vector[float32]
+	inverse  geom.Matrix[float32]
+	pen      geom.Point[float32]
+	previous rune
+}
+
+// start begins the text again at the glyph of the rune drawn by the command.
+func (t *reader) start(font Font, command draw.Command, r rune) {
+	*t = reader{font: font, first: command, center: font.glyphs[r].center, previous: -1}
+	if linear := command.Transform; linear.IsInvertible() {
+		linear.C, linear.F = 0, 0
+		t.inverse = linear.Inverse()
+	}
+	t.WriteRune(r)
+	t.advance(r)
+}
+
+// follow reads the glyph of the rune drawn by the command into the text, after the newlines and
+// spaces that put it there, and reports whether it continues the text, leaving the pen anywhere
+// where it does not.
+func (t *reader) follow(command draw.Command, r rune) bool {
+	if !t.continues(command) {
+		return false
+	}
+
+	moved := command.Transform.Translation().Subtract(t.first.Transform.Translation()).Transform(t.inverse)
+	at := moved.Add(t.center).Subtract(t.font.glyphs[r].center).Point()
+	newlines, ok := t.newlines(at.Y)
+	if !ok {
+		return false
+	}
+	spaces, ok := t.fill(at.X, r)
+	if !ok {
+		return false
+	}
+
+	for range newlines {
+		t.WriteByte('\n')
+	}
+	for range spaces {
+		t.WriteByte(' ')
+	}
+	t.WriteRune(r)
+	t.advance(r)
+
+	return true
+}
+
+// continues reports whether the command draws in the style, on the layer and through the
+// transform of the first glyph, but for its translation, which an invertible transform maps back.
+func (t *reader) continues(command draw.Command) bool {
+	a, b := command.Transform, t.first.Transform
+
+	return t.Len() > 0 && command.Style == t.first.Style && command.Layer == t.first.Layer &&
+		a.A == b.A && a.B == b.B && a.D == b.D && a.E == b.E && b.IsInvertible()
+}
+
+// newlines moves the pen to the start of the line at the height, and returns how many lines below
+// the pen it is, none for the line of the pen, and false for a height no line is at.
+func (t *reader) newlines(y float32) (int, bool) {
+	lines := 0
+	if t.font.height > 0 {
+		lines = int(math.Round(float64((y - t.pen.Y) / t.font.height)))
+	}
+	line := t.pen.Y + float32(float32(lines)*t.font.height)
+	if lines < 0 || !t.near(y, line) {
+		return 0, false
+	}
+
+	if lines > 0 {
+		t.pen = geom.Pt(0, line)
+		t.previous = -1
+	}
+
+	return lines, true
+}
+
+// fill advances the pen over as many spaces as put the glyph of the rune at x and returns how
+// many, and false where none do.
+func (t *reader) fill(x float32, r rune) (int, bool) {
+	space, baked := t.font.glyphs[' ']
+	for spaces := 0; ; spaces++ {
+		at := float32(math.Round(float64(t.pen.X + t.font.kerning(t.previous, r))))
+		if t.near(at, x) {
+			return spaces, true
+		}
+		if at > x || !baked || space.advance <= 0 {
+			return 0, false
+		}
+		t.advance(' ')
+	}
+}
+
+// advance moves the pen past the glyph of the rune, kerned after the rune before it.
+func (t *reader) advance(r rune) {
+	t.pen.X += t.font.kerning(t.previous, r) + t.font.glyphs[r].advance
+	t.previous = r
+}
+
+// near reports whether the positions are within half a unit.
+func (t *reader) near(a, b float32) bool {
+	return geom.EqualDelta(a, b, 0.5)
 }

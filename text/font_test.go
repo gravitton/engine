@@ -1,6 +1,8 @@
 package text_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -204,6 +206,104 @@ func TestFont_Draw(t *testing.T) {
 	})
 }
 
+func TestFont_Texts(t *testing.T) {
+	font := text.BasicFont(textures(t))
+
+	t.Run("reads back the text Draw drew, but for the spaces and newlines that lead or end it", func(t *testing.T) {
+		for _, line := range append(fixtures, "  a b  ", "a\n  b", "a\n\n") {
+			assert.Equal(t, slices.Collect(font.Texts(drawn(font, line))), []string{strings.TrimSpace(line)})
+		}
+	})
+	t.Run("reads back a kerned text", func(t *testing.T) {
+		font := bake(t, kerned{Face: basicfont.Face7x13}, "AVB ")
+
+		assert.Equal(t, slices.Collect(font.Texts(drawn(font, "AVA B\nVAB"))), []string{"AVA B\nVAB"})
+	})
+	t.Run("reads back the text through any transform", func(t *testing.T) {
+		transform := geom.TranslationMatrix[float32](300, -40).Rotate(0.7).Scale(3, 2)
+		var target sprites
+		font.Draw(&target, "Score 12\nLives 3", transform, draw.Style{})
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"Score 12\nLives 3"})
+	})
+	t.Run("reads back the text drawn through a view", func(t *testing.T) {
+		var font text.Font
+		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			font = text.BasicFont(services.Textures)
+
+			return viewer{font: font, text: "Hi there"}, nil
+		})
+
+		g.Step(1)
+		assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Hi there"})
+	})
+	t.Run("reads each text drawn elsewhere, in another style or on another layer", func(t *testing.T) {
+		var target sprites
+		font.Draw(&target, "ab", identity, draw.Style{})
+		font.Draw(&target, "cd", identity, draw.Style{})
+		font.Draw(&target, "ef", geom.TranslationMatrix[float32](14, 0), draw.Style{Order: 1})
+		font.Draw(&target, "gh", geom.TranslationMatrix[float32](0, 6), draw.Style{})
+		font.Draw(&target, "ij", geom.TranslationMatrix[float32](0, 26), draw.Style{})
+		target[len(target)-1].Layer = 1
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab", "cd", "ef", "gh", "i", "j"})
+	})
+	t.Run("reads a text drawn where the one before it ends as one", func(t *testing.T) {
+		var target sprites
+		font.Draw(&target, "ab", identity, draw.Style{})
+		font.Draw(&target, "cd", geom.TranslationMatrix[float32](21, 0), draw.Style{})
+		font.Draw(&target, "ef", geom.TranslationMatrix[float32](0, 13), draw.Style{})
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab cd\nef"})
+	})
+	t.Run("starts a text at a line that starts left of its first glyph", func(t *testing.T) {
+		assert.Equal(t, slices.Collect(font.Texts(drawn(font, " a\nb"))), []string{"a", "b"})
+	})
+	t.Run("skips the sprites of no glyph of the font", func(t *testing.T) {
+		shared := textures(t)
+		font, other := text.BasicFont(shared), text.FontFromFace(basicfont.Face7x13, shared, "x")
+		target := drawn(font, "ab")
+		target = append(target[:1], append(drawn(other, "x"), target[1])...)
+		target = append(target, draw.Command{Sprite: draw.SolidSprite(geom.Sz(6, 13))})
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab"})
+		assert.Equal(t, slices.Collect(other.Texts(target)), []string{"x"})
+	})
+	t.Run("reads no rune the font was not baked with", func(t *testing.T) {
+		font := bake(t, basicfont.Face7x13, "ab ")
+
+		assert.Equal(t, slices.Collect(font.Texts(drawn(font, "a€ b"))), []string{"a b"})
+	})
+	t.Run("reads no spaces without a baked space", func(t *testing.T) {
+		font := bake(t, basicfont.Face7x13, "ab")
+		var target sprites
+		font.Draw(&target, "a", identity, draw.Style{})
+		font.Draw(&target, "b", geom.TranslationMatrix[float32](14, 0), draw.Style{})
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
+	})
+	t.Run("reads each glyph drawn through a singular transform as a text", func(t *testing.T) {
+		var target sprites
+		font.Draw(&target, "ab", identity.Scale(0, 1), draw.Style{})
+
+		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
+	})
+	t.Run("stops at the text the caller stops at", func(t *testing.T) {
+		var target sprites
+		font.Draw(&target, "ab", identity, draw.Style{})
+		font.Draw(&target, "cd", identity, draw.Style{Order: 1})
+
+		for line := range font.Texts(target) {
+			assert.Equal(t, line, "ab")
+			break
+		}
+	})
+	t.Run("reads nothing from no glyph and with the zero font", func(t *testing.T) {
+		assert.Empty(t, slices.Collect(font.Texts(nil)))
+		assert.Empty(t, slices.Collect(text.Font{}.Texts(drawn(font, "ab"))))
+	})
+}
+
 var sink geom.Size[float32]
 
 var fixtures = []string{"A", "Score 12345", "ab\nabcd\na", "Lives 3\n", "x\n\ny"}
@@ -239,6 +339,19 @@ func (w writer) Tick(*engine.Context) {
 
 func (w writer) Draw(screen *engine.Screen, _ float64) {
 	w.font.Draw(screen, w.text, identity, draw.Style{})
+}
+
+type viewer struct {
+	font text.Font
+	text string
+}
+
+func (v viewer) Tick(*engine.Context) {
+}
+
+func (v viewer) Draw(screen *engine.Screen, _ float64) {
+	camera := draw.Camera{Center: geom.Pt(100.0, 50.0), Zoom: 2, Angle: 0.3}
+	v.font.Draw(screen.View(camera), v.text, geom.TranslationMatrix[float32](80, 40), draw.Style{})
 }
 
 type counter struct {

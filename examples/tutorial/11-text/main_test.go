@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -15,38 +16,36 @@ import (
 )
 
 func TestSign(t *testing.T) {
-	t.Run("centers the heading on the screen, within its side bearings", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setup)
+	t.Run("draws the heading in the large font, the Czech line and the count in the small one and the help in the basic font", func(t *testing.T) {
+		g, s := start(t)
 
 		g.Step(1)
-		assert.EqualDelta(t, union(lineOf(g, 0, heading)).Center().X, 320, 3)
+		assert.Equal(t, slices.Collect(s.title.Texts(g.Commands())), []string{heading})
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 0"})
+		assert.Equal(t, slices.Collect(s.basic.Texts(g.Commands())), []string{help})
 	})
-	t.Run("draws every letter of the Czech line", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setup)
+	t.Run("centers the heading on the screen, within its side bearings", func(t *testing.T) {
+		g, _ := start(t)
 
 		g.Step(1)
-		assert.Length(t, g.Commands(), glyphs(heading)+glyphs(czech)+glyphs("Clicks: 0")+glyphs(help))
+		assert.EqualDelta(t, union(g.Commands()[:glyphs(heading)]).Center().X, 320, 3)
 	})
 	t.Run("counts each left click", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Step(1)
-		before := countOf(g, "Clicks: 0")
+		g, s := start(t)
 
 		g.Click(input.MouseButtonLeft, geom.Pt(320.0, 180.0))
-		after := countOf(g, "Clicks: 1")
-		assert.Equal(t, after[0].Sprite, before[0].Sprite)
-		assert.NotEqual(t, after[len(after)-1].Sprite, before[len(before)-1].Sprite)
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 1"})
 	})
-	t.Run("widens the count by a digit at the tenth click", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setup)
+	t.Run("counts past nine", func(t *testing.T) {
+		g, s := start(t)
 
 		for range 10 {
 			g.Click(input.MouseButtonLeft, geom.Pt(320.0, 180.0))
 		}
-		assert.Length(t, countOf(g, "Clicks: 10"), glyphs("Clicks: 10"))
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 10"})
 	})
-	t.Run("draws the help in the corner in the basic font, thirteen pixels between its lines", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setup)
+	t.Run("draws the help in the corner, thirteen pixels between its lines", func(t *testing.T) {
+		g, _ := start(t)
 
 		g.Step(1)
 		commands := g.Commands()
@@ -57,12 +56,16 @@ func TestSign(t *testing.T) {
 	})
 }
 
-func lineOf(g *enginetest.Game, start int, line string) []draw.Command {
-	return g.Commands()[start : start+glyphs(line)]
-}
+func start(t *testing.T) (*enginetest.Game, *sign) {
+	var s *sign
+	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		scene, err := setup(services)
+		s, _ = scene.(*sign)
 
-func countOf(g *enginetest.Game, count string) []draw.Command {
-	return lineOf(g, glyphs(heading)+glyphs(czech), count)
+		return scene, err
+	})
+
+	return g, s
 }
 
 func glyphs(line string) int {
