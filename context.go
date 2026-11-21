@@ -13,4 +13,7 @@ type Context struct {
 	Screen geom.Size[int]
 	// Input is the state of input of the tick, device by device.
 	Input input.State
+	// Actions are the actions of the tick, read from its input through the bindings of the scenes
+	// that tick.
+	Actions input.Actions
 }

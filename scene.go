@@ -1,5 +1,7 @@
 package engine
 
+import "github.com/gravitton/engine/input"
+
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
 // presentation.
 type Scene interface {
@@ -13,4 +15,13 @@ type Scene interface {
 	// given 1 until it ticks again once it does, so it never steps back. It changes nothing a
 	// later Tick reads.
 	Draw(screen *Screen, alpha float64)
+}
+
+// Binder is a scene that reads its input through actions.
+type Binder interface {
+	// Bindings returns the context of input of the scene, asked once when it is pushed and kept,
+	// so a change to it is read from the next tick. The actions of a tick are read through the
+	// contexts of the scenes that tick, the top scene's first, each hiding the sources it binds
+	// from the scenes below it. Nil binds nothing.
+	Bindings() *input.Bindings
 }

@@ -1,7 +1,16 @@
 // Package input holds the values of input: the keys and the mouse buttons, the sets of them a
-// driver reports held at every display frame, and the state of input a tick sees, device by device.
+// driver reports held at every display frame, the state of input a tick sees, device by device,
+// and the actions of a game read from that state through its bindings.
 //
-// Every value is plain data of a fixed size, so the input of a frame is recorded as it is. A
-// [Set] is a value: every method returns a new set and leaves the receiver as it was. The zero
-// value of an enum, such as [KeyNone], is the absence of one, which a [Set] never holds.
+// A game names what the player does as its own [Action]s and binds keys and mouse buttons to them
+// in [Bindings], one context of input each. The [Actions] of a tick follow from those of the tick
+// before and the state of input of the tick through a stack of contexts, the top one first, each
+// hiding the sources it binds from the contexts below it, so a key a menu binds acts in the menu
+// alone. The actions of every context land in one set, so contexts read together give their
+// actions numbers of their own.
+//
+// Every value is plain data of a fixed size, so the input of a frame and the actions of a tick are
+// recorded as they are. A [Set] is a value: every method returns a new set and leaves the receiver
+// as it was. The zero value of an enum, such as [KeyNone] or [ActionNone], is the absence of one,
+// which a [Set] never holds.
 package input

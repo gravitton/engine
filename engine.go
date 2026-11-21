@@ -53,11 +53,11 @@ func New(config Config, setup Setup) (*Engine, error) {
 }
 
 // Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
-// with the screen and the input of the tick and applying the changes of the stack they queued,
-// and fills the frame with the textures created since the last frame and what the scenes draw
-// between the last two ticks, which the recorder of the config is given first with the clips the
-// ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
-// window or the stack is empty.
+// with the screen, the input and the actions of the tick and applying the changes of the stack
+// they queued, and fills the frame with the textures created since the last frame and what the
+// scenes draw between the last two ticks, which the recorder of the config is given first with the
+// clips the ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to
+// close the window or the stack is empty.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if input.Close || e.scenes.isEmpty() {
@@ -69,6 +69,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	e.clock.Advance(input.Elapsed)
 	for e.clock.Step() {
 		e.context.Input = e.tracker.State()
+		e.context.Actions = e.scenes.actions(e.context.Actions, e.context.Input)
 		e.scenes.tick(&e.context)
 		e.tracker.Clear()
 		e.scenes.apply()

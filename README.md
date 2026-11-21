@@ -26,7 +26,7 @@ A 2D game engine above a replaceable driver
 - **Replaceable driver** – the game never names the library under it: `main` picks Ebitengine, raylib or the headless driver, and every driver passes the same conformance suite.
 - **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
-- **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel; a press reaches one tick, however many a frame runs.
+- **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -116,6 +116,44 @@ p.zoom += mouse.Wheel.Y
 A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
 pixels the screen is drawn in; `mouse.Delta` is how far it moved, and the wheel what it scrolled,
 since the tick before.
+
+A game may name what the player does as actions of its own instead, bound to keys and mouse
+buttons. A scene gives its bindings through `Bindings`, and reads the actions of the tick in
+`context.Actions`:
+
+```go
+const (
+	_ input.Action = iota
+	Left
+	Right
+	Jump
+)
+
+func NewPlay() *Play {
+	p := &Play{}
+	p.bindings.BindKeys(Left, input.KeyArrowLeft, input.KeyA)
+	p.bindings.BindKeys(Right, input.KeyArrowRight, input.KeyD)
+	p.bindings.BindKeys(Jump, input.KeySpace)
+
+	return p
+}
+
+func (p *Play) Bindings() *input.Bindings {
+	return &p.bindings
+}
+
+func (p *Play) Tick(context *engine.Context) {
+	p.x += float64(context.Actions.Axis(Left, Right) * speed)
+	if p.grounded() && context.Actions.PressedWithin(Jump, 8) {
+		p.jump()
+	}
+}
+```
+
+`Axis` is minus one, zero or one by which of two actions is held, and `PressedWithin` keeps a press
+for the few ticks a jump pressed just before landing needs. The bindings of every scene that ticks
+are read, the top scene's first, and a key they bind is hidden from the scenes below, so a menu
+over a play that goes on beneath takes its own keys and leaves the play the rest.
 
 ### Drawing
 

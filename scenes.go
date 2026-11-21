@@ -1,5 +1,7 @@
 package engine
 
+import "github.com/gravitton/engine/input"
+
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
 // that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
 // change queued outside a tick is applied after the next one. The top scene ticks, after the
@@ -8,6 +10,7 @@ package engine
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
+	contexts []*input.Bindings
 }
 
 // Push queues the scene to go on top of the stack. It panics with ErrNoScene for a nil scene.
@@ -33,6 +36,18 @@ func (s *Scenes) Replace(scene Scene, flags SceneFlags) {
 	}
 
 	s.commands = append(s.commands, sceneCommand{operation: sceneReplace, scene: scene, flags: flags})
+}
+
+// actions returns the actions of the tick after previous, read from the state through the bindings
+// of the scenes that tick, the top scene's first.
+func (s *Scenes) actions(previous input.Actions, state input.State) input.Actions {
+	s.contexts = s.contexts[:0]
+	lowest := s.lowest(KeepBelowTicking)
+	for i := len(s.entries) - 1; i >= lowest; i-- {
+		s.contexts = append(s.contexts, s.entries[i].bindings)
+	}
+
+	return previous.Next(state, s.contexts...)
 }
 
 // tick ticks the top scene and the scenes it keeps ticking below it, bottom first.
@@ -62,7 +77,11 @@ func (s *Scenes) apply() {
 }
 
 func (s *Scenes) pushEntry(scene Scene, flags SceneFlags) {
-	s.entries = append(s.entries, sceneEntry{scene: scene, flags: flags})
+	entry := sceneEntry{scene: scene, flags: flags}
+	if binder, ok := scene.(Binder); ok {
+		entry.bindings = binder.Bindings()
+	}
+	s.entries = append(s.entries, entry)
 }
 
 func (s *Scenes) popEntry() {
@@ -121,12 +140,13 @@ const (
 	KeepBelowTicking
 )
 
-// sceneEntry is a scene on the stack, with the flags it was pushed with and whether it was drawn
-// at its last tick and has not ticked since.
+// sceneEntry is a scene on the stack, with the flags it was pushed with, its bindings if it is a
+// Binder, and whether it was drawn at its last tick and has not ticked since.
 type sceneEntry struct {
-	scene  Scene
-	flags  SceneFlags
-	frozen bool
+	scene    Scene
+	flags    SceneFlags
+	bindings *input.Bindings
+	frozen   bool
 }
 
 // sceneOperation is what a command does to the stack.

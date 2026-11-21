@@ -19,6 +19,14 @@
 // scrolled, and a frame that runs no tick keeps them for the next one, so a press is seen once and
 // no move or scroll is lost.
 //
+// A tick also reads the Actions of its [Context]: what the player does, named by the game and read
+// from the input of the tick through the bindings of the scenes that tick. A scene that is a
+// [Binder] gives its bindings when it is pushed; the top scene's are read first and hide the keys
+// and buttons they bind from the scenes it keeps ticking below it, so a menu over a play that goes
+// on beneath takes the keys it binds and leaves the play the rest. A scene that does not tick
+// reads no actions, so an action held as it stops ticking is released, and one held as it ticks
+// again is held but not pressed.
+//
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //

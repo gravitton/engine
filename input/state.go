@@ -37,3 +37,12 @@ type Buttons[E ~uint8] struct {
 	// Released are the buttons released since the previous tick.
 	Released Set[E]
 }
+
+// without returns the buttons with the given ones neither held, pressed nor released.
+func (b Buttons[E]) without(buttons Set[E]) Buttons[E] {
+	return Buttons[E]{
+		Held:     b.Held.Difference(buttons),
+		Pressed:  b.Pressed.Difference(buttons),
+		Released: b.Released.Difference(buttons),
+	}
+}

@@ -258,6 +258,46 @@ func TestEngine_Frame(t *testing.T) {
 		})
 		assert.Equal(t, scene.inputs[0].Mouse.Wheel, geom.Vec(0.0, 2.0))
 	})
+	t.Run("gives every tick the actions its scene binds", func(t *testing.T) {
+		scene := &scripted{bindings: bindingsOf(jump, input.KeySpace)}
+		g := start(t, scene)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+
+		g.step(2)
+		assert.Equal(t, scene.actions[0].Buttons, input.Buttons[input.Action]{Held: input.SetOf(jump), Pressed: input.SetOf(jump)})
+		assert.Equal(t, scene.actions[1].Buttons, input.Buttons[input.Action]{Held: input.SetOf(jump)})
+	})
+	t.Run("reads the bindings of the top scene first, hiding what they bind from the scenes ticking below", func(t *testing.T) {
+		top := &scripted{bindings: bindingsOf(back, input.KeyEscape)}
+		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowTicking)}}
+		below.bindings.BindKeys(pause, input.KeyEscape)
+		g := start(t, below)
+		g.step(1)
+		g.Input.Keys = input.SetOf(input.KeySpace, input.KeyEscape)
+
+		g.step(1)
+		assert.Equal(t, below.actions[1].Held, input.SetOf(jump, back))
+	})
+	t.Run("reads no bindings of a scene that does not tick", func(t *testing.T) {
+		top := &scripted{}
+		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowDrawn)}}
+		g := start(t, below)
+		g.step(1)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+
+		g.step(1)
+		assert.True(t, top.actions[0].Held.IsEmpty())
+	})
+	t.Run("holds an action of a scene pushed by a key it binds, without pressing it", func(t *testing.T) {
+		top := &scripted{bindings: bindingsOf(back, input.KeyEscape)}
+		below := &scripted{bindings: bindingsOf(pause, input.KeyEscape), script: script{1: push(top, engine.KeepNone)}}
+		g := start(t, below)
+		g.Input.Keys = input.SetOf(input.KeyEscape)
+
+		g.step(2)
+		assert.Equal(t, below.actions[0].Pressed, input.SetOf(pause))
+		assert.Equal(t, top.actions[0].Buttons, input.Buttons[input.Action]{Held: input.SetOf(back), Released: input.SetOf(pause)})
+	})
 	t.Run("gives the recorder what the scenes drew", func(t *testing.T) {
 		b := &scripted{order: 2}
 		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
@@ -271,12 +311,17 @@ func TestEngine_Frame(t *testing.T) {
 		})
 	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
-		b := &scripted{}
-		a := &scripted{}
+		b := &scripted{bindings: bindingsOf(back, input.KeyEscape)}
+		a := &scripted{bindings: bindingsOf(jump, input.KeySpace)}
 		g := start(t, a)
+		g.Input.Keys = input.SetOf(input.KeySpace, input.KeyEscape)
 		a.every = push(b, engine.KeepBelowDrawn)
 		b.every = pop
 		g.step(2)
+		for _, s := range []*scripted{a, b} {
+			s.inputs = make([]input.State, 0, 512)
+			s.actions = make([]input.Actions, 0, 512)
+		}
 
 		allocations := testing.AllocsPerRun(100, func() {
 			g.step(2)
@@ -343,22 +388,30 @@ func failing(engine.Services) (engine.Scene, error) {
 }
 
 // scripted is a scene that runs the action its script holds for each tick number, and its every
-// action on every tick; it clears the screen, draws one sprite at its order, keeps the alpha of its
-// last draw and the input of every tick, and notes its calls in its events when given them.
+// action on every tick; it reads its input through its bindings, clears the screen, draws one
+// sprite at its order, keeps the alpha of its last draw and the input and actions of every tick,
+// and notes its calls in its events when given them.
 type scripted struct {
-	name   string
-	events *[]string
-	order  int32
-	script script
-	every  action
-	ticks  int
-	inputs []input.State
-	alpha  float64
+	name     string
+	events   *[]string
+	order    int32
+	script   script
+	every    action
+	bindings *input.Bindings
+	ticks    int
+	inputs   []input.State
+	actions  []input.Actions
+	alpha    float64
+}
+
+func (s *scripted) Bindings() *input.Bindings {
+	return s.bindings
 }
 
 func (s *scripted) Tick(context *engine.Context) {
 	s.ticks++
 	s.inputs = append(s.inputs, context.Input)
+	s.actions = append(s.actions, context.Actions)
 	s.note("tick")
 	if step, ok := s.script[s.ticks]; ok {
 		step(context)
@@ -401,6 +454,22 @@ func replace(scene engine.Scene, flags engine.SceneFlags) action {
 
 func pop(context *engine.Context) {
 	context.Scenes.Pop()
+}
+
+// The actions the tests bind.
+const (
+	_ input.Action = iota
+	jump
+	pause
+	back
+)
+
+// bindingsOf returns the bindings of the keys to the action.
+func bindingsOf(action input.Action, keys ...input.Key) *input.Bindings {
+	var bindings input.Bindings
+	bindings.BindKeys(action, keys...)
+
+	return &bindings
 }
 
 // sceneFunc is a scene that draws with the function and does nothing in a tick.

@@ -45,6 +45,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
     brick.
 14. [camera](tutorial/14-camera) – a field of boxes in the world: a camera that pans, zooms and
     turns.
+15. [actions](tutorial/15-actions) – a box run and jumped by keys and mouse buttons at once, under
+    a menu that takes its own: actions through bindings, contexts that hide what they bind, a
+    buffered jump.
 
 ## Showcase
 
