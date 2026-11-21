@@ -10,7 +10,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 )
 
-func TestMotion(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("moves the box by its speed a tick", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 		g.Step(10)

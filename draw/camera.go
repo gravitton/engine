@@ -121,14 +121,20 @@ func (c Camera) lerpZoom(camera Camera, t float64) float64 {
 }
 
 // Matrix returns the transform from the world onto a screen of the size.
-func (c Camera) Matrix(screen geom.Size[int]) geom.Matrix[float32] {
-	return c.matrix(screen).Cast[float32]()
+func (c Camera) Matrix(screen geom.Size[int]) geom.Matrix[float64] {
+	zoom := c.zoom()
+	m := geom.TRSMatrix(float64(screen.Width)/2, float64(screen.Height)/2, -c.Angle, zoom, zoom).Translate(-c.Center.X, -c.Center.Y)
+	if c.PixelPerfect {
+		m.C, m.F = math.Round(m.C), math.Round(m.F)
+	}
+
+	return m
 }
 
 // ScreenAt returns the point of a screen of the size at the point of the world, the mapping of
-// Matrix computed in float64.
+// Matrix.
 func (c Camera) ScreenAt(screen geom.Size[int], point geom.Point[float64]) geom.Point[float64] {
-	return point.Transform(c.matrix(screen))
+	return point.Transform(c.Matrix(screen))
 }
 
 // WorldAt returns the point of the world at the point of a screen of the size, the inverse of
@@ -142,22 +148,10 @@ func (c Camera) WorldView(screen geom.Size[int]) geom.Rectangle[float64] {
 	return geom.RectangleFromSize(screen.Float()).Transform(c.inverse(screen))
 }
 
-// matrix returns the mapping of Matrix in float64, which WorldAt inverts without the rounding of
-// float32.
-func (c Camera) matrix(screen geom.Size[int]) geom.Matrix[float64] {
-	zoom := c.zoom()
-	m := geom.TRSMatrix(float64(screen.Width)/2, float64(screen.Height)/2, -c.Angle, zoom, zoom).Translate(-c.Center.X, -c.Center.Y)
-	if c.PixelPerfect {
-		m.C, m.F = math.Round(m.C), math.Round(m.F)
-	}
-
-	return m
-}
-
-// inverse returns the inverse of matrix put together from the parts of the camera rather than
+// inverse returns the inverse of Matrix put together from the parts of the camera rather than
 // through a determinant, which underflows to zero at a tiny zoom where Inverse would panic.
 func (c Camera) inverse(screen geom.Size[int]) geom.Matrix[float64] {
-	m := c.matrix(screen)
+	m := c.Matrix(screen)
 	zoom := 1 / c.zoom()
 
 	return geom.TRSMatrix(0, 0, c.Angle, zoom, zoom).Translate(-m.C, -m.F)

@@ -9,7 +9,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 )
 
-func TestHello(t *testing.T) {
+func TestScene(t *testing.T) {
 	g := enginetest.Start(t, engine.Config{}, setup)
 
 	g.Step(1)

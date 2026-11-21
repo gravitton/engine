@@ -1,8 +1,5 @@
 // Keyboard is a box steered by the arrow keys held, its color switched by Space pressed, on a
-// screen lit while any key is held. The scene keeps the box as state and changes it in Tick, sixty
-// times a second whatever the display, and draws it where it is. A key held is down at the tick,
-// whatever happened before; a key pressed went down since the tick before, so it switches the color
-// once however long it is held.
+// screen lit while any key is held.
 package main
 
 import (
@@ -17,6 +14,13 @@ import (
 
 const speed = 4
 
+var (
+	background = draw.RGB(24, 24, 40)
+	lit        = draw.RGB(40, 40, 64)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Keyboard"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -24,16 +28,16 @@ func main() {
 }
 
 func setup(engine.Services) (engine.Scene, error) {
-	return &keyboard{}, nil
+	return &scene{}, nil
 }
 
-type keyboard struct {
+type scene struct {
 	offset geom.Vector[float64]
 	blue   bool
 	lit    bool
 }
 
-func (k *keyboard) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	keys := context.Input.Keys
 	direction := geom.DirectionFromAxes(
 		keys.Held.Contains(input.KeyArrowLeft),
@@ -41,26 +45,24 @@ func (k *keyboard) Tick(context *engine.Context) {
 		keys.Held.Contains(input.KeyArrowUp),
 		keys.Held.Contains(input.KeyArrowDown),
 	)
-	k.offset = k.offset.Add(direction.Vector[float64](speed))
+	s.offset = s.offset.Add(direction.Vector[float64](speed))
 	if keys.Pressed.Contains(input.KeySpace) {
-		k.blue = !k.blue
+		s.blue = !s.blue
 	}
-	k.lit = !keys.Held.IsEmpty()
+	s.lit = !keys.Held.IsEmpty()
 }
 
-func (k *keyboard) Draw(screen *engine.Screen, _ float64) {
-	fill := draw.RGB(24, 24, 40)
-	if k.lit {
-		fill = draw.RGB(40, 40, 64)
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	fill := background
+	if s.lit {
+		fill = lit
 	}
 	screen.Clear(fill)
 
-	tint := draw.RGB(240, 130, 60)
-	if k.blue {
-		tint = draw.RGB(90, 170, 250)
+	tint := orange
+	if s.blue {
+		tint = blue
 	}
-	size := screen.Size()
-	at := geom.Pt(float64(size.Width)/2, float64(size.Height)/2).Add(k.offset)
-	transform := geom.TranslationMatrix(float32(at.X), float32(at.Y))
-	screen.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Tint: tint})
+	at := screen.Bounds().Center().Add(s.offset)
+	screen.Sprite(draw.SolidSprite(geom.SzU(60)), geom.TranslationMatrix(at.XY()), draw.Style{Tint: tint})
 }

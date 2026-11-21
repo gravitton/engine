@@ -15,7 +15,7 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-func TestSign(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("draws the heading in the large font, the Czech line and the count in the small one and the help in the basic font", func(t *testing.T) {
 		g, s := start(t)
 
@@ -56,13 +56,13 @@ func TestSign(t *testing.T) {
 	})
 }
 
-func start(t *testing.T) (*enginetest.Game, *sign) {
-	var s *sign
+func start(t *testing.T) (*enginetest.Game, *scene) {
+	var s *scene
 	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
-		scene, err := setup(services)
-		s, _ = scene.(*sign)
+		first, err := setup(services)
+		s, _ = first.(*scene)
 
-		return scene, err
+		return first, err
 	})
 
 	return g, s

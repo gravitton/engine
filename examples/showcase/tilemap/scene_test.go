@@ -15,7 +15,7 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-func TestNewMap(t *testing.T) {
+func TestNewScene(t *testing.T) {
 	g := start(t)
 
 	g.Step(1)
@@ -34,7 +34,7 @@ func TestNewMap(t *testing.T) {
 	})
 }
 
-func TestTilemap_Tick(t *testing.T) {
+func TestScene_Tick(t *testing.T) {
 	t.Run("switches to diamonds with 2", func(t *testing.T) {
 		g := start(t)
 		g.Press(input.KeyDigit2)
@@ -294,7 +294,7 @@ func TestTilemap_Tick(t *testing.T) {
 	})
 }
 
-func TestTilemap_Draw(t *testing.T) {
+func TestScene_Draw(t *testing.T) {
 	t.Run("darkens the cells the scout does not see", func(t *testing.T) {
 		g := start(t)
 
@@ -352,7 +352,7 @@ func start(t *testing.T) *game {
 	t.Helper()
 
 	return &game{enginetest.Start(t, config, func(engine.Services) (engine.Scene, error) {
-		return newTilemap(square, hexagon), nil
+		return newScene(square, hexagon), nil
 	})}
 }
 

@@ -36,7 +36,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	return newTilemap(square, hexagon), nil
+	return newScene(square, hexagon), nil
 }
 
 func load(textures *engine.Textures, path string) (draw.Texture, error) {

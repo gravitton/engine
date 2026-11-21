@@ -1,9 +1,6 @@
 // Text is a heading centered on the screen, a line of Czech and a count of left clicks under it, in
 // a TrueType font embedded in the program, and two lines of help in its corner in the basic font,
-// which needs no file. The TrueType font is parsed once and given a face of each size, and each
-// face is baked in the setup with the runes it will draw: their glyphs rasterized once into a
-// texture and drawn as sprites. Measure gives the size of a line, so it is centered before it is
-// drawn.
+// which needs no file.
 package main
 
 import (
@@ -35,6 +32,13 @@ const (
 	margin    = 12
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	light      = draw.RGB(230, 230, 240)
+	muted      = draw.RGB(130, 130, 150)
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Text"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -55,7 +59,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	return &sign{
+	return &scene{
 		title: text.FontFromFace(title, services.Textures, alphabet),
 		body:  text.FontFromFace(body, services.Textures, alphabet),
 		basic: text.BasicFont(services.Textures),
@@ -66,30 +70,30 @@ func face(parsed *opentype.Font, size float64) (font.Face, error) {
 	return opentype.NewFace(parsed, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
 }
 
-type sign struct {
+type scene struct {
 	title  text.Font
 	body   text.Font
 	basic  text.Font
 	clicks int
 }
 
-func (s *sign) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	if context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
 		s.clicks++
 	}
 }
 
-func (s *sign) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
 
-	middle := geom.BoxFromSize(screen.Size()).Cast[float32]().Center()
-	s.centered(screen, s.title, heading, middle.AddXY(0, -lineGap), draw.RGB(240, 130, 60))
-	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), draw.RGB(230, 230, 240))
-	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), draw.RGB(230, 230, 240))
-	s.basic.Draw(screen, help, geom.TranslationMatrix[float32](margin, margin), draw.Style{Tint: draw.RGB(130, 130, 150)})
+	middle := screen.Bounds().Center()
+	s.centered(screen, s.title, heading, middle.AddXY(0, -lineGap), orange)
+	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), light)
+	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), light)
+	s.basic.Draw(screen, help, geom.TranslationMatrix[float64](margin, margin), draw.Style{Tint: muted})
 }
 
-func (s *sign) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float32], tint draw.Color) {
+func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {
 	corner := geom.BoxFromSize(font.Measure(line)).MoveTo(center).Min.Round()
-	font.Draw(screen, line, geom.TranslationMatrix(corner.X, corner.Y), draw.Style{Tint: tint})
+	font.Draw(screen, line, geom.TranslationMatrix(corner.XY()), draw.Style{Tint: tint})
 }

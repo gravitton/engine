@@ -10,7 +10,7 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestField(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("scatters a field on the first tick", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, seeded(seed))
 

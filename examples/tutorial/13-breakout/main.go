@@ -1,21 +1,5 @@
 // Breakout is a game step of the tutorial, every step before it in one game: a wall of bricks to
 // clear with a ball off a paddle, three waves of it, each faster, and three lives to do it in.
-//
-// The window is cleared, and the playfield, 320 by 180, drawn in its middle through one matrix that
-// scales it to the largest whole zoom the window holds. The bricks, the paddle and the ball are
-// regions of one embedded picture, tinted, moved in ticks and drawn between them. The paddle
-// follows the arrows held and the cursor where it moves; Space or a click launches the ball on a
-// lean from a source seeded once. A title, the play, a banner over the play that goes on beneath
-// it and a pause that freezes it are scenes. The title is set in an embedded TrueType font, the
-// score and lives in the basic font. Every hit is a WAV clip panned to where it was, a QOA tune
-// loops through each game until it ends, and minus and equals turn the whole mix down and up.
-//
-// The wall is a grid.Grid of whether each brick stands. In every tick the ball, a circle, is swept
-// along its velocity by geom.Sweep against the walls, the paddle and the bricks grid.CoverBox
-// finds in the box its sweep passes through, and stops at the first it reaches; it bounces off it
-// and sweeps on with what is left of the tick, so it never passes through a brick, however fast it
-// goes, and glances off a corner. Where the paddle slides into the ball, geom.Collide pushes the
-// ball back out.
 package main
 
 import (
@@ -80,6 +64,11 @@ const (
 var (
 	field      = geom.BoxFromSize(geom.Sz(320.0, 180.0))
 	background = draw.RGB(16, 18, 28)
+	white      = draw.RGB(255, 255, 255)
+	gold       = draw.RGB(255, 208, 96)
+	muted      = draw.RGB(160, 170, 200)
+	shade      = draw.NRGBA(0, 0, 0, 160)
+	unit       = draw.SolidSprite(geom.SzU(1))
 	config     = engine.Config{Title: "Breakout", Size: geom.Sz(960, 540)}
 )
 
@@ -180,24 +169,17 @@ func (g *game) loadSounds() error {
 	return nil
 }
 
-// clear clears the screen and returns the matrix of the playfield onto it.
-func (g *game) clear(screen *engine.Screen) geom.Matrix[float32] {
-	screen.Clear(background)
-
-	return g.fit(screen.Size()).Cast[float32]()
-}
-
 // fit returns the matrix that draws the playfield in the middle of a screen of the size, at the
 // largest whole zoom that shows it all, so its pixels stay square.
 func (g *game) fit(screen geom.Size[int]) geom.Matrix[float64] {
 	zoom := max(1, math.Floor(field.Size().FitFactor(screen.Float())))
 	corner := screen.Float().Vector().Subtract(field.Size().Vector().Multiply(zoom)).Divide(2).Round()
 
-	return geom.TranslationMatrix(corner.X, corner.Y).Scale(zoom, zoom)
+	return geom.TranslationMatrix(corner.XY()).Scale(zoom, zoom)
 }
 
-// play sounds the clip from where along the playfield x is, from the left speaker to the right.
-func (g *game) play(clip audio.Clip, x float64) {
+// sound plays the clip from where along the playfield x is, from the left speaker to the right.
+func (g *game) sound(clip audio.Clip, x float64) {
 	g.audio.Play(clip, audio.Playback{Volume: soundVolume, Pan: float32(x/field.Width()*2 - 1)})
 }
 
@@ -225,12 +207,7 @@ func (g *game) turnVolume(pressed input.Set[input.Key]) {
 
 // centered draws the line in the font centered across the playfield, which the matrix puts on the
 // screen, its top at y.
-func (g *game) centered(screen *engine.Screen, playfield geom.Matrix[float32], font text.Font, line string, y float32, tint draw.Color) {
-	x := float32(math.Round(float64(float32(field.Width())-font.Measure(line).Width) / 2))
+func (g *game) centered(screen *engine.Screen, playfield geom.Matrix[float64], font text.Font, line string, y float64, tint draw.Color) {
+	x := math.Round((field.Width() - font.Measure(line).Width) / 2)
 	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
-}
-
-// at returns the transform that draws a sprite centered on the point.
-func at(point geom.Point[float64]) geom.Matrix[float32] {
-	return geom.TranslationMatrix(float32(point.X), float32(point.Y))
 }

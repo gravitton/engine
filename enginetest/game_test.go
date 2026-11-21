@@ -287,8 +287,8 @@ func (p *probe) Tick(context *engine.Context) {
 
 func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
-	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
-	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
+	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
+	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
 }
 
 // chime is a scene that plays its clip on the left every tick.

@@ -1,6 +1,5 @@
-// Motion is a box crossing the screen and wrapping round. It moves in Tick, sixty times a second
-// whatever the display, and is drawn between where its last two ticks left it, so it moves smoothly
-// and at the same speed on every screen.
+// Motion is a box crossing the screen and wrapping round, moved in ticks and drawn between where
+// its last two ticks left it.
 package main
 
 import (
@@ -18,6 +17,11 @@ const (
 	side  = 60
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Motion"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -25,23 +29,22 @@ func main() {
 }
 
 func setup(engine.Services) (engine.Scene, error) {
-	return &motion{}, nil
+	return &scene{}, nil
 }
 
-type motion struct {
+type scene struct {
 	gone engine.Interpolated[float64]
 }
 
-func (m *motion) Tick(*engine.Context) {
-	m.gone.Set(m.gone.Current() + speed)
+func (s *scene) Tick(*engine.Context) {
+	s.gone.Set(s.gone.Current() + speed)
 }
 
-func (m *motion) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (s *scene) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(background)
 
-	size := screen.Size()
-	gone := m.gone.At(alpha, geom.Lerp)
-	x := math.Mod(gone, float64(size.Width+side)) - side/2
-	transform := geom.TranslationMatrix(float32(x), float32(size.Height)/2)
-	screen.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
+	bounds := screen.Bounds()
+	x := math.Mod(s.gone.At(alpha, geom.Lerp), bounds.Width()+side) - side/2
+	transform := geom.TranslationMatrix(x, bounds.Center().Y)
+	screen.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: orange})
 }

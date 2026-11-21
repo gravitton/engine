@@ -12,7 +12,7 @@ import (
 
 var (
 	sinkCamera    draw.Camera
-	sinkMatrix    geom.Matrix[float32]
+	sinkMatrix    geom.Matrix[float64]
 	sinkPoint     geom.Point[float64]
 	sinkRectangle geom.Rectangle[float64]
 )
@@ -498,35 +498,35 @@ func BenchmarkCamera_Lerp(b *testing.B) {
 
 func TestCamera_Matrix(t *testing.T) {
 	t.Run("maps the origin to the middle of the screen with the zero camera", func(t *testing.T) {
-		assert.Equal(t, draw.Camera{}.Matrix(screen), geom.TranslationMatrix[float32](320, 180))
+		assert.Equal(t, draw.Camera{}.Matrix(screen), geom.TranslationMatrix[float64](320, 180))
 	})
 	t.Run("maps the center within half a pixel of the middle of the screen", func(t *testing.T) {
 		for name, camera := range cameras {
-			offset := camera.Center.Cast[float32]().Transform(camera.Matrix(screen)).Subtract(geom.Pt[float32](320, 180)).Abs()
+			offset := camera.Center.Transform(camera.Matrix(screen)).Subtract(geom.Pt[float64](320, 180)).Abs()
 
 			assert.LessOrEqual(t, max(offset.X, offset.Y), 0.5, name+": ")
 		}
 	})
 	t.Run("covers zoom pixels with a unit of the world", func(t *testing.T) {
 		m := draw.Camera{Center: geom.Pt(160.0, 90.0), Zoom: 2}.Matrix(screen)
-		step := geom.Pt[float32](1, 1).Transform(m).Subtract(geom.Pt[float32](0, 0).Transform(m))
+		step := geom.Pt[float64](1, 1).Transform(m).Subtract(geom.Pt[float64](0, 0).Transform(m))
 
-		assert.Equal(t, step, geom.Vec[float32](2, 2))
+		assert.Equal(t, step, geom.Vec[float64](2, 2))
 	})
 	t.Run("turns the world against the camera", func(t *testing.T) {
-		turned := geom.Pt[float32](10, 0).Transform(draw.Camera{Angle: math.Pi / 2}.Matrix(screen))
+		turned := geom.Pt[float64](10, 0).Transform(draw.Camera{Angle: math.Pi / 2}.Matrix(screen))
 
-		geomtest.AssertPoint(t, turned, geom.Pt[float32](320, 170))
+		geomtest.AssertPoint(t, turned, geom.Pt[float64](320, 170))
 	})
 	t.Run("rounds the translation to whole pixels when pixel perfect", func(t *testing.T) {
 		m := draw.Camera{Center: geom.Pt(10.3, -4.6), PixelPerfect: true}.Matrix(geom.Sz(641, 360))
 
-		assert.Equal(t, m.Translation(), geom.Vec[float32](310, 185))
+		assert.Equal(t, m.Translation(), geom.Vec[float64](310, 185))
 	})
 	t.Run("keeps the translation unrounded otherwise", func(t *testing.T) {
 		m := draw.Camera{Center: geom.Pt(10.25, -4.5)}.Matrix(geom.Sz(641, 360))
 
-		assert.Equal(t, m.Translation(), geom.Vec[float32](310.25, 184.5))
+		assert.Equal(t, m.Translation(), geom.Vec[float64](310.25, 184.5))
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
@@ -546,12 +546,10 @@ func BenchmarkCamera_Matrix(b *testing.B) {
 }
 
 func TestCamera_ScreenAt(t *testing.T) {
-	t.Run("agrees with Matrix to the precision of float32", func(t *testing.T) {
+	t.Run("is the point under Matrix", func(t *testing.T) {
 		point := geom.Pt(37.5, -12.25)
 		for name, camera := range cameras {
-			matrix := point.Cast[float32]().Transform(camera.Matrix(screen)).Float()
-
-			assert.Less(t, camera.ScreenAt(screen, point).DistanceTo(matrix), 1e-3, name+": ")
+			assert.Equal(t, camera.ScreenAt(screen, point), point.Transform(camera.Matrix(screen)), name+": ")
 		}
 	})
 	t.Run("returns the middle of the screen at the center", func(t *testing.T) {

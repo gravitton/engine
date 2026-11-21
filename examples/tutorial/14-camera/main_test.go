@@ -10,7 +10,7 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-func TestField(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("draws the middle of the field in the middle of the screen", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 

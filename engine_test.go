@@ -266,8 +266,8 @@ func TestEngine_Frame(t *testing.T) {
 		g.step(1)
 		assert.Equal(t, g.recording.Clears, []draw.Color{dark, dark})
 		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Sprite: unit, Transform: at(0), Style: draw.Style{}},
-			{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 2}, Layer: 1},
+			{Sprite: unit, Transform: drawnAt(0), Style: draw.Style{}},
+			{Sprite: unit, Transform: drawnAt(2), Style: draw.Style{Order: 2}, Layer: 1},
 		})
 	})
 	t.Run("allocates nothing in the steady state", func(t *testing.T) {
@@ -372,7 +372,7 @@ func (s *scripted) Draw(screen *engine.Screen, alpha float64) {
 	s.note("draw")
 	s.alpha = alpha
 	screen.Clear(dark)
-	screen.Sprite(unit, at(float32(s.order)), draw.Style{Order: s.order})
+	screen.Sprite(unit, at(float64(s.order)), draw.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {
@@ -420,8 +420,14 @@ func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
 	r(drawing)
 }
 
-func at(x float32) geom.Matrix[float32] {
-	return geom.TranslationMatrix[float32](x, 0)
+// at returns the transform a scene draws a sprite under, moved along x.
+func at(x float64) geom.Matrix[float64] {
+	return geom.TranslationMatrix[float64](x, 0)
+}
+
+// drawnAt returns the transform of at as a command records it.
+func drawnAt(x float64) geom.Matrix[float32] {
+	return at(x).Cast[float32]()
 }
 
 // layers returns the layers of the sprites the recording kept, in the order recorded.

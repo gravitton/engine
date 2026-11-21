@@ -19,6 +19,12 @@ const (
 	cellWidth = 32
 )
 
+// pathWidth is the width of the line of the path in units of the world, a tenth of a cell.
+const pathWidth = cellWidth / 10
+
+// markerScale is the size of the scout and the goal against a cell.
+const markerScale = 0.6
+
 // The orders the map draws in, from the bottom.
 const (
 	// orderTile is the order of the tiles of the cells.
@@ -31,12 +37,24 @@ const (
 	orderScout
 )
 
-// tilemap is the map on one grid of each layout, seen through a camera: a scout walking the cheapest
+// layoutKeys are the keys that switch to each layout, in the order of the layouts.
+var layoutKeys = []input.Key{input.KeyDigit1, input.KeyDigit2, input.KeyDigit3, input.KeyDigit4}
+
+var (
+	background = draw.RGB(24, 24, 40)
+	dim        = draw.RGB(110, 110, 140)
+	yellow     = draw.RGB(250, 200, 80)
+	blue       = draw.RGB(90, 170, 250)
+	orange     = draw.RGB(250, 130, 60)
+	unit       = draw.SolidSprite(geom.SzU(1))
+)
+
+// scene is the map on one grid of each layout, seen through a camera: a scout walking the cheapest
 // path to the goal and lighting the cells it sees. A left click sets the goal on a cell a path
 // reaches, the keys 1 to 4 switch the layout, keeping the scout and the goal on their cells, M
 // switches the squares and diamonds between four neighbors and eight, and the camera is panned by
 // the right mouse button dragged, zoomed by the wheel and turned by Q and E.
-type tilemap struct {
+type scene struct {
 	layouts  []layout
 	current  int
 	movement grid.Movement
@@ -46,12 +64,12 @@ type tilemap struct {
 	view     view
 }
 
-// newTilemap returns the map with the scout setting out for the goal, on square cells of four neighbors,
+// newScene returns the map with the scout setting out for the goal, on square cells of four neighbors,
 // its squares and diamonds drawn from the square sheet and its hexagons from the hexagon one: each a
 // row of the ground, rough ground, wall and marker tiles.
-func newTilemap(square, hexagon draw.Texture) *tilemap {
+func newScene(square, hexagon draw.Texture) *scene {
 	size := geom.Sz(len(heroMap[0]), len(heroMap))
-	m := &tilemap{layouts: []layout{
+	s := &scene{layouts: []layout{
 		{build: func(movement grid.Movement) *grid.Grid[terrain] {
 			return grid.NewRect[terrain](size, grid.RectCellScale(cellWidth), moving(movement))
 		}, sheet: square, turn: geom.IdentityMatrix[float64]()},
@@ -65,91 +83,91 @@ func newTilemap(square, hexagon draw.Texture) *tilemap {
 			return grid.NewHexPointyTop[terrain](size, grid.HexPointyTopCellScale(cellWidth))
 		}, sheet: hexagon, turn: geom.RotationMatrix[float64](math.Pi / 2)},
 	}}
-	scout, goal := m.build()
-	m.walk.path = []grid.Index{scout}
-	m.route(goal)
-	m.look()
+	scout, goal := s.build()
+	s.walk.path = []grid.Index{scout}
+	s.route(goal)
+	s.look()
 
-	return m
+	return s
 }
 
 // Tick moves the camera, switches the layout for a key from 1 to 4 pressed and frames it, switches
 // the movement for M, sets the goal for a left click, and moves the scout a tick on.
-func (m *tilemap) Tick(context *engine.Context) {
-	m.view.advance(m.grid().Bounds(), context)
+func (s *scene) Tick(context *engine.Context) {
+	s.view.advance(s.grid().Bounds(), context)
 
 	keys := context.Input.Keys.Pressed
 	for i, key := range layoutKeys {
 		if keys.Contains(key) {
-			m.current = i
-			m.view.frame(m.grid().Bounds(), context.Screen)
-			m.route(m.goal)
-			m.look()
+			s.current = i
+			s.view.frame(s.grid().Bounds(), context.Screen)
+			s.route(s.goal)
+			s.look()
 		}
 	}
 	if keys.Contains(input.KeyM) {
-		m.movement = switched(m.movement)
-		m.build()
-		m.route(m.goal)
-		m.look()
+		s.movement = switched(s.movement)
+		s.build()
+		s.route(s.goal)
+		s.look()
 	}
 
 	mouse := context.Input.Mouse
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		m.route(m.grid().IndexAt(m.view.camera.Current().WorldAt(context.Screen, mouse.Cursor)))
+		s.route(s.grid().IndexAt(s.view.camera.Current().WorldAt(context.Screen, mouse.Cursor)))
 	}
 
-	cell := m.walk.cell()
-	m.walk.advance()
-	if m.walk.cell() != cell {
-		m.look()
+	cell := s.walk.cell()
+	s.walk.advance()
+	if s.walk.cell() != cell {
+		s.look()
 	}
 }
 
 // Draw clears the screen and draws through the camera the tiles of the cells, those the scout does
 // not see darkened, the path ahead of it, the goal and the scout, the camera and the scout between
 // where their last two ticks left them.
-func (m *tilemap) Draw(screen *engine.Screen, alpha float64) {
+func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	layout := m.layouts[m.current]
+	layout := s.layouts[s.current]
 	g := layout.grid
-	world := screen.View(m.view.at(g.Bounds(), screen.Size(), alpha))
+	world := screen.View(s.view.at(g.Bounds(), screen.Size(), alpha))
 
 	for cell := range g.All() {
 		tint := draw.Color{}
-		if !m.seen.Contains(cell.Index()) {
-			tint = unseen
+		if !s.seen.Contains(cell.Index()) {
+			tint = dim
 		}
 		world.Sprite(cell.Value().sprite(layout.sheet), layout.tileMatrix(cell.Matrix()), draw.Style{Order: orderTile, Tint: tint})
 	}
 
-	scout := m.walk.position(g, alpha)
+	scout := s.walk.position(g, alpha)
 	from := scout
-	for _, index := range m.walk.ahead(alpha) {
+	for _, index := range s.walk.ahead(alpha) {
 		to := g.Cell(index).Center()
-		world.Sprite(draw.SolidSprite(geom.SzU(1)), lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: pathTint})
+		world.Sprite(unit, lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: yellow})
 		from = to
 	}
 
 	marker := tile(layout.sheet, markerTile)
-	goal := g.Cell(m.goal).Matrix()
-	world.Sprite(marker, layout.tileMatrix(goal).Scale(markerScale, markerScale), draw.Style{Order: orderGoal, Tint: goalTint})
-	standing := g.Cell(m.walk.cell()).Matrix()
+	goal := g.Cell(s.goal).Matrix()
+	world.Sprite(marker, layout.tileMatrix(goal).Scale(markerScale, markerScale), draw.Style{Order: orderGoal, Tint: blue})
+	standing := g.Cell(s.walk.cell()).Matrix()
 	standing.C, standing.F = scout.X, scout.Y
-	world.Sprite(marker, layout.tileMatrix(standing).Scale(markerScale, markerScale), draw.Style{Order: orderScout, Tint: scoutTint})
+	world.Sprite(marker, layout.tileMatrix(standing).Scale(markerScale, markerScale), draw.Style{Order: orderScout, Tint: orange})
 }
 
 // grid returns the grid of the layout shown.
-func (m *tilemap) grid() *grid.Grid[terrain] {
-	return m.layouts[m.current].grid
+func (s *scene) grid() *grid.Grid[terrain] {
+	return s.layouts[s.current].grid
 }
 
 // build builds the grid of every layout with the movement of the map and covers it with the
 // terrains of the map, and returns where the map puts the scout and the goal.
-func (m *tilemap) build() (scout, goal grid.Index) {
-	for i := range m.layouts {
-		m.layouts[i].grid = m.layouts[i].build(m.movement)
-		scout, goal = paint(m.layouts[i].grid)
+func (s *scene) build() (scout, goal grid.Index) {
+	for i := range s.layouts {
+		s.layouts[i].grid = s.layouts[i].build(s.movement)
+		scout, goal = paint(s.layouts[i].grid)
 	}
 
 	return scout, goal
@@ -157,19 +175,19 @@ func (m *tilemap) build() (scout, goal grid.Index) {
 
 // route sends the scout to the goal by the cheapest path from the cell it steps towards, and keeps
 // its way where no path reaches the goal.
-func (m *tilemap) route(goal grid.Index) {
-	_, to := m.walk.step()
-	path := m.grid().Path(to, goal, nil, stepCost)
+func (s *scene) route(goal grid.Index) {
+	_, to := s.walk.step()
+	path := s.grid().Path(to, goal, nil, stepCost)
 	if path == nil {
 		return
 	}
-	m.goal = goal
-	m.walk.follow(path)
+	s.goal = goal
+	s.walk.follow(path)
 }
 
 // look sets what the scout sees from the cell it stands in.
-func (m *tilemap) look() {
-	m.seen = m.grid().FieldOfView(m.walk.cell(), sightRadius, blocksSight)
+func (s *scene) look() {
+	s.seen = s.grid().FieldOfView(s.walk.cell(), sightRadius, blocksSight)
 }
 
 // layout is the map on one grid: how its grid is built for a movement, which a hexagonal one does
@@ -185,10 +203,10 @@ type layout struct {
 
 // tileMatrix returns the transform of a tile of the sheet onto the box the cell matrix maps the
 // unit square onto.
-func (l layout) tileMatrix(cell geom.Matrix[float64]) geom.Matrix[float32] {
+func (l layout) tileMatrix(cell geom.Matrix[float64]) geom.Matrix[float64] {
 	size := tileSize(l.sheet)
 
-	return cell.Multiply(l.turn).Cast[float32]().Scale(1/float64(size.Width), 1/float64(size.Height))
+	return cell.Multiply(l.turn).Scale(1/float64(size.Width), 1/float64(size.Height))
 }
 
 // moving returns the options of a square grid of the movement.
@@ -208,25 +226,6 @@ func switched(movement grid.Movement) grid.Movement {
 }
 
 // lineMatrix returns the transform of a solid pixel onto the line of the path along the segment.
-func lineMatrix(segment geom.Segment[float64]) geom.Matrix[float32] {
-	line := geom.Rect(segment.Midpoint(), geom.Sz(segment.Length(), pathWidth), segment.Angle())
-
-	return line.Matrix().Cast[float32]()
+func lineMatrix(segment geom.Segment[float64]) geom.Matrix[float64] {
+	return geom.Rect(segment.Midpoint(), geom.Sz(segment.Length(), pathWidth), segment.Angle()).Matrix()
 }
-
-// pathWidth is the width of the line of the path in units of the world, a tenth of a cell.
-const pathWidth = cellWidth / 10
-
-// markerScale is the size of the scout and the goal against a cell.
-const markerScale = 0.6
-
-// layoutKeys are the keys that switch to each layout, in the order of the layouts.
-var layoutKeys = []input.Key{input.KeyDigit1, input.KeyDigit2, input.KeyDigit3, input.KeyDigit4}
-
-var (
-	background = draw.RGB(24, 24, 40)
-	unseen     = draw.RGB(110, 110, 140)
-	pathTint   = draw.RGB(250, 200, 80)
-	goalTint   = draw.RGB(90, 170, 250)
-	scoutTint  = draw.RGB(250, 130, 60)
-)

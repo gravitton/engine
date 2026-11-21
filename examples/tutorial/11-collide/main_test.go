@@ -12,7 +12,7 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-func TestCourt(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("moves the ball by its velocity a tick", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 		g.Step(1)

@@ -1,13 +1,6 @@
 // Sound is a tune looping quietly in the background and a knock over it where the screen is
-// clicked: from the left speaker or the right as the click is on the left or the right of the
-// screen, and quieter the lower it is. The knock is a WAV file and the tune a QOA file, a fifth of
-// its size, both embedded in the program, each decoded into a buffer and loaded once in the setup
-// as a clip of the engine's audio. The setup starts the tune looping and a tick plays the knock;
-// the engine mixes every clip playing, the tune and as many knocks as overlap, into the one sound
-// the driver pulls on a thread of its own. The arrows up and down turn all of it louder and quieter
-// at once from the middle, where the mix is as it is, silent at the bottom, a bar at the top
-// showing how loud. M stops the tune by the voice its play returned, and starts it again. A mark is
-// left where each click was.
+// clicked, panned to the side of the click and quieter the lower it is; the arrows turn it all
+// louder and quieter, and M stops the tune and starts it again.
 package main
 
 import (
@@ -31,13 +24,20 @@ var knockWAV []byte
 var musicQOA []byte
 
 const (
-	musicVolume float32 = -3
-	quietest    float32 = -24
-	volumeStep  float32 = 3
-	lowest      float32 = -24
-	highest     float32 = 24
-	markSide    int     = 12
-	barLength   float64 = 200
+	musicVolume  float32 = -3
+	bottomVolume float32 = -24
+	volumeStep   float32 = 3
+	quietest     float32 = -24
+	loudest      float32 = 24
+	markSide     int     = 12
+	barLength    float64 = 200
+)
+
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {
@@ -56,13 +56,13 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	b := &board{audio: services.Audio, music: services.Audio.Load(music), knock: services.Audio.Load(knock)}
-	b.switchTune()
+	s := &scene{audio: services.Audio, music: services.Audio.Load(music), knock: services.Audio.Load(knock)}
+	s.switchTune()
 
-	return b, nil
+	return s, nil
 }
 
-type board struct {
+type scene struct {
 	audio  *engine.Audio
 	music  audio.Clip
 	knock  audio.Clip
@@ -71,61 +71,60 @@ type board struct {
 	marks  []geom.Point[float64]
 }
 
-func (b *board) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	keys, mouse := context.Input.Keys, context.Input.Mouse
 	if keys.Pressed.Contains(input.KeyArrowUp) {
-		b.turn(volumeStep)
+		s.turn(volumeStep)
 	}
 	if keys.Pressed.Contains(input.KeyArrowDown) {
-		b.turn(-volumeStep)
+		s.turn(-volumeStep)
 	}
 	if keys.Pressed.Contains(input.KeyM) {
-		b.switchTune()
+		s.switchTune()
 	}
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		b.knockAt(mouse.Cursor, context.Screen)
+		s.knockAt(mouse.Cursor, context.Screen)
 	}
 }
 
-func (b *board) switchTune() {
-	if b.tune != 0 {
-		b.audio.Stop(b.tune)
-		b.tune = 0
-		return
-	}
-
-	b.tune = b.audio.Play(b.music, audio.Playback{Volume: musicVolume, Loop: true})
-}
-
-func (b *board) turn(step float32) {
-	b.volume = geom.Clamp(b.volume+step, lowest, highest)
-	if b.volume == lowest {
-		b.audio.SetVolume(float32(math.Inf(-1)))
-		return
-	}
-
-	b.audio.SetVolume(b.volume)
-}
-
-func (b *board) knockAt(point geom.Point[float64], screen geom.Size[int]) {
-	width, height := float64(screen.Width), float64(screen.Height)
-	b.audio.Play(b.knock, audio.Playback{
-		Volume: quietest * float32(point.Y/height),
-		Pan:    float32(point.X/width*2 - 1),
-	})
-	b.marks = append(b.marks, point)
-}
-
-func (b *board) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
 
 	mark := draw.SolidSprite(geom.SzU(markSide))
-	for _, point := range b.marks {
-		transform := geom.TranslationMatrix(float32(point.X), float32(point.Y))
-		screen.Sprite(mark, transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
+	for _, point := range s.marks {
+		screen.Sprite(mark, geom.TranslationMatrix(point.XY()), draw.Style{Tint: orange})
 	}
 
-	loudness := float64((b.volume - lowest) / (highest - lowest))
+	loudness := float64((s.volume - quietest) / (loudest - quietest))
 	bar := geom.Bx(geom.Pt(16.0, 16.0), geom.Pt(16+barLength*loudness, 24))
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), bar.Matrix().Cast[float32](), draw.Style{Tint: draw.RGB(90, 170, 250), Order: 1})
+	screen.Sprite(unit, bar.Matrix(), draw.Style{Tint: blue, Order: 1})
+}
+
+func (s *scene) switchTune() {
+	if s.tune != 0 {
+		s.audio.Stop(s.tune)
+		s.tune = 0
+		return
+	}
+
+	s.tune = s.audio.Play(s.music, audio.Playback{Volume: musicVolume, Loop: true})
+}
+
+func (s *scene) turn(step float32) {
+	s.volume = geom.Clamp(s.volume+step, quietest, loudest)
+	if s.volume == quietest {
+		s.audio.SetVolume(float32(math.Inf(-1)))
+		return
+	}
+
+	s.audio.SetVolume(s.volume)
+}
+
+func (s *scene) knockAt(point geom.Point[float64], screen geom.Size[int]) {
+	width, height := float64(screen.Width), float64(screen.Height)
+	s.audio.Play(s.knock, audio.Playback{
+		Volume: bottomVolume * float32(point.Y/height),
+		Pan:    float32(point.X/width*2 - 1),
+	})
+	s.marks = append(s.marks, point)
 }

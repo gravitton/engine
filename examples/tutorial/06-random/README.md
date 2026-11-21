@@ -6,7 +6,8 @@ New since [mouse](../05-mouse): the randomness of a game is a `rand.PCG` of `mat
 scene holds as state and seeds once, from a seed it is given. A tick draws from it through a
 `rand.Rand` made over the source, never through the package's own functions, whose source no seed
 sets. So one seed scatters the same fields in the same order on every run, and another seed other
-fields: a run is the seed and the input it was given.
+fields: a run is the seed and the input it was given. The first field is scattered in the first
+tick, which knows the size of the screen where the setup does not.
 
 ## Run
 

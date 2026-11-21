@@ -65,7 +65,7 @@ func (p *Play) Tick(context *engine.Context) {
 func (p *Play) Draw(screen *engine.Screen, alpha float64) {
 	x := p.x.At(alpha, geom.Lerp)
 	screen.Clear(draw.RGB(24, 24, 40))
-	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
+	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(x, 100).Scale(4, 4), draw.Style{})
 }
 
 //go:embed assets/crate.png
@@ -127,8 +127,8 @@ one pixel per texel unless the transform scales it. Its style gives it a tint an
 sheet := services.Textures.CreateFromImage(picture)
 tile := draw.Sprite{Texture: sheet, Region: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))}
 
-screen.Sprite(tile, geom.TranslationMatrix[float32](200, 100), draw.Style{})
-screen.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float32](200, 100), draw.Style{
+screen.Sprite(tile, geom.TranslationMatrix[float64](200, 100), draw.Style{})
+screen.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](200, 100), draw.Style{
 	Tint:  draw.RGB(240, 130, 60),
 	Order: 1,
 })
@@ -144,7 +144,7 @@ the box of the cell, so a tile drawn under it fills the cell on every layout:
 
 ```go
 for cell := range level.All() {
-	screen.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
+	screen.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 }
 ```
 
@@ -157,7 +157,7 @@ screen, and the cursor is taken back into the world through `WorldAt`:
 ```go
 camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
 world := screen.View(camera)
-world.Sprite(tile, cell.Matrix().Cast[float32]().Scale(1.0/16, 1.0/16), draw.Style{})
+world.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 
 clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))
 ```
@@ -178,7 +178,7 @@ parsed, err := opentype.Parse(ttf)
 face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 18, DPI: 72})
 font := text.FontFromFace(face, services.Textures, text.ASCII)
 
-font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float32](12, 12), draw.Style{Order: 1})
+font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float64](12, 12), draw.Style{Order: 1})
 ```
 
 A rune the font was not baked with draws nothing; `text.ASCII` is the printable runes of ASCII, to

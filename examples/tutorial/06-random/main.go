@@ -1,7 +1,5 @@
-// Random is a field of boxes scattered at random places, sizes and colors, and a left click
-// scatters another. The randomness is a rand.PCG the scene holds and seeds once, never the
-// functions of math/rand/v2 that draw from a source of their own: one seed scatters the same fields
-// in the same order on every run, and another seed other fields.
+// Random is a scene of boxes scattered at random places, sizes and colors, and a left click
+// scatters another, all from one source the scene seeds once.
 package main
 
 import (
@@ -23,6 +21,11 @@ const (
 	minShade = 96
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	unit       = draw.SolidSprite(geom.SzU(1))
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Random"}, seeded(seed), window.New()); err != nil {
 		log.Fatal(err)
@@ -31,14 +34,14 @@ func main() {
 
 func seeded(seed uint64) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
-		f := &field{}
-		f.source.Seed(0, seed)
+		s := &scene{}
+		s.source.Seed(0, seed)
 
-		return f, nil
+		return s, nil
 	}
 }
 
-type field struct {
+type scene struct {
 	source rand.PCG
 	boxes  []box
 }
@@ -48,33 +51,33 @@ type box struct {
 	tint   draw.Color
 }
 
-func (f *field) Tick(context *engine.Context) {
-	if f.boxes == nil || context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		f.boxes = f.scatter(context.Screen)
+func (s *scene) Tick(context *engine.Context) {
+	if s.boxes == nil || context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+		s.boxes = s.scatter(context.Screen)
 	}
 }
 
-func (f *field) scatter(screen geom.Size[int]) []box {
-	random := rand.New(&f.source)
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
+
+	for _, b := range s.boxes {
+		screen.Sprite(unit, b.bounds.Matrix(), draw.Style{Tint: b.tint})
+	}
+}
+
+func (s *scene) scatter(screen geom.Size[int]) []box {
+	random := rand.New(&s.source)
 	boxes := make([]box, count)
 	for i := range boxes {
 		side := float64(minSide + random.IntN(maxSide-minSide+1))
 		center := geom.Pt(random.Float64()*float64(screen.Width), random.Float64()*float64(screen.Height))
-		tint := draw.RGB(f.shade(random), f.shade(random), f.shade(random))
+		tint := draw.RGB(s.shade(random), s.shade(random), s.shade(random))
 		boxes[i] = box{bounds: geom.BoxFromSize(geom.SzU(side)).MoveTo(center), tint: tint}
 	}
 
 	return boxes
 }
 
-func (f *field) shade(random *rand.Rand) uint8 {
+func (s *scene) shade(random *rand.Rand) uint8 {
 	return uint8(minShade + random.IntN(256-minShade))
-}
-
-func (f *field) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
-
-	for _, b := range f.boxes {
-		screen.Sprite(draw.SolidSprite(geom.SzU(1)), b.bounds.Matrix().Cast[float32](), draw.Style{Tint: b.tint})
-	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 const (
 	stepTicks   = 10
 	startLength = 3
+	frameWidth  = 2.0
 )
 
 var (
@@ -24,8 +26,8 @@ var (
 	white       = draw.RGB(255, 255, 255)
 	grey        = draw.RGB(150, 150, 150)
 	black       = draw.RGB(0, 0, 0)
-	veil        = draw.NRGBA(0, 0, 0, 190)
-	frameWidth  = 2.0
+	shade       = draw.NRGBA(0, 0, 0, 190)
+	unit        = draw.SolidSprite(geom.SzU(1))
 )
 
 // tile is what lies on a cell of the board.
@@ -37,9 +39,9 @@ const (
 	tileApple
 )
 
-// snake is the one scene of the game: a board that waits for the first arrow, plays, and stands
+// scene is the one scene of the game: a board that waits for the first arrow, plays, and stands
 // frozen once the snake crashes or fills it.
-type snake struct {
+type scene struct {
 	sprites sprites
 	heading text.Font
 	font    text.Font
@@ -58,7 +60,7 @@ type snake struct {
 }
 
 // restart lays a new board: the snake in its middle, facing right, and an apple on a free cell.
-func (s *snake) restart() {
+func (s *scene) restart() {
 	s.board = grid.NewRect[tile](boardSize, grid.RectCellScale(cellSide))
 	s.board.MoveTo(boardOrigin)
 
@@ -74,7 +76,7 @@ func (s *snake) restart() {
 	s.place()
 }
 
-func (s *snake) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	keys := context.Input.Keys.Pressed
 	switch {
 	case keys.Contains(input.KeyEscape):
@@ -98,9 +100,40 @@ func (s *snake) Tick(context *engine.Context) {
 	}
 }
 
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(black)
+	playfield := s.fit(screen.Size())
+
+	bounds := s.board.Bounds()
+	s.fill(screen, playfield, bounds.Grow(frameWidth), white, orderBoard)
+	s.fill(screen, playfield, bounds, black, orderBoard)
+	for cell := range s.board.All() {
+		if *cell.Value() == tileApple {
+			screen.Sprite(s.sprites.apple, playfield.Multiply(s.at(cell.Center())), draw.Style{Order: orderApple})
+		}
+	}
+	for i, index := range s.body {
+		transform := playfield.Multiply(s.at(s.board.Cell(index).Center()))
+		if i == 0 {
+			screen.Sprite(s.sprites.head, transform.Rotate(s.facing.Angle()), draw.Style{Order: orderSnake})
+			continue
+		}
+		screen.Sprite(s.sprites.body, transform, draw.Style{Order: orderSnake})
+	}
+
+	score := "SCORE " + strconv.Itoa(s.score)
+	s.font.Draw(screen, score, playfield.Translate(40, 10), draw.Style{Tint: white, Order: orderText})
+	switch {
+	case s.result != "":
+		s.banner(screen, playfield, s.result, "SPACE TO PLAY AGAIN - SCORE "+strconv.Itoa(s.score))
+	case !s.started:
+		s.banner(screen, playfield, "SNAKE", "ARROWS TO START")
+	}
+}
+
 // steer takes an arrow pressed as the turn of the next step, unless it would turn the snake back
 // into itself. The first starts the game, and the snake steps at once.
-func (s *snake) steer(keys input.Set[input.Key]) {
+func (s *scene) steer(keys input.Set[input.Key]) {
 	direction := geom.DirectionFromAxes(
 		keys.Contains(input.KeyArrowLeft),
 		keys.Contains(input.KeyArrowRight),
@@ -118,7 +151,7 @@ func (s *snake) steer(keys input.Set[input.Key]) {
 // step moves the head into the cell ahead: off the board or into the snake it crashes, onto an
 // apple it grows, and anywhere else the tail follows. The cell the tail leaves in this step is free
 // for the head.
-func (s *snake) step() {
+func (s *scene) step() {
 	s.facing = s.turn
 	tail := s.body[len(s.body)-1]
 	ahead := s.board.Cell(s.body[0].Add(s.facing.Offset[int]()))
@@ -143,7 +176,7 @@ func (s *snake) step() {
 
 // place puts an apple on a free cell drawn from the source; on a board with none left, the game
 // is won.
-func (s *snake) place() {
+func (s *scene) place() {
 	free := s.board.Select(func(cell grid.Cell[tile]) bool {
 		return *cell.Value() == tileEmpty
 	})
@@ -155,39 +188,35 @@ func (s *snake) place() {
 	s.board.Cell(free.At(rand.New(&s.source).IntN(free.Len()))).Set(tileApple)
 }
 
-func (s *snake) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(background)
-	playfield := fit(screen.Size())
+// fit returns the matrix that draws the playfield in the middle of a screen of the size, at the
+// largest whole zoom that shows it all, so its pixels stay square.
+func (s *scene) fit(screen geom.Size[int]) geom.Matrix[float64] {
+	zoom := max(1, math.Floor(field.Size().FitFactor(screen.Float())))
+	corner := screen.Float().Vector().Subtract(field.Size().Vector().Multiply(zoom)).Divide(2).Round()
 
-	bounds := s.board.Bounds()
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), playfield.Multiply(bounds.Grow(frameWidth).Matrix().Cast[float32]()), draw.Style{Tint: white, Order: orderBoard})
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), playfield.Multiply(bounds.Matrix().Cast[float32]()), draw.Style{Tint: black, Order: orderBoard})
-	for cell := range s.board.All() {
-		if *cell.Value() == tileApple {
-			screen.Sprite(s.sprites.apple, playfield.Multiply(at(cell.Center())), draw.Style{Order: orderApple})
-		}
-	}
-	for i, index := range s.body {
-		center := s.board.Cell(index).Center()
-		if i == 0 {
-			screen.Sprite(s.sprites.head, playfield.Multiply(at(center).Rotate(s.facing.Angle())), draw.Style{Order: orderSnake})
-			continue
-		}
-		screen.Sprite(s.sprites.body, playfield.Multiply(at(center)), draw.Style{Order: orderSnake})
-	}
-
-	s.font.Draw(screen, "SCORE "+strconv.Itoa(s.score), playfield.Translate(40, 10), draw.Style{Tint: white, Order: orderText})
-	switch {
-	case s.result != "":
-		s.banner(screen, playfield, s.result, "SPACE TO PLAY AGAIN - SCORE "+strconv.Itoa(s.score))
-	case !s.started:
-		s.banner(screen, playfield, "SNAKE", "ARROWS TO START")
-	}
+	return geom.TranslationMatrix(corner.XY()).Scale(zoom, zoom)
 }
 
-// banner veils the board and draws the heading over it, with the line under it.
-func (s *snake) banner(screen *engine.Screen, playfield geom.Matrix[float32], heading, line string) {
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), playfield.Multiply(s.board.Bounds().Matrix().Cast[float32]()), draw.Style{Tint: veil, Order: orderShade})
-	centered(screen, playfield, s.heading, heading, 60, white)
-	centered(screen, playfield, s.font, line, 105, grey)
+// at returns the transform that draws a sprite centered on the point, at twice its size so it
+// fills a cell.
+func (s *scene) at(point geom.Point[float64]) geom.Matrix[float64] {
+	return geom.TranslationMatrix(point.XY()).Scale(cellSide/spriteSide, cellSide/spriteSide)
+}
+
+// fill draws the box of the playfield, which the matrix puts on the screen, in the color.
+func (s *scene) fill(screen *engine.Screen, playfield geom.Matrix[float64], box geom.Box[float64], tint draw.Color, order int32) {
+	screen.Sprite(unit, playfield.Multiply(box.Matrix()), draw.Style{Tint: tint, Order: order})
+}
+
+// banner shades the board and draws the heading over it, with the line under it.
+func (s *scene) banner(screen *engine.Screen, playfield geom.Matrix[float64], heading, line string) {
+	s.fill(screen, playfield, s.board.Bounds(), shade, orderShade)
+	s.centered(screen, playfield, s.heading, heading, 60, white)
+	s.centered(screen, playfield, s.font, line, 105, grey)
+}
+
+// centered draws the line in the font centered across the playfield, its top at y.
+func (s *scene) centered(screen *engine.Screen, playfield geom.Matrix[float64], font text.Font, line string, y float64, tint draw.Color) {
+	x := math.Round((field.Width() - font.Measure(line).Width) / 2)
+	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
 }

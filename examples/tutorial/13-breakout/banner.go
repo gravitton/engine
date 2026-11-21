@@ -1,9 +1,6 @@
 package main
 
-import (
-	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/draw"
-)
+import "github.com/gravitton/engine"
 
 const bannerTicks = 90
 
@@ -25,5 +22,5 @@ func (b *banner) Tick(context *engine.Context) {
 func (b *banner) Draw(screen *engine.Screen, _ float64) {
 	g := b.play.game
 
-	g.centered(screen, g.fit(screen.Size()).Cast[float32](), g.font, b.line, 120, draw.RGB(255, 208, 96))
+	g.centered(screen, g.fit(screen.Size()), g.font, b.line, 120, gold)
 }

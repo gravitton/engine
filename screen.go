@@ -10,7 +10,7 @@ import (
 // Target is what sprites are recorded onto: the Screen, and a View of it, the world.
 type Target interface {
 	// Sprite records a draw of the sprite, centered on the origin of the transform.
-	Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style)
+	Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style)
 }
 
 // Screen is what the scenes record onto in one display frame: clears of the screen and sprites.
@@ -27,15 +27,21 @@ func (s *Screen) Size() geom.Size[int] {
 	return s.size
 }
 
+// Bounds returns the box of the screen, from its top-left corner at the origin to its size.
+func (s *Screen) Bounds() geom.Box[float64] {
+	return geom.BoxFromSize(s.size.Float())
+}
+
 // Clear records a fill of the screen with the color, which lands before anything is drawn this
 // frame. Of several clears, the last one recorded shows.
 func (s *Screen) Clear(fill draw.Color) {
 	s.drawing.clears = append(s.drawing.clears, fill)
 }
 
-// Sprite records a draw of the sprite, mapped onto the screen by the transform.
-func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
-	s.drawing.commands = append(s.drawing.commands, draw.Command{Sprite: sprite, Transform: transform, Style: style, Layer: s.layer})
+// Sprite records a draw of the sprite, mapped onto the screen by the transform, which is rounded
+// to the float32 a sprite is drawn in.
+func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+	s.drawing.commands = append(s.drawing.commands, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
 }
 
 // View returns the screen seen through the camera, for the sprites of the world.
@@ -75,7 +81,7 @@ type View struct {
 
 // Sprite records a draw of the sprite, placed in the world by the transform and mapped onto the
 // screen by the camera. It panics with ErrNoScreen for the zero view.
-func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
+func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	if v.projection == nil {
 		panic(ErrNoScreen)
 	}
@@ -89,7 +95,7 @@ func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style d
 // array it outgrew, which nothing writes again, so it still reads its own.
 type projection struct {
 	screen *Screen
-	matrix geom.Matrix[float32]
+	matrix geom.Matrix[float64]
 }
 
 // Drawing is what a screen recorded in one display frame, read through its methods. Its slices

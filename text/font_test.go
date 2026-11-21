@@ -17,7 +17,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-var identity = geom.IdentityMatrix[float32]()
+var identity = geom.IdentityMatrix[float64]()
 
 func TestFontFromFace(t *testing.T) {
 	t.Run("bakes every rune once into one texture", func(t *testing.T) {
@@ -46,13 +46,13 @@ func TestFontFromFace(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "a")
 
 		assert.Length(t, drawn(font, "ab"), 1)
-		assert.Equal(t, font.Measure("ab").Width, float32(7))
+		assert.Equal(t, font.Measure("ab").Width, float64(7))
 	})
 	t.Run("bakes no rune the face lacks", func(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "a€")
 
 		assert.Empty(t, drawn(font, "€"))
-		assert.Equal(t, font.Measure("€").Width, float32(0))
+		assert.Equal(t, font.Measure("€").Width, float64(0))
 	})
 	t.Run("bakes no newline", func(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "a\n")
@@ -65,18 +65,18 @@ func TestFontFromFace(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, " ")
 
 		assert.Empty(t, drawn(font, " "))
-		assert.Equal(t, font.Measure("  ").Width, float32(14))
+		assert.Equal(t, font.Measure("  ").Width, float64(14))
 	})
 	t.Run("creates no texture for glyphs that cover nothing", func(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "")
 
-		assert.Equal(t, font.Measure("a"), geom.Sz[float32](0, 13))
+		assert.Equal(t, font.Measure("a"), geom.Sz[float64](0, 13))
 	})
 	t.Run("bakes the kerning of the pairs the face kerns", func(t *testing.T) {
 		font := bake(t, kerned{Face: basicfont.Face7x13}, "AVB")
 
-		assert.Equal(t, font.Measure("AV").Width, float32(12))
-		assert.Equal(t, font.Measure("VA").Width, float32(14))
+		assert.Equal(t, font.Measure("AV").Width, float64(12))
+		assert.Equal(t, font.Measure("VA").Width, float64(14))
 		sprites := drawn(font, "AV")
 		assert.Equal(t, enginetest.Center(sprites[1]).X-enginetest.Center(sprites[0]).X, float32(5))
 	})
@@ -86,7 +86,7 @@ func TestBasicFont(t *testing.T) {
 	font := text.BasicFont(textures(t))
 
 	t.Run("bakes the printable ASCII runes", func(t *testing.T) {
-		assert.Equal(t, font.Measure(" ~").Width, float32(14))
+		assert.Equal(t, font.Measure(" ~").Width, float64(14))
 		assert.Empty(t, drawn(font, "\té"))
 	})
 	t.Run("bakes glyphs six texels wide and thirteen tall", func(t *testing.T) {
@@ -96,10 +96,10 @@ func TestBasicFont(t *testing.T) {
 
 func TestFont_LineHeight(t *testing.T) {
 	t.Run("is the distance between two baselines", func(t *testing.T) {
-		assert.Equal(t, text.BasicFont(textures(t)).LineHeight(), float32(13))
+		assert.Equal(t, text.BasicFont(textures(t)).LineHeight(), float64(13))
 	})
 	t.Run("is zero for the zero font", func(t *testing.T) {
-		assert.Equal(t, text.Font{}.LineHeight(), float32(0))
+		assert.Equal(t, text.Font{}.LineHeight(), float64(0))
 	})
 }
 
@@ -107,28 +107,28 @@ func TestFont_Measure(t *testing.T) {
 	font := text.BasicFont(textures(t))
 
 	t.Run("is zero for no text", func(t *testing.T) {
-		assert.Equal(t, font.Measure(""), geom.Size[float32]{})
+		assert.Equal(t, font.Measure(""), geom.Size[float64]{})
 	})
 	t.Run("is the advance of one line", func(t *testing.T) {
-		assert.Equal(t, font.Measure("Score"), geom.Sz[float32](35, 13))
+		assert.Equal(t, font.Measure("Score"), geom.Sz[float64](35, 13))
 	})
 	t.Run("is the widest of several lines", func(t *testing.T) {
-		assert.Equal(t, font.Measure("ab\nabcd\na"), geom.Sz[float32](28, 39))
+		assert.Equal(t, font.Measure("ab\nabcd\na"), geom.Sz[float64](28, 39))
 	})
 	t.Run("starts no line at a trailing newline", func(t *testing.T) {
-		assert.Equal(t, font.Measure("a\n"), geom.Sz[float32](7, 13))
+		assert.Equal(t, font.Measure("a\n"), geom.Sz[float64](7, 13))
 	})
 	t.Run("counts an empty line", func(t *testing.T) {
-		assert.Equal(t, font.Measure("a\n\nb"), geom.Sz[float32](7, 39))
+		assert.Equal(t, font.Measure("a\n\nb"), geom.Sz[float64](7, 39))
 	})
 	t.Run("is zero for the zero font", func(t *testing.T) {
-		assert.Equal(t, text.Font{}.Measure("Score\nLives"), geom.Size[float32]{})
+		assert.Equal(t, text.Font{}.Measure("Score\nLives"), geom.Size[float64]{})
 	})
 	t.Run("holds every glyph Draw places", func(t *testing.T) {
 		for _, line := range fixtures {
 			measured := geom.BoxFromSize(font.Measure(line))
 			for _, sprite := range drawn(font, line) {
-				assert.True(t, measured.ContainsBox(box(sprite)))
+				assert.True(t, measured.ContainsBox(box(sprite).Float()))
 			}
 		}
 	})
@@ -152,7 +152,7 @@ func TestFont_Draw(t *testing.T) {
 		assert.Equal(t, sprites[2].Sprite, sprites[0].Sprite)
 	})
 	t.Run("places the glyphs through the transform", func(t *testing.T) {
-		transform := geom.TranslationMatrix[float32](10, 20).Scale(2, 2)
+		transform := geom.TranslationMatrix[float64](10, 20).Scale(2, 2)
 		var target sprites
 		font.Draw(&target, "AB", transform, draw.Style{})
 
@@ -172,7 +172,7 @@ func TestFont_Draw(t *testing.T) {
 		font := bake(t, kerned{Face: basicfont.Face7x13}, "AB")
 
 		sprites := drawn(font, "AB")
-		assert.Equal(t, font.Measure("AB").Width, float32(13.75))
+		assert.Equal(t, font.Measure("AB").Width, float64(13.75))
 		assert.Equal(t, box(sprites[1]).Min.X, float32(7))
 	})
 	t.Run("draws nothing with the zero font", func(t *testing.T) {
@@ -221,7 +221,7 @@ func TestFont_Texts(t *testing.T) {
 		assert.Equal(t, slices.Collect(font.Texts(drawn(font, "AVA B\nVAB"))), []string{"AVA B\nVAB"})
 	})
 	t.Run("reads back the text through any transform", func(t *testing.T) {
-		transform := geom.TranslationMatrix[float32](300, -40).Rotate(0.7).Scale(3, 2)
+		transform := geom.TranslationMatrix[float64](300, -40).Rotate(0.7).Scale(3, 2)
 		var target sprites
 		font.Draw(&target, "Score 12\nLives 3", transform, draw.Style{})
 
@@ -242,9 +242,9 @@ func TestFont_Texts(t *testing.T) {
 		var target sprites
 		font.Draw(&target, "ab", identity, draw.Style{})
 		font.Draw(&target, "cd", identity, draw.Style{})
-		font.Draw(&target, "ef", geom.TranslationMatrix[float32](14, 0), draw.Style{Order: 1})
-		font.Draw(&target, "gh", geom.TranslationMatrix[float32](0, 6), draw.Style{})
-		font.Draw(&target, "ij", geom.TranslationMatrix[float32](0, 26), draw.Style{})
+		font.Draw(&target, "ef", geom.TranslationMatrix[float64](14, 0), draw.Style{Order: 1})
+		font.Draw(&target, "gh", geom.TranslationMatrix[float64](0, 6), draw.Style{})
+		font.Draw(&target, "ij", geom.TranslationMatrix[float64](0, 26), draw.Style{})
 		target[len(target)-1].Layer = 1
 
 		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab", "cd", "ef", "gh", "i", "j"})
@@ -252,8 +252,8 @@ func TestFont_Texts(t *testing.T) {
 	t.Run("reads a text drawn where the one before it ends as one", func(t *testing.T) {
 		var target sprites
 		font.Draw(&target, "ab", identity, draw.Style{})
-		font.Draw(&target, "cd", geom.TranslationMatrix[float32](21, 0), draw.Style{})
-		font.Draw(&target, "ef", geom.TranslationMatrix[float32](0, 13), draw.Style{})
+		font.Draw(&target, "cd", geom.TranslationMatrix[float64](21, 0), draw.Style{})
+		font.Draw(&target, "ef", geom.TranslationMatrix[float64](0, 13), draw.Style{})
 
 		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab cd\nef"})
 	})
@@ -279,7 +279,7 @@ func TestFont_Texts(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "ab")
 		var target sprites
 		font.Draw(&target, "a", identity, draw.Style{})
-		font.Draw(&target, "b", geom.TranslationMatrix[float32](14, 0), draw.Style{})
+		font.Draw(&target, "b", geom.TranslationMatrix[float64](14, 0), draw.Style{})
 
 		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
 	})
@@ -290,7 +290,7 @@ func TestFont_Texts(t *testing.T) {
 		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
 	})
 	t.Run("reads a glyph drawn nowhere finite as a text", func(t *testing.T) {
-		for _, x := range []float32{float32(math.NaN()), float32(math.Inf(1))} {
+		for _, x := range []float64{float64(math.NaN()), float64(math.Inf(1))} {
 			var target sprites
 			font.Draw(&target, "a", identity, draw.Style{})
 			font.Draw(&target, "b", identity.Translate(x, 0), draw.Style{})
@@ -314,14 +314,14 @@ func TestFont_Texts(t *testing.T) {
 	})
 }
 
-var sink geom.Size[float32]
+var sink geom.Size[float64]
 
 var fixtures = []string{"A", "Score 12345", "ab\nabcd\na", "Lives 3\n", "x\n\ny"}
 
 type sprites []draw.Command
 
-func (s *sprites) Sprite(sprite draw.Sprite, transform geom.Matrix[float32], style draw.Style) {
-	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform, Style: style})
+func (s *sprites) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
 }
 
 type kerned struct {
@@ -361,7 +361,7 @@ func (v viewer) Tick(*engine.Context) {
 
 func (v viewer) Draw(screen *engine.Screen, _ float64) {
 	camera := draw.Camera{Center: geom.Pt(100.0, 50.0), Zoom: 2, Angle: 0.3}
-	v.font.Draw(screen.View(camera), v.text, geom.TranslationMatrix[float32](80, 40), draw.Style{})
+	v.font.Draw(screen.View(camera), v.text, geom.TranslationMatrix[float64](80, 40), draw.Style{})
 }
 
 type counter struct {

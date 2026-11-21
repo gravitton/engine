@@ -1,4 +1,4 @@
-// Camera is a field of boxes in the world, seen through a camera: dragged with the right mouse
+// Camera is a scene of boxes in the world, seen through a camera: dragged with the right mouse
 // button, zoomed about the cursor by the wheel, turned about it by Q and E, and put back by R. A
 // left click marks the point of the world under the cursor, which stays on that point however the
 // camera moves.
@@ -26,6 +26,12 @@ const (
 	orderMark
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Camera"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -33,18 +39,18 @@ func main() {
 }
 
 func setup(engine.Services) (engine.Scene, error) {
-	return &field{}, nil
+	return &scene{}, nil
 }
 
-type field struct {
+type scene struct {
 	camera engine.Interpolated[draw.Camera]
 	cursor geom.Point[float64]
 	marks  []geom.Point[float64]
 }
 
-func (f *field) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	screen, keys, mouse := context.Screen, context.Input.Keys, context.Input.Mouse
-	camera := f.camera.Current()
+	camera := s.camera.Current()
 
 	if keys.Held.Contains(input.KeyQ) {
 		camera = camera.RotateAt(screen, mouse.Cursor, -turnStep)
@@ -54,37 +60,36 @@ func (f *field) Tick(context *engine.Context) {
 	}
 
 	if mouse.Buttons.Held.Contains(input.MouseButtonRight) && !mouse.Buttons.Pressed.Contains(input.MouseButtonRight) {
-		camera = camera.Pan(mouse.Cursor.Subtract(f.cursor))
+		camera = camera.Pan(mouse.Cursor.Subtract(s.cursor))
 	}
-	f.cursor = mouse.Cursor
+	s.cursor = mouse.Cursor
 
-	f.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
+	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
 	if keys.Pressed.Contains(input.KeyR) {
-		f.camera.Reset(draw.Camera{})
+		s.camera.Reset(draw.Camera{})
 	}
 
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		f.marks = append(f.marks, f.camera.Current().WorldAt(screen, mouse.Cursor))
+		s.marks = append(s.marks, s.camera.Current().WorldAt(screen, mouse.Cursor))
 	}
 }
 
-func (f *field) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
-	world := screen.View(f.camera.At(alpha, draw.Camera.Lerp))
+func (s *scene) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(background)
+	world := screen.View(s.camera.At(alpha, draw.Camera.Lerp))
 
 	for row := -4; row <= 4; row++ {
 		for column := -4; column <= 4; column++ {
-			tint := draw.RGB(240, 130, 60)
+			tint := orange
 			if (row+column)%2 != 0 {
-				tint = draw.RGB(90, 170, 250)
+				tint = blue
 			}
-			transform := geom.TranslationMatrix(float32(column*spacing), float32(row*spacing))
+			transform := geom.TranslationMatrix(float64(column*spacing), float64(row*spacing))
 			world.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Order: orderBox, Tint: tint})
 		}
 	}
 
-	for _, mark := range f.marks {
-		transform := geom.TranslationMatrix(float32(mark.X), float32(mark.Y))
-		world.Sprite(draw.SolidSprite(geom.SzU(12)), transform, draw.Style{Order: orderMark})
+	for _, mark := range s.marks {
+		world.Sprite(draw.SolidSprite(geom.SzU(12)), geom.TranslationMatrix(mark.XY()), draw.Style{Order: orderMark})
 	}
 }

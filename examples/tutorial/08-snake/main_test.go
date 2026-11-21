@@ -32,18 +32,18 @@ func firstApples(t *testing.T, seed uint64) grid.Region {
 	return applesOf(s)
 }
 
-// start returns the game started on its board, its source seeded with the seed, and the scene,
+// start returns the game started on its board, its source seeded with the seed, and the first,
 // arranged by arrange where it is not nil.
-func start(t *testing.T, seed uint64, arrange func(s *snake)) (*enginetest.Game, *snake) {
+func start(t *testing.T, seed uint64, arrange func(s *scene)) (*enginetest.Game, *scene) {
 	t.Helper()
 
-	var s *snake
+	var s *scene
 	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
-		scene, err := seeded(seed)(services)
+		first, err := seeded(seed)(services)
 		if err != nil {
 			return nil, err
 		}
-		s = scene.(*snake)
+		s = first.(*scene)
 		if arrange != nil {
 			arrange(s)
 		}
@@ -60,7 +60,7 @@ func texts(g *enginetest.Game, font text.Font) []string {
 }
 
 // applesOf returns the cells of the board with an apple on them.
-func applesOf(s *snake) grid.Region {
+func applesOf(s *scene) grid.Region {
 	return s.board.Select(func(cell grid.Cell[tile]) bool {
 		return *cell.Value() == tileApple
 	})

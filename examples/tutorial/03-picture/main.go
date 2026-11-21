@@ -17,6 +17,8 @@ import (
 //go:embed crate.png
 var crate []byte
 
+var background = draw.RGB(24, 24, 40)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Picture"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -29,23 +31,23 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	return pictures{crate: services.Textures.CreateFromImage(picture)}, nil
+	return scene{crate: services.Textures.CreateFromImage(picture)}, nil
 }
 
-type pictures struct {
+type scene struct {
 	crate draw.Texture
 }
 
-func (pictures) Tick(*engine.Context) {
+func (scene) Tick(*engine.Context) {
 }
 
-func (p pictures) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (s scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
 
-	size := screen.Size()
-	x, y := float32(size.Width)/3, float32(size.Height)/2
-	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
+	size := screen.Bounds().Size()
+	x, y := size.Width/3, size.Height/2
+	screen.Sprite(s.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
 
-	quarter := draw.Sprite{Texture: p.crate, Region: geom.BoxFromSize(p.crate.Size.Scale(0.5))}
+	quarter := draw.Sprite{Texture: s.crate, Region: geom.BoxFromSize(s.crate.Size.Scale(0.5))}
 	screen.Sprite(quarter, geom.TranslationMatrix(2*x, y).Scale(8, 8), draw.Style{})
 }

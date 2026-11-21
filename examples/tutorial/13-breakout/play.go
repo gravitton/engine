@@ -32,7 +32,7 @@ var (
 	brickCell  = geom.Sz(22.0, 10.0)
 	wallOrigin = geom.Pt(6.0, 23.0)
 	paddleSize = geom.Sz(40.0, 6.0)
-	rowTints   = [rows]draw.Color{
+	rowColors  = [rows]draw.Color{
 		draw.RGB(235, 90, 90),
 		draw.RGB(240, 150, 80),
 		draw.RGB(240, 215, 90),
@@ -106,6 +106,27 @@ func (p *play) Tick(context *engine.Context) {
 	case p.standing == 0:
 		p.clear(context)
 	}
+}
+
+func (p *play) Draw(screen *engine.Screen, alpha float64) {
+	g := p.game
+	screen.Clear(background)
+	playfield := g.fit(screen.Size())
+
+	for cell := range p.bricks.All() {
+		if *cell.Value() {
+			transform := playfield.Translate(cell.Center().XY())
+			screen.Sprite(g.brick, transform, draw.Style{Tint: rowColors[cell.Index().Y], Order: orderBricks})
+		}
+	}
+
+	paddle := geom.Pt(p.paddle.At(alpha, geom.Lerp), paddleY+paddleSize.Height/2)
+	screen.Sprite(g.paddle, playfield.Translate(paddle.XY()), draw.Style{Order: orderPaddle})
+	ball := p.ball.At(alpha, geom.Point[float64].Lerp)
+	screen.Sprite(g.ball, playfield.Translate(ball.XY()), draw.Style{Order: orderBall})
+
+	hud := "SCORE " + strconv.Itoa(p.score) + "   LIVES " + strconv.Itoa(p.lives) + "   WAVE " + strconv.Itoa(p.wave)
+	g.font.Draw(screen, hud, playfield.Translate(8, 4), draw.Style{Order: orderText})
 }
 
 // steer moves the paddle a step along the arrows held, or under the cursor where it moved, and
@@ -197,7 +218,7 @@ func (p *play) bounce(reached collision, ball geom.Circle[float64]) {
 	switch reached.obstacle {
 	case obstacleWall:
 		p.velocity = p.velocity.Reflect(reached.Normal)
-		p.game.play(p.game.sounds.wall, x)
+		p.game.sound(p.game.sounds.wall, x)
 	case obstaclePaddle:
 		p.leavePaddle(x)
 	case obstacleBrick:
@@ -210,7 +231,7 @@ func (p *play) bounce(reached collision, ball geom.Circle[float64]) {
 func (p *play) leavePaddle(x float64) {
 	lean := geom.Clamp((x-p.paddle.Current())/(paddleSize.Width/2), -1, 1)
 	p.velocity = geom.Vec(lean, -1).Resize(p.speed)
-	p.game.play(p.game.sounds.paddle, x)
+	p.game.sound(p.game.sounds.paddle, x)
 }
 
 // breakBrick takes the brick out of the wall, scored by its row.
@@ -218,13 +239,13 @@ func (p *play) breakBrick(index grid.Index, x float64) {
 	p.bricks.Cell(index).Set(false)
 	p.standing--
 	p.score += 10 * (rows - index.Y)
-	p.game.play(p.game.sounds.brick, x)
+	p.game.sound(p.game.sounds.brick, x)
 }
 
 // miss takes a life for the ball lost below the paddle, and ends the game with the last one.
 func (p *play) miss(context *engine.Context) {
 	p.lives--
-	p.game.play(p.game.sounds.lose, p.ball.Current().X)
+	p.game.sound(p.game.sounds.lose, p.ball.Current().X)
 	p.launched = false
 	p.ball.Reset(p.resting())
 
@@ -233,7 +254,7 @@ func (p *play) miss(context *engine.Context) {
 		return
 	}
 
-	context.Scenes.Push(&banner{play: p, line: "BALL LOST - " + strconv.Itoa(p.lives) + " LEFT"}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
+	p.announce(context, "BALL LOST - "+strconv.Itoa(p.lives)+" LEFT")
 }
 
 // clear stands the next wave, faster, or wins the game after the last.
@@ -246,14 +267,20 @@ func (p *play) clear(context *engine.Context) {
 	p.wave++
 	p.speed += waveSpeedUp
 	p.stand()
-	context.Scenes.Push(&banner{play: p, line: "WAVE " + strconv.Itoa(p.wave)}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
+	p.announce(context, "WAVE "+strconv.Itoa(p.wave))
+}
+
+// announce shows the line on a banner over the play, which goes on beneath it.
+func (p *play) announce(context *engine.Context, line string) {
+	context.Scenes.Push(&banner{play: p, line: line}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
 }
 
 // end stops the music and leaves the play for the title, which shows how it ended.
 func (p *play) end(context *engine.Context, outcome string) {
 	p.game.audio.Stop(p.tune)
 	p.tune = 0
-	context.Scenes.Replace(&title{game: p.game, result: outcome + " - SCORE " + strconv.Itoa(p.score)}, engine.KeepNone)
+	result := outcome + " - SCORE " + strconv.Itoa(p.score)
+	context.Scenes.Replace(&title{game: p.game, result: result}, engine.KeepNone)
 }
 
 // stand stands every brick and puts the ball back on the paddle.
@@ -275,24 +302,6 @@ func (p *play) ballCircle() geom.Circle[float64] {
 
 func (p *play) paddleBox() geom.Box[float64] {
 	return geom.BoxFromSize(paddleSize).AlignTo(geom.DirectionUp, geom.Pt(p.paddle.Current(), paddleY))
-}
-
-func (p *play) Draw(screen *engine.Screen, alpha float64) {
-	g := p.game
-	playfield := g.clear(screen)
-
-	for cell := range p.bricks.All() {
-		if *cell.Value() {
-			screen.Sprite(g.brick, playfield.Multiply(at(cell.Center())), draw.Style{Tint: rowTints[cell.Index().Y], Order: orderBricks})
-		}
-	}
-
-	paddle := geom.Pt(p.paddle.At(alpha, geom.Lerp), paddleY+paddleSize.Height/2)
-	screen.Sprite(g.paddle, playfield.Multiply(at(paddle)), draw.Style{Order: orderPaddle})
-	screen.Sprite(g.ball, playfield.Multiply(at(p.ball.At(alpha, geom.Point[float64].Lerp))), draw.Style{Order: orderBall})
-
-	hud := "SCORE " + strconv.Itoa(p.score) + "   LIVES " + strconv.Itoa(p.lives) + "   WAVE " + strconv.Itoa(p.wave)
-	g.font.Draw(screen, hud, playfield.Translate(8, 4), draw.Style{Order: orderText})
 }
 
 // obstacle is what the ball can reach.

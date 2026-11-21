@@ -15,28 +15,40 @@ go -C examples run -tags raylib ./tutorial/01-hello
 ## Tutorial
 
 A ladder of small games, each adding one idea to the one before. Read them in order; each is one
-`main.go` of a few dozen lines with its test beside it, written with `enginetest`. A step marked
+`main.go`, a few dozen lines at first and a hundred or so later, with its test beside it, written
+with `enginetest`. A step marked
 **game** adds no idea of its own but puts steps above it to work in one complete game, a few
 hundred lines in files split by subject, its README showing which steps it uses and where.
 
 1. [hello](tutorial/01-hello) – a window cleared to one color: a game, its setup and a scene.
 2. [sprite](tutorial/02-sprite) – a solid box, tinted and turned: a sprite under a transform.
 3. [picture](tutorial/03-picture) – the crate from an embedded PNG: a texture and a region of it.
-4. [keyboard](tutorial/04-keyboard) – a box steered by the arrows: state changed in ticks, keys held and pressed.
+4. [keyboard](tutorial/04-keyboard) – a box steered by the arrows: state changed in ticks, keys
+   held and pressed.
 5. [mouse](tutorial/05-mouse) – a box under the cursor: the cursor, the buttons and the wheel.
 6. [random](tutorial/06-random) – boxes scattered at random: a seeded source the scene holds.
-7. [text](tutorial/07-text) – a heading, Czech and a count in a TrueType font: faces baked once, measured and drawn as sprites.
-8. **[snake](tutorial/08-snake)** · **game** – a snake steered round a board of cells, growing by the apples it eats until it crashes, and another game on Space; the board a `grid` asked of the cell ahead.
-9. [motion](tutorial/09-motion) – a box crossing the screen: drawing between the ticks, smooth on a screen of any rate.
+7. [text](tutorial/07-text) – a heading, Czech and a count in a TrueType font: faces baked once,
+   measured and drawn as sprites.
+8. **[snake](tutorial/08-snake)** · **game** – a snake steered round a board of cells, growing by
+   the apples it eats until it crashes, and another game on Space; the board a `grid` asked of the
+   cell ahead.
+9. [motion](tutorial/09-motion) – a box crossing the screen: drawing between the ticks, smooth on
+   a screen of any rate.
 10. [scenes](tutorial/10-scenes) – a title, a play, a pause and a minimap: the stack of scenes.
-11. [collide](tutorial/11-collide) – a ball bouncing off boxes: a contact, its normal and its depth.
-12. [sound](tutorial/12-sound) – a knock where the screen is clicked: a WAV clip loaded once, played panned and at a volume.
-13. **[breakout](tutorial/13-breakout)** · **game** – a wall of bricks cleared with a ball off a paddle, three waves of it, won, lost and started again; the ball swept so it never passes a brick.
-14. [camera](tutorial/14-camera) – a field of boxes in the world: a camera that pans, zooms and turns.
+11. [collide](tutorial/11-collide) – a ball bouncing off boxes: a contact, its normal and its
+    depth.
+12. [sound](tutorial/12-sound) – a knock where the screen is clicked over a tune that loops: WAV
+    and QOA clips played panned and at a volume, looped, stopped, and the whole mix turned up and
+    down.
+13. **[breakout](tutorial/13-breakout)** · **game** – a wall of bricks cleared with a ball off a
+    paddle, three waves of it, won, lost and started again; the ball swept so it never passes a
+    brick.
+14. [camera](tutorial/14-camera) – a field of boxes in the world: a camera that pans, zooms and
+    turns.
 
 ## Showcase
 
 What the engine draws with the `gravitton` libraries.
 
-- [tilemap](showcase/tilemap) – the map of the libraries on a `grid` of each layout, a scout walking
-  the cheapest path to a goal and lighting what it sees.
+- [tilemap](showcase/tilemap) – the map of the libraries on a `grid` of each layout, a scout
+  walking the cheapest path to a goal and lighting what it sees.

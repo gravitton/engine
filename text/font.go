@@ -29,9 +29,9 @@ const padding = 1
 type Font struct {
 	glyphs map[rune]glyph
 	runes  map[draw.Sprite]rune
-	kerns  map[pair]float32
-	ascent float32
-	height float32
+	kerns  map[pair]float64
+	ascent float64
+	height float64
 }
 
 // FontFromFace returns the face baked with the runes, in a texture created through the textures. A
@@ -41,9 +41,9 @@ func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font 
 	f := Font{
 		glyphs: map[rune]glyph{},
 		runes:  map[draw.Sprite]rune{},
-		kerns:  map[pair]float32{},
-		ascent: float32(metrics.Ascent.Ceil()),
-		height: float32(metrics.Height.Ceil()),
+		kerns:  map[pair]float64{},
+		ascent: float64(metrics.Ascent.Ceil()),
+		height: float64(metrics.Height.Ceil()),
 	}
 
 	var masks []mask
@@ -74,16 +74,16 @@ func BasicFont(textures *engine.Textures) Font {
 }
 
 // LineHeight returns the distance between the baselines of two lines.
-func (f Font) LineHeight() float32 {
+func (f Font) LineHeight() float64 {
 	return f.height
 }
 
 // Measure returns the size of the text as Draw lays it out: the advance of its widest line, and
 // the line height times its lines, a trailing newline starting none.
-func (f Font) Measure(text string) geom.Size[float32] {
-	var size geom.Size[float32]
+func (f Font) Measure(text string) geom.Size[float64] {
+	var size geom.Size[float64]
 	for line := range strings.Lines(text) {
-		width := float32(0)
+		width := float64(0)
 		previous := rune(-1)
 		for _, r := range strings.TrimSuffix(line, "\n") {
 			g, ok := f.glyphs[r]
@@ -103,7 +103,7 @@ func (f Font) Measure(text string) geom.Size[float32] {
 // Draw records the glyphs of the text onto the target, placed by the transform in the style. Each
 // glyph sits on a whole unit, so text drawn through a transform that keeps pixels whole stays
 // sharp.
-func (f Font) Draw(target engine.Target, text string, transform geom.Matrix[float32], style draw.Style) {
+func (f Font) Draw(target engine.Target, text string, transform geom.Matrix[float64], style draw.Style) {
 	pen := geom.Pt(0, f.ascent)
 	previous := rune(-1)
 	for _, r := range text {
@@ -119,7 +119,7 @@ func (f Font) Draw(target engine.Target, text string, transform geom.Matrix[floa
 
 		pen.X += f.kerning(previous, r)
 		if !g.sprite.Region.IsZero() {
-			x := float32(math.Round(float64(pen.X)))
+			x := math.Round(pen.X)
 			target.Sprite(g.sprite, transform.Translate(x+g.center.X, pen.Y+g.center.Y), style)
 		}
 		pen.X += g.advance
@@ -185,7 +185,7 @@ func (f *Font) bake(textures *engine.Textures, masks []mask) {
 	for i, m := range masks {
 		g := f.glyphs[m.rune]
 		g.sprite = draw.Sprite{Texture: texture, Region: regions[i]}
-		g.center = geom.BoxFromImage[float32](m.bounds).Center().Vector()
+		g.center = geom.BoxFromImage[float64](m.bounds).Center().Vector()
 		f.glyphs[m.rune] = g
 		f.runes[g.sprite] = m.rune
 	}
@@ -203,12 +203,12 @@ func (f *Font) kern(face font.Face) {
 }
 
 // float returns the value of a 26.6 fixed-point number.
-func (f *Font) float(value fixed.Int26_6) float32 {
-	return float32(value) / 64
+func (f *Font) float(value fixed.Int26_6) float64 {
+	return float64(value) / 64
 }
 
 // kerning returns how far the pair moves the pen, nothing after the start of a line.
-func (f Font) kerning(previous, next rune) float32 {
+func (f Font) kerning(previous, next rune) float64 {
 	return f.kerns[pair{previous: previous, next: next}]
 }
 
@@ -216,8 +216,8 @@ func (f Font) kerning(previous, next rune) float32 {
 // sprite's center from the pen on the baseline, and how far it advances the pen.
 type glyph struct {
 	sprite  draw.Sprite
-	center  geom.Vector[float32]
-	advance float32
+	center  geom.Vector[float64]
+	advance float64
 }
 
 // pair is two runes in the order they are drawn.
@@ -279,16 +279,16 @@ type reader struct {
 	strings.Builder
 	font     Font
 	first    draw.Command
-	center   geom.Vector[float32]
-	inverse  geom.Matrix[float32]
-	pen      geom.Point[float32]
+	center   geom.Vector[float64]
+	inverse  geom.Matrix[float64]
+	pen      geom.Point[float64]
 	previous rune
 }
 
 // start begins the text again at the glyph of the rune drawn by the command.
 func (t *reader) start(font Font, command draw.Command, r rune) {
 	*t = reader{font: font, first: command, center: font.glyphs[r].center, previous: -1}
-	if linear := command.Transform; linear.IsInvertible() {
+	if linear := command.Transform.Cast[float64](); linear.IsInvertible() {
 		linear.C, linear.F = 0, 0
 		t.inverse = linear.Inverse()
 	}
@@ -304,7 +304,7 @@ func (t *reader) follow(command draw.Command, r rune) bool {
 		return false
 	}
 
-	moved := command.Transform.Translation().Subtract(t.first.Transform.Translation()).Transform(t.inverse)
+	moved := command.Transform.Translation().Subtract(t.first.Transform.Translation()).Cast[float64]().Transform(t.inverse)
 	at := moved.Add(t.center).Subtract(t.font.glyphs[r].center).Point()
 	if !at.IsFinite() {
 		return false
@@ -341,12 +341,12 @@ func (t *reader) continues(command draw.Command) bool {
 
 // newlines moves the pen to the start of the line at the height, and returns how many lines below
 // the pen it is, none for the line of the pen, and false for a height no line is at.
-func (t *reader) newlines(y float32) (int, bool) {
+func (t *reader) newlines(y float64) (int, bool) {
 	lines := 0
 	if t.font.height > 0 {
-		lines = int(math.Round(float64((y - t.pen.Y) / t.font.height)))
+		lines = int(math.Round((y - t.pen.Y) / t.font.height))
 	}
-	line := t.pen.Y + float32(float32(lines)*t.font.height)
+	line := t.pen.Y + float64(float64(lines)*t.font.height)
 	if lines < 0 || !t.near(y, line) {
 		return 0, false
 	}
@@ -361,10 +361,10 @@ func (t *reader) newlines(y float32) (int, bool) {
 
 // fill advances the pen over as many spaces as put the glyph of the rune at x and returns how
 // many, and false where none do.
-func (t *reader) fill(x float32, r rune) (int, bool) {
+func (t *reader) fill(x float64, r rune) (int, bool) {
 	space, baked := t.font.glyphs[' ']
 	for spaces := 0; ; spaces++ {
-		at := float32(math.Round(float64(t.pen.X + t.font.kerning(t.previous, r))))
+		at := math.Round(t.pen.X + t.font.kerning(t.previous, r))
 		if t.near(at, x) {
 			return spaces, true
 		}
@@ -382,6 +382,6 @@ func (t *reader) advance(r rune) {
 }
 
 // near reports whether the positions are within half a unit.
-func (t *reader) near(a, b float32) bool {
+func (t *reader) near(a, b float64) bool {
 	return geom.EqualDelta(a, b, 0.5)
 }

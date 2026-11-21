@@ -1,17 +1,5 @@
 // Snake is a game step of the tutorial, the steps before it in one game: a snake steered round a
 // board of cells, growing by every apple it eats, until it runs into a wall or itself.
-//
-// The window is cleared, and the playfield, 320 by 180, drawn in its middle through one matrix that
-// scales it to the largest whole zoom the window holds: a black board in a white frame. The snake
-// and the apples are regions of one embedded picture, drawn at twice their size so their pixels
-// show. The snake jumps a whole cell every few ticks and is drawn where it is. The arrows pressed
-// turn it; a crash freezes the board until Space starts another, and Escape quits. An apple lands
-// on a free cell drawn from a source seeded once. The title is set in an embedded TrueType font,
-// the score in the basic font. It is one scene: the board waits, plays and stands frozen by its own
-// state.
-//
-// The board is a grid.Grid of what lies on each cell. A step asks the grid of the cell ahead:
-// outside it, or under the snake, it crashes; with an apple on it, the snake grows.
 package main
 
 import (
@@ -19,7 +7,6 @@ import (
 	_ "embed"
 	"image/png"
 	"log"
-	"math"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -53,9 +40,8 @@ const (
 )
 
 var (
-	field      = geom.BoxFromSize(geom.Sz(320.0, 180.0))
-	background = draw.RGB(0, 0, 0)
-	config     = engine.Config{Title: "Snake", Size: geom.Sz(960, 540)}
+	field  = geom.BoxFromSize(geom.Sz(320.0, 180.0))
+	config = engine.Config{Title: "Snake", Size: geom.Sz(960, 540)}
 )
 
 func main() {
@@ -77,7 +63,7 @@ func seeded(seed uint64) engine.Setup {
 	}
 }
 
-func load(services engine.Services) (*snake, error) {
+func load(services engine.Services) (*scene, error) {
 	picture, err := png.Decode(bytes.NewReader(spritesPNG))
 	if err != nil {
 		return nil, err
@@ -93,7 +79,7 @@ func load(services engine.Services) (*snake, error) {
 		return nil, err
 	}
 
-	return &snake{
+	return &scene{
 		sprites: sprites{
 			body:  region(sheet, 0),
 			head:  region(sheet, 1),
@@ -114,26 +100,4 @@ type sprites struct {
 	body  draw.Sprite
 	head  draw.Sprite
 	apple draw.Sprite
-}
-
-// fit returns the matrix that draws the playfield in the middle of a screen of the size, at the
-// largest whole zoom that shows it all, so its pixels stay square.
-func fit(screen geom.Size[int]) geom.Matrix[float32] {
-	zoom := max(1, math.Floor(field.Size().FitFactor(screen.Float())))
-	corner := screen.Float().Vector().Subtract(field.Size().Vector().Multiply(zoom)).Divide(2).Round()
-
-	return geom.TranslationMatrix(corner.X, corner.Y).Scale(zoom, zoom).Cast[float32]()
-}
-
-// centered draws the line in the font centered across the playfield, which the matrix puts on the
-// screen, its top at y.
-func centered(screen *engine.Screen, playfield geom.Matrix[float32], font text.Font, line string, y float32, tint draw.Color) {
-	x := float32(math.Round(float64(float32(field.Width())-font.Measure(line).Width) / 2))
-	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
-}
-
-// at returns the transform that draws a sprite centered on the point, at twice its size so it
-// fills a cell.
-func at(point geom.Point[float64]) geom.Matrix[float32] {
-	return geom.TranslationMatrix(float32(point.X), float32(point.Y)).Scale(cellSide/spriteSide, cellSide/spriteSide)
 }

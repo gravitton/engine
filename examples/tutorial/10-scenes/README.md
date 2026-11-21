@@ -2,10 +2,11 @@
 
 A title, the play of a box crossing the screen, a pause over the play, and a minimap in its corner.
 
-New since [snake](../08-snake), which waits, plays and stands frozen in one scene by state of its
-own: a game is a stack of scenes, and a tick changes it through `context.Scenes`; the change lands
-after the tick. `Replace` swaps the title for the play, `Push` puts a scene on top, and `Pop` takes
-it off again. What a pushed scene keeps of the one below is in its flags:
+New since [motion](../09-motion): a game is a stack of scenes, where [snake](../08-snake) waits,
+plays and stands frozen in one scene by state of its own. A tick changes the stack through
+`context.Scenes`; the change lands after the tick. `Replace` swaps the title for the play, `Push`
+puts a scene on top, and `Pop` takes it off again. What a pushed scene keeps of the one below is in
+its flags:
 
 - The pause is pushed with `KeepBelowDrawn`: the play stays drawn beneath it, but only the top
   scene ticks, so the play stands still until the pause is popped.

@@ -11,7 +11,7 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestBoxes(t *testing.T) {
+func TestScene(t *testing.T) {
 	t.Run("leaves a copy of the box where it is clicked", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 		g.Click(input.MouseButtonLeft, geom.Pt(200.0, 100.0))

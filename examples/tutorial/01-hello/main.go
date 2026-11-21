@@ -9,6 +9,8 @@ import (
 	"github.com/gravitton/engine/examples/internal/window"
 )
 
+var background = draw.RGB(24, 24, 40)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Hello"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -16,14 +18,14 @@ func main() {
 }
 
 func setup(engine.Services) (engine.Scene, error) {
-	return hello{}, nil
+	return scene{}, nil
 }
 
-type hello struct{}
+type scene struct{}
 
-func (hello) Tick(*engine.Context) {
+func (scene) Tick(*engine.Context) {
 }
 
-func (hello) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
 }

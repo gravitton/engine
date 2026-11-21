@@ -21,7 +21,7 @@ func TestRecording_Record(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Clears, []draw.Color{dark})
-		assert.Equal(t, g.recording.Commands, []draw.Command{{Sprite: unit, Transform: at(1), Style: draw.Style{Order: 1}}})
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Sprite: unit, Transform: drawnAt(1), Style: draw.Style{Order: 1}}})
 	})
 	t.Run("keeps only the last frame", func(t *testing.T) {
 		frames := 0
@@ -48,11 +48,11 @@ func TestRecording_Record(t *testing.T) {
 		})
 		g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
 			frames++
-			screen.Sprite(unit, at(float32(frames)), draw.Style{})
+			screen.Sprite(unit, at(float64(frames)), draw.Style{})
 		}))
 
 		g.step(2)
-		assert.Equal(t, recording.Commands[0].Transform, at(1))
+		assert.Equal(t, recording.Commands[0].Transform, drawnAt(1))
 	})
 	t.Run("keeps the clips the ticks of the frame played, in the order asked", func(t *testing.T) {
 		g, clip := played(t)

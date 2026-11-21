@@ -25,6 +25,18 @@ func TestScreen_Size(t *testing.T) {
 	assert.Equal(t, size, geom.Sz(320, 180))
 }
 
+func TestScreen_Bounds(t *testing.T) {
+	var bounds geom.Box[float64]
+	g := start(t, sceneFunc(func(screen *engine.Screen) {
+		bounds = screen.Bounds()
+	}))
+	g.Input.Screen = geom.Sz(321, 180)
+
+	g.step(1)
+	assert.Equal(t, bounds, geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(321.0, 180.0)))
+	assert.Equal(t, bounds.Center(), geom.Pt(160.5, 90.0))
+}
+
 func TestScreen_Clear(t *testing.T) {
 	t.Run("records every clear in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -58,8 +70,8 @@ func TestScreen_Sprite(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Sprite: unit, Transform: at(1), Style: draw.Style{Order: 2}},
-			{Sprite: draw.SolidSprite(geom.Sz(2, 4)), Transform: at(0), Style: draw.Style{Tint: draw.RGB(24, 24, 40)}},
+			{Sprite: unit, Transform: drawnAt(1), Style: draw.Style{Order: 2}},
+			{Sprite: draw.SolidSprite(geom.Sz(2, 4)), Transform: drawnAt(0), Style: draw.Style{Tint: draw.RGB(24, 24, 40)}},
 		})
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
@@ -94,7 +106,7 @@ func TestScreen_View(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Sprite: unit, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)), Style: draw.Style{Order: 1}},
+			{Sprite: unit, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
 		})
 	})
 	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
@@ -146,7 +158,7 @@ func TestView_Sprite(t *testing.T) {
 
 		g.step(1)
 		assert.Length(t, g.recording.Commands, 3)
-		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](160, 90).Multiply(at(2)))
+		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float64](160, 90).Multiply(at(2)).Cast[float32]())
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {

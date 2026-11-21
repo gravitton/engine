@@ -12,7 +12,7 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-func TestKeyboard(t *testing.T) {
+func TestScene(t *testing.T) {
 	for _, row := range []struct {
 		name      string
 		keys      input.Set[input.Key]

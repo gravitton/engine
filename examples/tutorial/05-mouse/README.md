@@ -4,7 +4,9 @@ A box under the cursor that leaves copies of itself where it is clicked and grow
 
 New since [keyboard](../04-keyboard): a tick reads the mouse in `context.Input.Mouse`: the cursor in
 the pixels of the screen, the buttons held and pressed as the keys are, and how far the wheel
-scrolled since the tick before.
+scrolled since the tick before. The box is kept as a `geom.Box`, and drawn by the matrix of the
+box, which maps a sprite of one pixel onto all of it: the way every later step fills a box it
+holds, where a sprite of its own size under a translation draws what is held as a point.
 
 ## Run
 

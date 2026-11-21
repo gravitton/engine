@@ -20,6 +20,13 @@ const (
 	growStep  = 1.25
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+	unit       = draw.SolidSprite(geom.SzU(1))
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Mouse"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -27,32 +34,28 @@ func main() {
 }
 
 func setup(engine.Services) (engine.Scene, error) {
-	return &boxes{box: geom.RectangleFromSize(geom.SzU[float64](startSide))}, nil
+	return &scene{box: geom.BoxFromSize(geom.SzU[float64](startSide))}, nil
 }
 
-type boxes struct {
-	box    geom.Rectangle[float64]
-	copies []geom.Rectangle[float64]
+type scene struct {
+	box    geom.Box[float64]
+	copies []geom.Box[float64]
 }
 
-func (b *boxes) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
-	side := geom.Clamp(b.box.Width()*math.Pow(growStep, mouse.Wheel.Y), minSide, maxSide)
-	b.box = b.box.MoveTo(mouse.Cursor).Resize(geom.SzU(side))
+	side := geom.Clamp(s.box.Width()*math.Pow(growStep, mouse.Wheel.Y), minSide, maxSide)
+	s.box = s.box.MoveTo(mouse.Cursor).Resize(geom.SzU(side))
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		b.copies = append(b.copies, b.box)
+		s.copies = append(s.copies, s.box)
 	}
 }
 
-func (b *boxes) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
+func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
 
-	for _, c := range b.copies {
-		b.draw(screen, c, draw.RGB(90, 170, 250))
+	for _, c := range s.copies {
+		screen.Sprite(unit, c.Matrix(), draw.Style{Tint: blue})
 	}
-	b.draw(screen, b.box, draw.RGB(240, 130, 60))
-}
-
-func (b *boxes) draw(screen *engine.Screen, box geom.Rectangle[float64], tint draw.Color) {
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
+	screen.Sprite(unit, s.box.Matrix(), draw.Style{Tint: orange})
 }

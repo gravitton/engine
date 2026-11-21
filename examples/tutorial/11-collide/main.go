@@ -1,7 +1,5 @@
 // Collide is a ball bouncing round the screen, off its edges and off boxes, and a left click puts
-// another box where it is. Every tick the ball moves, and geom.Collide tells it how it overlaps
-// each box: the normal pointing out of the box and how deep the ball went in. The ball is moved
-// back out along the normal and its velocity mirrored across it.
+// another box where it is.
 package main
 
 import (
@@ -22,6 +20,13 @@ const (
 	wallThickness float64 = 100
 )
 
+var (
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+	unit       = draw.SolidSprite(geom.SzU(1))
+)
+
 func main() {
 	if err := engine.Run(engine.Config{Title: "Collide"}, setup, window.New()); err != nil {
 		log.Fatal(err)
@@ -36,10 +41,10 @@ func setup(services engine.Services) (engine.Scene, error) {
 		geom.Bx(geom.Pt(470.0, 50.0), geom.Pt(530.0, 110.0)),
 	}
 
-	c := &court{disc: services.Textures.CreateFromImage(disc(ballRadius)), velocity: geom.Vec(5.0, 3.0), boxes: boxes}
-	c.ball.Reset(ball)
+	s := &scene{disc: services.Textures.CreateFromImage(disc(ballRadius)), velocity: geom.Vec(5.0, 3.0), boxes: boxes}
+	s.ball.Reset(ball)
 
-	return c, nil
+	return s, nil
 }
 
 func disc(radius float64) image.Image {
@@ -56,30 +61,40 @@ func disc(radius float64) image.Image {
 	return picture
 }
 
-type court struct {
+type scene struct {
 	disc     draw.Texture
 	ball     engine.Interpolated[geom.Circle[float64]]
 	velocity geom.Vector[float64]
 	boxes    []geom.Box[float64]
 }
 
-func (c *court) Tick(context *engine.Context) {
+func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		c.boxes = append(c.boxes, geom.BoxFromSize(geom.SzU(boxSide)).MoveTo(mouse.Cursor))
+		s.boxes = append(s.boxes, geom.BoxFromSize(geom.SzU(boxSide)).MoveTo(mouse.Cursor))
 	}
 
-	ball := c.ball.Current().Translate(c.velocity)
-	for _, edge := range c.edges(context.Screen) {
-		ball = c.bounce(ball, edge)
+	ball := s.ball.Current().Translate(s.velocity)
+	for _, edge := range s.edges(context.Screen) {
+		ball = s.bounce(ball, edge)
 	}
-	for _, box := range c.boxes {
-		ball = c.bounce(ball, box)
+	for _, box := range s.boxes {
+		ball = s.bounce(ball, box)
 	}
-	c.ball.Set(ball)
+	s.ball.Set(ball)
 }
 
-func (c *court) edges(screen geom.Size[int]) [4]geom.Box[float64] {
+func (s *scene) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(background)
+
+	for _, box := range s.boxes {
+		screen.Sprite(unit, box.Matrix(), draw.Style{Tint: blue})
+	}
+	ball := s.ball.At(alpha, geom.Circle[float64].Lerp).Center
+	screen.Sprite(s.disc.Sprite(), geom.TranslationMatrix(ball.XY()), draw.Style{Tint: orange})
+}
+
+func (s *scene) edges(screen geom.Size[int]) [4]geom.Box[float64] {
 	width, height := float64(screen.Width), float64(screen.Height)
 
 	return [4]geom.Box[float64]{
@@ -90,30 +105,15 @@ func (c *court) edges(screen geom.Size[int]) [4]geom.Box[float64] {
 	}
 }
 
-func (c *court) bounce(ball geom.Circle[float64], obstacle geom.Box[float64]) geom.Circle[float64] {
+func (s *scene) bounce(ball geom.Circle[float64], obstacle geom.Box[float64]) geom.Circle[float64] {
 	contact, ok := geom.Collide[float64](ball, obstacle)
 	if !ok {
 		return ball
 	}
 
-	if c.velocity.Dot(contact.Normal) < 0 {
-		c.velocity = c.velocity.Reflect(contact.Normal)
+	if s.velocity.Dot(contact.Normal) < 0 {
+		s.velocity = s.velocity.Reflect(contact.Normal)
 	}
 
 	return ball.Translate(contact.Separation())
-}
-
-func (c *court) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(draw.RGB(24, 24, 40))
-
-	for _, box := range c.boxes {
-		c.fill(screen, box, draw.RGB(90, 170, 250))
-	}
-	ball := c.ball.At(alpha, geom.Circle[float64].Lerp).Center
-	transform := geom.TranslationMatrix(float32(ball.X), float32(ball.Y))
-	screen.Sprite(c.disc.Sprite(), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
-}
-
-func (c *court) fill(screen *engine.Screen, box geom.Box[float64], tint draw.Color) {
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
 }

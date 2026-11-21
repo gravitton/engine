@@ -2,7 +2,6 @@ package main
 
 import (
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 )
 
@@ -30,13 +29,14 @@ func (t *title) Tick(context *engine.Context) {
 
 func (t *title) Draw(screen *engine.Screen, _ float64) {
 	g := t.game
-	playfield := g.clear(screen)
+	screen.Clear(background)
+	playfield := g.fit(screen.Size())
 
-	g.centered(screen, playfield, g.heading, "BREAKOUT", 36, draw.RGB(255, 208, 96))
+	g.centered(screen, playfield, g.heading, "BREAKOUT", 36, gold)
 	if t.ticks/blinkTicks%2 == 0 {
-		g.centered(screen, playfield, g.font, "PRESS SPACE OR CLICK", 95, draw.Color{})
+		g.centered(screen, playfield, g.font, "PRESS SPACE OR CLICK", 95, white)
 	}
 	if t.result != "" {
-		g.centered(screen, playfield, g.font, t.result, 130, draw.RGB(160, 170, 200))
+		g.centered(screen, playfield, g.font, t.result, 130, muted)
 	}
 }
