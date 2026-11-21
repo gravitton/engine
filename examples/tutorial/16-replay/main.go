@@ -1,0 +1,197 @@
+// Replay is a field of boxes drifting from one seed and a box steered among them by actions,
+// knocking each it touches away at a random speed. With -record the run is written to a file when
+// the window closes, and with -replay a run written so is played back from its seed, tick for
+// tick.
+package main
+
+import (
+	"flag"
+	"log"
+	"os"
+
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/examples/internal/window"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/random"
+	geom "github.com/gravitton/geometry"
+)
+
+const (
+	seed       = 2026
+	drifters   = 6
+	side       = 30
+	steerSpeed = 4
+	minSpeed   = 1
+	maxSpeed   = 4
+)
+
+const (
+	_ input.Action = iota
+	moveLeft
+	moveRight
+	moveUp
+	moveDown
+)
+
+const (
+	orderDrifter int32 = iota
+	orderPlayer
+)
+
+var (
+	config     = engine.Config{Title: "Replay", Size: geom.Sz(640, 360), Seed: seed}
+	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
+	background = draw.RGB(24, 24, 40)
+	orange     = draw.RGB(240, 130, 60)
+	blue       = draw.RGB(90, 170, 250)
+)
+
+func main() {
+	recordTo := flag.String("record", "", "write the run to the file when the window closes")
+	replayFrom := flag.String("replay", "", "play back the run of the file")
+	flag.Parse()
+
+	run := config
+	if *recordTo != "" {
+		run.Record = &engine.Replay{}
+	}
+	if *replayFrom != "" {
+		replay, err := load(*replayFrom)
+		if err != nil {
+			log.Fatal(err)
+		}
+		run.Title, run.Replay = "Replay of "+*replayFrom, replay
+	}
+
+	if err := engine.Run(run, setup, window.New()); err != nil {
+		log.Fatal(err)
+	}
+	if *recordTo != "" {
+		if err := store(*recordTo, run.Record); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+func setup(engine.Services) (engine.Scene, error) {
+	s := &scene{}
+	s.bindings.BindKeys(moveLeft, input.KeyArrowLeft, input.KeyA)
+	s.bindings.BindKeys(moveRight, input.KeyArrowRight, input.KeyD)
+	s.bindings.BindKeys(moveUp, input.KeyArrowUp, input.KeyW)
+	s.bindings.BindKeys(moveDown, input.KeyArrowDown, input.KeyS)
+	s.player.Reset(field.Center())
+
+	return s, nil
+}
+
+// scene is the field: its bindings, and its state: the player, the drifters and whether the first
+// tick scattered them yet.
+type scene struct {
+	bindings  input.Bindings
+	player    engine.Interpolated[geom.Point[float64]]
+	drifters  [drifters]drifter
+	scattered bool
+}
+
+// drifter is a box drifting across the field, bouncing off its edges.
+type drifter struct {
+	at       engine.Interpolated[geom.Point[float64]]
+	velocity geom.Vector[float64]
+}
+
+func (s *scene) Bindings() *input.Bindings {
+	return &s.bindings
+}
+
+func (s *scene) Tick(context *engine.Context) {
+	if !s.scattered {
+		s.scatter(context.Random)
+	}
+
+	actions := context.Actions
+	steer := geom.Vec(actions.Axis(moveLeft, moveRight), actions.Axis(moveUp, moveDown)).Multiply(steerSpeed)
+	player := field.Nearest(s.player.Current().Add(steer))
+	s.player.Set(player)
+
+	for i := range s.drifters {
+		s.drift(context.Random, &s.drifters[i], player)
+	}
+}
+
+func (s *scene) Draw(screen *engine.Screen, alpha float64) {
+	screen.Clear(background)
+	if !s.scattered {
+		return
+	}
+
+	for i := range s.drifters {
+		s.box(screen, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
+	}
+	s.box(screen, s.player.At(alpha, geom.Point[float64].Lerp), orderPlayer, orange)
+}
+
+// scatter puts the drifters at random places of the field, each drifting a random way.
+func (s *scene) scatter(rand *random.Rand) {
+	for i := range s.drifters {
+		at := geom.Pt(rand.Range(0, field.Width()), rand.Range(0, field.Height()))
+		s.drifters[i].at.Reset(at)
+		s.drifters[i].velocity = s.speed(rand, geom.Vec(rand.Range(-1, 1), rand.Range(-1, 1)))
+	}
+	s.scattered = true
+}
+
+// drift moves the drifter by its velocity, turning it back off the edges of the field, and knocks
+// it away from the player at a random speed where they touch.
+func (s *scene) drift(rand *random.Rand, d *drifter, player geom.Point[float64]) {
+	at := d.at.Current().Add(d.velocity)
+	if at.X < 0 || at.X > field.Width() {
+		d.velocity.X = -d.velocity.X
+	}
+	if at.Y < 0 || at.Y > field.Height() {
+		d.velocity.Y = -d.velocity.Y
+	}
+	if boxAt(at).IntersectsBox(boxAt(player)) {
+		d.velocity = s.speed(rand, at.Subtract(player))
+	}
+	d.at.Set(field.Nearest(at))
+}
+
+// speed returns the direction at a speed drawn from the source.
+func (s *scene) speed(rand *random.Rand, direction geom.Vector[float64]) geom.Vector[float64] {
+	return direction.Normalize().Multiply(rand.Range(minSpeed, maxSpeed))
+}
+
+func (s *scene) box(screen *engine.Screen, at geom.Point[float64], order int32, tint draw.Color) {
+	screen.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: order, Tint: tint})
+}
+
+// boxAt returns the box of a side centered on the point.
+func boxAt(center geom.Point[float64]) geom.Box[float64] {
+	return geom.BoxFromSize(geom.SzU[float64](side)).MoveTo(center)
+}
+
+// load returns the replay of the file.
+func load(path string) (*engine.Replay, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	replay := &engine.Replay{}
+	if err := replay.UnmarshalBinary(data); err != nil {
+		return nil, err
+	}
+
+	return replay, nil
+}
+
+// store writes the replay to the file.
+func store(path string, replay *engine.Replay) error {
+	data, err := replay.MarshalBinary()
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, data, 0o644)
+}

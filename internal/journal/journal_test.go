@@ -1,0 +1,163 @@
+package journal_test
+
+import (
+	"math"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/internal/journal"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestJournal_Seed(t *testing.T) {
+	t.Run("is zero for the zero journal", func(t *testing.T) {
+		var j journal.Journal
+
+		assert.Equal(t, j.Seed(), uint64(0))
+	})
+	t.Run("is the seed of the last reset", func(t *testing.T) {
+		var j journal.Journal
+		j.Reset(3)
+
+		j.Reset(9)
+		assert.Equal(t, j.Seed(), uint64(9))
+	})
+}
+
+func TestJournal_Len(t *testing.T) {
+	t.Run("counts every tick appended, runs of equal ticks included", func(t *testing.T) {
+		j := journalOf(idle, idle, pressed, idle)
+
+		assert.Equal(t, j.Len(), 4)
+	})
+	t.Run("is zero for the zero journal", func(t *testing.T) {
+		var j journal.Journal
+
+		assert.Equal(t, j.Len(), 0)
+	})
+}
+
+func TestJournal_Reset(t *testing.T) {
+	t.Run("drops every tick", func(t *testing.T) {
+		j := journalOf(idle, pressed)
+
+		j.Reset(1)
+		assert.Equal(t, j.Len(), 0)
+		player := j.Player()
+		assert.True(t, player.IsDone())
+	})
+	t.Run("allocates nothing to record again what it held", func(t *testing.T) {
+		j := journalOf(idle, pressed, idle, pressed)
+		allocations := testing.AllocsPerRun(100, func() {
+			j.Reset(1)
+			for _, tick := range []journal.Tick{idle, pressed, idle, pressed} {
+				j.Append(tick)
+			}
+		})
+
+		assert.Equal(t, allocations, 0.0)
+	})
+}
+
+func TestJournal_Append(t *testing.T) {
+	t.Run("keeps a run of equal ticks as one", func(t *testing.T) {
+		short, _ := journalOf(idle).AppendBinary(nil)
+		long, _ := journalOf(idle, idle, idle).AppendBinary(nil)
+
+		assert.Length(t, long, len(short))
+	})
+	t.Run("keeps ticks that differ by the sign of a zero apart", func(t *testing.T) {
+		negative := journal.Tick{State: input.State{Mouse: input.Mouse{Cursor: geom.Pt(math.Copysign(0, -1), 0)}}}
+		j := journalOf(negative, idle)
+
+		ticks := played(j)
+		assert.True(t, math.Signbit(ticks[0].State.Mouse.Cursor.X))
+		assert.False(t, math.Signbit(ticks[1].State.Mouse.Cursor.X))
+	})
+	t.Run("keeps ticks of other screens apart", func(t *testing.T) {
+		wide := journal.Tick{Screen: geom.Sz(200, 100)}
+		j := journalOf(idle, wide)
+
+		assert.Equal(t, played(j), []journal.Tick{idle, wide})
+	})
+}
+
+func TestJournal_Player(t *testing.T) {
+	t.Run("plays the ticks back in the order appended, across runs", func(t *testing.T) {
+		ticks := []journal.Tick{idle, idle, pressed, idle, pressed, pressed}
+
+		assert.Equal(t, played(journalOf(ticks...)), ticks)
+	})
+	t.Run("plays from the first tick on every player", func(t *testing.T) {
+		j := journalOf(idle, pressed)
+		first := j.Player()
+		first.Next()
+
+		second := j.Player()
+		tick := second.Next()
+		assert.Equal(t, tick, idle)
+	})
+}
+
+func TestPlayer_Played(t *testing.T) {
+	j := journalOf(idle, idle, pressed)
+	player := j.Player()
+
+	player.Next()
+	player.Next()
+	assert.Equal(t, player.Played(), 2)
+}
+
+func TestPlayer_IsDone(t *testing.T) {
+	t.Run("is done once every tick played", func(t *testing.T) {
+		j := journalOf(idle, pressed)
+		player := j.Player()
+
+		player.Next()
+		assert.False(t, player.IsDone())
+		player.Next()
+		assert.True(t, player.IsDone())
+	})
+	t.Run("is done at once for a journal of no tick", func(t *testing.T) {
+		var j journal.Journal
+		player := j.Player()
+
+		assert.True(t, player.IsDone())
+	})
+	t.Run("is done for the zero player", func(t *testing.T) {
+		var player journal.Player
+
+		assert.True(t, player.IsDone())
+	})
+}
+
+// The ticks of the tests: one given nothing, and one with Space pressed.
+var (
+	idle    = journal.Tick{Screen: geom.Sz(64, 32)}
+	pressed = journal.Tick{Screen: geom.Sz(64, 32), State: input.State{Keys: input.Buttons[input.Key]{
+		Held:    input.SetOf(input.KeySpace),
+		Pressed: input.SetOf(input.KeySpace),
+	}}}
+)
+
+// journalOf returns the journal of the ticks.
+func journalOf(ticks ...journal.Tick) *journal.Journal {
+	j := &journal.Journal{}
+	for _, tick := range ticks {
+		j.Append(tick)
+	}
+
+	return j
+}
+
+// played returns every tick of the journal, played back.
+func played(j *journal.Journal) []journal.Tick {
+	player := j.Player()
+	var ticks []journal.Tick
+	for !player.IsDone() {
+		ticks = append(ticks, player.Next())
+	}
+
+	return ticks
+}

@@ -48,6 +48,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
 15. [actions](tutorial/15-actions) – a box run and jumped by keys and mouse buttons at once, under
     a menu that takes its own: actions through bindings, contexts that hide what they bind, a
     buffered jump.
+16. [replay](tutorial/16-replay) – boxes drifting from one seed and one steered among them, a run
+    written to a file and played back from it: the input of every tick recorded and played back
+    from one seed.
 
 ## Showcase
 

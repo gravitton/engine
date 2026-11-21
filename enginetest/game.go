@@ -7,6 +7,9 @@
 // or the section that steps it. A game that ends, its last scene popped or its window asked to
 // close, fails nothing: it runs no further frame, and reads back as a game that drew and played
 // nothing.
+//
+// CheckReplay records a game through the steps a test gives and plays the recording back, failing
+// the test where a value of the scene ends otherwise.
 package enginetest
 
 import (

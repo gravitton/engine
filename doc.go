@@ -31,6 +31,11 @@
 // simulation, seeded by the Seed of the [Config], so one seed draws the same numbers on every run
 // and on every architecture.
 //
+// The simulation of a game is its seed and its input. A run is recorded into the [Replay] of
+// Config.Record, the input and the screen of every tick, and Config.Replay plays it back on a game
+// of its own from the seed, each tick given the input it was recorded with and the game ended
+// after the last, so a game whose ticks read nothing else plays the same run again.
+//
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //
@@ -53,7 +58,8 @@
 // triangles and samples it became.
 //
 // Once the stack, its queue, the screen and its views and the clips played have held the most a
-// frame needs, a frame allocates nothing, and mixing never does.
+// frame needs, a frame allocates nothing, and mixing never does. A recording grows by a run of
+// input where the input changes; playing it back allocates nothing.
 //
 // Only Audio is safe for concurrent use, since the driver mixes it on a goroutine of its own. The
 // rest is not: the driver calls the engine on the main goroutine, and the scenes, their screen and

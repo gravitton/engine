@@ -15,15 +15,24 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 }
 
 // Config is the configuration of a game. Its zero value is an untitled window of the default size,
-// recorded by nothing, its random source seeded by zero.
+// its random source seeded by zero, its run neither recorded nor played back, and its frames
+// recorded by nothing.
 type Config struct {
 	// Config is the window the driver opens.
 	driver.Config
-	// FrameRecorder is given what the scenes drew in every frame. It may be nil.
-	FrameRecorder FrameRecorder
+
 	// Seed seeds the random source of the Context, so one seed draws the same numbers on every
-	// run.
+	// run. A Replay replaces it with its own.
 	Seed uint64
+	// Record, when set, is emptied and given the seed of the game, and then records every tick:
+	// its input and the screen.
+	Record *Replay
+	// Replay, when set, is played in place of the input: the game runs from its seed, each tick
+	// given the input and the screen recorded, and ends after the last tick recorded.
+	Replay *Replay
+
+	// FrameRecorder is given what the scenes drew and played in every frame. It may be nil.
+	FrameRecorder FrameRecorder
 }
 
 // Setup returns the scene a game starts with, from the services of the engine, or the error that
