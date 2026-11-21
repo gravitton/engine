@@ -36,6 +36,11 @@ func TestRun(t *testing.T) {
 
 		assert.Equal(t, r.fatal, "drivertest: the driver stopped after 1 of 14 cases")
 	})
+	t.Run("fails a driver that runs frames after the handler quit", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, late: 2}))
+
+		assert.Equal(t, r.fatal, "drivertest: the driver ran 2 frames after the handler quit")
+	})
 	t.Run("fails with the error of the driver", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, err: errors.New("no display")}))
 
@@ -107,7 +112,8 @@ func TestPending(t *testing.T) {
 // faulty is a headless driver with a screen of 128 by 128 pixels, its capture as given, that
 // changes the input of every frame before the handler reads it and the frame after the handler
 // fills it, mixes the handler in the number of samples after every frame when given one, and stops
-// after a number of frames when given one, or fails with its error. Its audio is the feature it
+// after a number of frames when given one, runs a number of frames after the handler quit, or
+// fails with its error. Its audio is the feature it
 // reports, whatever it mixes.
 type faulty struct {
 	capture bool
@@ -116,6 +122,7 @@ type faulty struct {
 	input   func(input *driver.Input)
 	frame   func(frame *driver.Frame)
 	frames  int
+	late    int
 	err     error
 }
 
@@ -137,7 +144,14 @@ func (f *faulty) Run(config driver.Config, handler driver.Handler) error {
 		return d.Step(faulted, f.frames)
 	}
 
-	return d.Run(config, faulted)
+	if err := d.Run(config, faulted); err != nil {
+		return err
+	}
+	for range f.late {
+		_ = faulted.Frame(&d.Input, &d.Frame)
+	}
+
+	return nil
 }
 
 // faulted is the handler of a faulty driver.

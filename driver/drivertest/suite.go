@@ -16,15 +16,22 @@ type suite struct {
 	cases   []testCase
 	results []result
 	step    int
+	late    int
 	next    driver.TextureID
 	mixes   atomic.Int64
 	uneven  atomic.Int64
 }
 
 // Frame checks the capture of the case whose frames are done, and runs the next frame of the next
-// case, asking for a capture on its last, until every case is checked.
+// case, asking for a capture on its last, until every case is checked. A frame run after that is
+// counted late and quits again.
 func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
+	if len(s.results) == len(s.cases) {
+		s.late++
+
+		return driver.ErrQuit
+	}
 
 	index := len(s.results)
 	if s.step == len(s.cases[index].frames) {

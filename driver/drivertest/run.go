@@ -7,7 +7,8 @@
 // created, tints and premultiplied blending. It compares the colors alone, the alpha of a screen
 // being the driver's own, within a tolerance of two in every channel. It needs a driver with
 // Features.Capture and a screen of at least 64 by 64 pixels. Of a driver with Features.Audio, it
-// checks too that the handler is mixed while the cases run, in whole sample frames.
+// checks too that the handler is mixed while the cases run, in whole sample frames. A driver
+// that runs a frame after the handler quit fails.
 //
 // A driver runs on the main goroutine, where tests do not, so a driver runs the suite from its
 // TestMain and reports from a test:
@@ -53,6 +54,9 @@ func Run(d driver.Driver) Outcome {
 	if err == nil && len(s.results) < len(s.cases) {
 		err = fmt.Errorf("drivertest: the driver stopped after %d of %d cases", len(s.results), len(s.cases))
 	}
+	if err == nil && s.late > 0 {
+		err = fmt.Errorf("drivertest: the driver ran %d frames after the handler quit", s.late)
+	}
 	if d.Features().Audio {
 		s.results = append(s.results, s.audio())
 	}
@@ -73,8 +77,8 @@ func Pending() Outcome {
 }
 
 // Report reports the outcome to the test: skipped while SkipVariable is set, a fatal error when
-// the suite could not run to its end, and otherwise an error for every pixel that is not what the
-// contract says, named for its case.
+// the suite could not run to its end or ran beyond it, and otherwise an error for every pixel
+// that is not what the contract says, named for its case.
 func (o Outcome) Report(t testing.TB) {
 	t.Helper()
 
