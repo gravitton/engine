@@ -21,9 +21,9 @@ import (
 var _ driver.Handler = (*engine.Engine)(nil)
 
 var (
-	dark              = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	dark              = draw.RGB(24, 24, 40)
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
-	faint             = color.NRGBA{R: 128, A: 64}
+	faint             = draw.NRGBA(128, 0, 0, 64)
 	unit              = draw.SolidSprite(geom.Sz(1, 1))
 )
 
@@ -72,7 +72,7 @@ func ExampleNew() {
 
 	err = d.Step(e, 1)
 	fmt.Println(err, recording.Clears, d.Frame.Clears)
-	// Output: <nil> [{24 24 40 255}] [{{24 24 40 255}}]
+	// Output: <nil> [#181828ff] [{{24 24 40 255}}]
 }
 
 func TestEngine_Frame(t *testing.T) {
@@ -264,7 +264,7 @@ func TestEngine_Frame(t *testing.T) {
 		g := start(t, a)
 
 		g.step(1)
-		assert.Equal(t, g.recording.Clears, []color.NRGBA{dark, dark})
+		assert.Equal(t, g.recording.Clears, []draw.Color{dark, dark})
 		assert.Equal(t, g.recording.Commands, []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{}},
 			{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 2}, Layer: 1},

@@ -2,10 +2,10 @@
 package main
 
 import (
-	"image/color"
 	"log"
 
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 )
 
@@ -25,5 +25,5 @@ func (hello) Tick(*engine.Context) {
 }
 
 func (hello) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 }

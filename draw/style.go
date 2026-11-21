@@ -6,5 +6,5 @@ type Style struct {
 	// sprites of one order keep the order they were recorded in.
 	Order int32
 	// Tint multiplies the colors of the sprite.
-	Tint Tint
+	Tint Color
 }

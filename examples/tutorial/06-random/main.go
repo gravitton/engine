@@ -5,7 +5,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math/rand/v2"
 
@@ -46,7 +45,7 @@ type field struct {
 
 type box struct {
 	bounds geom.Box[float64]
-	tint   draw.Tint
+	tint   draw.Color
 }
 
 func (f *field) Tick(context *engine.Context) {
@@ -73,7 +72,7 @@ func (f *field) shade(random *rand.Rand) uint8 {
 }
 
 func (f *field) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	for _, b := range f.boxes {
 		screen.Sprite(draw.SolidSprite(geom.SzU(1)), b.bounds.Matrix().Cast[float32](), draw.Style{Tint: b.tint})

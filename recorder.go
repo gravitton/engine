@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"image/color"
-
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
 )
@@ -19,7 +17,7 @@ type Recorder interface {
 // value is a recording of nothing.
 type Recording struct {
 	// Clears are the colors of the clears, in the order recorded.
-	Clears []color.NRGBA
+	Clears []draw.Color
 	// Commands are the sprites, in the order recorded, as Drawing.Commands returns them.
 	Commands []draw.Command
 	// Plays are the clips played, in the order asked.

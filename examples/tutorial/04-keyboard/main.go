@@ -6,7 +6,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 
 	"github.com/gravitton/engine"
@@ -50,9 +49,9 @@ func (k *keyboard) Tick(context *engine.Context) {
 }
 
 func (k *keyboard) Draw(screen *engine.Screen, _ float64) {
-	fill := color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	fill := draw.RGB(24, 24, 40)
 	if k.lit {
-		fill = color.NRGBA{R: 40, G: 40, B: 64, A: 255}
+		fill = draw.RGB(40, 40, 64)
 	}
 	screen.Clear(fill)
 

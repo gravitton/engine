@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	dark               = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	dark               = draw.RGB(24, 24, 40)
 	darkPremultiplied  = color.RGBA{R: 24, G: 24, B: 40, A: 255}
-	faint              = color.NRGBA{R: 128, A: 64}
+	faint              = draw.NRGBA(128, 0, 0, 64)
 	faintPremultiplied = color.RGBA{R: 32, A: 64}
 	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	unit               = draw.SolidSprite(geom.Sz(1, 1))
@@ -27,21 +27,21 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("appends to what the frame holds", func(t *testing.T) {
 		var renderer render.Renderer
 		frame := driver.Frame{Clears: []driver.Clear{{Color: darkPremultiplied}}}
-		renderer.Flush([]color.NRGBA{faint}, nil, &frame)
+		renderer.Flush([]draw.Color{faint}, nil, &frame)
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
 	t.Run("keeps the clears in order, premultiplied", func(t *testing.T) {
-		frame := flushed([]color.NRGBA{dark, faint})
+		frame := flushed([]draw.Color{dark, faint})
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
 	t.Run("premultiplies as the standard model does", func(t *testing.T) {
 		for a := 0; a < 256; a += 15 {
 			for v := 0; v < 256; v += 15 {
-				c := color.NRGBA{R: uint8(v), G: uint8(255 - v), B: uint8(v / 2), A: uint8(a)}
+				c := draw.NRGBA(uint8(v), uint8(255-v), uint8(v/2), uint8(a))
 
-				assert.Equal(t, flushed([]color.NRGBA{c}).Clears[0].Color, color.RGBAModel.Convert(c).(color.RGBA))
+				assert.Equal(t, flushed([]draw.Color{c}).Clears[0].Color, color.RGBAModel.Convert(c.NRGBA()).(color.RGBA))
 			}
 		}
 	})
@@ -145,7 +145,7 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("allocates nothing once the frame has room", func(t *testing.T) {
 		var renderer render.Renderer
 		var frame driver.Frame
-		clears := []color.NRGBA{dark}
+		clears := []draw.Color{dark}
 		commands := []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}},
 			{Sprite: unit, Transform: at(1)},
@@ -187,7 +187,7 @@ func BenchmarkRenderer_Flush(b *testing.B) {
 }
 
 // flushed returns the frame a renderer flushes the clears and commands into.
-func flushed(clears []color.NRGBA, commands ...draw.Command) driver.Frame {
+func flushed(clears []draw.Color, commands ...draw.Command) driver.Frame {
 	var renderer render.Renderer
 	var frame driver.Frame
 	renderer.Flush(clears, commands, &frame)

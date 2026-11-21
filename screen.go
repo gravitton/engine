@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"image/color"
-
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/render"
@@ -31,7 +29,7 @@ func (s *Screen) Size() geom.Size[int] {
 
 // Clear records a fill of the screen with the color, which lands before anything is drawn this
 // frame. Of several clears, the last one recorded shows.
-func (s *Screen) Clear(fill color.NRGBA) {
+func (s *Screen) Clear(fill draw.Color) {
 	s.drawing.clears = append(s.drawing.clears, fill)
 }
 
@@ -97,12 +95,12 @@ type projection struct {
 // Drawing is what a screen recorded in one display frame, read through its methods. Its slices
 // are the screen's, borrowed until the frame ends.
 type Drawing struct {
-	clears   []color.NRGBA
+	clears   []draw.Color
 	commands []draw.Command
 }
 
 // Clears returns the colors of the clears, in the order recorded.
-func (d Drawing) Clears() []color.NRGBA {
+func (d Drawing) Clears() []draw.Color {
 	return d.clears
 }
 

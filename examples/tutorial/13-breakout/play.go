@@ -32,7 +32,7 @@ var (
 	brickCell  = geom.Sz(22.0, 10.0)
 	wallOrigin = geom.Pt(6.0, 23.0)
 	paddleSize = geom.Sz(40.0, 6.0)
-	rowTints   = [rows]draw.Tint{
+	rowTints   = [rows]draw.Color{
 		draw.RGB(235, 90, 90),
 		draw.RGB(240, 150, 80),
 		draw.RGB(240, 215, 90),

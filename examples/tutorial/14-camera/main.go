@@ -5,7 +5,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math"
 
@@ -70,7 +69,7 @@ func (f *field) Tick(context *engine.Context) {
 }
 
 func (f *field) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 	world := screen.View(f.camera.At(alpha, draw.Camera.Lerp))
 
 	for row := -4; row <= 4; row++ {

@@ -8,7 +8,6 @@ package main
 
 import (
 	_ "embed"
-	"image/color"
 	"log"
 	"strconv"
 
@@ -81,7 +80,7 @@ func (s *sign) Tick(context *engine.Context) {
 }
 
 func (s *sign) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	middle := geom.BoxFromSize(screen.Size()).Cast[float32]().Center()
 	s.centered(screen, s.title, heading, middle.AddXY(0, -lineGap), draw.RGB(240, 130, 60))
@@ -90,7 +89,7 @@ func (s *sign) Draw(screen *engine.Screen, _ float64) {
 	s.basic.Draw(screen, help, geom.TranslationMatrix[float32](margin, margin), draw.Style{Tint: draw.RGB(130, 130, 150)})
 }
 
-func (s *sign) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float32], tint draw.Tint) {
+func (s *sign) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float32], tint draw.Color) {
 	corner := geom.BoxFromSize(font.Measure(line)).MoveTo(center).Min.Round()
 	font.Draw(screen, line, geom.TranslationMatrix(corner.X, corner.Y), draw.Style{Tint: tint})
 }

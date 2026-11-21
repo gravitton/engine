@@ -17,7 +17,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"image/color"
 	"image/png"
 	"log"
 	"math"
@@ -55,7 +54,7 @@ const (
 
 var (
 	field      = geom.BoxFromSize(geom.Sz(320.0, 180.0))
-	background = color.NRGBA{R: 0, G: 0, B: 0, A: 255}
+	background = draw.RGB(0, 0, 0)
 	config     = engine.Config{Title: "Snake", Size: geom.Sz(960, 540)}
 )
 
@@ -128,7 +127,7 @@ func fit(screen geom.Size[int]) geom.Matrix[float32] {
 
 // centered draws the line in the font centered across the playfield, which the matrix puts on the
 // screen, its top at y.
-func centered(screen *engine.Screen, playfield geom.Matrix[float32], font text.Font, line string, y float32, tint draw.Tint) {
+func centered(screen *engine.Screen, playfield geom.Matrix[float32], font text.Font, line string, y float32, tint draw.Color) {
 	x := float32(math.Round(float64(float32(field.Width())-font.Measure(line).Width) / 2))
 	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
 }

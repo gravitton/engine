@@ -3,7 +3,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math"
 
@@ -46,7 +45,7 @@ func (b *boxes) Tick(context *engine.Context) {
 }
 
 func (b *boxes) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	for _, c := range b.copies {
 		b.draw(screen, c, draw.RGB(90, 170, 250))
@@ -54,6 +53,6 @@ func (b *boxes) Draw(screen *engine.Screen, _ float64) {
 	b.draw(screen, b.box, draw.RGB(240, 130, 60))
 }
 
-func (b *boxes) draw(screen *engine.Screen, box geom.Rectangle[float64], tint draw.Tint) {
+func (b *boxes) draw(screen *engine.Screen, box geom.Rectangle[float64], tint draw.Color) {
 	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
 }

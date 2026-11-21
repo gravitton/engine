@@ -111,7 +111,7 @@ func picture(width, height int) *image.NRGBA {
 			img.SetNRGBA(x, y, color.NRGBA{G: 255, A: 255})
 		}
 	}
-	img.SetNRGBA(0, 0, faint)
+	img.SetNRGBA(0, 0, faint.NRGBA())
 
 	return img
 }

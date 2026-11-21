@@ -2,7 +2,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math"
 
@@ -28,7 +27,7 @@ func (box) Tick(*engine.Context) {
 }
 
 func (box) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	size := screen.Size()
 	transform := geom.TranslationMatrix(float32(size.Width)/2, float32(size.Height)/2).Rotate(math.Pi / 4)

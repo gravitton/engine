@@ -104,7 +104,7 @@ func (c *court) bounce(ball geom.Circle[float64], obstacle geom.Box[float64]) ge
 }
 
 func (c *court) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	for _, box := range c.boxes {
 		c.fill(screen, box, draw.RGB(90, 170, 250))
@@ -114,6 +114,6 @@ func (c *court) Draw(screen *engine.Screen, alpha float64) {
 	screen.Sprite(c.disc.Sprite(), transform, draw.Style{Tint: draw.RGB(240, 130, 60)})
 }
 
-func (c *court) fill(screen *engine.Screen, box geom.Box[float64], tint draw.Tint) {
+func (c *court) fill(screen *engine.Screen, box geom.Box[float64], tint draw.Color) {
 	screen.Sprite(draw.SolidSprite(geom.SzU(1)), box.Matrix().Cast[float32](), draw.Style{Tint: tint})
 }

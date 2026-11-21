@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"image/color"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -34,7 +33,7 @@ func TestScreen_Clear(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Clears, []color.NRGBA{dark, faint})
+		assert.Equal(t, g.recording.Clears, []draw.Color{dark, faint})
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
 		first := true
@@ -157,7 +156,7 @@ func TestView_Sprite(t *testing.T) {
 }
 
 func TestDrawing_Clears(t *testing.T) {
-	var clears []color.NRGBA
+	var clears []draw.Color
 	recorder := recorderFunc(func(drawing engine.Drawing) {
 		clears = append(clears, drawing.Clears()...)
 	})
@@ -166,7 +165,7 @@ func TestDrawing_Clears(t *testing.T) {
 	}))
 
 	g.step(1)
-	assert.Equal(t, clears, []color.NRGBA{dark})
+	assert.Equal(t, clears, []draw.Color{dark})
 }
 
 func TestDrawing_Commands(t *testing.T) {

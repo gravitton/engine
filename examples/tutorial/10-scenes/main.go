@@ -4,7 +4,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math"
 
@@ -23,7 +22,7 @@ const (
 )
 
 var (
-	background = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	background = draw.RGB(24, 24, 40)
 	boxTint    = draw.RGB(240, 130, 60)
 )
 

@@ -64,7 +64,7 @@ func (p *Play) Tick(context *engine.Context) {
 
 func (p *Play) Draw(screen *engine.Screen, alpha float64) {
 	x := p.x.At(alpha, geom.Lerp)
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(float32(x), 100).Scale(4, 4), draw.Style{})
 }
 
@@ -134,7 +134,8 @@ screen.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float32]
 ```
 
 A texture is created in the setup or later and reaches the driver with the next frame.
-`draw.SolidSprite` is plain white, which its tint colors. The sprites of a frame are sorted by
+`draw.SolidSprite` is plain white, which its tint colors; a `draw.Color` is the tint of a style and
+what the screen is cleared to alike. The sprites of a frame are sorted by
 their order, lowest beneath, and drawn in as few draws as they fit.
 
 A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto

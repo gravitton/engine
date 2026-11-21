@@ -2,7 +2,6 @@ package enginetest_test
 
 import (
 	"fmt"
-	"image/color"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -153,7 +152,7 @@ func TestGame_Clears(t *testing.T) {
 	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
 
 	g.Step(1)
-	assert.Equal(t, g.Clears(), []color.NRGBA{{R: 1, G: 2, B: 3, A: 255}})
+	assert.Equal(t, g.Clears(), []draw.Color{draw.RGB(1, 2, 3)})
 }
 
 func TestGame_Commands(t *testing.T) {
@@ -287,7 +286,7 @@ func (p *probe) Tick(context *engine.Context) {
 }
 
 func (p *probe) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 1, G: 2, B: 3, A: 255})
+	screen.Clear(draw.RGB(1, 2, 3))
 	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float32](7, 9), draw.Style{})
 	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float32](2, 3), draw.Style{Order: 1})
 }

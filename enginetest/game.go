@@ -10,7 +10,6 @@
 package enginetest
 
 import (
-	"image/color"
 	"slices"
 	"testing"
 
@@ -121,7 +120,7 @@ func (g *Game) release(button input.MouseButton) {
 }
 
 // Clears returns a copy of the colors the last frame cleared to, in the order recorded.
-func (g *Game) Clears() []color.NRGBA {
+func (g *Game) Clears() []draw.Color {
 	return slices.Clone(g.recording.Clears)
 }
 

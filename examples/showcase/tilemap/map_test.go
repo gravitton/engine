@@ -299,14 +299,14 @@ func TestTilemap_Draw(t *testing.T) {
 		g := start(t)
 
 		g.Step(1)
-		assert.Equal(t, g.tile(4, 4).Style.Tint, draw.Tint{})
-		assert.NotEqual(t, g.tile(14, 8).Style.Tint, draw.Tint{})
+		assert.Equal(t, g.tile(4, 4).Style.Tint, draw.Color{})
+		assert.NotEqual(t, g.tile(14, 8).Style.Tint, draw.Color{})
 	})
 	t.Run("lights what the scout sees as it walks", func(t *testing.T) {
 		g := start(t)
 
 		g.Step(40 * stepTicks)
-		assert.Equal(t, g.tile(14, 2).Style.Tint, draw.Tint{})
+		assert.Equal(t, g.tile(14, 2).Style.Tint, draw.Color{})
 	})
 	t.Run("draws the path from the scout to the goal", func(t *testing.T) {
 		g := start(t)

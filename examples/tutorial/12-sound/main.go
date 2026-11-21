@@ -13,7 +13,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"image/color"
 	"log"
 	"math"
 
@@ -118,7 +117,7 @@ func (b *board) knockAt(point geom.Point[float64], screen geom.Size[int]) {
 }
 
 func (b *board) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	mark := draw.SolidSprite(geom.SzU(markSide))
 	for _, point := range b.marks {

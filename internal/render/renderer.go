@@ -27,7 +27,7 @@ type Renderer struct {
 // The clears keep the order given. The sprites follow their layer, then their order, then the
 // order given, and run in as few draws as they fit: a draw ends where the texture changes or its
 // vertices are full.
-func (r *Renderer) Flush(clears []color.NRGBA, commands []draw.Command, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
 	}
@@ -79,7 +79,7 @@ func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) [
 	region := command.Sprite.Region.Cast[float32]()
 	w, h := region.Size().Scale(0.5).XY()
 	transform := command.Transform
-	tint := r.premultiplied(command.Style.Tint.NRGBA())
+	tint := r.premultiplied(command.Style.Tint)
 
 	return append(vertices,
 		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Texel: region.Min, Color: tint},
@@ -91,8 +91,8 @@ func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) [
 
 // premultiplied returns the color with every channel multiplied by its alpha, as the standard
 // library does, the low bits dropped.
-func (r *Renderer) premultiplied(c color.NRGBA) color.RGBA {
-	red, green, blue, alpha := c.RGBA()
+func (r *Renderer) premultiplied(c draw.Color) color.RGBA {
+	red, green, blue, alpha := c.NRGBA().RGBA()
 
 	return color.RGBA{R: uint8(red >> 8), G: uint8(green >> 8), B: uint8(blue >> 8), A: uint8(alpha >> 8)}
 }

@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"image/color"
 	"image/png"
 	"log"
 
@@ -41,7 +40,7 @@ func (pictures) Tick(*engine.Context) {
 }
 
 func (p pictures) Draw(screen *engine.Screen, _ float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	size := screen.Size()
 	x, y := float32(size.Width)/3, float32(size.Height)/2

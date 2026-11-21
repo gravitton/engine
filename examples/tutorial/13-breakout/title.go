@@ -34,7 +34,7 @@ func (t *title) Draw(screen *engine.Screen, _ float64) {
 
 	g.centered(screen, playfield, g.heading, "BREAKOUT", 36, draw.RGB(255, 208, 96))
 	if t.ticks/blinkTicks%2 == 0 {
-		g.centered(screen, playfield, g.font, "PRESS SPACE OR CLICK", 95, draw.Tint{})
+		g.centered(screen, playfield, g.font, "PRESS SPACE OR CLICK", 95, draw.Color{})
 	}
 	if t.result != "" {
 		g.centered(screen, playfield, g.font, t.result, 130, draw.RGB(160, 170, 200))

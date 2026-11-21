@@ -66,6 +66,6 @@ func TestKeyboard(t *testing.T) {
 	})
 }
 
-func tint(g *enginetest.Game) draw.Tint {
+func tint(g *enginetest.Game) draw.Color {
 	return g.Commands()[0].Style.Tint
 }

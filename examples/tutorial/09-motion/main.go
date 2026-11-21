@@ -4,7 +4,6 @@
 package main
 
 import (
-	"image/color"
 	"log"
 	"math"
 
@@ -38,7 +37,7 @@ func (m *motion) Tick(*engine.Context) {
 }
 
 func (m *motion) Draw(screen *engine.Screen, alpha float64) {
-	screen.Clear(color.NRGBA{R: 24, G: 24, B: 40, A: 255})
+	screen.Clear(draw.RGB(24, 24, 40))
 
 	size := screen.Size()
 	gone := m.gone.At(alpha, geom.Lerp)

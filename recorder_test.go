@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"image/color"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -21,7 +20,7 @@ func TestRecording_Record(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Clears, []color.NRGBA{dark})
+		assert.Equal(t, g.recording.Clears, []draw.Color{dark})
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Sprite: unit, Transform: at(1), Style: draw.Style{Order: 1}}})
 	})
 	t.Run("keeps only the last frame", func(t *testing.T) {
@@ -36,7 +35,7 @@ func TestRecording_Record(t *testing.T) {
 		}))
 
 		g.step(2)
-		assert.Equal(t, g.recording.Clears, []color.NRGBA{faint})
+		assert.Equal(t, g.recording.Clears, []draw.Color{faint})
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("keeps a copy the next frame does not write", func(t *testing.T) {

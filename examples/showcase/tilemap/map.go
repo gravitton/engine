@@ -1,7 +1,6 @@
 package main
 
 import (
-	"image/color"
 	"math"
 
 	"github.com/gravitton/engine"
@@ -117,7 +116,7 @@ func (m *tilemap) Draw(screen *engine.Screen, alpha float64) {
 	world := screen.View(m.view.at(g.Bounds(), screen.Size(), alpha))
 
 	for cell := range g.All() {
-		tint := draw.Tint{}
+		tint := draw.Color{}
 		if !m.seen.Contains(cell.Index()) {
 			tint = unseen
 		}
@@ -225,7 +224,7 @@ const markerScale = 0.6
 var layoutKeys = []input.Key{input.KeyDigit1, input.KeyDigit2, input.KeyDigit3, input.KeyDigit4}
 
 var (
-	background = color.NRGBA{R: 24, G: 24, B: 40, A: 255}
+	background = draw.RGB(24, 24, 40)
 	unseen     = draw.RGB(110, 110, 140)
 	pathTint   = draw.RGB(250, 200, 80)
 	goalTint   = draw.RGB(90, 170, 250)
