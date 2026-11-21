@@ -279,8 +279,8 @@ lean := context.Random.Range(-maxLean, maxLean)
 
 ### Replays
 
-A run is its seed and its input. `Config.Record` records a run: the input and the screen of every
-tick, and the hash of the state it left. `Config.Replay` plays one back on a game of its own, from
+A run is its seed and its input. `Config.RecordTo` records a run: the input and the screen of every
+tick, and the hash of the state it left. `Config.PlayFrom` plays one back on a game of its own, from
 its seed, each tick given the input it was recorded with, and a tick that leaves another state
 ends the game with `engine.ErrDiverged`. A scene that is a `Snapshotter` passes its state to the
 hash, value by value, plain data alone:

@@ -31,10 +31,10 @@ type Engine struct {
 	context Context
 	random  random.Rand
 
-	recording *Replay
-	playing   *Replay
-	player    journal.Player
-	stream    snapshot.Stream
+	recordTo *Replay
+	playFrom *Replay
+	player   journal.Player
+	stream   snapshot.Stream
 
 	textures Textures
 	audio    Audio
@@ -50,18 +50,18 @@ type Engine struct {
 // nor an error. The window of the config is the driver's to open.
 func New(config Config, setup Setup) (*Engine, error) {
 	e := &Engine{
-		clock:     clock.AtRate(tickRate, maxTicksPerFrame),
-		recording: config.Record,
-		playing:   config.Replay,
-		recorder:  config.FrameRecorder,
+		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
+		recordTo: config.RecordTo,
+		playFrom: config.PlayFrom,
+		recorder: config.FrameRecorder,
 	}
 	seed := config.Seed
-	if e.playing != nil {
-		seed = e.playing.Seed()
-		e.player = e.playing.journal.Player()
+	if e.playFrom != nil {
+		seed = e.playFrom.Seed()
+		e.player = e.playFrom.journal.Player()
 	}
-	if e.recording != nil {
-		e.recording.journal.Reset(seed)
+	if e.recordTo != nil {
+		e.recordTo.journal.Reset(seed)
 	}
 	e.random.Seed(seed)
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})
@@ -95,7 +95,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	e.tracker.Sample(input)
 	e.clock.Advance(input.Elapsed)
 	for e.clock.Step() {
-		if e.playing != nil && e.player.IsDone() {
+		if e.playFrom != nil && e.player.IsDone() {
 			return driver.ErrQuit
 		}
 		expected := e.read(input.Screen)
@@ -132,7 +132,7 @@ func (e *Engine) Mix(samples []float32) {
 // tick with, and zero with no replay.
 func (e *Engine) read(screen geom.Size[int]) uint64 {
 	tick, expected := journal.Tick{Screen: screen, State: e.tracker.State()}, uint64(0)
-	if e.playing != nil {
+	if e.playFrom != nil {
 		tick, expected = e.player.Next()
 	}
 
@@ -145,16 +145,16 @@ func (e *Engine) read(screen geom.Size[int]) uint64 {
 // follow records the tick in the record of the config and checks it against the hash the replay of
 // the config expects, with either set.
 func (e *Engine) follow(expected uint64) error {
-	if e.recording == nil && e.playing == nil {
+	if e.recordTo == nil && e.playFrom == nil {
 		return nil
 	}
 
 	hash := e.hash()
-	if e.recording != nil {
-		e.recording.journal.Append(journal.Tick{Screen: e.context.Screen, State: e.context.Input}, hash)
+	if e.recordTo != nil {
+		e.recordTo.journal.Append(journal.Tick{Screen: e.context.Screen, State: e.context.Input}, hash)
 	}
-	if e.playing != nil && hash != expected {
-		return fmt.Errorf("%w at tick %d of %d", ErrDiverged, e.player.Played(), e.playing.journal.Len())
+	if e.playFrom != nil && hash != expected {
+		return fmt.Errorf("%w at tick %d of %d", ErrDiverged, e.player.Played(), e.playFrom.journal.Len())
 	}
 
 	return nil

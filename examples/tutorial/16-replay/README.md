@@ -6,8 +6,8 @@ away. A run is written to a file when the window closes, and played back from on
 New since [actions](../15-actions): a run is its seed and its input, so it is recorded as them and
 played back. The randomness is the `context.Random` of the engine, seeded by the `Seed` of the
 config, from which the first tick scatters the drifters and every knock draws its speed. With
-`Config.Record` set, the engine records the input and the screen of every tick, and with
-`Config.Replay` it plays a recording back from its seed, each tick given the input it was recorded
+`Config.RecordTo` set, the engine records the input and the screen of every tick, and with
+`Config.PlayFrom` it plays a recording back from its seed, each tick given the input it was recorded
 with whatever the keys held, and ends the game after the last.
 
 The scene is a `Snapshotter`: `Snapshot` passes its state to a `snapshot.Stream` value by value,

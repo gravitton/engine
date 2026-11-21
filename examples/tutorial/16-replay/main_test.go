@@ -29,12 +29,12 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("plays back a run as it was drawn, whatever is held", func(t *testing.T) {
 		recording := config
-		recording.Record = &engine.Replay{}
+		recording.RecordTo = &engine.Replay{}
 		g := enginetest.Start(t, recording, setup)
 		recorded := steered(g, 90, input.KeyArrowRight, input.KeyArrowUp)
 
 		playing := config
-		playing.Replay = recording.Record
+		playing.PlayFrom = recording.RecordTo
 		g = enginetest.Start(t, playing, setup)
 		assert.Equal(t, steered(g, 90, input.KeyArrowLeft), recorded)
 		g.Step(1)
@@ -42,15 +42,15 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("plays back a run read from the bytes it was written to", func(t *testing.T) {
 		recording := config
-		recording.Record = &engine.Replay{}
+		recording.RecordTo = &engine.Replay{}
 		g := enginetest.Start(t, recording, setup)
 		recorded := steered(g, 60, input.KeyArrowDown)
-		data, err := recording.Record.MarshalBinary()
+		data, err := recording.RecordTo.MarshalBinary()
 		assert.NoError(t, err)
 
 		playing := config
-		playing.Replay = &engine.Replay{}
-		assert.NoError(t, playing.Replay.UnmarshalBinary(data))
+		playing.PlayFrom = &engine.Replay{}
+		assert.NoError(t, playing.PlayFrom.UnmarshalBinary(data))
 		g = enginetest.Start(t, playing, setup)
 		assert.Equal(t, steered(g, 60), recorded)
 	})

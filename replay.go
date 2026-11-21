@@ -7,8 +7,8 @@ import (
 )
 
 // Replay is a recorded run of a game: the seed it ran with and, for each of its ticks, the input
-// and the screen the tick was given and the hash of the state it left. Config.Record records one
-// and Config.Replay plays one back. The ticks are kept as runs of equal input, so a run of ticks
+// and the screen the tick was given and the hash of the state it left. Config.RecordTo records one
+// and Config.PlayFrom plays one back. The ticks are kept as runs of equal input, so a run of ticks
 // that held the same keys still takes the room of one. The zero value has recorded no tick.
 type Replay struct {
 	journal journal.Journal

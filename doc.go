@@ -32,9 +32,9 @@
 // and on every architecture.
 //
 // The simulation of a game is its seed and its input. A run is recorded into the [Replay] of
-// Config.Record: the input and the screen of every tick, and the hash of the state it left, the
+// Config.RecordTo: the input and the screen of every tick, and the hash of the state it left, the
 // random source, the actions and every scene that is a [Snapshotter], which passes its state to a
-// stream. Config.Replay plays a run back on a game of its own from the seed, each tick given the
+// stream. Config.PlayFrom plays a run back on a game of its own from the seed, each tick given the
 // input it was recorded with and the game ended after the last; a tick that leaves another state
 // ends the frame with [ErrDiverged].
 //

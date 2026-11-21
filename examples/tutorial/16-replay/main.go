@@ -50,26 +50,26 @@ var (
 
 func main() {
 	recordTo := flag.String("record", "", "write the run to the file when the window closes")
-	replayFrom := flag.String("replay", "", "play back the run of the file")
+	playFrom := flag.String("replay", "", "play back the run of the file")
 	flag.Parse()
 
 	run := config
 	if *recordTo != "" {
-		run.Record = &engine.Replay{}
+		run.RecordTo = &engine.Replay{}
 	}
-	if *replayFrom != "" {
-		replay, err := load(*replayFrom)
+	if *playFrom != "" {
+		replay, err := load(*playFrom)
 		if err != nil {
 			log.Fatal(err)
 		}
-		run.Title, run.Replay = "Replay of "+*replayFrom, replay
+		run.Title, run.PlayFrom = "Replay of "+*playFrom, replay
 	}
 
 	if err := engine.Run(run, setup, window.New()); err != nil {
 		log.Fatal(err)
 	}
 	if *recordTo != "" {
-		if err := store(*recordTo, run.Record); err != nil {
+		if err := store(*recordTo, run.RecordTo); err != nil {
 			log.Fatal(err)
 		}
 	}

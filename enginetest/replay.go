@@ -20,11 +20,11 @@ func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play fu
 	var recorded, played engine.Scene
 	replay := &engine.Replay{}
 
-	config.Record = replay
+	config.RecordTo = replay
 	g := Start(t, config, keeping(setup, &recorded))
 	play(g)
 
-	config.Record, config.Replay = nil, replay
+	config.RecordTo, config.PlayFrom = nil, replay
 	g = Start(t, config, keeping(setup, &played))
 	for !g.IsEnded() {
 		g.Step(1)

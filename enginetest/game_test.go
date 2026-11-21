@@ -63,9 +63,9 @@ func TestGame_Step(t *testing.T) {
 	})
 	t.Run("fails the test on an error of a frame, ending the game", func(t *testing.T) {
 		replay := &engine.Replay{}
-		enginetest.Start(t, engine.Config{Record: replay}, setupOf(&tape{})).Step(2)
+		enginetest.Start(t, engine.Config{RecordTo: replay}, setupOf(&tape{})).Step(2)
 		failing := &failures{TB: t}
-		g := enginetest.Start(failing, engine.Config{Replay: replay}, setupOf(&tape{drifts: true}))
+		g := enginetest.Start(failing, engine.Config{PlayFrom: replay}, setupOf(&tape{drifts: true}))
 
 		g.Step(5)
 		assert.Equal(t, failing.messages, []string{"enginetest: the game failed: engine: replay diverged at tick 1 of 2"})

@@ -19,7 +19,7 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("plays every tick recorded and ends after the last", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 5, nil)
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 
 		g.step(5)
 		assert.Equal(t, s.ticks, 5)
@@ -37,7 +37,7 @@ func TestReplay(t *testing.T) {
 				g.Input.Keys = input.SetOf(input.KeySpace, input.KeyShiftLeft)
 			}
 		})
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 		g.Input.Screen = geom.Sz(7, 7)
 		g.Input.Keys = input.SetOf(input.KeyEscape)
 
@@ -54,7 +54,7 @@ func TestReplay(t *testing.T) {
 				g.Input.Keys = input.SetOf(input.KeySpace)
 			}
 		})
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 
 		g.step(6)
 		assert.Equal(t, s.jumps, recorded.jumps)
@@ -65,7 +65,7 @@ func TestReplay(t *testing.T) {
 		replay := recordTaped(t, engine.Config{Seed: 3}, 8, func(_ *game, s *taped, _ int) {
 			recorded = s
 		})
-		g, s := startTaped(t, engine.Config{Seed: 4, Replay: replay})
+		g, s := startTaped(t, engine.Config{Seed: 4, PlayFrom: replay})
 
 		g.step(8)
 		assert.Equal(t, s.counts, recorded.counts)
@@ -78,43 +78,43 @@ func TestReplay(t *testing.T) {
 			}
 		})
 		again := &engine.Replay{}
-		g, _ := startTaped(t, engine.Config{Replay: replay, Record: again})
+		g, _ := startTaped(t, engine.Config{PlayFrom: replay, RecordTo: again})
 
 		g.step(4)
 		assert.Equal(t, again, replay)
 	})
 	t.Run("empties the record given before it records", func(t *testing.T) {
 		record := recordTaped(t, engine.Config{}, 9, nil)
-		g, _ := startTaped(t, engine.Config{Record: record})
+		g, _ := startTaped(t, engine.Config{RecordTo: record})
 		g.step(2)
 
-		g, s := startTaped(t, engine.Config{Replay: record})
+		g, s := startTaped(t, engine.Config{PlayFrom: record})
 		g.step(2)
 		g.quits(1)
 		assert.Equal(t, s.ticks, 2)
 	})
 	t.Run("records the tick that pops the last scene", func(t *testing.T) {
 		replay := &engine.Replay{}
-		g, s := startTaped(t, engine.Config{Record: replay})
+		g, s := startTaped(t, engine.Config{RecordTo: replay})
 		s.pops = 3
 		g.step(2)
 		g.quits(1)
 
-		g, s = startTaped(t, engine.Config{Replay: replay})
+		g, s = startTaped(t, engine.Config{PlayFrom: replay})
 		s.pops = 3
 		g.step(2)
 		g.quits(1)
 		assert.Equal(t, s.ticks, 3)
 	})
 	t.Run("ends at once a game of a replay of no tick", func(t *testing.T) {
-		g, s := startTaped(t, engine.Config{Replay: &engine.Replay{}})
+		g, s := startTaped(t, engine.Config{PlayFrom: &engine.Replay{}})
 
 		g.quits(1)
 		assert.Equal(t, s.ticks, 0)
 	})
 	t.Run("returns ErrDiverged for a tick that leaves another state than it left when recorded", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 5, nil)
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 		s.drift = 3
 
 		g.step(2)
@@ -124,7 +124,7 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("checks the random source beside the scenes", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 3, nil)
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 		s.wastes = 2
 
 		assert.ErrorIs(t, g.Step(g.engine, 1), engine.ErrDiverged)
@@ -144,7 +144,7 @@ func TestReplay(t *testing.T) {
 				g.Input.Cursor = geom.Pt(math.Copysign(0, -1), 0)
 			}
 		})
-		g, s := startTaped(t, engine.Config{Replay: replay})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
 
 		g.step(2)
 		assert.Equal(t, math.Signbit(s.inputs[0].Mouse.Cursor.X), math.Signbit(recorded.inputs[0].Mouse.Cursor.X))
@@ -153,12 +153,12 @@ func TestReplay(t *testing.T) {
 	})
 	t.Run("allocates nothing recording or playing back, once grown", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 300, nil)
-		g, s := startTaped(t, engine.Config{Record: replay})
+		g, s := startTaped(t, engine.Config{RecordTo: replay})
 		s.quiet = true
 		recording := testing.AllocsPerRun(100, func() {
 			g.step(1)
 		})
-		g, s = startTaped(t, engine.Config{Replay: replay})
+		g, s = startTaped(t, engine.Config{PlayFrom: replay})
 		s.quiet = true
 		playing := testing.AllocsPerRun(100, func() {
 			g.step(1)
@@ -270,7 +270,7 @@ func startTaped(t *testing.T, config engine.Config) (*game, *taped) {
 // config, each given the input drive sets before it, if any.
 func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *game, s *taped, frame int)) *engine.Replay {
 	t.Helper()
-	config.Record = &engine.Replay{}
+	config.RecordTo = &engine.Replay{}
 	g, s := startTaped(t, config)
 	for frame := range frames {
 		if drive != nil {
@@ -279,5 +279,5 @@ func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *g
 		g.step(1)
 	}
 
-	return config.Record
+	return config.RecordTo
 }

@@ -13,7 +13,7 @@ var (
 	ErrNoFormat = errors.New("engine: buffer of no format")
 	// ErrNoClip is the panic of Audio.Play given a clip it did not load.
 	ErrNoClip = errors.New("engine: clip not loaded")
-	// ErrDiverged is returned by Engine.Frame when a tick of Config.Replay leaves another state
+	// ErrDiverged is returned by Engine.Frame when a tick of Config.PlayFrom leaves another state
 	// than it left when recorded.
 	ErrDiverged = errors.New("engine: replay diverged")
 	// ErrNotReplay is returned by Replay.UnmarshalBinary for bytes Replay.MarshalBinary did not
