@@ -49,8 +49,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
     a menu that takes its own: actions through bindings, contexts that hide what they bind, a
     buffered jump.
 16. [replay](tutorial/16-replay) – boxes drifting from one seed and one steered among them, a run
-    written to a file and played back from it: the input of every tick recorded and played back
-    from one seed.
+    written to a file and played back from it: the input of every tick recorded, a scene's state
+    as plain data, and every tick played back checked against the state it left.
 
 ## Showcase
 

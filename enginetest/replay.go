@@ -10,10 +10,11 @@ import (
 )
 
 // CheckReplay runs a game of the config and the setup through play, recording it, and plays the
-// recording back on a game of its own, to its end. It fails the test, through Fatalf, where the
-// scene of the setup ends the playback holding another value than it ended the recording with,
-// naming the field: a value a tick sets otherwise on another run. It follows pointers, slices,
-// maps and interfaces, and leaves functions and channels out.
+// recording back on a game of its own, to its end. It fails the test, through Fatalf, where a tick
+// played back diverges, and where the scene of the setup ends the playback holding another value
+// than it ended the recording with, naming the field: a value a tick sets otherwise on another run
+// that no Snapshot passes, so no hash caught it. It follows pointers, slices, maps and interfaces,
+// and leaves functions and channels out.
 func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play func(g *Game)) {
 	t.Helper()
 	var recorded, played engine.Scene

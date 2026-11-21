@@ -1,6 +1,6 @@
-// Package journal records the ticks of a run: the seed it ran with and the input and the screen of
-// every tick, kept as runs of equal ticks, played back tick by tick and written to bytes the same
-// on every architecture.
+// Package journal records the ticks of a run: the seed it ran with, the input and the screen of
+// every tick, kept as runs of equal ticks, and the hash of the state each tick left, played back
+// tick by tick and written to bytes the same on every architecture.
 package journal
 
 import (
@@ -10,12 +10,12 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Journal is the ticks of a run, kept as runs of equal ticks. The zero value holds no tick, of seed
-// zero.
+// Journal is the ticks of a run, kept as runs of equal ticks, with the hash of the state each left.
+// The zero value holds no tick, of seed zero.
 type Journal struct {
-	seed  uint64
-	runs  []run
-	ticks int
+	seed   uint64
+	runs   []run
+	hashes []uint64
 }
 
 // Seed returns the seed the run ran with.
@@ -25,19 +25,19 @@ func (j *Journal) Seed() uint64 {
 
 // Len returns the number of ticks recorded.
 func (j *Journal) Len() int {
-	return j.ticks
+	return len(j.hashes)
 }
 
 // Reset empties the journal for a run of the seed, keeping its capacity.
 func (j *Journal) Reset(seed uint64) {
 	j.seed = seed
 	j.runs = j.runs[:0]
-	j.ticks = 0
+	j.hashes = j.hashes[:0]
 }
 
-// Append records a tick: what it was given.
-func (j *Journal) Append(tick Tick) {
-	j.ticks++
+// Append records a tick: what it was given and the hash of the state it left.
+func (j *Journal) Append(tick Tick, hash uint64) {
+	j.hashes = append(j.hashes, hash)
 	if last := len(j.runs) - 1; last >= 0 && j.runs[last].tick.same(tick) {
 		j.runs[last].ticks++
 		return
@@ -105,15 +105,16 @@ func (p *Player) IsDone() bool {
 	return p.journal == nil || p.played == p.journal.Len()
 }
 
-// Next returns what the next tick is given, and moves past it. It must not be called once the
-// player is done.
-func (p *Player) Next() Tick {
+// Next returns what the next tick is given and the hash of the state it left when recorded, and
+// moves past it. It must not be called once the player is done.
+func (p *Player) Next() (Tick, uint64) {
 	r := &p.journal.runs[p.run]
+	hash := p.journal.hashes[p.played]
 	p.played++
 	p.within++
 	if p.within == r.ticks {
 		p.run, p.within = p.run+1, 0
 	}
 
-	return r.tick
+	return r.tick, hash
 }

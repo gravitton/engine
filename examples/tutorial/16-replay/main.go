@@ -1,7 +1,7 @@
 // Replay is a field of boxes drifting from one seed and a box steered among them by actions,
 // knocking each it touches away at a random speed. With -record the run is written to a file when
 // the window closes, and with -replay a run written so is played back from its seed, tick for
-// tick.
+// tick, every tick checked against the state it left when recorded.
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/random"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -85,8 +86,8 @@ func setup(engine.Services) (engine.Scene, error) {
 	return s, nil
 }
 
-// scene is the field: its bindings, and its state: the player, the drifters and whether the first
-// tick scattered them yet.
+// scene is the field: its bindings, and its state, which it snapshots: the player, the drifters
+// and whether the first tick scattered them yet.
 type scene struct {
 	bindings  input.Bindings
 	player    engine.Interpolated[geom.Point[float64]]
@@ -102,6 +103,12 @@ type drifter struct {
 
 func (s *scene) Bindings() *input.Bindings {
 	return &s.bindings
+}
+
+func (s *scene) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&s.player)
+	stream.Value(&s.drifters)
+	stream.Value(&s.scattered)
 }
 
 func (s *scene) Tick(context *engine.Context) {

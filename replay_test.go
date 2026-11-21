@@ -7,6 +7,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -111,11 +112,28 @@ func TestReplay(t *testing.T) {
 		g.quits(1)
 		assert.Equal(t, s.ticks, 0)
 	})
+	t.Run("returns ErrDiverged for a tick that leaves another state than it left when recorded", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 5, nil)
+		g, s := startTaped(t, engine.Config{Replay: replay})
+		s.drift = 3
+
+		g.step(2)
+		err := g.Step(g.engine, 1)
+		assert.ErrorIs(t, err, engine.ErrDiverged)
+		assert.Equal(t, err.Error(), "engine: replay diverged at tick 3 of 5")
+	})
+	t.Run("checks the random source beside the scenes", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 3, nil)
+		g, s := startTaped(t, engine.Config{Replay: replay})
+		s.wastes = 2
+
+		assert.ErrorIs(t, g.Step(g.engine, 1), engine.ErrDiverged)
+	})
 	t.Run("keeps a run of ticks of equal input as one", func(t *testing.T) {
 		short, _ := recordTaped(t, engine.Config{}, 1, nil).MarshalBinary()
 		long, _ := recordTaped(t, engine.Config{}, 100, nil).MarshalBinary()
 
-		assert.Length(t, long, len(short))
+		assert.Length(t, long, len(short)+99*8)
 	})
 	t.Run("tells a negative zero from a zero", func(t *testing.T) {
 		var recorded *taped
@@ -182,11 +200,14 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 }
 
 // taped is a scene of a count, raised every tick by a number of the random source, by a jump and
-// while Shift is held, beside what it notes of every tick unless quiet. It pops itself on its tick
-// of the number pops, none for zero.
+// while Shift is held, the one value it snapshots, beside what it notes of every tick unless
+// quiet. It raises the count once more on its tick of the number drift, draws as many numbers
+// more as wastes on its first tick, and pops itself on its tick of the number pops, none for zero.
 type taped struct {
 	bindings input.Bindings
 	count    int64
+	drift    int
+	wastes   int
 	pops     int
 	quiet    bool
 	ticks    int
@@ -200,6 +221,10 @@ func (s *taped) Bindings() *input.Bindings {
 	return &s.bindings
 }
 
+func (s *taped) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&s.count)
+}
+
 func (s *taped) Tick(context *engine.Context) {
 	s.ticks++
 	jumped := context.Actions.Pressed.Contains(jump)
@@ -209,6 +234,14 @@ func (s *taped) Tick(context *engine.Context) {
 	}
 	if context.Input.Keys.Held.Contains(input.KeyShiftLeft) {
 		s.count++
+	}
+	if s.ticks == s.drift {
+		s.count++
+	}
+	if s.ticks == 1 {
+		for range s.wastes {
+			context.Random.IntN(10)
+		}
 	}
 	if s.ticks == s.pops {
 		context.Scenes.Pop()

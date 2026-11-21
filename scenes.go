@@ -81,6 +81,9 @@ func (s *Scenes) pushEntry(scene Scene, flags SceneFlags) {
 	if binder, ok := scene.(Binder); ok {
 		entry.bindings = binder.Bindings()
 	}
+	if snapshotter, ok := scene.(Snapshotter); ok {
+		entry.snapshotter = snapshotter
+	}
 	s.entries = append(s.entries, entry)
 }
 
@@ -141,12 +144,14 @@ const (
 )
 
 // sceneEntry is a scene on the stack, with the flags it was pushed with, its bindings if it is a
-// Binder, and whether it was drawn at its last tick and has not ticked since.
+// Binder, itself as a Snapshotter if it is one, and whether it was drawn at its last tick and has
+// not ticked since.
 type sceneEntry struct {
-	scene    Scene
-	flags    SceneFlags
-	bindings *input.Bindings
-	frozen   bool
+	scene       Scene
+	flags       SceneFlags
+	bindings    *input.Bindings
+	snapshotter Snapshotter
+	frozen      bool
 }
 
 // sceneOperation is what a command does to the stack.

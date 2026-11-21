@@ -28,7 +28,7 @@ A 2D game engine above a replaceable driver
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
-- **Replays** – a run recorded as its input and played back tick for tick from its seed, written to bytes the same on every architecture.
+- **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -279,12 +279,17 @@ lean := context.Random.Range(-maxLean, maxLean)
 
 ### Replays
 
-A run is its seed and its input. `Config.Record` records a run, the input and the screen of every
-tick, and `Config.Replay` plays one back on a game of its own, from its seed, each tick given the
-input it was recorded with:
+A run is its seed and its input. `Config.Record` records a run: the input and the screen of every
+tick, and the hash of the state it left. `Config.Replay` plays one back on a game of its own, from
+its seed, each tick given the input it was recorded with, and a tick that leaves another state
+ends the game with `engine.ErrDiverged`. A scene that is a `Snapshotter` passes its state to the
+hash, value by value, plain data alone:
 
 ```go
-config.Record = &engine.Replay{}
+func (p *Play) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&p.ship)
+	stream.Value(&p.rocks)
+}
 ```
 
 A replay is written to bytes by `MarshalBinary` and read back by `UnmarshalBinary`, and in a test

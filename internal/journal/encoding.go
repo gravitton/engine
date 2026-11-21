@@ -16,8 +16,8 @@ const (
 	version = 1
 )
 
-// AppendBinary implements encoding.BinaryAppender: a header of the format and the seed, and the
-// runs of ticks, the same on every architecture. It never fails.
+// AppendBinary implements encoding.BinaryAppender: a header of the format and the seed, the runs of
+// ticks, and the hash of every tick, the same on every architecture. It never fails.
 func (j *Journal) AppendBinary(dst []byte) ([]byte, error) {
 	dst = append(dst, magic...)
 	dst = binary.LittleEndian.AppendUint32(dst, version)
@@ -26,14 +26,17 @@ func (j *Journal) AppendBinary(dst []byte) ([]byte, error) {
 	for _, r := range j.runs {
 		dst = r.appendBinary(dst)
 	}
+	for _, hash := range j.hashes {
+		dst = binary.LittleEndian.AppendUint64(dst, hash)
+	}
 
 	return dst, nil
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes AppendBinary appends. It
 // fails, naming the byte, and leaves the journal as it was for other bytes: no header, another
-// version of the format, bytes cut short or left over, or a run of no tick, of more ticks than a
-// journal holds, or of a state input.State does not read.
+// version of the format, bytes cut short or left over, or a run of no tick, of more ticks than the
+// hashes left, or of a state input.State does not read.
 func (j *Journal) UnmarshalBinary(data []byte) error {
 	d := decoder{data: data}
 	if string(d.bytes(len(magic))) != magic {
@@ -44,10 +47,17 @@ func (j *Journal) UnmarshalBinary(data []byte) error {
 	}
 
 	decoded := Journal{seed: d.uint64()}
+	ticks := 0
 	for count := d.uvarint(); d.err == nil && len(decoded.runs) < int(min(count, math.MaxInt)); {
-		r := d.run(decoded.ticks)
+		r := d.run()
 		decoded.runs = append(decoded.runs, r)
-		decoded.ticks += r.ticks
+		ticks += r.ticks
+	}
+	if d.err == nil && ticks > (len(data)-d.offset)/8 {
+		d.fail(fmt.Errorf("runs of %d ticks, beyond the hashes left", ticks))
+	}
+	for len(decoded.hashes) < ticks && d.err == nil {
+		decoded.hashes = append(decoded.hashes, d.uint64())
 	}
 	if d.err == nil && d.offset < len(data) {
 		d.fail(fmt.Errorf("%d bytes left over", len(data)-d.offset))
@@ -81,9 +91,8 @@ type decoder struct {
 	err    error
 }
 
-// run reads a run of ticks after the given number of ticks: their number, the screen and the state
-// of input.
-func (d *decoder) run(before int) run {
+// run reads a run of ticks: their number, the screen and the state of input.
+func (d *decoder) run() run {
 	start := d.offset
 	ticks := d.uvarint()
 	width, height := d.varint(), d.varint()
@@ -94,9 +103,9 @@ func (d *decoder) run(before int) run {
 		d.offset = start
 		d.fail(err)
 	}
-	if d.err == nil && (ticks == 0 || ticks > uint64(math.MaxInt-before)) {
+	if d.err == nil && (ticks == 0 || ticks > uint64(len(d.data)-d.offset)/8) {
 		d.offset = start
-		d.fail(fmt.Errorf("a run of %d ticks", ticks))
+		d.fail(fmt.Errorf("a run of %d ticks, beyond the hashes left", ticks))
 	}
 
 	return run{tick: Tick{Screen: geom.Sz(int(width), int(height)), State: state}, ticks: int(ticks)}

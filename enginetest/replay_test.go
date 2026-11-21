@@ -8,6 +8,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 )
 
 func TestCheckReplay(t *testing.T) {
@@ -21,6 +22,20 @@ func TestCheckReplay(t *testing.T) {
 		})
 		assert.Empty(t, failing.messages)
 		assert.Equal(t, played, 1)
+	})
+	t.Run("fails a game whose replay diverges", func(t *testing.T) {
+		failing := &failures{TB: t}
+		hashed := func(r *restless, run int) {
+			r.count += int64(run)
+		}
+
+		enginetest.CheckReplay(failing, engine.Config{}, setupRestless(hashed, nil), func(g *enginetest.Game) {
+			g.Step(3)
+		})
+		assert.Equal(t, failing.messages, []string{
+			"enginetest: the game failed: engine: replay diverged at tick 1 of 3",
+			"enginetest: the scene played back ends with another *enginetest_test.restless.count than recorded",
+		})
 	})
 	t.Run("fails a game whose replay ends holding another value than recorded, naming it", func(t *testing.T) {
 		cases := []struct {
@@ -116,11 +131,15 @@ func TestCheckReplay(t *testing.T) {
 	})
 }
 
-// restless is a scene of a count it raises from its random source, and of values it holds, which
-// its setup may set otherwise on every run.
+// restless is a scene of a count it raises from its random source and snapshots, and of values
+// it holds and does not snapshot, which its setup may set otherwise on every run.
 type restless struct {
 	count int64
 	hold  held
+}
+
+func (r *restless) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&r.count)
 }
 
 func (r *restless) Tick(context *engine.Context) {

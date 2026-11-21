@@ -52,7 +52,7 @@ func TestJournal_Reset(t *testing.T) {
 		allocations := testing.AllocsPerRun(100, func() {
 			j.Reset(1)
 			for _, tick := range []journal.Tick{idle, pressed, idle, pressed} {
-				j.Append(tick)
+				j.Append(tick, 7)
 			}
 		})
 
@@ -65,7 +65,7 @@ func TestJournal_Append(t *testing.T) {
 		short, _ := journalOf(idle).AppendBinary(nil)
 		long, _ := journalOf(idle, idle, idle).AppendBinary(nil)
 
-		assert.Length(t, long, len(short))
+		assert.Length(t, long, len(short)+2*8)
 	})
 	t.Run("keeps ticks that differ by the sign of a zero apart", func(t *testing.T) {
 		negative := journal.Tick{State: input.State{Mouse: input.Mouse{Cursor: geom.Pt(math.Copysign(0, -1), 0)}}}
@@ -89,13 +89,27 @@ func TestJournal_Player(t *testing.T) {
 
 		assert.Equal(t, played(journalOf(ticks...)), ticks)
 	})
+	t.Run("plays every tick with the hash it was appended with", func(t *testing.T) {
+		var j journal.Journal
+		j.Append(idle, 1)
+		j.Append(idle, 2)
+		j.Append(pressed, 3)
+
+		player := j.Player()
+		var hashes []uint64
+		for !player.IsDone() {
+			_, hash := player.Next()
+			hashes = append(hashes, hash)
+		}
+		assert.Equal(t, hashes, []uint64{1, 2, 3})
+	})
 	t.Run("plays from the first tick on every player", func(t *testing.T) {
 		j := journalOf(idle, pressed)
 		first := j.Player()
 		first.Next()
 
 		second := j.Player()
-		tick := second.Next()
+		tick, _ := second.Next()
 		assert.Equal(t, tick, idle)
 	})
 }
@@ -141,11 +155,11 @@ var (
 	}}}
 )
 
-// journalOf returns the journal of the ticks.
+// journalOf returns the journal of the ticks, each appended with the hash of its index.
 func journalOf(ticks ...journal.Tick) *journal.Journal {
 	j := &journal.Journal{}
-	for _, tick := range ticks {
-		j.Append(tick)
+	for i, tick := range ticks {
+		j.Append(tick, uint64(i))
 	}
 
 	return j
@@ -156,7 +170,8 @@ func played(j *journal.Journal) []journal.Tick {
 	player := j.Player()
 	var ticks []journal.Tick
 	for !player.IsDone() {
-		ticks = append(ticks, player.Next())
+		tick, _ := player.Next()
+		ticks = append(ticks, tick)
 	}
 
 	return ticks

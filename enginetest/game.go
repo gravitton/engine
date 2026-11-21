@@ -3,16 +3,18 @@
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
 // rather than the pixels they became, and the clips it asked to play rather than their samples.
 //
-// Start fails the test on an error of the setup, through Fatalf, so a game is started in the test
-// or the section that steps it. A game that ends, its last scene popped or its window asked to
-// close, fails nothing: it runs no further frame, and reads back as a game that drew and played
-// nothing.
+// Start fails the test on an error of the setup, and Step on an error of a frame, such as a replay
+// that diverged, through Fatalf, so a game is started in the test or the section that steps it. A
+// game that ends, its last scene popped or its window asked to close, fails nothing: it runs no
+// further frame, and reads back as a game that drew and played nothing.
 //
 // CheckReplay records a game through the steps a test gives and plays the recording back, failing
-// the test where a value of the scene ends otherwise.
+// the test where the playback parts from the recording: a tick that diverges, or a value of the
+// scene that ends otherwise.
 package enginetest
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -31,6 +33,7 @@ type Game struct {
 	// Input is what the following frames are given, which the test changes between them.
 	Input *driver.Input
 
+	t         testing.TB
 	driver    *headless.Driver
 	engine    *engine.Engine
 	recording *engine.LastFrame
@@ -50,12 +53,13 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	d := headless.New()
 	d.Input.Screen = config.WindowSize()
 
-	return &Game{Input: &d.Input, driver: d, engine: e, recording: recording}
+	return &Game{Input: &d.Input, t: t, driver: d, engine: e, recording: recording}
 }
 
 // Step runs the given number of frames, up to the one the game ends in, and none of a game that
-// ended.
+// ended. It fails the test on an error of a frame, the game ended by it.
 func (g *Game) Step(frames int) {
+	g.t.Helper()
 	if g.ended {
 		return
 	}
@@ -63,6 +67,9 @@ func (g *Game) Step(frames int) {
 	if err := g.driver.Step(g.engine, frames); err != nil {
 		g.ended = true
 		*g.recording = engine.LastFrame{}
+		if !errors.Is(err, driver.ErrQuit) {
+			g.t.Fatalf("enginetest: the game failed: %v", err)
+		}
 	}
 }
 

@@ -25,10 +25,11 @@ type Config struct {
 	// run. A Replay replaces it with its own.
 	Seed uint64
 	// Record, when set, is emptied and given the seed of the game, and then records every tick:
-	// its input and the screen.
+	// its input, the screen and the hash of the state it leaves.
 	Record *Replay
 	// Replay, when set, is played in place of the input: the game runs from its seed, each tick
-	// given the input and the screen recorded, and ends after the last tick recorded.
+	// given the input and the screen recorded, and ends after the last tick recorded. A tick that
+	// leaves another state than it left when recorded ends the frame with ErrDiverged.
 	Replay *Replay
 
 	// FrameRecorder is given what the scenes drew and played in every frame. It may be nil.

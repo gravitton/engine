@@ -1,6 +1,9 @@
 package engine
 
-import "github.com/gravitton/engine/input"
+import (
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
+)
 
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
 // presentation.
@@ -24,4 +27,12 @@ type Binder interface {
 	// contexts of the scenes that tick, the top scene's first, each hiding the sources it binds
 	// from the scenes below it. Nil binds nothing.
 	Bindings() *input.Bindings
+}
+
+// Snapshotter is a scene whose state is hashed after every tick of a run recorded or played back,
+// so a tick played back that leaves another state than it left when recorded is caught at once.
+type Snapshotter interface {
+	// Snapshot passes the stream every value of the scene a tick may change, in the same order
+	// every time. A value it leaves out is not checked.
+	Snapshot(stream *snapshot.Stream)
 }

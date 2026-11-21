@@ -10,10 +10,14 @@ config, from which the first tick scatters the drifters and every knock draws it
 `Config.Replay` it plays a recording back from its seed, each tick given the input it was recorded
 with whatever the keys held, and ends the game after the last.
 
-`Replay.MarshalBinary` writes the recording to bytes the same on every architecture, and
-`Replay.UnmarshalBinary` reads them back. A replay reproduces a run as long as every tick reads
-nothing but its input, the screen and the random source; the test plays a run back with
-`enginetest.CheckReplay`, which fails for a value of the scene that ends otherwise.
+The scene is a `Snapshotter`: `Snapshot` passes its state to a `snapshot.Stream` value by value,
+the player, the array of drifters and whether they are scattered yet, plain data with no pointer,
+slice or string in it. The engine hashes it after every tick with its own state, the random source
+among it, and a tick played back that leaves another state than it left when recorded ends the
+game with `engine.ErrDiverged`. `Replay.MarshalBinary` writes the recording to bytes the same on
+every architecture, and `Replay.UnmarshalBinary` reads them back. The test plays a run back with
+`enginetest.CheckReplay`, which also fails for a value of the scene that ends otherwise without
+any hash catching it.
 
 ## Run
 

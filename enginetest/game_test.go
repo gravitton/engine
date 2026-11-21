@@ -10,6 +10,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -59,6 +60,16 @@ func TestGame_Step(t *testing.T) {
 		g.Step(5)
 		g.Step(1)
 		assert.Equal(t, p.ticks, 2)
+	})
+	t.Run("fails the test on an error of a frame, ending the game", func(t *testing.T) {
+		replay := &engine.Replay{}
+		enginetest.Start(t, engine.Config{Record: replay}, setupOf(&tape{})).Step(2)
+		failing := &failures{TB: t}
+		g := enginetest.Start(failing, engine.Config{Replay: replay}, setupOf(&tape{drifts: true}))
+
+		g.Step(5)
+		assert.Equal(t, failing.messages, []string{"enginetest: the game failed: engine: replay diverged at tick 1 of 2"})
+		assert.True(t, g.IsEnded())
 	})
 }
 
@@ -316,6 +327,27 @@ type recorderFunc func(drawing engine.Drawing)
 
 func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
 	r(drawing)
+}
+
+// tape is a scene of a count it snapshots, raised every tick, and raised once more on its first
+// tick when it drifts.
+type tape struct {
+	count  int64
+	drifts bool
+}
+
+func (s *tape) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&s.count)
+}
+
+func (s *tape) Tick(*engine.Context) {
+	s.count++
+	if s.drifts && s.count == 1 {
+		s.count++
+	}
+}
+
+func (s *tape) Draw(*engine.Screen, float64) {
 }
 
 // failures is a test that notes the messages it is failed with and goes on.

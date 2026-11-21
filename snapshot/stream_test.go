@@ -1,0 +1,177 @@
+package snapshot_test
+
+import (
+	"math"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/snapshot"
+)
+
+func TestStream_Value(t *testing.T) {
+	t.Run("hashes every kind of plain data, by each of its fields", func(t *testing.T) {
+		base := kinds{true, -1, 2, -3, 4, -5, 6, 7, 8, 9, 10, 1.5, 2.5, complex(1, 2), complex(3, 4)}
+		changed := []kinds{base, base, base, base}
+		changed[0].Bool = false
+		changed[1].Int16 = 0
+		changed[2].Float32 = 0
+		changed[3].Complex128 = complex(3, 5)
+
+		for _, other := range changed {
+			assert.NotEqual(t, sum(other), sum(base))
+		}
+	})
+	t.Run("hashes nothing of an empty value", func(t *testing.T) {
+		var empty struct{}
+		var stream, untouched snapshot.Stream
+
+		stream.Value(&empty)
+		assert.Equal(t, stream.Sum(), untouched.Sum())
+	})
+	t.Run("hashes the values in the order visited", func(t *testing.T) {
+		first, second := uint8(1), uint8(2)
+		var forward, backward snapshot.Stream
+		forward.Value(&first)
+		forward.Value(&second)
+		backward.Value(&second)
+		backward.Value(&first)
+
+		assert.NotEqual(t, forward.Sum(), backward.Sum())
+	})
+	t.Run("panics for a type that is not plain data, naming the field", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			visit   func(stream *snapshot.Stream)
+			message string
+		}{
+			{"a pointer", visitOf[withPointer], "snapshot_test.withPointer.P is a ptr"},
+			{"a slice", visitOf[withSlice], "snapshot_test.withSlice.S is a slice"},
+			{"a string", visitOf[withString], "snapshot_test.withString.S is a string"},
+			{"a map", visitOf[withMap], "snapshot_test.withMap.M is a map"},
+			{"an interface", visitOf[withInterface], "snapshot_test.withInterface.I is a interface"},
+			{"a channel", visitOf[withChannel], "snapshot_test.withChannel.C is a chan"},
+			{"a function", visitOf[withFunction], "snapshot_test.withFunction.F is a func"},
+			{"an address", visitOf[withAddress], "snapshot_test.withAddress.U is a uintptr"},
+			{"one within an array", visitOf[[2]withString], "[2]snapshot_test.withString[].S is a string"},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				var stream snapshot.Stream
+				assert.PanicsWith(t, func() {
+					c.visit(&stream)
+				}, snapshot.ErrNotPlain)
+				assert.PanicsWith(t, func() {
+					c.visit(&stream)
+				}, "snapshot: not plain data: "+c.message)
+			})
+		}
+	})
+	t.Run("allocates nothing", func(t *testing.T) {
+		value := state{Count: 1}
+		allocations := testing.AllocsPerRun(100, func() {
+			var stream snapshot.Stream
+			stream.Value(&value)
+			sumSink = stream.Sum()
+		})
+		assert.Equal(t, allocations, 0.0)
+	})
+}
+
+func TestStream_Sum(t *testing.T) {
+	t.Run("is the same for equal values", func(t *testing.T) {
+		assert.Equal(t, sum(state{Count: 3, Speed: 1.5}), sum(state{Count: 3, Speed: 1.5}))
+	})
+	t.Run("differs for values that differ in any field", func(t *testing.T) {
+		base := state{Count: 3, Speed: 1.5, Cells: [3]int16{1, 2, 3}}
+		changed := []state{
+			{Count: 4, Speed: 1.5, Cells: [3]int16{1, 2, 3}},
+			{Count: 3, Speed: 2.5, Cells: [3]int16{1, 2, 3}},
+			{Count: 3, Speed: 1.5, Cells: [3]int16{1, 2, 3}, flag: true},
+			{Count: 3, Speed: 1.5, Cells: [3]int16{1, 2, 4}},
+		}
+		for _, other := range changed {
+			assert.NotEqual(t, sum(other), sum(base))
+		}
+	})
+	t.Run("tells zero from negative zero", func(t *testing.T) {
+		assert.NotEqual(t, sum(math.Copysign(0, -1)), sum(0.0))
+	})
+	t.Run("reads the values, not the bytes between them", func(t *testing.T) {
+		padded := struct {
+			A uint8
+			B uint64
+		}{A: 1, B: 2}
+		packed := struct {
+			A uint8
+			B [8]uint8
+		}{A: 1, B: [8]uint8{2}}
+
+		assert.Equal(t, sum(padded), sum(packed))
+	})
+	t.Run("mixes the bytes of a number lowest first", func(t *testing.T) {
+		assert.Equal(t, sum(uint32(0x04030201)), sum([4]uint8{1, 2, 3, 4}))
+		assert.Equal(t, sum(uint16(0x0201)), sum([2]uint8{1, 2}))
+		assert.Equal(t, sum(uint64(0x0807060504030201)), sum([8]uint8{1, 2, 3, 4, 5, 6, 7, 8}))
+	})
+	t.Run("is the FNV-1a hash of the bytes", func(t *testing.T) {
+		assert.Equal(t, sum([1]uint8{'a'}), uint64(0xaf63dc4c8601ec8c))
+		var empty snapshot.Stream
+		assert.Equal(t, empty.Sum(), uint64(14695981039346656037))
+	})
+}
+
+// state is plain data of numbers, an array and a field not exported, with padding between them.
+type state struct {
+	Count int32
+	Speed float64
+	flag  bool
+	Cells [3]int16
+}
+
+// kinds holds one field of every kind of number.
+type kinds struct {
+	Bool       bool
+	Int        int
+	Int8       int8
+	Int16      int16
+	Int32      int32
+	Int64      int64
+	Uint       uint
+	Uint8      uint8
+	Uint16     uint16
+	Uint32     uint32
+	Uint64     uint64
+	Float32    float32
+	Float64    float64
+	Complex64  complex64
+	Complex128 complex128
+}
+
+// The types that are not plain data, by what they hold.
+type (
+	withPointer   struct{ P *int }
+	withSlice     struct{ S []int }
+	withString    struct{ S string }
+	withMap       struct{ M map[int]int }
+	withInterface struct{ I any }
+	withChannel   struct{ C chan int }
+	withFunction  struct{ F func() }
+	withAddress   struct{ U uintptr }
+)
+
+// visitOf visits the zero value of the type.
+func visitOf[T any](stream *snapshot.Stream) {
+	var value T
+	stream.Value(&value)
+}
+
+// sumSink keeps the result of a run measured for its allocations.
+var sumSink uint64
+
+// sum returns the hash of the value alone.
+func sum[T any](value T) uint64 {
+	var stream snapshot.Stream
+	stream.Value(&value)
+
+	return stream.Sum()
+}
