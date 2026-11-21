@@ -39,50 +39,6 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 	return audio.Clip(len(a.clips))
 }
 
-// resampled returns the samples of the buffer in stereo at the rate of the stream, each frame
-// between the two of the buffer nearest it in time.
-func (a *Audio) resampled(buffer audio.Buffer) []float32 {
-	if buffer.Channels < 1 || buffer.Channels > 2 || buffer.SampleRate < 1 {
-		panic(ErrNoFormat)
-	}
-
-	frames := buffer.Frames()
-	if frames == 0 {
-		return []float32{}
-	}
-
-	count := (int64(frames)*driver.SampleRate + int64(buffer.SampleRate) - 1) / int64(buffer.SampleRate)
-	samples := make([]float32, 2*count)
-	step := float64(buffer.SampleRate) / driver.SampleRate
-	for i := range int(count) {
-		at := float64(float64(i) * step)
-		first := min(int(at), frames-1)
-		second := min(first+1, frames-1)
-		t := float32(at - float64(first))
-		for channel := range 2 {
-			source := channel % buffer.Channels
-			from := a.finite(buffer.Samples[first*buffer.Channels+source])
-			to := a.finite(buffer.Samples[second*buffer.Channels+source])
-			samples[2*i+channel] = from + float32((to-from)*t)
-		}
-	}
-
-	return samples
-}
-
-// finite returns the sample, silence for NaN and the loudest sample of its sign for an infinity, so
-// neither a clip nor the mix carries a value that is no sound.
-func (a *Audio) finite(sample float32) float32 {
-	if math.IsNaN(float64(sample)) {
-		return 0
-	}
-	if math.IsInf(float64(sample), 0) {
-		return geom.Clamp(sample, -1, 1)
-	}
-
-	return sample
-}
-
 // Play starts the clip with the playback and returns the voice it plays in, and asks nothing of
 // the zero clip, which plays in the zero voice. A clip asked to play while the most clips that play
 // at once, sixty-four, are playing is dropped, and plays in the zero voice too; a looping one keeps
@@ -139,6 +95,50 @@ func (a *Audio) SetVolume(volume float32) {
 	defer a.mutex.Unlock()
 
 	a.volume = decibels(volume)
+}
+
+// resampled returns the samples of the buffer in stereo at the rate of the stream, each frame
+// between the two of the buffer nearest it in time.
+func (a *Audio) resampled(buffer audio.Buffer) []float32 {
+	if buffer.Channels < 1 || buffer.Channels > 2 || buffer.SampleRate < 1 {
+		panic(ErrNoFormat)
+	}
+
+	frames := buffer.Frames()
+	if frames == 0 {
+		return []float32{}
+	}
+
+	count := (int64(frames)*driver.SampleRate + int64(buffer.SampleRate) - 1) / int64(buffer.SampleRate)
+	samples := make([]float32, 2*count)
+	step := float64(buffer.SampleRate) / driver.SampleRate
+	for i := range int(count) {
+		at := float64(float64(i) * step)
+		first := min(int(at), frames-1)
+		second := min(first+1, frames-1)
+		t := float32(at - float64(first))
+		for channel := range 2 {
+			source := channel % buffer.Channels
+			from := a.finite(buffer.Samples[first*buffer.Channels+source])
+			to := a.finite(buffer.Samples[second*buffer.Channels+source])
+			samples[2*i+channel] = from + float32((to-from)*t)
+		}
+	}
+
+	return samples
+}
+
+// finite returns the sample, silence for NaN and the loudest sample of its sign for an infinity, so
+// neither a clip nor the mix carries a value that is no sound.
+func (a *Audio) finite(sample float32) float32 {
+	if math.IsNaN(float64(sample)) {
+		return 0
+	}
+	if math.IsInf(float64(sample), 0) {
+		return geom.Clamp(sample, -1, 1)
+	}
+
+	return sample
 }
 
 // played moves the plays asked since the last call into the plays, emptied first, and returns them.

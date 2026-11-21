@@ -100,16 +100,6 @@ func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
 	g.Step(1)
 }
 
-// press adds the mouse button to those held.
-func (g *Game) press(button input.MouseButton) {
-	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)
-}
-
-// release takes the mouse button from those held.
-func (g *Game) release(button input.MouseButton) {
-	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
-}
-
 // Scroll scrolls the wheel up the notches at the point for a frame, down for a negative number, and
 // still for the next.
 func (g *Game) Scroll(notches float64, point geom.Point[float64]) {
@@ -118,6 +108,16 @@ func (g *Game) Scroll(notches float64, point geom.Point[float64]) {
 	g.Step(1)
 	g.Input.Wheel = geom.Vector[float64]{}
 	g.Step(1)
+}
+
+// press adds the mouse button to those held.
+func (g *Game) press(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)
+}
+
+// release takes the mouse button from those held.
+func (g *Game) release(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
 }
 
 // Clears returns a copy of the colors the last frame cleared to, in the order recorded.

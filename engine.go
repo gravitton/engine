@@ -88,15 +88,15 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	return nil
 }
 
+// Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for
+// it on a goroutine of its own.
+func (e *Engine) Mix(samples []float32) {
+	e.audio.mix(samples)
+}
+
 // record gives the recorder of the config, if any, what the scenes drew and played in the frame.
 func (e *Engine) record() {
 	if e.recorder != nil {
 		e.recorder.Record(e.screen.drawing, e.plays)
 	}
-}
-
-// Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for
-// it on a goroutine of its own.
-func (e *Engine) Mix(samples []float32) {
-	e.audio.mix(samples)
 }
