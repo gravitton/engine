@@ -67,9 +67,9 @@ func TestNew(t *testing.T) {
 func ExampleNew() {
 	d := headless.New()
 
-	recording := &engine.Recording{}
+	recording := &engine.LastFrame{}
 
-	e, err := engine.New(engine.Config{Recorder: recording}, hello)
+	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -341,14 +341,14 @@ type game struct {
 	*headless.Driver
 	t         *testing.T
 	engine    *engine.Engine
-	recording *engine.Recording
+	recording *engine.LastFrame
 }
 
 // start returns the game that starts with the scene, its frames a tick long.
 func start(t *testing.T, scene engine.Scene) *game {
 	t.Helper()
-	recording := &engine.Recording{}
-	g := startWith(t, engine.Config{Recorder: recording}, scene)
+	recording := &engine.LastFrame{}
+	g := startWith(t, engine.Config{FrameRecorder: recording}, scene)
 	g.recording = recording
 
 	return g
@@ -518,7 +518,7 @@ func drawnAt(x float64) geom.Matrix[float32] {
 }
 
 // layers returns the layers of the sprites the recording kept, in the order recorded.
-func layers(recording *engine.Recording) []uint32 {
+func layers(recording *engine.LastFrame) []uint32 {
 	var result []uint32
 	for _, c := range recording.Commands {
 		result = append(result, c.Layer)

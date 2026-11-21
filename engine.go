@@ -28,7 +28,7 @@ type Engine struct {
 	context  Context
 	screen   Screen
 	renderer render.Renderer
-	recorder Recorder
+	recorder FrameRecorder
 	random   random.Rand
 }
 
@@ -38,7 +38,7 @@ type Engine struct {
 func New(config Config, setup Setup) (*Engine, error) {
 	e := &Engine{
 		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
-		recorder: config.Recorder,
+		recorder: config.FrameRecorder,
 	}
 	e.random.Seed(config.Seed)
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})

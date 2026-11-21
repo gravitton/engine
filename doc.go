@@ -48,9 +48,9 @@
 // [ErrNoScreen] for the zero view, Audio.Load with [ErrNoFormat] for a buffer of no format it
 // loads, and Audio.Play with [ErrNoClip] for a clip it did not load.
 //
-// What the scenes drew and played in a frame is read back as plain data through a [Recorder] of
-// the [Config], so a test asserts what was asked to be drawn and played rather than the triangles
-// and samples it became.
+// What the scenes drew and played in a frame is read back as plain data through a [FrameRecorder]
+// of the [Config], so a test asserts what was asked to be drawn and played rather than the
+// triangles and samples it became.
 //
 // Once the stack, its queue, the screen and its views and the clips played have held the most a
 // frame needs, a frame allocates nothing, and mixing never does.

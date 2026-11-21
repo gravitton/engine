@@ -26,7 +26,7 @@ func TestStart(t *testing.T) {
 	})
 	t.Run("records the frames in place of the recorder of the config", func(t *testing.T) {
 		recorded := 0
-		g := enginetest.Start(t, engine.Config{Recorder: recorderFunc(func(engine.Drawing) {
+		g := enginetest.Start(t, engine.Config{FrameRecorder: recorderFunc(func(engine.Drawing) {
 			recorded++
 		})}, setupOf(&probe{}))
 

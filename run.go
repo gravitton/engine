@@ -19,8 +19,8 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 type Config struct {
 	// Config is the window the driver opens.
 	driver.Config
-	// Recorder is given what the scenes drew in every frame. It may be nil.
-	Recorder Recorder
+	// FrameRecorder is given what the scenes drew in every frame. It may be nil.
+	FrameRecorder FrameRecorder
 	// Seed seeds the random source of the Context, so one seed draws the same numbers on every
 	// run.
 	Seed uint64

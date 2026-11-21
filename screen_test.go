@@ -172,7 +172,7 @@ func TestDrawing_Clears(t *testing.T) {
 	recorder := recorderFunc(func(drawing engine.Drawing) {
 		clears = append(clears, drawing.Clears()...)
 	})
-	g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+	g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
 		screen.Clear(dark)
 	}))
 
@@ -191,7 +191,7 @@ func TestDrawing_Commands(t *testing.T) {
 		screen.Sprite(unit, at(1), draw.Style{})
 	})
 	a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
-	g := startWith(t, engine.Config{Recorder: recorder}, a)
+	g := startWith(t, engine.Config{FrameRecorder: recorder}, a)
 
 	g.step(1)
 	assert.Equal(t, seen, []uint32{0, 1})

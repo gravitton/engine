@@ -10,9 +10,9 @@ import (
 	"github.com/gravitton/engine/driver/headless"
 )
 
-var _ engine.Recorder = (*engine.Recording)(nil)
+var _ engine.FrameRecorder = (*engine.LastFrame)(nil)
 
-func TestRecording_Record(t *testing.T) {
+func TestLastFrame_Record(t *testing.T) {
 	t.Run("keeps what the scenes drew", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
@@ -39,14 +39,14 @@ func TestRecording_Record(t *testing.T) {
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("keeps a copy the next frame does not write", func(t *testing.T) {
-		var recording engine.Recording
+		var recording engine.LastFrame
 		frames := 0
 		recorder := recorderFunc(func(drawing engine.Drawing) {
 			if frames == 1 {
 				recording.Record(drawing, nil)
 			}
 		})
-		g := startWith(t, engine.Config{Recorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+		g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
 			frames++
 			screen.Sprite(unit, at(float64(frames)), draw.Style{})
 		}))
@@ -107,8 +107,8 @@ func played(t *testing.T) (*game, audio.Clip) {
 		ticks++
 		sounds.Play(clip, audio.Playback{Pan: float32(ticks)})
 	}}
-	recording := &engine.Recording{}
-	e, err := engine.New(engine.Config{Recorder: recording}, func(services engine.Services) (engine.Scene, error) {
+	recording := &engine.LastFrame{}
+	e, err := engine.New(engine.Config{FrameRecorder: recording}, func(services engine.Services) (engine.Scene, error) {
 		sounds = services.Audio
 		clip = sounds.Load(mono(0.5))
 

@@ -30,7 +30,7 @@ type Game struct {
 
 	driver    *headless.Driver
 	engine    *engine.Engine
-	recording *engine.Recording
+	recording *engine.LastFrame
 	ended     bool
 }
 
@@ -38,8 +38,8 @@ type Game struct {
 // a screen of the size of its window.
 func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	t.Helper()
-	recording := &engine.Recording{}
-	config.Recorder = recording
+	recording := &engine.LastFrame{}
+	config.FrameRecorder = recording
 	e, err := engine.New(config, setup)
 	if err != nil {
 		t.Fatalf("enginetest: the setup failed: %v", err)
@@ -59,7 +59,7 @@ func (g *Game) Step(frames int) {
 
 	if err := g.driver.Step(g.engine, frames); err != nil {
 		g.ended = true
-		*g.recording = engine.Recording{}
+		*g.recording = engine.LastFrame{}
 	}
 }
 
