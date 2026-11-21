@@ -3,7 +3,7 @@
 A heading centered on the screen, a line of Czech and a count of left clicks under it, in a
 TrueType font of the program's own, and two lines of help in the corner in the basic font.
 
-New since [random](../10-random): text is drawn with a `text.Font`. The font file, Go Regular, is
+New since [random](../06-random): text is drawn with a `text.Font`. The font file, Go Regular, is
 embedded in the program and parsed by `opentype` of `golang.org/x/image/font`, which gives a face
 of each size; each face is baked in the setup with the runes it will draw, here the printable ASCII
 and the Czech letters, by `text.FontFromFace`, which rasterizes each glyph once into a texture of its
@@ -19,7 +19,7 @@ The font is Go Regular by Bigelow & Holmes, under the license in
 ## Run
 
 ```shell
-go -C examples run ./tutorial/11-text
+go -C examples run ./tutorial/07-text
 ```
 
 ## Input

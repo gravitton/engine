@@ -1,7 +1,8 @@
 // Keyboard is a box steered by the arrow keys held, its color switched by Space pressed, on a
-// screen lit while any key is held. A key held is down at the tick, whatever happened before; a
-// key pressed went down since the tick before, so it switches the color once however long it is
-// held.
+// screen lit while any key is held. The scene keeps the box as state and changes it in Tick, sixty
+// times a second whatever the display, and draws it where it is. A key held is down at the tick,
+// whatever happened before; a key pressed went down since the tick before, so it switches the color
+// once however long it is held.
 package main
 
 import (
@@ -28,7 +29,7 @@ func setup(engine.Services) (engine.Scene, error) {
 }
 
 type keyboard struct {
-	offset engine.Interpolated[geom.Vector[float64]]
+	offset geom.Vector[float64]
 	blue   bool
 	lit    bool
 }
@@ -41,14 +42,14 @@ func (k *keyboard) Tick(context *engine.Context) {
 		keys.Held.Contains(input.KeyArrowUp),
 		keys.Held.Contains(input.KeyArrowDown),
 	)
-	k.offset.Set(k.offset.Current().Add(direction.Vector[float64](speed)))
+	k.offset = k.offset.Add(direction.Vector[float64](speed))
 	if keys.Pressed.Contains(input.KeySpace) {
 		k.blue = !k.blue
 	}
 	k.lit = !keys.Held.IsEmpty()
 }
 
-func (k *keyboard) Draw(screen *engine.Screen, alpha float64) {
+func (k *keyboard) Draw(screen *engine.Screen, _ float64) {
 	fill := color.NRGBA{R: 24, G: 24, B: 40, A: 255}
 	if k.lit {
 		fill = color.NRGBA{R: 40, G: 40, B: 64, A: 255}
@@ -60,7 +61,7 @@ func (k *keyboard) Draw(screen *engine.Screen, alpha float64) {
 		tint = draw.RGB(90, 170, 250)
 	}
 	size := screen.Size()
-	at := geom.Pt(float64(size.Width)/2, float64(size.Height)/2).Add(k.offset.At(alpha, geom.Vector[float64].Lerp))
+	at := geom.Pt(float64(size.Width)/2, float64(size.Height)/2).Add(k.offset)
 	transform := geom.TranslationMatrix(float32(at.X), float32(at.Y))
 	screen.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Tint: tint})
 }

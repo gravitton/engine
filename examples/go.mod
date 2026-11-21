@@ -14,7 +14,7 @@ require (
 	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
 	github.com/gravitton/geometry v1.20.0
-	github.com/gravitton/grid v1.5.0
+	github.com/gravitton/grid v1.6.0
 	golang.org/x/image v0.48.0
 )
 

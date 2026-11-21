@@ -2,14 +2,14 @@
 
 A box under the cursor that leaves copies of itself where it is clicked and grows with the wheel.
 
-New since [keyboard](../05-keyboard): a tick reads the mouse in `context.Input.Mouse`: the cursor in
+New since [keyboard](../04-keyboard): a tick reads the mouse in `context.Input.Mouse`: the cursor in
 the pixels of the screen, the buttons held and pressed as the keys are, and how far the wheel
 scrolled since the tick before.
 
 ## Run
 
 ```shell
-go -C examples run ./tutorial/06-mouse
+go -C examples run ./tutorial/05-mouse
 ```
 
 ## Input

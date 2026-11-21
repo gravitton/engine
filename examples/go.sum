@@ -14,8 +14,8 @@ github.com/gravitton/container v1.0.2 h1:N01i4bCCILYJgOl0CLg/5EiNA3+EX+s6yNpRjbW
 github.com/gravitton/container v1.0.2/go.mod h1:mBgzYMs9MyB4l+tEc1AjSVD+VHXxRmaplBphXws+OqI=
 github.com/gravitton/geometry v1.20.0 h1:ZsuHccz+EgVXkN8sGlnt9e29vGB7aJt+9gghTuI2N/Q=
 github.com/gravitton/geometry v1.20.0/go.mod h1:ovbbv4SMi8Sw8bVkRLPVpE5w4PACOTD4w9JkJYqfmj4=
-github.com/gravitton/grid v1.5.0 h1:lKn1tlCz4Fzbyl+aOJ745LXuyL7qNT9uwje7vva4VaA=
-github.com/gravitton/grid v1.5.0/go.mod h1:MpSt+DQMcNOqC/9rEHuG4eWxgmaxp3mlHDRCdg1QRU8=
+github.com/gravitton/grid v1.6.0 h1:ckGc+ojLckuPvRupuRUEqf9UZQ2/qIKNSNQp/oGhnOM=
+github.com/gravitton/grid v1.6.0/go.mod h1:MpSt+DQMcNOqC/9rEHuG4eWxgmaxp3mlHDRCdg1QRU8=
 github.com/gravitton/hexagon v1.9.0 h1:2WaBqbSvLP6qpZ29SKVj7jpYxZBL5f8BllHyZhPDNRU=
 github.com/gravitton/hexagon v1.9.0/go.mod h1:UJHje7GyeVEnC6QZx4NECHlAk8GISiWwyKEP7nDNpms=
 github.com/hajimehoshi/ebiten/v2 v2.10.6 h1:GXnY8UMglSjsszZJpBxbqzdQHkmWqS0vMxD/h93sE7k=

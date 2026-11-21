@@ -2,7 +2,7 @@
 
 A ball bouncing round the screen, off its edges and off boxes, and a box added where it is clicked.
 
-New since [camera](../08-camera): the ball is a `geom.Circle` and the boxes are `geom.Box` values,
+New since [scenes](../10-scenes): the ball is a `geom.Circle` and the boxes are `geom.Box` values,
 and every tick the ball moves and is asked of each box in turn whether they overlap. `geom.Collide`
 answers with a contact, the unit normal pointing out of the box toward the ball and how deep the
 ball went in along it: straight out of a side, and aslant off a corner, so the ball glances off it.
@@ -15,7 +15,7 @@ the tint colors.
 ## Run
 
 ```shell
-go -C examples run ./tutorial/09-collide
+go -C examples run ./tutorial/11-collide
 ```
 
 ## Input

@@ -3,18 +3,18 @@
 A field of nine by nine boxes in the world, seen through a camera that pans, zooms and turns, and
 marks where it is clicked.
 
-New since [scenes](../07-scenes): the boxes are placed in the world rather than on the screen, and
-`draw.Camera` maps the world onto the screen: every box is drawn onto `screen.View` of it,
-`WorldAt` takes the cursor back into the world, `Pan` moves the world by how far the dragged
-cursor moved, and `ZoomAt` and `RotateAt` zoom and turn keeping the point under the cursor where it
-is; the zero camera is where it starts and where R puts it back. The camera changes in `Tick` and
-is drawn between its last two ticks with `Lerp`. A mark is a point of the world, so it stays on its
-box however the camera moves.
+New since [breakout](../13-breakout), which draws its playfield onto the screen through one scale
+matrix: the boxes are placed in a world larger than the screen, and `draw.Camera` maps the world
+onto the screen: every box is drawn onto `screen.View` of it, `WorldAt` takes the cursor back into
+the world, `Pan` moves the world by how far the dragged cursor moved, and `ZoomAt` and `RotateAt`
+zoom and turn keeping the point under the cursor where it is; the zero camera is where it starts and
+where R puts it back. The camera changes in `Tick` and is drawn between its last two ticks with
+`Lerp`. A mark is a point of the world, so it stays on its box however the camera moves.
 
 ## Run
 
 ```shell
-go -C examples run ./tutorial/08-camera
+go -C examples run ./tutorial/14-camera
 ```
 
 ## Input
