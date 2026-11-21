@@ -128,6 +128,18 @@ func TestScenes_Pop(t *testing.T) {
 		g.step(3)
 		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "a draw", "a tick", "a draw"})
 	})
+	t.Run("draws the scene below at its last tick until it ticks again", func(t *testing.T) {
+		b := &scripted{script: script{1: pop}}
+		a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
+		g := start(t, a)
+
+		g.step(2)
+		assert.Equal(t, a.ticks, 1)
+		assert.Equal(t, a.alpha, 1.0)
+		g.step(1)
+		assert.Equal(t, a.ticks, 2)
+		assert.Equal(t, a.alpha, 0.0)
+	})
 	t.Run("pops the top scene, whichever scene queues it", func(t *testing.T) {
 		var events []string
 		b := &scripted{name: "b", events: &events}

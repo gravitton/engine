@@ -37,8 +37,9 @@ func (s *Scenes) Replace(scene Scene, flags SceneFlags) {
 
 // tick ticks the top scene and the scenes it keeps ticking below it, bottom first.
 func (s *Scenes) tick(context *Context) {
-	for _, e := range s.entries[s.lowest(KeepBelowTicking):] {
-		e.scene.Tick(context)
+	for i := s.lowest(KeepBelowTicking); i < len(s.entries); i++ {
+		s.entries[i].scene.Tick(context)
+		s.entries[i].frozen = false
 	}
 }
 
@@ -75,15 +76,19 @@ func (s *Scenes) popEntry() {
 }
 
 // draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
-// of its own: a scene that ticks alpha past its last tick, one that does not at its last tick.
+// of its own: a scene that ticks alpha past its last tick, one that does not at its last tick. A
+// scene drawn at its last tick stays there until it ticks again, since the alpha of a frame lies
+// behind the state it was just drawn at.
 func (s *Scenes) draw(screen *Screen, alpha float64) {
 	ticking := s.lowest(KeepBelowTicking)
 	for i := s.lowest(KeepBelowDrawn); i < len(s.entries); i++ {
+		e := &s.entries[i]
+		e.frozen = e.frozen || i < ticking
 		at := alpha
-		if i < ticking {
+		if e.frozen {
 			at = 1
 		}
-		s.entries[i].scene.Draw(screen, at)
+		e.scene.Draw(screen, at)
 		screen.raise()
 	}
 }
@@ -116,10 +121,12 @@ const (
 	KeepBelowTicking
 )
 
-// sceneEntry is a scene on the stack, with the flags it was pushed with.
+// sceneEntry is a scene on the stack, with the flags it was pushed with and whether it was drawn
+// at its last tick and has not ticked since.
 type sceneEntry struct {
-	scene Scene
-	flags SceneFlags
+	scene  Scene
+	flags  SceneFlags
+	frozen bool
 }
 
 // sceneOperation is what a command does to the stack.
