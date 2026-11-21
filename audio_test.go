@@ -208,6 +208,12 @@ func TestAudio_Play(t *testing.T) {
 
 		assert.Equal(t, mixed(e, 4), []float32{1, 1, -0.875, -0.875})
 	})
+	t.Run("mixes silence where a volume beyond float32 leaves no value", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0, 0.5)), audio.Playback{Volume: 1000, Pan: 1})
+
+		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 1})
+	})
 	t.Run("drops a clip beyond the most that play at once", func(t *testing.T) {
 		e, a := sounding(t)
 		clip := a.Load(mono(1.0 / 128))

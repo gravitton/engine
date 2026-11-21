@@ -71,7 +71,7 @@ func (a *Audio) resampled(buffer audio.Buffer) []float32 {
 }
 
 // finite returns the sample, silence for NaN and the loudest sample of its sign for an infinity, so
-// no clip carries a value the mix cannot sum.
+// neither a clip nor the mix carries a value that is no sound.
 func (a *Audio) finite(sample float32) float32 {
 	if math.IsNaN(float64(sample)) {
 		return 0
@@ -153,7 +153,8 @@ func (a *Audio) played(plays []audio.Play) []audio.Play {
 }
 
 // mix fills the samples with the next sample frames of every voice, summed, changed by the volume
-// and clamped to [-1, 1], and moves the voices on by them.
+// and clamped to [-1, 1], and moves the voices on by them. A sum a volume beyond float32 left
+// without a value is silence.
 func (a *Audio) mix(samples []float32) {
 	clear(samples)
 
@@ -165,7 +166,7 @@ func (a *Audio) mix(samples []float32) {
 	a.mutex.Unlock()
 
 	for i, sample := range samples {
-		samples[i] = geom.Clamp(float32(sample*gain), -1, 1)
+		samples[i] = geom.Clamp(a.finite(float32(sample*gain)), -1, 1)
 	}
 }
 
