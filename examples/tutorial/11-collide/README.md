@@ -9,8 +9,8 @@ ball went in along it: straight out of a side, and aslant off a corner, so the b
 `Separation`, the normal times the depth, moves the ball back out, and `Reflect` mirrors its
 velocity across the normal, but only while it still heads into the box, so a ball touching two boxes
 in one tick is not turned back twice. The edges of the screen are four more boxes just outside it.
-The ball is drawn from a texture of a white disc, made from an image the game draws itself, which
-the tint colors.
+The ball is drawn as any picture is, from an embedded PNG of a white disc on a transparent square,
+which the tint colors: only the circle it collides as knows it is round.
 
 ## Run
 

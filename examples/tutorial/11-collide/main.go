@@ -3,8 +3,9 @@
 package main
 
 import (
-	"image"
-	"image/color"
+	"bytes"
+	_ "embed"
+	"image/png"
 	"log"
 
 	"github.com/gravitton/engine"
@@ -13,6 +14,9 @@ import (
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
+
+//go:embed ball.png
+var ballPNG []byte
 
 const (
 	ballRadius    float64 = 10
@@ -41,24 +45,15 @@ func setup(services engine.Services) (engine.Scene, error) {
 		geom.Bx(geom.Pt(470.0, 50.0), geom.Pt(530.0, 110.0)),
 	}
 
-	s := &scene{disc: services.Textures.CreateFromImage(disc(ballRadius)), velocity: geom.Vec(5.0, 3.0), boxes: boxes}
+	picture, err := png.Decode(bytes.NewReader(ballPNG))
+	if err != nil {
+		return nil, err
+	}
+
+	s := &scene{disc: services.Textures.CreateFromImage(picture), velocity: geom.Vec(5.0, 3.0), boxes: boxes}
 	s.ball.Reset(ball)
 
 	return s, nil
-}
-
-func disc(radius float64) image.Image {
-	side := int(2 * radius)
-	picture := image.NewAlpha(image.Rect(0, 0, side, side))
-	edge := geom.Circ(geom.Pt(radius, radius), radius-0.5)
-	for y := range side {
-		for x := range side {
-			outside := edge.DistanceTo(geom.Pt(float64(x)+0.5, float64(y)+0.5))
-			picture.SetAlpha(x, y, color.Alpha{A: uint8(255 * max(0, 1-outside))})
-		}
-	}
-
-	return picture
 }
 
 type scene struct {
