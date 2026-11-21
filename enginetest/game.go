@@ -3,8 +3,10 @@
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
 // rather than the pixels they became, and the clips it asked to play rather than their samples.
 //
-// Every method fails the test the game was started with on an error of the game, through Fatalf,
-// so a game is started in the test or the section that steps it.
+// Start fails the test on an error of the setup, through Fatalf, so a game is started in the test
+// or the section that steps it. A game that ends, its last scene popped or its window asked to
+// close, fails nothing: it runs no further frame, and reads back as a game that drew and played
+// nothing.
 package enginetest
 
 import (
@@ -27,10 +29,10 @@ type Game struct {
 	// Input is what the following frames are given, which the test changes between them.
 	Input *driver.Input
 
-	t         testing.TB
 	driver    *headless.Driver
 	engine    *engine.Engine
 	recording *engine.Recording
+	ended     bool
 }
 
 // Start returns the game of the setup and the config, its recorder replaced by the game's own, on
@@ -46,27 +48,30 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	d := headless.New()
 	d.Input.Screen = config.WindowSize()
 
-	return &Game{Input: &d.Input, t: t, driver: d, engine: e, recording: recording}
+	return &Game{Input: &d.Input, driver: d, engine: e, recording: recording}
 }
 
-// Step runs the given number of frames.
+// Step runs the given number of frames, up to the one the game ends in, and none of a game that
+// ended.
 func (g *Game) Step(frames int) {
-	g.t.Helper()
+	if g.ended {
+		return
+	}
+
 	if err := g.driver.Step(g.engine, frames); err != nil {
-		g.t.Fatalf("enginetest: a frame failed: %v", err)
+		g.ended = true
+		*g.recording = engine.Recording{}
 	}
 }
 
 // Press holds the key for a frame and lets it go for the next, beside the keys the test holds.
 func (g *Game) Press(key input.Key) {
-	g.t.Helper()
 	g.Hold(key, 1)
 }
 
 // Hold holds the key for the given number of frames and lets it go for the next, beside the keys
 // the test holds.
 func (g *Game) Hold(key input.Key, frames int) {
-	g.t.Helper()
 	g.Input.Keys = g.Input.Keys.Add(key)
 	g.Step(frames)
 	g.Input.Keys = g.Input.Keys.Difference(input.SetOf(key))
@@ -76,7 +81,6 @@ func (g *Game) Hold(key input.Key, frames int) {
 // Click moves the cursor to the point, holds the mouse button there for a frame and lets it go for
 // the next, beside the buttons the test holds.
 func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
-	g.t.Helper()
 	g.Input.Cursor = point
 	g.press(button)
 	g.Step(1)
@@ -87,7 +91,6 @@ func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
 // Drag holds the mouse button at the point from for a frame, moves the cursor to the point to for
 // the next, and lets the button go for the one after, beside the buttons the test holds.
 func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
-	g.t.Helper()
 	g.Input.Cursor = from
 	g.press(button)
 	g.Step(1)
@@ -110,7 +113,6 @@ func (g *Game) release(button input.MouseButton) {
 // Scroll scrolls the wheel up the notches at the point for a frame, down for a negative number, and
 // still for the next.
 func (g *Game) Scroll(notches float64, point geom.Point[float64]) {
-	g.t.Helper()
 	g.Input.Cursor = point
 	g.Input.Wheel = geom.Vec(0, notches)
 	g.Step(1)
@@ -145,6 +147,12 @@ func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 // Plays returns a copy of the clips the ticks of the last frame played, in the order asked.
 func (g *Game) Plays() []audio.Play {
 	return slices.Clone(g.recording.Plays)
+}
+
+// IsEnded reports whether the game ended: its last scene was popped, or its window was asked to
+// close. The frame it ended in drew and played nothing.
+func (g *Game) IsEnded() bool {
+	return g.ended
 }
 
 // Center returns the point of the screen the sprite of the command is drawn centered on.

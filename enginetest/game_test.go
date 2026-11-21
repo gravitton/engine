@@ -53,12 +53,13 @@ func TestGame_Step(t *testing.T) {
 		g.Step(3)
 		assert.Equal(t, p.ticks, 3)
 	})
-	t.Run("fails the test on an error of a frame", func(t *testing.T) {
-		failing := &failures{TB: t}
-		g := enginetest.Start(failing, engine.Config{}, setupOf(&probe{quits: true}))
+	t.Run("runs no frame after the one the game ends in", func(t *testing.T) {
+		p := &probe{quits: true}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
 
-		g.Step(2)
-		assert.Equal(t, failing.messages, []string{"enginetest: a frame failed: driver: quit"})
+		g.Step(5)
+		g.Step(1)
+		assert.Equal(t, p.ticks, 2)
 	})
 }
 
@@ -206,6 +207,39 @@ func TestGame_Plays(t *testing.T) {
 		g.Plays()[0].Playback.Pan = 1
 
 		assert.Equal(t, plays[0].Playback.Pan, float32(-1))
+	})
+}
+
+func TestGame_IsEnded(t *testing.T) {
+	t.Run("is false while the game runs", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
+
+		g.Step(1)
+		assert.False(t, g.IsEnded())
+		assert.Length(t, g.Commands(), 2)
+	})
+	t.Run("is true once the last scene is popped, the game read back as drawing nothing", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
+
+		g.Step(2)
+		assert.True(t, g.IsEnded())
+		assert.Empty(t, g.Clears())
+		assert.Empty(t, g.Commands())
+		assert.Empty(t, g.Plays())
+	})
+	t.Run("is true once the window is asked to close", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+
+		g.Input.Close = true
+		g.Step(1)
+		assert.True(t, g.IsEnded())
+	})
+	t.Run("is true after a key that ends the game is pressed", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
+
+		g.Step(1)
+		g.Press(input.KeySpace)
+		assert.True(t, g.IsEnded())
 	})
 }
 
