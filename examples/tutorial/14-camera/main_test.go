@@ -23,6 +23,17 @@ func TestScene(t *testing.T) {
 		g.Drag(input.MouseButtonRight, geom.Pt(300.0, 200.0), geom.Pt(340.0, 225.0))
 		geomtest.AssertPoint(t, box(g, 0, 0), geom.Pt[float32](360, 205))
 	})
+	t.Run("drags the field as far as the cursor moved in the tick the button came up", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setup)
+
+		g.Input.Cursor = geom.Pt(300.0, 200.0)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
+		g.Step(1)
+		g.Input.Cursor = geom.Pt(340.0, 225.0)
+		g.Input.MouseButtons = input.SetOf[input.MouseButton]()
+		g.Step(2)
+		geomtest.AssertPoint(t, box(g, 0, 0), geom.Pt[float32](360, 205))
+	})
 	t.Run("zooms keeping the point under the cursor", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 

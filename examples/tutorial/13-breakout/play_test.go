@@ -33,6 +33,7 @@ func TestPlay(t *testing.T) {
 	t.Run("moves the paddle under the cursor", func(t *testing.T) {
 		g, _, p := playing(t, nil)
 
+		g.Step(1)
 		g.Input.Cursor = geom.Pt(300.0, 500.0)
 		g.Step(1)
 		assert.EqualDelta(t, p.paddle.Current(), 100, 1e-9)

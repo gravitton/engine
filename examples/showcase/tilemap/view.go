@@ -24,12 +24,11 @@ const (
 
 // view is the camera the map is drawn through, moved by the input of each tick and drawn between
 // where its last two ticks left it, and what it needs of the tick before: whether it has framed the
-// map yet, its zoom against the one that fits it, and where the cursor was.
+// map yet, and its zoom against the one that fits it.
 type view struct {
 	camera engine.Interpolated[draw.Camera]
 	framed bool
 	level  float64
-	cursor geom.Point[float64]
 }
 
 // advance moves the camera a tick on: framing the bounds on the first tick, then turned by Q and E
@@ -66,13 +65,14 @@ func (v *view) turn(camera draw.Camera, keys input.Set[input.Key]) draw.Camera {
 }
 
 // pan returns the camera moved with the right mouse button dragged, keeping the point of the world
-// under the cursor as it moves, and keeps where the cursor is for the next tick.
+// under the cursor as it moves. A drag runs from the tick the button went down to the tick it came
+// up: the button was down the tick before where it is held or was just released, and was not just
+// pressed.
 func (v *view) pan(camera draw.Camera, mouse input.Mouse) draw.Camera {
-	buttons := mouse.Buttons
-	if buttons.Held.Contains(input.MouseButtonRight) && !buttons.Pressed.Contains(input.MouseButtonRight) {
-		camera = camera.Pan(mouse.Cursor.Subtract(v.cursor))
+	dragged := mouse.Buttons.Held.Union(mouse.Buttons.Released).Difference(mouse.Buttons.Pressed)
+	if dragged.Contains(input.MouseButtonRight) {
+		camera = camera.Pan(mouse.Delta)
 	}
-	v.cursor = mouse.Cursor
 
 	return camera
 }

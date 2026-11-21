@@ -44,7 +44,6 @@ func setup(engine.Services) (engine.Scene, error) {
 
 type scene struct {
 	camera engine.Interpolated[draw.Camera]
-	cursor geom.Point[float64]
 	marks  []geom.Point[float64]
 }
 
@@ -59,10 +58,10 @@ func (s *scene) Tick(context *engine.Context) {
 		camera = camera.RotateAt(screen, mouse.Cursor, turnStep)
 	}
 
-	if mouse.Buttons.Held.Contains(input.MouseButtonRight) && !mouse.Buttons.Pressed.Contains(input.MouseButtonRight) {
-		camera = camera.Pan(mouse.Cursor.Subtract(s.cursor))
+	dragged := mouse.Buttons.Held.Union(mouse.Buttons.Released).Difference(mouse.Buttons.Pressed)
+	if dragged.Contains(input.MouseButtonRight) {
+		camera = camera.Pan(mouse.Delta)
 	}
-	s.cursor = mouse.Cursor
 
 	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
 	if keys.Pressed.Contains(input.KeyR) {

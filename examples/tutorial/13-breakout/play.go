@@ -61,7 +61,6 @@ type play struct {
 	launched bool
 	score    int
 	lives    int
-	cursor   geom.Point[float64]
 	tune     audio.Voice
 }
 
@@ -141,9 +140,8 @@ func (p *play) steer(context *engine.Context) {
 	if keys.Contains(input.KeyArrowRight) || keys.Contains(input.KeyD) {
 		x += paddleSpeed
 	}
-	if !mouse.Cursor.Equal(p.cursor) {
+	if !mouse.Delta.IsZero() {
 		x = mouse.Cursor.Transform(p.game.fit(context.Screen).Inverse()).X
-		p.cursor = mouse.Cursor
 	}
 
 	half := paddleSize.Width / 2
