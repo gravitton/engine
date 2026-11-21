@@ -16,10 +16,12 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-const (
-	printableASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
-	padding        = 1
-)
+// ASCII is the printable runes of ASCII, from the space to the tilde: the runes BasicFont bakes,
+// and those to add the letters of a language to.
+const ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+// padding is the texels kept between the glyphs of a texture.
+const padding = 1
 
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
 // far each advances the pen and how far the pairs of them are kerned. Its zero value draws and
@@ -68,7 +70,7 @@ func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font 
 // BasicFont returns the font of a fixed face of seven by thirteen pixels that needs no file,
 // baked with the printable ASCII runes.
 func BasicFont(textures *engine.Textures) Font {
-	return FontFromFace(basicfont.Face7x13, textures, printableASCII)
+	return FontFromFace(basicfont.Face7x13, textures, ASCII)
 }
 
 // LineHeight returns the distance between the baselines of two lines.

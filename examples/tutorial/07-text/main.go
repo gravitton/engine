@@ -25,7 +25,7 @@ import (
 var goRegular []byte
 
 const (
-	alphabet  = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"
+	alphabet  = text.ASCII + "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"
 	heading   = "Hello, text"
 	czech     = "Příliš žluťoučký kůň úpěl ďábelské ódy"
 	help      = "Click to count\nClose the window to quit"

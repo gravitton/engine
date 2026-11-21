@@ -175,12 +175,13 @@ world:
 ```go
 parsed, err := opentype.Parse(ttf)
 face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 18, DPI: 72})
-font := text.FontFromFace(face, services.Textures, "0123456789 Score:")
+font := text.FontFromFace(face, services.Textures, text.ASCII)
 
 font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float32](12, 12), draw.Style{Order: 1})
 ```
 
-A rune the font was not baked with draws nothing. `Measure` gives the size of the text as `Draw`
+A rune the font was not baked with draws nothing; `text.ASCII` is the printable runes of ASCII, to
+add the letters of a language to. `Measure` gives the size of the text as `Draw`
 lays it out, and `LineHeight` the distance between two lines. `Texts` reads back the texts the font
 drew among the sprites of a frame, so a test asserts the words rather than the glyphs:
 
