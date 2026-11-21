@@ -41,26 +41,23 @@ const (
 
 var (
 	field  = geom.BoxFromSize(geom.Sz(320.0, 180.0))
-	config = engine.Config{Title: "Snake", Size: geom.Sz(960, 540)}
+	config = engine.Config{Title: "Snake", Size: geom.Sz(960, 540), Seed: seed}
 )
 
 func main() {
-	if err := engine.Run(config, seeded(seed), window.New()); err != nil {
+	if err := engine.Run(config, setup, window.New()); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func seeded(seed uint64) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		s, err := load(services)
-		if err != nil {
-			return nil, err
-		}
-		s.source.Seed(0, seed)
-		s.restart()
-
-		return s, nil
+func setup(services engine.Services) (engine.Scene, error) {
+	s, err := load(services)
+	if err != nil {
+		return nil, err
 	}
+	s.restart()
+
+	return s, nil
 }
 
 func load(services engine.Services) (*scene, error) {

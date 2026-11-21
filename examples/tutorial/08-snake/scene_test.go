@@ -121,7 +121,7 @@ func TestScene(t *testing.T) {
 }
 
 // lay clears the board and lays the snake on it, its head first and facing the direction, and the
-// apple on its cell.
+// apple on its cell, in place of the one the first tick puts on.
 func lay(s *scene, facing geom.Direction, apple grid.Index, body ...grid.Index) {
 	s.board.Fill(tileEmpty)
 	s.body = slices.Clone(body)
@@ -130,4 +130,5 @@ func lay(s *scene, facing geom.Direction, apple grid.Index, body ...grid.Index) 
 	}
 	s.board.Cell(apple).Set(tileApple)
 	s.facing, s.turn = facing, facing
+	s.fresh = false
 }

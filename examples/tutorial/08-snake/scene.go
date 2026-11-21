@@ -2,13 +2,13 @@ package main
 
 import (
 	"math"
-	"math/rand/v2"
 	"slices"
 	"strconv"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/random"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
@@ -45,7 +45,6 @@ type scene struct {
 	sprites sprites
 	heading text.Font
 	font    text.Font
-	source  rand.PCG
 
 	board *grid.Grid[tile]
 	// body holds the cells of the snake, its head first.
@@ -57,9 +56,12 @@ type scene struct {
 	score   int
 	started bool
 	result  string
+	// fresh is whether the board was laid and no tick has put its apple on it yet.
+	fresh bool
 }
 
-// restart lays a new board: the snake in its middle, facing right, and an apple on a free cell.
+// restart lays a new board: the snake in its middle, facing right, and an apple on a free cell from
+// the next tick.
 func (s *scene) restart() {
 	s.board = grid.NewRect[tile](boardSize, grid.RectCellScale(cellSide))
 	s.board.MoveTo(boardOrigin)
@@ -72,11 +74,15 @@ func (s *scene) restart() {
 	}
 	s.facing, s.turn = geom.DirectionRight, geom.DirectionRight
 	s.ticks = stepTicks - 1
-	s.score, s.started, s.result = 0, false, ""
-	s.place()
+	s.score, s.started, s.result, s.fresh = 0, false, "", true
 }
 
 func (s *scene) Tick(context *engine.Context) {
+	if s.fresh {
+		s.fresh = false
+		s.place(context.Random)
+	}
+
 	keys := context.Input.Keys.Pressed
 	switch {
 	case keys.Contains(input.KeyEscape):
@@ -96,7 +102,7 @@ func (s *scene) Tick(context *engine.Context) {
 	s.ticks++
 	if s.ticks == stepTicks {
 		s.ticks = 0
-		s.step()
+		s.step(context.Random)
 	}
 }
 
@@ -151,7 +157,7 @@ func (s *scene) steer(keys input.Set[input.Key]) {
 // step moves the head into the cell ahead: off the board or into the snake it crashes, onto an
 // apple it grows, and anywhere else the tail follows. The cell the tail leaves in this step is free
 // for the head.
-func (s *scene) step() {
+func (s *scene) step(rand *random.Rand) {
 	s.facing = s.turn
 	tail := s.body[len(s.body)-1]
 	ahead := s.board.Cell(s.body[0].Add(s.facing.Offset[int]()))
@@ -170,13 +176,13 @@ func (s *scene) step() {
 
 	if eating {
 		s.score++
-		s.place()
+		s.place(rand)
 	}
 }
 
-// place puts an apple on a free cell drawn from the source; on a board with none left, the game
+// place puts an apple on a free cell drawn from rand; on a board with none left, the game
 // is won.
-func (s *scene) place() {
+func (s *scene) place(rand *random.Rand) {
 	free := s.board.Select(func(cell grid.Cell[tile]) bool {
 		return *cell.Value() == tileEmpty
 	})
@@ -185,7 +191,7 @@ func (s *scene) place() {
 		return
 	}
 
-	s.board.Cell(free.At(rand.New(&s.source).IntN(free.Len()))).Set(tileApple)
+	s.board.Cell(free.At(rand.IntN(free.Len()))).Set(tileApple)
 }
 
 // fit returns the matrix that draws the playfield in the middle of a screen of the size, at the

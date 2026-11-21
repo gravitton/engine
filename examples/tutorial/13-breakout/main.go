@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"log"
 	"math"
-	"math/rand/v2"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
@@ -69,29 +68,26 @@ var (
 	muted      = draw.RGB(160, 170, 200)
 	shade      = draw.NRGBA(0, 0, 0, 160)
 	unit       = draw.SolidSprite(geom.SzU(1))
-	config     = engine.Config{Title: "Breakout", Size: geom.Sz(960, 540)}
+	config     = engine.Config{Title: "Breakout", Size: geom.Sz(960, 540), Seed: seed}
 )
 
 func main() {
-	if err := engine.Run(config, seeded(seed), window.New()); err != nil {
+	if err := engine.Run(config, setup, window.New()); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func seeded(seed uint64) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		g, err := load(services)
-		if err != nil {
-			return nil, err
-		}
-		g.source.Seed(0, seed)
-
-		return &title{game: g}, nil
+func setup(services engine.Services) (engine.Scene, error) {
+	g, err := load(services)
+	if err != nil {
+		return nil, err
 	}
+
+	return &title{game: g}, nil
 }
 
-// game is what every scene shares: the sprites, the fonts and the sounds, loaded once, the volume
-// of the mix and the source of everything random.
+// game is what every scene shares: the sprites, the fonts and the sounds, loaded once, and the
+// volume of the mix.
 type game struct {
 	brick   draw.Sprite
 	paddle  draw.Sprite
@@ -107,7 +103,6 @@ type game struct {
 		music  audio.Clip
 	}
 	volume float32
-	source rand.PCG
 }
 
 func load(services engine.Services) (*game, error) {

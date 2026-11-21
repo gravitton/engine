@@ -2,10 +2,12 @@ package engine
 
 import (
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/random"
 	geom "github.com/gravitton/geometry"
 )
 
-// Context is what a tick is given. The engine sets Scenes; a Context made elsewhere has none.
+// Context is what a tick is given. The engine sets Scenes and Random; a Context made elsewhere has
+// neither.
 type Context struct {
 	// Scenes is the stack of scenes, changed after the tick.
 	Scenes *Scenes
@@ -16,4 +18,6 @@ type Context struct {
 	// Actions are the actions of the tick, read from its input through the bindings of the scenes
 	// that tick.
 	Actions input.Actions
+	// Random is the random source of the simulation, seeded by Config.Seed.
+	Random *random.Rand
 }

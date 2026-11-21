@@ -12,13 +12,13 @@ import (
 
 func TestScene(t *testing.T) {
 	t.Run("scatters a field on the first tick", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, seeded(seed))
+		g := enginetest.Start(t, engine.Config{Seed: seed}, setup)
 
 		g.Step(1)
 		assert.Length(t, g.Commands(), count)
 	})
 	t.Run("centers every box on the screen", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, seeded(seed))
+		g := enginetest.Start(t, engine.Config{Seed: seed}, setup)
 		screen := geom.BoxFromSize(geom.Sz[float32](640, 360))
 
 		g.Step(1)
@@ -27,7 +27,7 @@ func TestScene(t *testing.T) {
 		}
 	})
 	t.Run("scatters another field where it is clicked", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, seeded(seed))
+		g := enginetest.Start(t, engine.Config{Seed: seed}, setup)
 		g.Step(1)
 		before := g.Commands()
 
@@ -49,7 +49,7 @@ func TestScene(t *testing.T) {
 }
 
 func scattered(t *testing.T, seed uint64) *enginetest.Game {
-	g := enginetest.Start(t, engine.Config{}, seeded(seed))
+	g := enginetest.Start(t, engine.Config{Seed: seed}, setup)
 	g.Step(1)
 
 	return g

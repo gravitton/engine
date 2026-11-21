@@ -12,9 +12,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestSeeded(t *testing.T) {
+func TestSetup(t *testing.T) {
 	t.Run("opens on the title", func(t *testing.T) {
-		g := enginetest.Start(t, config, seeded(seed))
+		g := enginetest.Start(t, config, setup)
 		g.Step(1)
 		title := g.Commands()
 
@@ -40,18 +40,19 @@ func launch(t *testing.T, seed uint64) geom.Vector[float64] {
 	return p.velocity
 }
 
-// start returns the game started on the scene, made of the game every scene shares, its source
-// seeded with the seed, and that shared game.
+// start returns the game started on the scene, made of the game every scene shares, its random
+// source seeded with the seed, and that shared game.
 func start(t *testing.T, seed uint64, scene func(shared *game) engine.Scene) (*enginetest.Game, *game) {
 	t.Helper()
 
+	seeded := config
+	seeded.Seed = seed
 	var shared *game
-	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
+	g := enginetest.Start(t, seeded, func(services engine.Services) (engine.Scene, error) {
 		loaded, err := load(services)
 		if err != nil {
 			return nil, err
 		}
-		loaded.source.Seed(0, seed)
 		shared = loaded
 
 		return scene(loaded), nil

@@ -27,6 +27,10 @@
 // reads no actions, so an action held as it stops ticking is released, and one held as it ticks
 // again is held but not pressed.
 //
+// A tick draws its random numbers from the Random of its [Context], the one random source of the
+// simulation, seeded by the Seed of the [Config], so one seed draws the same numbers on every run
+// and on every architecture.
+//
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //

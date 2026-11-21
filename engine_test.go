@@ -46,6 +46,10 @@ func TestNew(t *testing.T) {
 		assert.Equal(t, calls, 1)
 		assert.Empty(t, events)
 	})
+	t.Run("seeds the random source of the context by the config", func(t *testing.T) {
+		assert.Equal(t, drawn(t, 7), drawn(t, 7))
+		assert.NotEqual(t, drawn(t, 8), drawn(t, 7))
+	})
 	t.Run("returns the error of setup", func(t *testing.T) {
 		e, err := engine.New(engine.Config{}, failing)
 
@@ -371,6 +375,20 @@ func (g *game) step(frames int) {
 func (g *game) quits(frames int) {
 	g.t.Helper()
 	assert.ErrorIs(g.t, g.Step(g.engine, frames), driver.ErrQuit)
+}
+
+// drawn returns the numbers the first tick of a game of the seed draws from its random source.
+func drawn(t *testing.T, seed uint64) [4]int {
+	t.Helper()
+	var numbers [4]int
+	s := &scripted{script: script{1: func(context *engine.Context) {
+		for i := range numbers {
+			numbers[i] = context.Random.IntN(1 << 30)
+		}
+	}}}
+	startWith(t, engine.Config{Seed: seed}, s).step(1)
+
+	return numbers
 }
 
 func setup(scene engine.Scene) engine.Setup {

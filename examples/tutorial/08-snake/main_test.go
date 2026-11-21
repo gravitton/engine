@@ -25,21 +25,25 @@ func TestSeeded(t *testing.T) {
 	})
 }
 
-// firstApples returns the cells with an apple on the first board of a game of the seed.
+// firstApples returns the cells with an apple on the first board of a game of the seed, after its
+// first tick.
 func firstApples(t *testing.T, seed uint64) grid.Region {
-	_, s := start(t, seed, nil)
+	g, s := start(t, seed, nil)
+	g.Step(1)
 
 	return applesOf(s)
 }
 
-// start returns the game started on its board, its source seeded with the seed, and the first,
-// arranged by arrange where it is not nil.
+// start returns the game started on its board, its random source seeded with the seed, and the
+// first, arranged by arrange where it is not nil.
 func start(t *testing.T, seed uint64, arrange func(s *scene)) (*enginetest.Game, *scene) {
 	t.Helper()
 
+	seeded := config
+	seeded.Seed = seed
 	var s *scene
-	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
-		first, err := seeded(seed)(services)
+	g := enginetest.Start(t, seeded, func(services engine.Services) (engine.Scene, error) {
+		first, err := setup(services)
 		if err != nil {
 			return nil, err
 		}

@@ -1,13 +1,13 @@
 package main
 
 import (
-	"math/rand/v2"
 	"strconv"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/random"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
 )
@@ -93,7 +93,7 @@ func (p *play) Tick(context *engine.Context) {
 	if !p.launched {
 		p.ball.Set(p.resting())
 		if keys.Pressed.Contains(input.KeySpace) || mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-			p.launch()
+			p.launch(context.Random)
 		}
 		return
 	}
@@ -149,8 +149,8 @@ func (p *play) steer(context *engine.Context) {
 }
 
 // launch sends the ball up off the paddle, leaning left or right at random.
-func (p *play) launch() {
-	lean := (rand.New(&p.game.source).Float64()*2 - 1) * maxLean
+func (p *play) launch(rand *random.Rand) {
+	lean := rand.Range(-maxLean, maxLean)
 	p.velocity = geom.Vec(lean, -1).Resize(p.speed)
 	p.launched = true
 }

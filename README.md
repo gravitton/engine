@@ -27,6 +27,7 @@ A 2D game engine above a replaceable driver
 - **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
+- **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -265,6 +266,15 @@ A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it, wha
 orders, and one pushed with `KeepBelowTicking` keeps it ticking, before itself; a scene below that
 does not tick stands still at its last tick. The game ends when the user closes the window or the
 last scene is popped.
+
+### Randomness
+
+The `Seed` of the config seeds `context.Random`, the one random source of the simulation, so a
+tick draws the same numbers on every run:
+
+```go
+lean := context.Random.Range(-maxLean, maxLean)
+```
 
 ### Drivers
 

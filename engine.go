@@ -6,6 +6,7 @@ import (
 	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/render"
 	"github.com/gravitton/engine/internal/tracker"
+	"github.com/gravitton/engine/random"
 )
 
 const (
@@ -28,6 +29,7 @@ type Engine struct {
 	screen   Screen
 	renderer render.Renderer
 	recorder Recorder
+	random   random.Rand
 }
 
 // New returns the engine of the config and a stack holding the scene of setup alone, ready to be
@@ -38,6 +40,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
 		recorder: config.Recorder,
 	}
+	e.random.Seed(config.Seed)
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})
 	if err != nil {
 		return nil, err
@@ -47,6 +50,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 	}
 
 	e.context.Scenes = &e.scenes
+	e.context.Random = &e.random
 	e.scenes.pushEntry(scene, KeepNone)
 
 	return e, nil
