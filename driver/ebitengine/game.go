@@ -25,12 +25,12 @@ func newGame(handler driver.Handler) *game {
 }
 
 // Update measures the time since the previous Update, none for the first, samples the input with
-// the capture the previous Draw read, runs the frame and applies its textures, so none is lost to
-// a skipped Draw.
+// the capture the previous Draw read, none where Ebitengine skipped it, runs the frame and applies
+// its textures, so none is lost to a skipped Draw.
 func (g *game) Update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
-	g.input.Capture = g.renderer.capture
+	g.input.Capture = g.renderer.deliver()
 
 	if err := g.handler.Frame(&g.input, &g.frame); err != nil {
 		return g.result(err)

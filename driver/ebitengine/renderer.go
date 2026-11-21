@@ -86,6 +86,15 @@ func (r *renderer) captureScreen(screen *ebiten.Image, asked bool) {
 	r.capture = driver.Capture{Pixels: r.capture.Pixels[:0]}
 }
 
+// deliver returns the capture and empties the one kept, whose pixels the one returned borrows until
+// the next draw, so a capture is given to one frame alone.
+func (r *renderer) deliver() driver.Capture {
+	capture := r.capture
+	r.capture = driver.Capture{Pixels: capture.Pixels[:0]}
+
+	return capture
+}
+
 // newImage returns an image of the bounds that Ebitengine's atlas never repacks.
 func (r *renderer) newImage(bounds image.Rectangle) *ebiten.Image {
 	return ebiten.NewImageWithOptions(bounds, &ebiten.NewImageOptions{Unmanaged: true})
