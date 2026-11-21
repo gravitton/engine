@@ -15,8 +15,8 @@ type renderer struct {
 }
 
 // apply creates the textures of the frame and copies their uploads, since the pixels of a frame are
-// borrowed. On its first call it makes the zero texture, a single white texel every texel of a
-// draw clamps to.
+// borrowed, an upload of a texture never created into nothing. On its first call it makes the
+// zero texture, a single white texel every texel of a draw clamps to.
 func (r *renderer) apply(frame *driver.Frame) {
 	if r.textures == nil {
 		r.textures = map[driver.TextureID]texture{0: {size: geom.Sz(1, 1), pixels: []byte{255, 255, 255, 255}}}
@@ -41,7 +41,7 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *dri
 }
 
 // rasterize draws the clears and the draws of the frame on a transparent screen of the given size,
-// in the pixels of the capture.
+// in the pixels of the capture, but for the draws of a texture never created.
 func (r *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
 	length := 4 * screen.Area()
 	pixels := slices.Grow(capture.Pixels[:0], length)[:length]
@@ -53,10 +53,15 @@ func (r *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture
 		target.fill([4]float64{float64(c.Color.R), float64(c.Color.G), float64(c.Color.B), float64(c.Color.A)})
 	}
 	for _, run := range frame.Draws {
+		from := r.textures[run.Texture]
+		if from.isEmpty() {
+			continue
+		}
+
 		vertices := frame.Vertices[run.Vertices.First : run.Vertices.First+run.Vertices.Count]
 		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
 		for i := 0; i+2 < len(indices); i += 3 {
-			target.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, r.textures[run.Texture])
+			target.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, from)
 		}
 	}
 }
@@ -65,6 +70,11 @@ func (r *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture
 type texture struct {
 	size   geom.Size[int]
 	pixels []byte
+}
+
+// isEmpty reports whether the texture holds no texel, as one never created does.
+func (t texture) isEmpty() bool {
+	return len(t.pixels) == 0
 }
 
 // sample returns the texel nearest to the point, clamped to the texture.

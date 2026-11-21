@@ -8,6 +8,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// missing names a texture no case creates.
+const missing driver.TextureID = 1 << 31
+
 var (
 	black = color.RGBA{A: 255}
 	red   = color.RGBA{R: 255, A: 255}
@@ -188,6 +191,19 @@ func cases() []testCase {
 			check: func(p *pixels) {
 				p.expect("the first texel", 8, 8, green)
 				p.expect("the second texel", 24, 8, blue)
+			},
+		},
+		{
+			name: "an upload and a draw of a texture never created are skipped",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(blue)
+				c.upload(missing, red)
+				c.quad(quad{texture: missing, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+				c.quad(quad{box: box(32, 0, 48, 16), color: green})
+			}},
+			check: func(p *pixels) {
+				p.expect("the screen beneath the draw skipped", 8, 8, blue)
+				p.expect("the draw after it", 40, 8, green)
 			},
 		},
 		{

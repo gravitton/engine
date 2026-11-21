@@ -103,7 +103,7 @@ func (r *renderer) unload() {
 }
 
 // apply creates the textures of the frame, transparent black and clamped at their edges, and
-// writes their uploads.
+// writes their uploads, but for those of a texture never created.
 func (r *renderer) apply(frame *driver.Frame) {
 	for _, create := range frame.Creates {
 		image := rl.GenImageColor(create.Size.Width, create.Size.Height, color.RGBA{})
@@ -113,7 +113,9 @@ func (r *renderer) apply(frame *driver.Frame) {
 		r.textures[create.Texture] = texture
 	}
 	for _, upload := range frame.Uploads {
-		rl.UpdateTexture(r.textures[upload.Texture], upload.Pixels)
+		if texture, created := r.textures[upload.Texture]; created {
+			rl.UpdateTexture(texture, upload.Pixels)
+		}
 	}
 }
 
@@ -134,7 +136,8 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 }
 
 // drawTriangles uploads the vertices and indices of the frame once and draws every run of them
-// from its texture, then gives raylib back its own state.
+// from its texture, but for those of a texture never created, then gives raylib back its own
+// state.
 func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 	rl.DrawRenderBatchActive()
 	r.upload(frame)
@@ -147,7 +150,12 @@ func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 	rl.EnableVertexBuffer(r.buffers.vertices)
 	r.set(r.screen, float32(screen.Width), float32(screen.Height))
 	for _, run := range frame.Draws {
-		r.bind(run.Texture)
+		texture, created := r.texture(run.Texture)
+		if !created {
+			continue
+		}
+
+		r.bind(texture)
 		r.point(run.Vertices.First)
 		rl.DrawVertexArrayElements(int32(run.Indices.First), int32(run.Indices.Count), nil)
 	}
@@ -189,17 +197,23 @@ func (r *renderer) free() {
 	rl.UnloadVertexArray(r.buffers.array)
 }
 
-// bind samples the texture of the ID, or raylib's white one for the zero ID, in texels.
-func (r *renderer) bind(id driver.TextureID) {
-	texture, size := rl.GetTextureIdDefault(), geom.Sz[float32](1, 1)
-	if id != 0 {
-		t := r.textures[id]
-		texture, size = t.ID, geom.Sz(float32(t.Width), float32(t.Height))
+// texture returns the texture of the ID, raylib's white one of a single texel for the zero ID, and
+// false for one never created.
+func (r *renderer) texture(id driver.TextureID) (rl.Texture2D, bool) {
+	if id == 0 {
+		return rl.Texture2D{ID: rl.GetTextureIdDefault(), Width: 1, Height: 1}, true
 	}
 
+	texture, created := r.textures[id]
+
+	return texture, created
+}
+
+// bind samples the texture, in texels.
+func (r *renderer) bind(texture rl.Texture2D) {
 	rl.ActiveTextureSlot(0)
-	rl.EnableTexture(texture)
-	r.set(r.size, size.Width, size.Height)
+	rl.EnableTexture(texture.ID)
+	r.set(r.size, float32(texture.Width), float32(texture.Height))
 }
 
 // set sets the vector uniform at the location of the shader.

@@ -34,7 +34,7 @@ func TestRun(t *testing.T) {
 	t.Run("fails a driver that stops before the last case", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, frames: 3}))
 
-		assert.Equal(t, r.fatal, "drivertest: the driver stopped after 1 of 13 cases")
+		assert.Equal(t, r.fatal, "drivertest: the driver stopped after 1 of 14 cases")
 	})
 	t.Run("fails with the error of the driver", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, err: errors.New("no display")}))
@@ -46,7 +46,7 @@ func TestRun(t *testing.T) {
 			frame.Capture = false
 		}}))
 
-		assert.Length(t, r.errors, 13)
+		assert.Length(t, r.errors, 14)
 		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture asked for did not arrive with the next frame")
 	})
 	t.Run("fails a capture of another size than the screen", func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestRun(t *testing.T) {
 	t.Run("fails a driver with audio that mixes no whole sample frames", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, audio: true, mix: 3}))
 
-		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: 17 of 17 mixes were given an odd number of samples or none"})
+		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: 18 of 18 mixes were given an odd number of samples or none"})
 	})
 	t.Run("checks no audio of a driver without it", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, mix: 3}))

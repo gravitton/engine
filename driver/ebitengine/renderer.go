@@ -24,7 +24,8 @@ func newRenderer() renderer {
 	return renderer{options: ebiten.DrawTrianglesOptions{ColorScaleMode: ebiten.ColorScaleModePremultipliedAlpha}}
 }
 
-// apply creates the textures of the frame and writes their uploads. On its first call, once the
+// apply creates the textures of the frame and writes their uploads, but for those of a texture
+// never created. On its first call, once the
 // graphics are ready, it makes the white image of the zero texture, whose texels are sampled at
 // its middle, away from the edges a filter would blend.
 func (r *renderer) apply(frame *driver.Frame) {
@@ -37,12 +38,15 @@ func (r *renderer) apply(frame *driver.Frame) {
 		r.textures[create.Texture] = r.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
 	}
 	for _, upload := range frame.Uploads {
-		r.textures[upload.Texture].WritePixels(upload.Pixels)
+		if texture, created := r.textures[upload.Texture]; created {
+			texture.WritePixels(upload.Pixels)
+		}
 	}
 }
 
 // draw clears the screen itself, Ebitengine's own clear being off, so the frame's clears are the
-// only pass over every pixel, draws the triangles from their textures, and captures the screen.
+// only pass over every pixel, draws the triangles from their textures, but for those of a texture
+// never created, and captures the screen.
 // A clear's color is passed through the fill field, since a pointer boxes into a color.Color
 // without the allocation the value would cost.
 func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
@@ -55,8 +59,13 @@ func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
 	}
 
 	for _, run := range frame.Draws {
+		texture, created := r.textures[run.Texture]
+		if !created {
+			continue
+		}
+
 		r.vertices = r.appendVertices(r.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
-		screen.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], r.textures[run.Texture], &r.options)
+		screen.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, &r.options)
 	}
 
 	r.captureScreen(screen, frame.Capture)
