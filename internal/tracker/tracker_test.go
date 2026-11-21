@@ -79,6 +79,20 @@ func TestTracker_Sample(t *testing.T) {
 
 		assert.Equal(t, tracking.State().Mouse.Cursor, geom.Pt(30.5, 40.0))
 	})
+	t.Run("moves the cursor nowhere on the first frame", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(10.0, 20.0)})
+
+		assert.Equal(t, tracking.State().Mouse.Delta, geom.Vector[float64]{})
+	})
+	t.Run("adds up the moves of the cursor of frames until they are cleared", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(10.0, 20.0)})
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(30.5, 40.0)})
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(25.5, 45.0)})
+
+		assert.Equal(t, tracking.State().Mouse.Delta, geom.Vec(15.5, 25.0))
+	})
 	t.Run("adds up the wheel of frames until it is cleared", func(t *testing.T) {
 		var tracking tracker.Tracker
 		tracking.Sample(&driver.Input{Wheel: geom.Vec(0.0, 1.0)})
@@ -102,13 +116,18 @@ func TestTracker_Clear(t *testing.T) {
 		Cursor:       geom.Pt(10.0, 20.0),
 		Wheel:        geom.Vec(0.0, 1.0),
 	})
+	tracking.Sample(&driver.Input{
+		Keys:         input.SetOf(input.KeyA),
+		MouseButtons: input.SetOf(input.MouseButtonLeft),
+		Cursor:       geom.Pt(15.0, 20.0),
+	})
 	tracking.Clear()
 
 	assert.Equal(t, tracking.State(), input.State{
 		Keys: input.Buttons[input.Key]{Held: input.SetOf(input.KeyA)},
 		Mouse: input.Mouse{
 			Buttons: input.Buttons[input.MouseButton]{Held: input.SetOf(input.MouseButtonLeft)},
-			Cursor:  geom.Pt(10.0, 20.0),
+			Cursor:  geom.Pt(15.0, 20.0),
 		},
 	})
 }

@@ -114,7 +114,8 @@ p.zoom += mouse.Wheel.Y
 ```
 
 A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
-pixels the screen is drawn in, and the wheel is what it scrolled since the tick before.
+pixels the screen is drawn in; `mouse.Delta` is how far it moved, and the wheel what it scrolled,
+since the tick before.
 
 ### Drawing
 

@@ -8,19 +8,24 @@ import (
 )
 
 // Tracker turns the input of each display frame into the state of input of each tick. What happens
-// between ticks, the buttons pressed and released and the wheel scrolled, adds up from Sample to
-// Sample until Clear, so a frame that runs no tick loses none of it, and of several ticks in one
-// frame only the first sees it. The zero value is ready to use, with nothing held before the
-// first Sample.
+// between ticks, the buttons pressed and released, the cursor moved and the wheel scrolled, adds up
+// from Sample to Sample until Clear, so a frame that runs no tick loses none of it, and of several
+// ticks in one frame only the first sees it. The zero value is ready to use, with nothing held
+// before the first Sample, which the cursor does not move to.
 type Tracker struct {
-	state input.State
+	state   input.State
+	sampled bool
 }
 
 // Sample adds the input of a display frame to the state of the next tick.
 func (t *Tracker) Sample(report *driver.Input) {
 	t.state.Keys = t.track(t.state.Keys, report.Keys)
 	t.state.Mouse.Buttons = t.track(t.state.Mouse.Buttons, report.MouseButtons)
+	if t.sampled {
+		t.state.Mouse.Delta = t.state.Mouse.Delta.Add(report.Cursor.Subtract(t.state.Mouse.Cursor))
+	}
 	t.state.Mouse.Cursor = report.Cursor
+	t.sampled = true
 	t.state.Mouse.Wheel = t.state.Mouse.Wheel.Add(report.Wheel)
 }
 
@@ -29,11 +34,12 @@ func (t *Tracker) State() input.State {
 	return t.state
 }
 
-// Clear clears what a tick has seen of the state: the buttons pressed and released, and the
-// wheel scrolled.
+// Clear clears what a tick has seen of the state: the buttons pressed and released, the cursor
+// moved and the wheel scrolled.
 func (t *Tracker) Clear() {
 	t.state.Keys = input.Buttons[input.Key]{Held: t.state.Keys.Held}
 	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Buttons.Held}
+	t.state.Mouse.Delta = geom.Vector[float64]{}
 	t.state.Mouse.Wheel = geom.Vector[float64]{}
 }
 

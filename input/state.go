@@ -2,7 +2,7 @@ package input
 
 import geom "github.com/gravitton/geometry"
 
-// State is the input of one tick, by device. The zero value is nothing held, pressed or
+// State is the input of one tick, by device. The zero value is nothing held, pressed, moved or
 // scrolled, with the cursor at the origin.
 type State struct {
 	// Keys are the keys held, pressed and released.
@@ -18,6 +18,9 @@ type Mouse struct {
 	// Cursor is where the cursor is, in pixels of the screen, the space the scenes draw in; it
 	// lies outside the screen while the cursor is outside the window.
 	Cursor geom.Point[float64]
+	// Delta is how far the cursor moved since the previous tick, in pixels of the screen, nothing
+	// at the first.
+	Delta geom.Vector[float64]
 	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a
 	// trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]

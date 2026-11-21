@@ -14,9 +14,10 @@
 //
 // A tick reads the input in the Input of its [Context], device by device: the keys and mouse
 // buttons held, and those pressed and released since the previous tick, where the cursor is on the
-// screen, and how far the wheel scrolled since the previous tick. Of several ticks a frame runs,
-// only the first sees a button pressed or released and the wheel scrolled, and a frame that runs
-// no tick keeps them for the next one, so a press is seen once and no scroll is lost.
+// screen, and how far it moved and the wheel scrolled since the previous tick. Of several ticks a
+// frame runs, only the first sees a button pressed or released, the cursor moved and the wheel
+// scrolled, and a frame that runs no tick keeps them for the next one, so a press is seen once and
+// no move or scroll is lost.
 //
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
