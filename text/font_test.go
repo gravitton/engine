@@ -1,6 +1,7 @@
 package text_test
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -287,6 +288,15 @@ func TestFont_Texts(t *testing.T) {
 		font.Draw(&target, "ab", identity.Scale(0, 1), draw.Style{})
 
 		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
+	})
+	t.Run("reads a glyph drawn nowhere finite as a text", func(t *testing.T) {
+		for _, x := range []float32{float32(math.NaN()), float32(math.Inf(1))} {
+			var target sprites
+			font.Draw(&target, "a", identity, draw.Style{})
+			font.Draw(&target, "b", identity.Translate(x, 0), draw.Style{})
+
+			assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
+		}
 	})
 	t.Run("stops at the text the caller stops at", func(t *testing.T) {
 		var target sprites

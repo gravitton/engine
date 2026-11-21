@@ -304,6 +304,9 @@ func (t *reader) follow(command draw.Command, r rune) bool {
 
 	moved := command.Transform.Translation().Subtract(t.first.Transform.Translation()).Transform(t.inverse)
 	at := moved.Add(t.center).Subtract(t.font.glyphs[r].center).Point()
+	if !at.IsFinite() {
+		return false
+	}
 	newlines, ok := t.newlines(at.Y)
 	if !ok {
 		return false
