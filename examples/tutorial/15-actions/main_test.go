@@ -131,12 +131,12 @@ func holdButton(button input.MouseButton) func(g *enginetest.Game) {
 	}
 }
 
-// box returns where the box is drawn.
-func box(g *enginetest.Game) geom.Point[float32] {
-	return enginetest.Center(g.CommandsOfOrder(orderBox)[0])
-}
-
 // height returns how far the box is drawn above the floor.
 func height(g *enginetest.Game) float32 {
 	return 360 - floorHeight - side/2 - box(g).Y
+}
+
+// box returns where the box is drawn.
+func box(g *enginetest.Game) geom.Point[float32] {
+	return enginetest.Center(g.CommandsOfOrder(orderBox)[0])
 }

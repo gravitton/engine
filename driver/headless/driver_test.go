@@ -153,6 +153,16 @@ func TestDriver_Step(t *testing.T) {
 	})
 }
 
+// sum returns the sum of the numbers.
+func sum(numbers []int) int {
+	total := 0
+	for _, n := range numbers {
+		total += n
+	}
+
+	return total
+}
+
 // painter is a handler that fills every frame, reset, with its function.
 type painter func(frame *driver.Frame)
 
@@ -181,16 +191,6 @@ func (m *mixer) Mix(samples []float32) {
 	for i := range samples {
 		samples[i] = float32(len(m.counts))
 	}
-}
-
-// sum returns the sum of the numbers.
-func sum(numbers []int) int {
-	total := 0
-	for _, n := range numbers {
-		total += n
-	}
-
-	return total
 }
 
 // counter is a handler that counts its frames, keeps whether the last asked to close, clears every

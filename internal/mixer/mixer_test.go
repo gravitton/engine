@@ -181,10 +181,9 @@ func TestMixer_Mix(t *testing.T) {
 		m.Start(clip(0.5, 0.25), audio.Playback{Loop: true})
 		samples := make([]float32, 64)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			m.Mix(samples)
-		})
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 

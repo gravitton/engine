@@ -49,11 +49,9 @@ func TestStream_Read(t *testing.T) {
 		bytes := make([]byte, 64)
 		_, _ = s.Read(bytes)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			_, _ = s.Read(bytes)
-		})
-
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 
@@ -64,6 +62,16 @@ func TestDriver_Run(t *testing.T) {
 	}}}
 
 	assert.ErrorIs(t, d.Run(driver.Config{}, &mixer{}), failure)
+}
+
+// floats returns the little-endian float32 samples of the bytes.
+func floats(bytes []byte) []float32 {
+	samples := make([]float32, len(bytes)/4)
+	for i := range samples {
+		samples[i] = math.Float32frombits(binary.LittleEndian.Uint32(bytes[4*i:]))
+	}
+
+	return samples
 }
 
 // mixer is a handler that fills every sample with a quarter of its index and counts its mixes.
@@ -80,14 +88,4 @@ func (m *mixer) Mix(samples []float32) {
 	for i := range samples {
 		samples[i] = float32(i) / 4
 	}
-}
-
-// floats returns the little-endian float32 samples of the bytes.
-func floats(bytes []byte) []float32 {
-	samples := make([]float32, len(bytes)/4)
-	for i := range samples {
-		samples[i] = math.Float32frombits(binary.LittleEndian.Uint32(bytes[4*i:]))
-	}
-
-	return samples
 }

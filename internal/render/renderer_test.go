@@ -12,17 +12,6 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-var (
-	dark               = draw.RGB(24, 24, 40)
-	darkPremultiplied  = color.RGBA{R: 24, G: 24, B: 40, A: 255}
-	faint              = draw.NRGBA(128, 0, 0, 64)
-	faintPremultiplied = color.RGBA{R: 32, A: 64}
-	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	unit               = draw.SolidSprite(geom.Sz(1, 1))
-	sheet              = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
-	other              = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
-)
-
 func TestRenderer_Flush(t *testing.T) {
 	t.Run("appends to what the frame holds", func(t *testing.T) {
 		var renderer render.Renderer
@@ -156,7 +145,7 @@ func TestRenderer_Flush(t *testing.T) {
 		}
 		flush()
 
-		assert.Equal(t, testing.AllocsPerRun(100, flush), 0.0)
+		assert.Allocates(t, flush, 0)
 	})
 }
 
@@ -234,3 +223,14 @@ func colors(frame driver.Frame) []color.RGBA {
 
 	return result
 }
+
+var (
+	dark               = draw.RGB(24, 24, 40)
+	darkPremultiplied  = color.RGBA{R: 24, G: 24, B: 40, A: 255}
+	faint              = draw.NRGBA(128, 0, 0, 64)
+	faintPremultiplied = color.RGBA{R: 32, A: 64}
+	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	unit               = draw.SolidSprite(geom.Sz(1, 1))
+	sheet              = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
+	other              = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
+)

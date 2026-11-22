@@ -194,31 +194,6 @@ func TestPlay(t *testing.T) {
 	})
 }
 
-// playing returns a game started on a play of the shared game, arranged by the function where it
-// is not nil, the shared game and the play.
-func playing(t *testing.T, arrange func(p *play)) (*enginetest.Game, *game, *play) {
-	t.Helper()
-
-	var p *play
-	g, shared := start(t, seed, func(shared *game) engine.Scene {
-		p = newPlay(shared)
-		if arrange != nil {
-			arrange(p)
-		}
-
-		return p
-	})
-
-	return g, shared, p
-}
-
-// fly launches the ball of the play from the point by the velocity.
-func fly(p *play, from geom.Point[float64], velocity geom.Vector[float64]) {
-	p.launched = true
-	p.velocity = velocity
-	p.ball.Reset(from)
-}
-
 // played returns the play of the clip the game sounds at x.
 func played(clip audio.Clip, x float64) audio.Play {
 	return audio.Play{Clip: clip, Playback: audio.Playback{Volume: soundVolume, Pan: float32(x/field.Width()*2 - 1)}}
@@ -238,4 +213,29 @@ func lastBrick(p *play) {
 	p.bricks.Cell(geom.Pt(6, 5)).Set(true)
 	p.standing = 1
 	fly(p, geom.Pt(149.0, 90.0), geom.Vec(0.0, -6.0))
+}
+
+// fly launches the ball of the play from the point by the velocity.
+func fly(p *play, from geom.Point[float64], velocity geom.Vector[float64]) {
+	p.launched = true
+	p.velocity = velocity
+	p.ball.Reset(from)
+}
+
+// playing returns a game started on a play of the shared game, arranged by the function where it
+// is not nil, the shared game and the play.
+func playing(t *testing.T, arrange func(p *play)) (*enginetest.Game, *game, *play) {
+	t.Helper()
+
+	var p *play
+	g, shared := start(t, seed, func(shared *game) engine.Scene {
+		p = newPlay(shared)
+		if arrange != nil {
+			arrange(p)
+		}
+
+		return p
+	})
+
+	return g, shared, p
 }

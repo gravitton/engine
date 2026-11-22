@@ -7,8 +7,6 @@ import (
 	"github.com/gravitton/engine/driver/drivertest"
 )
 
-var outcome = drivertest.Pending()
-
 func TestMain(m *testing.M) {
 	outcome = drivertest.Run(New())
 	os.Exit(m.Run())
@@ -17,3 +15,5 @@ func TestMain(m *testing.M) {
 func TestDriver(t *testing.T) {
 	outcome.Report(t)
 }
+
+var outcome = drivertest.Pending()

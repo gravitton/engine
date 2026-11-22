@@ -131,6 +131,24 @@ func TestCheckReplay(t *testing.T) {
 	})
 }
 
+// held holds a value of every kind the comparison of CheckReplay reads.
+type held struct {
+	flag     bool
+	integer  int
+	unsigned uint
+	float    float64
+	complex  complex128
+	text     string
+	array    [2]int
+	slice    []int
+	table    map[string]int
+	pointer  *int
+	dynamic  any
+	function func()
+	channel  chan int
+	self     *held
+}
+
 // restless is a scene of a count it raises from its random source and snapshots, and of values
 // it holds and does not snapshot, which its setup may set otherwise on every run.
 type restless struct {
@@ -150,24 +168,6 @@ func (r *restless) Tick(context *engine.Context) {
 }
 
 func (r *restless) Draw(*engine.Screen, float64) {
-}
-
-// held holds a value of every kind the comparison of CheckReplay reads.
-type held struct {
-	flag     bool
-	integer  int
-	unsigned uint
-	float    float64
-	complex  complex128
-	text     string
-	array    [2]int
-	slice    []int
-	table    map[string]int
-	pointer  *int
-	dynamic  any
-	function func()
-	channel  chan int
-	self     *held
 }
 
 // setupRestless returns the setup of a restless scene, changed on the run of each number, zero

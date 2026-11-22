@@ -259,6 +259,54 @@ func TestCenter(t *testing.T) {
 	assert.Equal(t, enginetest.Center(command), geom.Pt[float32](5, 6))
 }
 
+// setupOf returns the setup that starts with the scene.
+func setupOf(scene engine.Scene) engine.Setup {
+	return func(engine.Services) (engine.Scene, error) {
+		return scene, nil
+	}
+}
+
+// recorderFunc is a recorder that calls the function.
+type recorderFunc func(drawing engine.Drawing)
+
+func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
+	r(drawing)
+}
+
+// tape is a scene of a count it snapshots, raised every tick, and raised once more on its first
+// tick when it drifts.
+type tape struct {
+	count  int64
+	drifts bool
+}
+
+func (s *tape) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&s.count)
+}
+
+func (s *tape) Tick(*engine.Context) {
+	s.count++
+	if s.drifts && s.count == 1 {
+		s.count++
+	}
+}
+
+func (s *tape) Draw(*engine.Screen, float64) {
+}
+
+// chime is a scene that plays its clip on the left every tick.
+type chime struct {
+	audio *engine.Audio
+	clip  audio.Clip
+}
+
+func (c *chime) Tick(*engine.Context) {
+	c.audio.Play(c.clip, audio.Playback{Pan: -1})
+}
+
+func (c *chime) Draw(*engine.Screen, float64) {
+}
+
 // probe is a scene that notes the input of its ticks, draws one clear and a sprite of each of two
 // orders, and quits on its second tick when asked to.
 type probe struct {
@@ -300,54 +348,6 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
 	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
 	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
-}
-
-// chime is a scene that plays its clip on the left every tick.
-type chime struct {
-	audio *engine.Audio
-	clip  audio.Clip
-}
-
-func (c *chime) Tick(*engine.Context) {
-	c.audio.Play(c.clip, audio.Playback{Pan: -1})
-}
-
-func (c *chime) Draw(*engine.Screen, float64) {
-}
-
-// setupOf returns the setup that starts with the scene.
-func setupOf(scene engine.Scene) engine.Setup {
-	return func(engine.Services) (engine.Scene, error) {
-		return scene, nil
-	}
-}
-
-// recorderFunc is a recorder that calls the function.
-type recorderFunc func(drawing engine.Drawing)
-
-func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
-	r(drawing)
-}
-
-// tape is a scene of a count it snapshots, raised every tick, and raised once more on its first
-// tick when it drifts.
-type tape struct {
-	count  int64
-	drifts bool
-}
-
-func (s *tape) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.count)
-}
-
-func (s *tape) Tick(*engine.Context) {
-	s.count++
-	if s.drifts && s.count == 1 {
-		s.count++
-	}
-}
-
-func (s *tape) Draw(*engine.Screen, float64) {
 }
 
 // failures is a test that notes the messages it is failed with and goes on.

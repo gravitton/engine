@@ -73,11 +73,9 @@ func TestLastFrame_Record(t *testing.T) {
 		g, _ := played(t)
 		g.step(1)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(1)
-		})
-
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 	t.Run("allocates nothing once it has room", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -86,11 +84,9 @@ func TestLastFrame_Record(t *testing.T) {
 		}))
 		g.step(1)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(1)
-		})
-
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 

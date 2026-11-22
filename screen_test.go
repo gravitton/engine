@@ -139,10 +139,9 @@ func TestScreen_View(t *testing.T) {
 		}))
 		g.step(1)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(1)
-		})
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 

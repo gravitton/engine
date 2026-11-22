@@ -15,6 +15,9 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
+// tick is the duration of a tick of the engine.
+const tick = time.Second / 60
+
 func TestNewScene(t *testing.T) {
 	g := start(t)
 
@@ -338,21 +341,9 @@ func playFor(t *testing.T, frame time.Duration, frames int) []draw.Command {
 	return g.Commands()
 }
 
-// tick is the duration of a tick of the engine.
-const tick = time.Second / 60
-
 // game is the map run by a headless driver on the screen of the example.
 type game struct {
 	*enginetest.Game
-}
-
-// start returns the game of a map of the sheets, its frames a tick long.
-func start(t *testing.T) *game {
-	t.Helper()
-
-	return &game{enginetest.Start(t, config, func(engine.Services) (engine.Scene, error) {
-		return newScene(square, hexagon), nil
-	})}
 }
 
 // tiles returns the tiles of the last frame, row by row.
@@ -417,6 +408,15 @@ func ends(command draw.Command) (from, to geom.Point[float32]) {
 	half := geom.Vec(command.Transform.A, command.Transform.D).Divide(2)
 
 	return enginetest.Center(command).Add(half.Negate()), enginetest.Center(command).Add(half)
+}
+
+// start returns the game of a map of the sheets, its frames a tick long.
+func start(t *testing.T) *game {
+	t.Helper()
+
+	return &game{enginetest.Start(t, config, func(engine.Services) (engine.Scene, error) {
+		return newScene(square, hexagon), nil
+	})}
 }
 
 // The sheets of the example: four tiles of a square, and four of a flat-top hexagon.

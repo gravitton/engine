@@ -150,27 +150,6 @@ func TestScenes_Push(t *testing.T) {
 	})
 }
 
-// drawPusher is a scripted scene that keeps the stack its tick is given and pushes its next scene
-// from its first draw, outside a tick.
-type drawPusher struct {
-	scripted
-	scenes *engine.Scenes
-	next   engine.Scene
-}
-
-func (p *drawPusher) Tick(context *engine.Context) {
-	p.scenes = context.Scenes
-	p.scripted.Tick(context)
-}
-
-func (p *drawPusher) Draw(screen *engine.Screen, alpha float64) {
-	p.scripted.Draw(screen, alpha)
-	if p.next != nil {
-		p.scenes.Push(p.next, engine.KeepNone)
-		p.next = nil
-	}
-}
-
 func TestScenes_Pop(t *testing.T) {
 	t.Run("ticks the scene below again once the top is popped", func(t *testing.T) {
 		var events []string
@@ -305,4 +284,25 @@ func TestScenes_Reset(t *testing.T) {
 			scenes.Reset(nil)
 		}, engine.ErrNoScene)
 	})
+}
+
+// drawPusher is a scripted scene that keeps the stack its tick is given and pushes its next scene
+// from its first draw, outside a tick.
+type drawPusher struct {
+	scripted
+	scenes *engine.Scenes
+	next   engine.Scene
+}
+
+func (p *drawPusher) Tick(context *engine.Context) {
+	p.scenes = context.Scenes
+	p.scripted.Tick(context)
+}
+
+func (p *drawPusher) Draw(screen *engine.Screen, alpha float64) {
+	p.scripted.Draw(screen, alpha)
+	if p.next != nil {
+		p.scenes.Push(p.next, engine.KeepNone)
+		p.next = nil
+	}
 }

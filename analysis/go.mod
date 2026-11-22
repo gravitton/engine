@@ -3,7 +3,7 @@ module github.com/gravitton/engine/analysis
 go 1.27
 
 require (
-	github.com/gravitton/assert v1.7.0
+	github.com/gravitton/assert v1.9.0
 	golang.org/x/tools v0.53.0
 )
 

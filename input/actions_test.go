@@ -7,6 +7,18 @@ import (
 	"github.com/gravitton/engine/input"
 )
 
+// The actions the tests bind.
+const (
+	_ input.Action = iota
+	jump
+	fire
+	pause
+	back
+	confirm
+	left
+	right
+)
+
 func TestActions_Next(t *testing.T) {
 	t.Run("presses an action on the tick its key is pressed, holds it and releases it", func(t *testing.T) {
 		bindings := keyBindings(jump, input.KeySpace)
@@ -121,10 +133,9 @@ func TestActions_Next(t *testing.T) {
 		menu.BindKeys(back, input.KeyEscape)
 		state := down(input.KeySpace, input.KeyEscape)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			actionsSink = actionsSink.Next(state, &menu, &play)
-		})
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 
@@ -194,29 +205,6 @@ func TestActions_PressedWithin(t *testing.T) {
 	})
 }
 
-// The actions the tests bind.
-const (
-	_ input.Action = iota
-	jump
-	fire
-	pause
-	back
-	confirm
-	left
-	right
-)
-
-// actionsSink keeps the result of a run measured for its allocations.
-var actionsSink input.Actions
-
-// keyBindings returns the bindings of the keys to the action.
-func keyBindings(action input.Action, keys ...input.Key) input.Bindings {
-	var bindings input.Bindings
-	bindings.BindKeys(action, keys...)
-
-	return bindings
-}
-
 // next returns the actions of the ticks of the states, read through the bindings one after
 // another from none.
 func next(bindings *input.Bindings, states ...input.State) []input.Actions {
@@ -230,6 +218,14 @@ func next(bindings *input.Bindings, states ...input.State) []input.Actions {
 	}
 
 	return ticks
+}
+
+// keyBindings returns the bindings of the keys to the action.
+func keyBindings(action input.Action, keys ...input.Key) input.Bindings {
+	var bindings input.Bindings
+	bindings.BindKeys(action, keys...)
+
+	return bindings
 }
 
 // held returns the state of the keys held since a tick before.
@@ -250,3 +246,6 @@ func buttonsDown(buttons ...input.MouseButton) input.Buttons[input.MouseButton] 
 
 	return input.Buttons[input.MouseButton]{Held: set, Pressed: set}
 }
+
+// actionsSink keeps the result of a run measured for its allocations.
+var actionsSink input.Actions

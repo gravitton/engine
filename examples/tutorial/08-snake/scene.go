@@ -2,9 +2,9 @@ package main
 
 import (
 	"math"
-	"slices"
 	"strconv"
 
+	"github.com/gravitton/container"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
@@ -48,7 +48,7 @@ type scene struct {
 
 	board *grid.Grid[tile]
 	// body holds the cells of the snake, its head first.
-	body []grid.Index
+	body container.Deque[grid.Index]
 	// facing is the direction of the last step, and turn the direction of the next.
 	facing  geom.Direction
 	turn    geom.Direction
@@ -101,7 +101,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 			screen.Sprite(s.sprites.apple, playfield.Multiply(s.at(cell.Center())), draw.Style{Order: orderApple})
 		}
 	}
-	for i, index := range s.body {
+	for i, index := range s.body.All() {
 		transform := playfield.Multiply(s.at(s.board.Cell(index).Center()))
 		if i == 0 {
 			screen.Sprite(s.sprites.head, transform.Rotate(s.facing.Angle()), draw.Style{Order: orderSnake})
@@ -127,10 +127,10 @@ func (s *scene) restart(rand *random.Rand) {
 	s.board.MoveTo(boardOrigin)
 
 	head := geom.Pt(boardSize.Width/2, boardSize.Height/2)
-	s.body = s.body[:0]
+	s.body.Clear()
 	for i := range startLength {
-		s.body = append(s.body, head.AddXY(-i, 0))
-		s.board.Cell(s.body[i]).Set(tileSnake)
+		s.body.PushBack(head.AddXY(-i, 0))
+		s.board.Cell(s.body.At(i)).Set(tileSnake)
 	}
 	s.facing, s.turn = geom.DirectionRight, geom.DirectionRight
 	s.ticks = stepTicks - 1
@@ -160,8 +160,9 @@ func (s *scene) steer(keys input.Set[input.Key]) {
 // for the head.
 func (s *scene) step(rand *random.Rand) {
 	s.facing = s.turn
-	tail := s.body[len(s.body)-1]
-	ahead := s.board.Cell(s.body[0].Add(s.facing.Offset[int]()))
+	head, _ := s.body.Front()
+	tail, _ := s.body.Back()
+	ahead := s.board.Cell(head.Add(s.facing.Offset[int]()))
 	if !ahead.IsContained() || *ahead.Value() == tileSnake && ahead.Index() != tail {
 		s.result = "GAME OVER"
 		return
@@ -170,10 +171,10 @@ func (s *scene) step(rand *random.Rand) {
 	eating := *ahead.Value() == tileApple
 	if !eating {
 		s.board.Cell(tail).Set(tileEmpty)
-		s.body = s.body[:len(s.body)-1]
+		s.body.PopBack()
 	}
 	ahead.Set(tileSnake)
-	s.body = slices.Insert(s.body, 0, ahead.Index())
+	s.body.PushFront(ahead.Index())
 
 	if eating {
 		s.score++

@@ -8,8 +8,6 @@ import (
 	"github.com/gravitton/engine/draw"
 )
 
-var sinkString string
-
 func TestNRGBA(t *testing.T) {
 	t.Run("keeps the color", func(t *testing.T) {
 		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).NRGBA(), color.NRGBA{R: 230, G: 90, B: 60, A: 128})
@@ -73,10 +71,10 @@ func TestColor_String(t *testing.T) {
 	t.Run("allocates only the string", func(t *testing.T) {
 		c := draw.NRGBA(230, 90, 60, 128)
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			sinkString = c.String()
-		})
-
-		assert.Equal(t, allocations, 1.0)
+		}, 1)
 	})
 }
+
+var sinkString string

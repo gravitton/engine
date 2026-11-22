@@ -109,6 +109,66 @@ func TestPending(t *testing.T) {
 	assert.Equal(t, r.fatal, "drivertest: the suite did not run; call Run from TestMain")
 }
 
+// screen returns a headless driver of New with a square screen of the side.
+func screen(side int) *headless.Driver {
+	d := headless.New()
+	d.Input.Screen = geom.Sz(side, side)
+
+	return d
+}
+
+// reporter is a test that keeps what an outcome reports to it.
+type reporter struct {
+	testing.TB
+	skipped string
+	fatal   string
+	errors  []string
+}
+
+func (r *reporter) Helper() {
+}
+
+func (r *reporter) Skipf(format string, args ...any) {
+	r.skipped = fmt.Sprintf(format, args...)
+}
+
+func (r *reporter) Fatal(args ...any) {
+	r.fatal = fmt.Sprint(args...)
+}
+
+func (r *reporter) Errorf(format string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+}
+
+// report returns what the outcome reports.
+func report(outcome drivertest.Outcome) *reporter {
+	r := &reporter{}
+	outcome.Report(r)
+
+	return r
+}
+
+// faulted is the handler of a faulty driver.
+type faulted struct {
+	handler driver.Handler
+	faulty  *faulty
+}
+
+func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
+	if f.faulty.input != nil {
+		f.faulty.input(input)
+	}
+	err := f.handler.Frame(input, frame)
+	if f.faulty.frame != nil {
+		f.faulty.frame(frame)
+	}
+	if f.faulty.mix > 0 {
+		f.handler.(driver.Mixer).Mix(make([]float32, f.faulty.mix))
+	}
+
+	return err
+}
+
 // faulty is a headless driver with a screen of 128 by 128 pixels, its capture as given, that
 // changes the input of every frame before the handler reads it and the frame after the handler
 // fills it, mixes the handler in the number of samples after every frame when given one, and stops
@@ -152,64 +212,4 @@ func (f *faulty) Run(config driver.Config, handler driver.Handler) error {
 	}
 
 	return nil
-}
-
-// faulted is the handler of a faulty driver.
-type faulted struct {
-	handler driver.Handler
-	faulty  *faulty
-}
-
-func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
-	if f.faulty.input != nil {
-		f.faulty.input(input)
-	}
-	err := f.handler.Frame(input, frame)
-	if f.faulty.frame != nil {
-		f.faulty.frame(frame)
-	}
-	if f.faulty.mix > 0 {
-		f.handler.(driver.Mixer).Mix(make([]float32, f.faulty.mix))
-	}
-
-	return err
-}
-
-// screen returns a headless driver of New with a square screen of the side.
-func screen(side int) *headless.Driver {
-	d := headless.New()
-	d.Input.Screen = geom.Sz(side, side)
-
-	return d
-}
-
-// reporter is a test that keeps what an outcome reports to it.
-type reporter struct {
-	testing.TB
-	skipped string
-	fatal   string
-	errors  []string
-}
-
-func (r *reporter) Helper() {
-}
-
-func (r *reporter) Skipf(format string, args ...any) {
-	r.skipped = fmt.Sprintf(format, args...)
-}
-
-func (r *reporter) Fatal(args ...any) {
-	r.fatal = fmt.Sprint(args...)
-}
-
-func (r *reporter) Errorf(format string, args ...any) {
-	r.errors = append(r.errors, fmt.Sprintf(format, args...))
-}
-
-// report returns what the outcome reports.
-func report(outcome drivertest.Outcome) *reporter {
-	r := &reporter{}
-	outcome.Report(r)
-
-	return r
 }

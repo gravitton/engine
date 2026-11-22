@@ -10,27 +10,6 @@ import (
 	"github.com/gravitton/geometry/geomtest"
 )
 
-var (
-	sinkCamera    draw.Camera
-	sinkMatrix    geom.Matrix[float64]
-	sinkPoint     geom.Point[float64]
-	sinkRectangle geom.Rectangle[float64]
-)
-
-// screen is the size of the screen the cameras of the tests map onto.
-var screen = geom.Sz(640, 360)
-
-// cameras are cameras of every kind of change the fields make: none, a move, a zoom, a turn, a
-// rounding to whole pixels, and all of them.
-var cameras = map[string]draw.Camera{
-	"zero":          {},
-	"moved":         {Center: geom.Pt(160.0, -90.0)},
-	"zoomed":        {Zoom: 2.5},
-	"turned":        {Angle: 0.7},
-	"pixel perfect": {Center: geom.Pt(10.3, -4.6), Zoom: 1.5, PixelPerfect: true},
-	"all":           {Center: geom.Pt(-40.0, 75.5), Zoom: 0.4, Angle: 4.1, PixelPerfect: true},
-}
-
 func TestCameraFitting(t *testing.T) {
 	bounds := geom.BoxFromMinMax(geom.Pt(-20.0, 10.0), geom.Pt(180.0, 60.0))
 
@@ -64,11 +43,10 @@ func TestCameraFitting(t *testing.T) {
 		assert.Equal(t, draw.CameraFitting(geom.Sz(-10, 300), bounds).Zoom, 1)
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = draw.CameraFitting(screen, bounds)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = draw.CameraFitting(screen, bounds)
+		}, 0)
 	})
 }
 
@@ -101,11 +79,10 @@ func TestCamera_Translate(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.Translate(vector)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.Translate(vector)
+		}, 0)
 	})
 }
 
@@ -133,11 +110,10 @@ func TestCamera_Pan(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.Pan(offset)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.Pan(offset)
+		}, 0)
 	})
 }
 
@@ -161,11 +137,10 @@ func TestCamera_MoveTo(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.MoveTo(geom.Pt(3.0, -4.0))
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.MoveTo(geom.Pt(3.0, -4.0))
+		}, 0)
 	})
 }
 
@@ -191,11 +166,10 @@ func TestCamera_MoveAt(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.MoveAt(screen, point)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.MoveAt(screen, point)
+		}, 0)
 	})
 }
 
@@ -235,11 +209,10 @@ func TestCamera_Clamp(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.Clamp(screen, bounds)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.Clamp(screen, bounds)
+		}, 0)
 	})
 }
 
@@ -270,11 +243,10 @@ func TestCamera_Rotate(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.Rotate(1.1)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.Rotate(1.1)
+		}, 0)
 	})
 }
 
@@ -308,11 +280,10 @@ func TestCamera_RotateAround(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.RotateAround(pivot, 0.9)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.RotateAround(pivot, 0.9)
+		}, 0)
 	})
 }
 
@@ -343,11 +314,10 @@ func TestCamera_RotateAt(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.RotateAt(screen, point, 0.9)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.RotateAt(screen, point, 0.9)
+		}, 0)
 	})
 }
 
@@ -393,11 +363,10 @@ func TestCamera_ZoomAround(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.ZoomAround(pivot, 1.25)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.ZoomAround(pivot, 1.25)
+		}, 0)
 	})
 }
 
@@ -430,11 +399,10 @@ func TestCamera_ZoomAt(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = camera.ZoomAt(screen, point, 1.25)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = camera.ZoomAt(screen, point, 1.25)
+		}, 0)
 	})
 }
 
@@ -481,11 +449,10 @@ func TestCamera_Lerp(t *testing.T) {
 		assert.Equal(t, draw.Camera{}.Lerp(draw.Camera{Zoom: 3}, 0.5).Zoom, 2)
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkCamera = from.Lerp(to, 0.25)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkCamera = from.Lerp(to, 0.25)
+		}, 0)
 	})
 }
 
@@ -530,11 +497,10 @@ func TestCamera_Matrix(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkMatrix = camera.Matrix(screen)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkMatrix = camera.Matrix(screen)
+		}, 0)
 	})
 }
 
@@ -559,11 +525,10 @@ func TestCamera_ScreenAt(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkPoint = camera.ScreenAt(screen, geom.Pt(37.5, -12.25))
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkPoint = camera.ScreenAt(screen, geom.Pt(37.5, -12.25))
+		}, 0)
 	})
 }
 
@@ -591,11 +556,10 @@ func TestCamera_WorldAt(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkPoint = camera.WorldAt(screen, geom.Pt(500.0, 40.0))
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkPoint = camera.WorldAt(screen, geom.Pt(500.0, 40.0))
+		}, 0)
 	})
 }
 
@@ -629,11 +593,10 @@ func TestCamera_WorldView(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
-		allocs := testing.AllocsPerRun(100, func() {
-			sinkRectangle = camera.WorldView(screen)
-		})
 
-		assert.Equal(t, allocs, 0.0)
+		assert.Allocates(t, func() {
+			sinkRectangle = camera.WorldView(screen)
+		}, 0)
 	})
 }
 
@@ -650,3 +613,24 @@ func unrounded(camera draw.Camera) draw.Camera {
 
 	return camera
 }
+
+var (
+	sinkCamera    draw.Camera
+	sinkMatrix    geom.Matrix[float64]
+	sinkPoint     geom.Point[float64]
+	sinkRectangle geom.Rectangle[float64]
+
+	// screen is the size of the screen the cameras of the tests map onto.
+	screen = geom.Sz(640, 360)
+
+	// cameras are cameras of every kind of change the fields make: none, a move, a zoom, a turn, a
+	// rounding to whole pixels, and all of them.
+	cameras = map[string]draw.Camera{
+		"zero":          {},
+		"moved":         {Center: geom.Pt(160.0, -90.0)},
+		"zoomed":        {Zoom: 2.5},
+		"turned":        {Angle: 0.7},
+		"pixel perfect": {Center: geom.Pt(10.3, -4.6), Zoom: 1.5, PixelPerfect: true},
+		"all":           {Center: geom.Pt(-40.0, 75.5), Zoom: 0.4, Angle: 4.1, PixelPerfect: true},
+	}
+)

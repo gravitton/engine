@@ -163,17 +163,14 @@ func TestReplay(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 300, nil)
 		g, s := startTaped(t, engine.Config{RecordTo: replay})
 		s.quiet = true
-		recording := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(1)
-		})
+		}, 0)
 		g, s = startTaped(t, engine.Config{PlayFrom: replay})
 		s.quiet = true
-		playing := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(1)
-		})
-
-		assert.Equal(t, recording, 0.0)
-		assert.Equal(t, playing, 0.0)
+		}, 0)
 	})
 }
 
@@ -265,15 +262,6 @@ func (s *taped) Tick(context *engine.Context) {
 func (s *taped) Draw(*engine.Screen, float64) {
 }
 
-// startTaped returns the game of a taped scene of the config, binding Space to jump.
-func startTaped(t *testing.T, config engine.Config) (*game, *taped) {
-	t.Helper()
-	s := &taped{}
-	s.bindings.BindKeys(jump, input.KeySpace)
-
-	return startWith(t, config, s), s
-}
-
 // recordTaped returns the replay of the given number of frames of a game of a taped scene of the
 // config, each given the input drive sets before it, if any.
 func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *game, s *taped, frame int)) *engine.Replay {
@@ -288,6 +276,15 @@ func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *g
 	}
 
 	return config.RecordTo
+}
+
+// startTaped returns the game of a taped scene of the config, binding Space to jump.
+func startTaped(t *testing.T, config engine.Config) (*game, *taped) {
+	t.Helper()
+	s := &taped{}
+	s.bindings.BindKeys(jump, input.KeySpace)
+
+	return startWith(t, config, s), s
 }
 
 // drawing returns a told scene that draws the given number of numbers from the random source as it

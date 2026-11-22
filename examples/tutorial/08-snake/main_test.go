@@ -57,14 +57,14 @@ func start(t *testing.T, seed uint64, arrange func(s *scene)) (*enginetest.Game,
 	return g, s
 }
 
-// texts returns the texts the last frame drew in the font.
-func texts(g *enginetest.Game, font text.Font) []string {
-	return slices.Collect(font.Texts(g.Commands()))
-}
-
 // applesOf returns the cells of the board with an apple on them.
 func applesOf(s *scene) grid.Region {
 	return s.board.Select(func(cell grid.Cell[tile]) bool {
 		return *cell.Value() == tileApple
 	})
+}
+
+// texts returns the texts the last frame drew in the font.
+func texts(g *enginetest.Game, font text.Font) []string {
+	return slices.Collect(font.Texts(g.Commands()))
 }

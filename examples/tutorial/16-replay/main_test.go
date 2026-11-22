@@ -72,6 +72,16 @@ func scattered(t *testing.T, seed uint64) []geom.Point[float32] {
 	return centers(g.CommandsOfOrder(orderDrifter))
 }
 
+// centers returns the points the sprites are drawn centered on.
+func centers(commands []draw.Command) []geom.Point[float32] {
+	points := make([]geom.Point[float32], len(commands))
+	for i, command := range commands {
+		points[i] = enginetest.Center(command)
+	}
+
+	return points
+}
+
 // steered holds the keys for the frames, and returns where every box was drawn in each.
 func steered(g *enginetest.Game, frames int, keys ...input.Key) [][]geom.Point[float32] {
 	g.Input.Keys = input.SetOf(keys...)
@@ -88,14 +98,4 @@ func steered(g *enginetest.Game, frames int, keys ...input.Key) [][]geom.Point[f
 // player returns where the player was drawn in the last frame.
 func player(g *enginetest.Game) geom.Point[float32] {
 	return enginetest.Center(g.CommandsOfOrder(orderPlayer)[0])
-}
-
-// centers returns the points the sprites are drawn centered on.
-func centers(commands []draw.Command) []geom.Point[float32] {
-	points := make([]geom.Point[float32], len(commands))
-	for i, command := range commands {
-		points[i] = enginetest.Center(command)
-	}
-
-	return points
 }

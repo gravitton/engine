@@ -49,14 +49,13 @@ func TestJournal_Reset(t *testing.T) {
 	})
 	t.Run("allocates nothing to record again what it held", func(t *testing.T) {
 		j := journalOf(idle, pressed, idle, pressed)
-		allocations := testing.AllocsPerRun(100, func() {
+
+		assert.Allocates(t, func() {
 			j.Reset(1)
 			for _, tick := range []journal.Tick{idle, pressed, idle, pressed} {
 				j.Append(tick, 7)
 			}
-		})
-
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 
@@ -146,25 +145,6 @@ func TestPlayer_IsDone(t *testing.T) {
 	})
 }
 
-// The ticks of the tests: one given nothing, and one with Space pressed.
-var (
-	idle    = journal.Tick{Screen: geom.Sz(64, 32)}
-	pressed = journal.Tick{Screen: geom.Sz(64, 32), State: input.State{Keys: input.Buttons[input.Key]{
-		Held:    input.SetOf(input.KeySpace),
-		Pressed: input.SetOf(input.KeySpace),
-	}}}
-)
-
-// journalOf returns the journal of the ticks, each appended with the hash of its index.
-func journalOf(ticks ...journal.Tick) *journal.Journal {
-	j := &journal.Journal{}
-	for i, tick := range ticks {
-		j.Append(tick, uint64(i))
-	}
-
-	return j
-}
-
 // played returns every tick of the journal, played back.
 func played(j *journal.Journal) []journal.Tick {
 	player := j.Player()
@@ -176,3 +156,22 @@ func played(j *journal.Journal) []journal.Tick {
 
 	return ticks
 }
+
+// journalOf returns the journal of the ticks, each appended with the hash of its index.
+func journalOf(ticks ...journal.Tick) *journal.Journal {
+	j := &journal.Journal{}
+	for i, tick := range ticks {
+		j.Append(tick, uint64(i))
+	}
+
+	return j
+}
+
+// The ticks of the tests: one given nothing, and one with Space pressed.
+var (
+	idle    = journal.Tick{Screen: geom.Sz(64, 32)}
+	pressed = journal.Tick{Screen: geom.Sz(64, 32), State: input.State{Keys: input.Buttons[input.Key]{
+		Held:    input.SetOf(input.KeySpace),
+		Pressed: input.SetOf(input.KeySpace),
+	}}}
+)

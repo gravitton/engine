@@ -68,12 +68,11 @@ func TestStream_Value(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		value := state{Count: 1}
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			var stream snapshot.Stream
 			stream.Value(&value)
 			sumSink = stream.Sum()
-		})
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 
@@ -120,12 +119,18 @@ func TestStream_Sum(t *testing.T) {
 	})
 }
 
-// state is plain data of numbers, an array and a field not exported, with padding between them.
-type state struct {
-	Count int32
-	Speed float64
-	flag  bool
-	Cells [3]int16
+// visitOf visits the zero value of the type.
+func visitOf[T any](stream *snapshot.Stream) {
+	var value T
+	stream.Value(&value)
+}
+
+// sum returns the hash of the value alone.
+func sum[T any](value T) uint64 {
+	var stream snapshot.Stream
+	stream.Value(&value)
+
+	return stream.Sum()
 }
 
 // kinds holds one field of every kind of number.
@@ -159,19 +164,13 @@ type (
 	withAddress   struct{ U uintptr }
 )
 
-// visitOf visits the zero value of the type.
-func visitOf[T any](stream *snapshot.Stream) {
-	var value T
-	stream.Value(&value)
+// state is plain data of numbers, an array and a field not exported, with padding between them.
+type state struct {
+	Count int32
+	Speed float64
+	flag  bool
+	Cells [3]int16
 }
 
 // sumSink keeps the result of a run measured for its allocations.
 var sumSink uint64
-
-// sum returns the hash of the value alone.
-func sum[T any](value T) uint64 {
-	var stream snapshot.Stream
-	stream.Value(&value)
-
-	return stream.Sum()
-}

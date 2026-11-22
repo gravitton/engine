@@ -17,8 +17,6 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-var identity = geom.IdentityMatrix[float64]()
-
 func TestFontFromFace(t *testing.T) {
 	t.Run("bakes every rune once into one texture", func(t *testing.T) {
 		font := bake(t, basicfont.Face7x13, "abba")
@@ -189,21 +187,18 @@ func TestFont_Draw(t *testing.T) {
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		target := make(sprites, 0, 64)
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			target = target[:0]
 			font.Draw(&target, "Score 12345\nLives 3", identity, draw.Style{})
 			sink = font.Measure("Score 12345\nLives 3")
-		})
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 	t.Run("allocates nothing onto the screen or a view", func(t *testing.T) {
-		var allocations [2]float64
 		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
-			return counter{font: text.BasicFont(services.Textures), allocations: &allocations}, nil
+			return counter{t: t, font: text.BasicFont(services.Textures)}, nil
 		})
 
 		g.Step(1)
-		assert.Equal(t, allocations, [2]float64{0, 0})
 	})
 }
 
@@ -314,14 +309,82 @@ func TestFont_Texts(t *testing.T) {
 	})
 }
 
-var sink geom.Size[float64]
+func box(command draw.Command) geom.Box[float32] {
+	size := command.Transform.Scaling()
+	region := command.Sprite.Region.Size()
 
-var fixtures = []string{"A", "Score 12345", "ab\nabcd\na", "Lives 3\n", "x\n\ny"}
+	return geom.BoxFromSize(geom.Sz(size.X*float32(region.Width), size.Y*float32(region.Height))).MoveTo(enginetest.Center(command))
+}
+
+func bake(t *testing.T, face font.Face, runes string) text.Font {
+	return text.FontFromFace(face, textures(t), runes)
+}
+
+type writer struct {
+	font text.Font
+	text string
+}
+
+func (w writer) Tick(*engine.Context) {
+}
+
+func (w writer) Draw(screen *engine.Screen, _ float64) {
+	w.font.Draw(screen, w.text, identity, draw.Style{})
+}
+
+func textures(t *testing.T) *engine.Textures {
+	var textures *engine.Textures
+	enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		textures = services.Textures
+
+		return writer{}, nil
+	})
+
+	return textures
+}
 
 type sprites []draw.Command
 
 func (s *sprites) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
+}
+
+func drawn(font text.Font, line string) sprites {
+	var target sprites
+	font.Draw(&target, line, identity, draw.Style{})
+
+	return target
+}
+
+type counter struct {
+	t    *testing.T
+	font text.Font
+}
+
+func (c counter) Tick(*engine.Context) {
+}
+
+func (c counter) Draw(screen *engine.Screen, _ float64) {
+	world := screen.View(draw.Camera{})
+	assert.Allocates(c.t, func() {
+		c.font.Draw(screen, "Hi", identity, draw.Style{})
+	}, 0, "screen: ")
+	assert.Allocates(c.t, func() {
+		c.font.Draw(world, "Hi", identity, draw.Style{})
+	}, 0, "view: ")
+}
+
+type viewer struct {
+	font text.Font
+	text string
+}
+
+func (v viewer) Tick(*engine.Context) {
+}
+
+func (v viewer) Draw(screen *engine.Screen, _ float64) {
+	camera := draw.Camera{Center: geom.Pt(100.0, 50.0), Zoom: 2, Angle: 0.3}
+	v.font.Draw(screen.View(camera), v.text, geom.TranslationMatrix[float64](80, 40), draw.Style{})
 }
 
 type kerned struct {
@@ -339,74 +402,10 @@ func (k kerned) Kern(previous, next rune) fixed.Int26_6 {
 	}
 }
 
-type writer struct {
-	font text.Font
-	text string
-}
+var (
+	identity = geom.IdentityMatrix[float64]()
 
-func (w writer) Tick(*engine.Context) {
-}
+	sink geom.Size[float64]
 
-func (w writer) Draw(screen *engine.Screen, _ float64) {
-	w.font.Draw(screen, w.text, identity, draw.Style{})
-}
-
-type viewer struct {
-	font text.Font
-	text string
-}
-
-func (v viewer) Tick(*engine.Context) {
-}
-
-func (v viewer) Draw(screen *engine.Screen, _ float64) {
-	camera := draw.Camera{Center: geom.Pt(100.0, 50.0), Zoom: 2, Angle: 0.3}
-	v.font.Draw(screen.View(camera), v.text, geom.TranslationMatrix[float64](80, 40), draw.Style{})
-}
-
-type counter struct {
-	font        text.Font
-	allocations *[2]float64
-}
-
-func (c counter) Tick(*engine.Context) {
-}
-
-func (c counter) Draw(screen *engine.Screen, _ float64) {
-	world := screen.View(draw.Camera{})
-	c.allocations[0] = testing.AllocsPerRun(100, func() {
-		c.font.Draw(screen, "Hi", identity, draw.Style{})
-	})
-	c.allocations[1] = testing.AllocsPerRun(100, func() {
-		c.font.Draw(world, "Hi", identity, draw.Style{})
-	})
-}
-
-func bake(t *testing.T, face font.Face, runes string) text.Font {
-	return text.FontFromFace(face, textures(t), runes)
-}
-
-func textures(t *testing.T) *engine.Textures {
-	var textures *engine.Textures
-	enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
-		textures = services.Textures
-
-		return writer{}, nil
-	})
-
-	return textures
-}
-
-func drawn(font text.Font, line string) sprites {
-	var target sprites
-	font.Draw(&target, line, identity, draw.Style{})
-
-	return target
-}
-
-func box(command draw.Command) geom.Box[float32] {
-	size := command.Transform.Scaling()
-	region := command.Sprite.Region.Size()
-
-	return geom.BoxFromSize(geom.Sz(size.X*float32(region.Width), size.Y*float32(region.Height))).MoveTo(enginetest.Center(command))
-}
+	fixtures = []string{"A", "Score 12345", "ab\nabcd\na", "Lives 3\n", "x\n\ny"}
+)

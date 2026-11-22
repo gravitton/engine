@@ -18,19 +18,18 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-var _ driver.Handler = (*engine.Engine)(nil)
-
-var (
-	dark              = draw.RGB(24, 24, 40)
-	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
-	faint             = draw.NRGBA(128, 0, 0, 64)
-	unit              = draw.SolidSprite(geom.Sz(1, 1))
-)
-
-var errSetup = errors.New("setup")
-
 // tick is the duration of a tick of the engine.
 const tick = time.Second / 60
+
+// The actions the tests bind.
+const (
+	_ input.Action = iota
+	jump
+	pause
+	back
+)
+
+var _ driver.Handler = (*engine.Engine)(nil)
 
 func TestNew(t *testing.T) {
 	t.Run("calls setup once, running no frame", func(t *testing.T) {
@@ -62,21 +61,6 @@ func TestNew(t *testing.T) {
 		assert.ErrorIs(t, err, engine.ErrNoScene)
 		assert.Nil(t, e)
 	})
-}
-
-func ExampleNew() {
-	d := headless.New()
-
-	recording := &engine.LastFrame{}
-
-	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	err = d.Step(e, 1)
-	fmt.Println(err, recording.Clears, d.Frame.Clears)
-	// Output: <nil> [#181828ff] [{{24 24 40 255}}]
 }
 
 func TestEngine_Frame(t *testing.T) {
@@ -379,83 +363,32 @@ func TestEngine_Frame(t *testing.T) {
 			s.actions = make([]input.Actions, 0, 512)
 		}
 
-		allocations := testing.AllocsPerRun(100, func() {
+		assert.Allocates(t, func() {
 			g.step(2)
-		})
-
-		assert.Equal(t, allocations, 0.0)
+		}, 0)
 	})
 }
 
-// game is a game run by a headless driver: the engine started with a scene, and the recording of
-// what it draws when start made one.
-type game struct {
-	*headless.Driver
-	t         *testing.T
-	engine    *engine.Engine
-	recording *engine.LastFrame
-}
+func ExampleNew() {
+	d := headless.New()
 
-// start returns the game that starts with the scene, its frames a tick long.
-func start(t *testing.T, scene engine.Scene) *game {
-	t.Helper()
 	recording := &engine.LastFrame{}
-	g := startWith(t, engine.Config{FrameRecorder: recording}, scene)
-	g.recording = recording
 
-	return g
-}
-
-// startWith returns the game of the config that starts with the scene, its frames a tick long,
-// with no recording of its own.
-func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
-	t.Helper()
-	e, err := engine.New(config, setup(scene))
-	assert.NoError(t, err)
-
-	return &game{Driver: headless.New(), t: t, engine: e}
-}
-
-// step runs the given number of display frames of the game, failing the test on an error.
-func (g *game) step(frames int) {
-	g.t.Helper()
-	assert.NoError(g.t, g.Step(g.engine, frames))
-}
-
-// quits runs the given number of display frames of the game, failing the test unless the last
-// one quits.
-func (g *game) quits(frames int) {
-	g.t.Helper()
-	assert.ErrorIs(g.t, g.Step(g.engine, frames), driver.ErrQuit)
-}
-
-// drawn returns the numbers the first tick of a game of the seed draws from its random source.
-func drawn(t *testing.T, seed uint64) [4]int {
-	t.Helper()
-	var numbers [4]int
-	s := &scripted{script: script{1: func(context *engine.Context) {
-		for i := range numbers {
-			numbers[i] = context.Random.IntN(1 << 30)
-		}
-	}}}
-	startWith(t, engine.Config{Seed: seed}, s).step(1)
-
-	return numbers
-}
-
-func setup(scene engine.Scene) engine.Setup {
-	return func(engine.Services) (engine.Scene, error) {
-		return scene, nil
+	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello)
+	if err != nil {
+		log.Fatal(err)
 	}
+
+	err = d.Step(e, 1)
+	fmt.Println(err, recording.Clears, d.Frame.Clears)
+	// Output: <nil> [#181828ff] [{{24 24 40 255}}]
 }
 
-func hello(engine.Services) (engine.Scene, error) {
-	return &scripted{}, nil
-}
+// action is what a scripted scene does in a tick.
+type action func(context *engine.Context)
 
-func failing(engine.Services) (engine.Scene, error) {
-	return nil, errSetup
-}
+// script is what a scripted scene does on the tick of each number, counted from one.
+type script map[int]action
 
 // scripted is a scene that runs the action its script holds for each tick number, and its every
 // action on every tick; it reads its input through its bindings, clears the screen, draws one
@@ -504,6 +437,81 @@ func (s *scripted) note(event string) {
 	}
 }
 
+// at returns the transform a scene draws a sprite under, moved along x.
+func at(x float64) geom.Matrix[float64] {
+	return geom.TranslationMatrix[float64](x, 0)
+}
+
+// drawn returns the numbers the first tick of a game of the seed draws from its random source.
+func drawn(t *testing.T, seed uint64) [4]int {
+	t.Helper()
+	var numbers [4]int
+	s := &scripted{script: script{1: func(context *engine.Context) {
+		for i := range numbers {
+			numbers[i] = context.Random.IntN(1 << 30)
+		}
+	}}}
+	startWith(t, engine.Config{Seed: seed}, s).step(1)
+
+	return numbers
+}
+
+// game is a game run by a headless driver: the engine started with a scene, and the recording of
+// what it draws when start made one.
+type game struct {
+	*headless.Driver
+	t         *testing.T
+	engine    *engine.Engine
+	recording *engine.LastFrame
+}
+
+// step runs the given number of display frames of the game, failing the test on an error.
+func (g *game) step(frames int) {
+	g.t.Helper()
+	assert.NoError(g.t, g.Step(g.engine, frames))
+}
+
+// quits runs the given number of display frames of the game, failing the test unless the last
+// one quits.
+func (g *game) quits(frames int) {
+	g.t.Helper()
+	assert.ErrorIs(g.t, g.Step(g.engine, frames), driver.ErrQuit)
+}
+
+// startWith returns the game of the config that starts with the scene, its frames a tick long,
+// with no recording of its own.
+func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
+	t.Helper()
+	e, err := engine.New(config, setup(scene))
+	assert.NoError(t, err)
+
+	return &game{Driver: headless.New(), t: t, engine: e}
+}
+
+func setup(scene engine.Scene) engine.Setup {
+	return func(engine.Services) (engine.Scene, error) {
+		return scene, nil
+	}
+}
+
+// start returns the game that starts with the scene, its frames a tick long.
+func start(t *testing.T, scene engine.Scene) *game {
+	t.Helper()
+	recording := &engine.LastFrame{}
+	g := startWith(t, engine.Config{FrameRecorder: recording}, scene)
+	g.recording = recording
+
+	return g
+}
+
+func hello(engine.Services) (engine.Scene, error) {
+	return &scripted{}, nil
+}
+
+func failing(engine.Services) (engine.Scene, error) {
+	return nil, errSetup
+}
+
 // told is a scripted scene told when it enters, exits, pauses and resumes, noting each in its
 // events; it runs its entering and exiting actions as it enters and exits, and fails to enter
 // with its failure.
@@ -512,11 +520,6 @@ type told struct {
 	entering action
 	exiting  action
 	failure  error
-}
-
-// toldOf returns the told scene of the name, noting its calls in the events when given them.
-func toldOf(name string, events *[]string) *told {
-	return &told{scripted: scripted{name: name, events: events}}
 }
 
 func (s *told) Enter(context *engine.Context) error {
@@ -543,11 +546,10 @@ func (s *told) Resume(*engine.Context) {
 	s.note("resume")
 }
 
-// script is what a scripted scene does on the tick of each number, counted from one.
-type script map[int]action
-
-// action is what a scripted scene does in a tick.
-type action func(context *engine.Context)
+// toldOf returns the told scene of the name, noting its calls in the events when given them.
+func toldOf(name string, events *[]string) *told {
+	return &told{scripted: scripted{name: name, events: events}}
+}
 
 func push(scene engine.Scene, flags engine.SceneFlags) action {
 	return func(context *engine.Context) {
@@ -565,20 +567,27 @@ func pop(context *engine.Context) {
 	context.Scenes.Pop()
 }
 
-// The actions the tests bind.
-const (
-	_ input.Action = iota
-	jump
-	pause
-	back
-)
-
 // bindingsOf returns the bindings of the keys to the action.
 func bindingsOf(action input.Action, keys ...input.Key) *input.Bindings {
 	var bindings input.Bindings
 	bindings.BindKeys(action, keys...)
 
 	return &bindings
+}
+
+// drawnAt returns the transform of at as a command records it.
+func drawnAt(x float64) geom.Matrix[float32] {
+	return at(x).Cast[float32]()
+}
+
+// layers returns the layers of the sprites the recording kept, in the order recorded.
+func layers(recording *engine.LastFrame) []uint32 {
+	var result []uint32
+	for _, c := range recording.Commands {
+		result = append(result, c.Layer)
+	}
+
+	return result
 }
 
 // sceneFunc is a scene that draws with the function and does nothing in a tick.
@@ -598,22 +607,11 @@ func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
 	r(drawing)
 }
 
-// at returns the transform a scene draws a sprite under, moved along x.
-func at(x float64) geom.Matrix[float64] {
-	return geom.TranslationMatrix[float64](x, 0)
-}
+var (
+	dark              = draw.RGB(24, 24, 40)
+	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
+	faint             = draw.NRGBA(128, 0, 0, 64)
+	unit              = draw.SolidSprite(geom.Sz(1, 1))
 
-// drawnAt returns the transform of at as a command records it.
-func drawnAt(x float64) geom.Matrix[float32] {
-	return at(x).Cast[float32]()
-}
-
-// layers returns the layers of the sprites the recording kept, in the order recorded.
-func layers(recording *engine.LastFrame) []uint32 {
-	var result []uint32
-	for _, c := range recording.Commands {
-		result = append(result, c.Layer)
-	}
-
-	return result
-}
+	errSetup = errors.New("setup")
+)

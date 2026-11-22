@@ -10,6 +10,8 @@ import (
 	"github.com/gravitton/engine/enginetest"
 )
 
+const tick = time.Second / 60
+
 func TestScene(t *testing.T) {
 	t.Run("moves the box by its speed a tick", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
@@ -41,8 +43,6 @@ func after(t *testing.T, frame time.Duration) float32 {
 
 	return x(g)
 }
-
-const tick = time.Second / 60
 
 func x(g *enginetest.Game) float32 {
 	return enginetest.Center(g.Commands()[0]).X

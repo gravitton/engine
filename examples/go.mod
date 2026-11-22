@@ -10,12 +10,13 @@ replace (
 )
 
 require (
-	github.com/gravitton/assert v1.7.0
+	github.com/gravitton/assert v1.9.0
+	github.com/gravitton/container v1.1.0
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
-	github.com/gravitton/geometry v1.20.0
-	github.com/gravitton/grid v1.6.0
+	github.com/gravitton/geometry v1.20.1
+	github.com/gravitton/grid v1.6.1
 	golang.org/x/image v0.48.0
 )
 
@@ -25,9 +26,8 @@ require (
 	github.com/ebitengine/oto/v3 v3.5.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/gen2brain/raylib-go/raylib v0.63.0 // indirect
-	github.com/gravitton/container v1.0.2 // indirect
 	github.com/gravitton/engine/analysis v0.0.0-00010101000000-000000000000 // indirect
-	github.com/gravitton/hexagon v1.9.0 // indirect
+	github.com/gravitton/hexagon v1.9.1 // indirect
 	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/jupiterrider/ffi v0.8.0 // indirect

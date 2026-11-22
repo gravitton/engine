@@ -335,35 +335,6 @@ func decode(file []byte) (audio.Buffer, error) {
 	return audio.DecodeWAV(bytes.NewReader(file))
 }
 
-// wav returns a RIFF WAVE file of the chunks.
-func wav(chunks ...[]byte) []byte {
-	body := bytes.Join(chunks, nil)
-	file := binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(4+len(body)))
-
-	return append(append(file, "WAVE"...), body...)
-}
-
-// chunk returns the chunk of the identifier and the body, padded to an even size.
-func chunk(id string, body []byte) []byte {
-	c := binary.LittleEndian.AppendUint32([]byte(id), uint32(len(body)))
-	c = append(c, body...)
-	if len(body)%2 == 1 {
-		c = append(c, 0)
-	}
-
-	return c
-}
-
-// format returns the format chunk of the encoding, channels, sample rate and bits.
-func format(encoding, channels, sampleRate, bits int) []byte {
-	body := le16(int64(encoding), int64(channels))
-	body = binary.LittleEndian.AppendUint32(body, uint32(sampleRate))
-	body = binary.LittleEndian.AppendUint32(body, uint32(sampleRate*channels*bits/8))
-	body = append(body, le16(int64(channels*bits/8), int64(bits))...)
-
-	return chunk("fmt ", body)
-}
-
 // extensible returns the extensible format chunk of one channel at 48 kHz with the encoding of its
 // subformat and the bits.
 func extensible(encoding, bits int) []byte {
@@ -376,6 +347,27 @@ func extensible(encoding, bits int) []byte {
 	binary.LittleEndian.PutUint32(body[4:], uint32(len(inner)))
 
 	return append(body, inner...)
+}
+
+// format returns the format chunk of the encoding, channels, sample rate and bits.
+func format(encoding, channels, sampleRate, bits int) []byte {
+	body := le16(int64(encoding), int64(channels))
+	body = binary.LittleEndian.AppendUint32(body, uint32(sampleRate))
+	body = binary.LittleEndian.AppendUint32(body, uint32(sampleRate*channels*bits/8))
+	body = append(body, le16(int64(channels*bits/8), int64(bits))...)
+
+	return chunk("fmt ", body)
+}
+
+// chunk returns the chunk of the identifier and the body, padded to an even size.
+func chunk(id string, body []byte) []byte {
+	c := binary.LittleEndian.AppendUint32([]byte(id), uint32(len(body)))
+	c = append(c, body...)
+	if len(body)%2 == 1 {
+		c = append(c, 0)
+	}
+
+	return c
 }
 
 // le16 returns the values as little-endian integers of two bytes.
@@ -396,6 +388,14 @@ func le32(values ...int64) []byte {
 	}
 
 	return b
+}
+
+// wav returns a RIFF WAVE file of the chunks.
+func wav(chunks ...[]byte) []byte {
+	body := bytes.Join(chunks, nil)
+	file := binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(4+len(body)))
+
+	return append(append(file, "WAVE"...), body...)
 }
 
 // qoaFixture returns the QOA file of the tests, two frames of two channels at 44.1 kHz, the last
