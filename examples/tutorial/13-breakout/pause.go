@@ -6,10 +6,22 @@ import (
 	"github.com/gravitton/engine/input"
 )
 
-// pause stands over the play, frozen and dimmed beneath it, until the player goes back to it or
-// ends the game.
+// pause stands over the play, frozen and dimmed beneath it and its mix lowered, until the player
+// goes back to it or ends the game.
 type pause struct {
 	play *play
+}
+
+// Enter lowers the mix.
+func (p pause) Enter(*engine.Context) error {
+	p.play.game.lower(pauseLower)
+
+	return nil
+}
+
+// Exit brings the mix back.
+func (p pause) Exit(*engine.Context) {
+	p.play.game.lower(0)
 }
 
 func (p pause) Tick(context *engine.Context) {
@@ -18,7 +30,6 @@ func (p pause) Tick(context *engine.Context) {
 	case keys.Contains(input.KeyEscape) || keys.Contains(input.KeyP):
 		context.Scenes.Pop()
 	case keys.Contains(input.KeyQ):
-		context.Scenes.Pop()
 		p.play.end(context, "GAME ENDED")
 	}
 }

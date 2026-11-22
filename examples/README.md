@@ -34,7 +34,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
    cell ahead.
 9. [motion](tutorial/09-motion) – a box crossing the screen: drawing between the ticks, smooth on
    a screen of any rate.
-10. [scenes](tutorial/10-scenes) – a title, a play, a pause and a minimap: the stack of scenes.
+10. [scenes](tutorial/10-scenes) – a title fading into a play, a pause and a minimap: the stack of
+    scenes.
 11. [collide](tutorial/11-collide) – a ball bouncing off boxes: a contact, its normal and its
     depth.
 12. [sound](tutorial/12-sound) – a knock where the screen is clicked over a tune that loops: WAV

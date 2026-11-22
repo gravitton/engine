@@ -27,6 +27,7 @@ type Engine struct {
 	clock   clock.Clock
 	tracker tracker.Tracker
 
+	first   Scene
 	scenes  Scenes
 	context Context
 	random  random.Rand
@@ -45,9 +46,9 @@ type Engine struct {
 	recorder FrameRecorder
 }
 
-// New returns the engine of the config and a stack holding the scene of setup alone, ready to be
-// run by a driver, or the error of setup. It returns ErrNoScene when setup returns neither a scene
-// nor an error. The window of the config is the driver's to open.
+// New returns the engine of the config with the scene of setup to enter its stack at the start of
+// the first tick, ready to be run by a driver, or the error of setup. It returns ErrNoScene when
+// setup returns neither a scene nor an error. The window of the config is the driver's to open.
 func New(config Config, setup Setup) (*Engine, error) {
 	e := &Engine{
 		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
@@ -55,15 +56,10 @@ func New(config Config, setup Setup) (*Engine, error) {
 		playFrom: config.PlayFrom,
 		recorder: config.FrameRecorder,
 	}
-	seed := config.Seed
-	if e.playFrom != nil {
-		seed = e.playFrom.Seed()
-		e.player = e.playFrom.journal.Player()
-	}
-	if e.recordTo != nil {
-		e.recordTo.journal.Reset(seed)
-	}
-	e.random.Seed(seed)
+	e.context.Scenes = &e.scenes
+	e.context.Random = &e.random
+	e.random.Seed(e.openReplays(config.Seed))
+
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})
 	if err != nil {
 		return nil, err
@@ -71,10 +67,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 	if scene == nil {
 		return nil, ErrNoScene
 	}
-
-	e.context.Scenes = &e.scenes
-	e.context.Random = &e.random
-	e.scenes.pushEntry(scene, KeepNone)
+	e.first = scene
 
 	return e, nil
 }
@@ -84,39 +77,18 @@ func New(config Config, setup Setup) (*Engine, error) {
 // they queued, and fills the frame with the textures created since the last frame and what the
 // scenes draw between the last two ticks, which the recorder of the config is given first with the
 // clips the ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to
-// close the window, the stack is empty or the replay of the config has played, and an error
-// matching ErrDiverged when a tick of the replay leaves another state than it left when recorded.
+// close the window, the stack is empty or the replay of the config has played, the error of a
+// scene that fails to enter, and an error matching ErrDiverged when a tick of the replay leaves
+// another state than it left when recorded. Any error ends the game, every scene on the stack
+// exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
-	if input.Close || e.scenes.isEmpty() {
-		return driver.ErrQuit
+
+	if err := e.simulate(input); err != nil {
+		e.scenes.end(&e.context)
+		return err
 	}
-
-	e.tracker.Sample(input)
-	e.clock.Advance(input.Elapsed)
-	for e.clock.Step() {
-		if e.playFrom != nil && e.player.IsDone() {
-			return driver.ErrQuit
-		}
-		expected := e.read(input.Screen)
-		e.scenes.tick(&e.context)
-		e.tracker.Clear()
-		e.scenes.apply()
-		if err := e.follow(expected); err != nil {
-			return err
-		}
-		if e.scenes.isEmpty() {
-			return driver.ErrQuit
-		}
-	}
-
-	e.plays = e.audio.played(e.plays)
-
-	e.screen.reset(input.Screen)
-	e.scenes.draw(&e.screen, e.clock.Alpha())
-	e.record()
-	e.textures.flush(frame)
-	e.screen.flush(&e.renderer, frame)
+	e.present(input.Screen, frame)
 
 	return nil
 }
@@ -127,24 +99,109 @@ func (e *Engine) Mix(samples []float32) {
 	e.audio.mix(samples)
 }
 
-// read gives the tick its screen, its input and its actions: those of the replay of the config
-// while it plays, and those of the driver otherwise. It returns the hash the replay recorded the
-// tick with, and zero with no replay.
-func (e *Engine) read(screen geom.Size[int]) uint64 {
-	tick, expected := journal.Tick{Screen: screen, State: e.tracker.State()}, uint64(0)
+// openReplays readies the replay of the config to play and its record to record, and returns the
+// seed the run starts from: the replay's while one plays, and the seed given otherwise.
+func (e *Engine) openReplays(seed uint64) uint64 {
 	if e.playFrom != nil {
-		tick, expected = e.player.Next()
+		seed = e.playFrom.Seed()
+		e.player = e.playFrom.journal.Player()
+	}
+	if e.recordTo != nil {
+		e.recordTo.journal.Reset(seed)
+	}
+
+	return seed
+}
+
+// simulate runs the ticks the elapsed time of the frame owes, and returns the error that ends the
+// game.
+func (e *Engine) simulate(input *driver.Input) error {
+	if input.Close || e.isEnded() {
+		return driver.ErrQuit
+	}
+
+	e.tracker.Sample(input)
+	e.clock.Advance(input.Elapsed)
+
+	for e.clock.Step() {
+		if err := e.step(input.Screen); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// step runs one tick: the scenes tick on the input of the tick, and the changes they queued land in
+// the same tick, so the state it leaves holds them.
+func (e *Engine) step(screen geom.Size[int]) error {
+	if e.isReplayDone() {
+		return driver.ErrQuit
+	}
+
+	recorded := e.read(screen)
+	if err := e.start(); err != nil {
+		return err
+	}
+
+	e.tick()
+	if err := e.scenes.apply(&e.context); err != nil {
+		return err
+	}
+
+	if err := e.follow(recorded); err != nil {
+		return err
+	}
+	if e.isEnded() {
+		return driver.ErrQuit
+	}
+
+	return nil
+}
+
+// isReplayDone reports whether the replay of the config has played its last tick.
+func (e *Engine) isReplayDone() bool {
+	return e.playFrom != nil && e.player.IsDone()
+}
+
+// read gives the tick its screen and its input: those of the replay of the config while it plays,
+// and those of the driver otherwise. It returns the hash the replay recorded the tick with, and
+// zero with no replay.
+func (e *Engine) read(screen geom.Size[int]) uint64 {
+	tick, recorded := journal.Tick{Screen: screen, State: e.tracker.State()}, uint64(0)
+	if e.playFrom != nil {
+		tick, recorded = e.player.Next()
 	}
 
 	e.context.Screen, e.context.Input = tick.Screen, tick.State
-	e.context.Actions = e.scenes.actions(e.context.Actions, tick.State)
 
-	return expected
+	return recorded
+}
+
+// start enters the scene of setup at the start of the first tick, so it is given the screen and the
+// input of the tick, and does nothing after.
+func (e *Engine) start() error {
+	if e.first == nil {
+		return nil
+	}
+
+	first := e.first
+	e.first = nil
+
+	return e.scenes.enter(first, KeepNone, &e.context)
+}
+
+// tick ticks the scenes on the actions of the tick, read through their bindings, and clears what
+// the input pressed, released, moved and scrolled once the tick has seen it.
+func (e *Engine) tick() {
+	e.context.Actions = e.scenes.actions(e.context.Actions, e.context.Input)
+	e.scenes.tick(&e.context)
+	e.tracker.Clear()
 }
 
 // follow records the tick in the record of the config and checks it against the hash the replay of
-// the config expects, with either set.
-func (e *Engine) follow(expected uint64) error {
+// the config recorded it with, with either set.
+func (e *Engine) follow(recorded uint64) error {
 	if e.recordTo == nil && e.playFrom == nil {
 		return nil
 	}
@@ -153,7 +210,8 @@ func (e *Engine) follow(expected uint64) error {
 	if e.recordTo != nil {
 		e.recordTo.journal.Append(journal.Tick{Screen: e.context.Screen, State: e.context.Input}, hash)
 	}
-	if e.playFrom != nil && hash != expected {
+
+	if e.playFrom != nil && hash != recorded {
 		return fmt.Errorf("%w at tick %d of %d", ErrDiverged, e.player.Played(), e.playFrom.journal.Len())
 	}
 
@@ -178,6 +236,25 @@ func (e *Engine) visit(stream *snapshot.Stream) {
 			entry.snapshotter.Snapshot(stream)
 		}
 	}
+}
+
+// isEnded reports whether the game has ended: its first scene entered and its stack empty since.
+func (e *Engine) isEnded() bool {
+	return e.first == nil && e.scenes.isEmpty()
+}
+
+// present fills the frame with the textures created since the last frame and what the scenes draw
+// on a screen of the size between the last two ticks, after the recorder of the config is given it
+// with the clips the ticks played.
+func (e *Engine) present(screen geom.Size[int], frame *driver.Frame) {
+	e.screen.reset(screen)
+	e.scenes.draw(&e.screen, e.clock.Alpha())
+
+	e.plays = e.audio.played(e.plays)
+	e.record()
+
+	e.textures.flush(frame)
+	e.screen.flush(&e.renderer, frame)
 }
 
 // record gives the recorder of the config, if any, what the scenes drew and played in the frame.

@@ -12,6 +12,13 @@
 // A scene keeps a value it draws between its ticks in an [Interpolated], set once a tick and drawn
 // at the alpha of the frame.
 //
+// A scene is told of the changes of the stack that concern it through the interfaces it may
+// implement, as they are applied: an [Enterer] enters as it is pushed, before its first tick, and
+// an [Exiter] exits as it leaves; a [Pauser] is paused as a scene is pushed above it, and a
+// [Resumer] resumed as that scene is popped. The first scene enters at the start of the first
+// tick, so it is given the screen and the random source, and every scene on the stack exits as the
+// game ends. What a scene does as it is told belongs to the tick that applied the change.
+//
 // A tick reads the input in the Input of its [Context], device by device: the keys and mouse
 // buttons held, and those pressed and released since the previous tick, where the cursor is on the
 // screen, and how far it moved and the wheel scrolled since the previous tick. Of several ticks a
@@ -51,7 +58,7 @@
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
 // with audio as the driver pulls it. On a driver without audio a game plays silent.
 //
-// Scenes.Push and Scenes.Replace panic with [ErrNoScene] for a nil scene, View.Sprite with
+// Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene, View.Sprite with
 // [ErrNoScreen] for the zero view, Audio.Load with [ErrNoFormat] for a buffer of no format it
 // loads, and Audio.Play with [ErrNoClip] for a clip it did not load.
 //

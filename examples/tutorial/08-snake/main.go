@@ -55,7 +55,6 @@ func setup(services engine.Services) (engine.Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.restart()
 
 	return s, nil
 }

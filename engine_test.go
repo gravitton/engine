@@ -96,6 +96,32 @@ func TestEngine_Frame(t *testing.T) {
 		assert.Empty(t, g.Frame.Clears)
 		assert.Equal(t, scene.ticks, 1)
 	})
+	t.Run("exits every scene, top first, as the game ends", func(t *testing.T) {
+		var events []string
+		b := toldOf("b", &events)
+		a := toldOf("a", &events)
+		a.script = script{1: push(b, engine.KeepNone)}
+		g := start(t, a)
+		g.step(1)
+		events = nil
+		g.Input.Close = true
+
+		g.quits(1)
+		assert.Equal(t, events, []string{"b exit", "a exit"})
+	})
+	t.Run("drops what the scenes queue as they exit at the end", func(t *testing.T) {
+		var events []string
+		a := toldOf("a", &events)
+		a.exiting = push(toldOf("b", &events), engine.KeepNone)
+		g := start(t, a)
+		g.step(1)
+		g.Input.Close = true
+		g.quits(1)
+		g.Input.Close = false
+
+		g.quits(1)
+		assert.Equal(t, events, []string{"a enter", "a tick", "a draw", "a exit"})
+	})
 	t.Run("ticks the scene, then fills the frame with what it draws", func(t *testing.T) {
 		var events []string
 		g := start(t, &scripted{name: "a", events: &events})
@@ -109,11 +135,37 @@ func TestEngine_Frame(t *testing.T) {
 		var events []string
 		scene := &scripted{name: "a", events: &events}
 		g := start(t, scene)
+		g.step(1)
 		g.Input.Elapsed = tick / 2
 
 		g.step(1)
-		assert.Equal(t, events, []string{"a draw"})
+		assert.Equal(t, events, []string{"a tick", "a draw", "a draw"})
 		assert.Equal(t, scene.alpha, 0.5)
+	})
+	t.Run("enters the first scene at the start of the first tick, drawing nothing before it", func(t *testing.T) {
+		var events []string
+		g := start(t, toldOf("a", &events))
+		g.Input.Elapsed = tick / 2
+		g.step(1)
+		assert.Empty(t, events)
+		assert.Empty(t, g.Frame.Vertices)
+
+		g.step(1)
+		assert.Equal(t, events, []string{"a enter", "a tick", "a draw"})
+	})
+	t.Run("gives the first scene the screen and the random source as it enters", func(t *testing.T) {
+		var screen geom.Size[int]
+		var number int
+		scene := toldOf("a", nil)
+		scene.entering = func(context *engine.Context) {
+			screen, number = context.Screen, context.Random.IntN(1<<30)
+		}
+		g := start(t, scene)
+		g.Input.Screen = geom.Sz(800, 600)
+
+		g.step(1)
+		assert.Equal(t, screen, geom.Sz(800, 600))
+		assert.Equal(t, number, drawn(t, 0)[0])
 	})
 	t.Run("runs the ticks the time of a frame owes, carrying the rest to the next", func(t *testing.T) {
 		scene := &scripted{}
@@ -450,6 +502,45 @@ func (s *scripted) note(event string) {
 	if s.events != nil {
 		*s.events = append(*s.events, s.name+" "+event)
 	}
+}
+
+// told is a scripted scene told when it enters, exits, pauses and resumes, noting each in its
+// events; it runs its entering and exiting actions as it enters and exits, and fails to enter
+// with its failure.
+type told struct {
+	scripted
+	entering action
+	exiting  action
+	failure  error
+}
+
+// toldOf returns the told scene of the name, noting its calls in the events when given them.
+func toldOf(name string, events *[]string) *told {
+	return &told{scripted: scripted{name: name, events: events}}
+}
+
+func (s *told) Enter(context *engine.Context) error {
+	s.note("enter")
+	if s.entering != nil {
+		s.entering(context)
+	}
+
+	return s.failure
+}
+
+func (s *told) Exit(context *engine.Context) {
+	s.note("exit")
+	if s.exiting != nil {
+		s.exiting(context)
+	}
+}
+
+func (s *told) Pause(*engine.Context) {
+	s.note("pause")
+}
+
+func (s *told) Resume(*engine.Context) {
+	s.note("resume")
 }
 
 // script is what a scripted scene does on the tick of each number, counted from one.

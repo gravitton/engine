@@ -56,33 +56,16 @@ type scene struct {
 	score   int
 	started bool
 	result  string
-	// fresh is whether the board was laid and no tick has put its apple on it yet.
-	fresh bool
 }
 
-// restart lays a new board: the snake in its middle, facing right, and an apple on a free cell from
-// the next tick.
-func (s *scene) restart() {
-	s.board = grid.NewRect[tile](boardSize, grid.RectCellScale(cellSide))
-	s.board.MoveTo(boardOrigin)
+// Enter lays the first board.
+func (s *scene) Enter(context *engine.Context) error {
+	s.restart(context.Random)
 
-	head := geom.Pt(boardSize.Width/2, boardSize.Height/2)
-	s.body = s.body[:0]
-	for i := range startLength {
-		s.body = append(s.body, head.AddXY(-i, 0))
-		s.board.Cell(s.body[i]).Set(tileSnake)
-	}
-	s.facing, s.turn = geom.DirectionRight, geom.DirectionRight
-	s.ticks = stepTicks - 1
-	s.score, s.started, s.result, s.fresh = 0, false, "", true
+	return nil
 }
 
 func (s *scene) Tick(context *engine.Context) {
-	if s.fresh {
-		s.fresh = false
-		s.place(context.Random)
-	}
-
 	keys := context.Input.Keys.Pressed
 	switch {
 	case keys.Contains(input.KeyEscape):
@@ -90,7 +73,7 @@ func (s *scene) Tick(context *engine.Context) {
 		return
 	case s.result != "":
 		if keys.Contains(input.KeySpace) {
-			s.restart()
+			s.restart(context.Random)
 		}
 		return
 	}
@@ -135,6 +118,24 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	case !s.started:
 		s.banner(screen, playfield, "SNAKE", "ARROWS TO START")
 	}
+}
+
+// restart lays a new board: the snake in its middle, facing right, and an apple on a free cell
+// drawn from rand.
+func (s *scene) restart(rand *random.Rand) {
+	s.board = grid.NewRect[tile](boardSize, grid.RectCellScale(cellSide))
+	s.board.MoveTo(boardOrigin)
+
+	head := geom.Pt(boardSize.Width/2, boardSize.Height/2)
+	s.body = s.body[:0]
+	for i := range startLength {
+		s.body = append(s.body, head.AddXY(-i, 0))
+		s.board.Cell(s.body[i]).Set(tileSnake)
+	}
+	s.facing, s.turn = geom.DirectionRight, geom.DirectionRight
+	s.ticks = stepTicks - 1
+	s.score, s.started, s.result = 0, false, ""
+	s.place(rand)
 }
 
 // steer takes an arrow pressed as the turn of the next step, unless it would turn the snake back

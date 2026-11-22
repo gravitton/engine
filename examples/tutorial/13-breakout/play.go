@@ -76,9 +76,21 @@ func newPlay(g *game) *play {
 	}
 	p.paddle.Reset(field.Center().X)
 	p.stand()
-	p.tune = g.audio.Play(g.sounds.music, audio.Playback{Volume: musicVolume, Loop: true})
 
 	return p
+}
+
+// Enter starts the tune, looping as long as the play lasts.
+func (p *play) Enter(*engine.Context) error {
+	p.tune = p.game.audio.Play(p.game.sounds.music, audio.Playback{Volume: musicVolume, Loop: true})
+
+	return nil
+}
+
+// Exit stops the tune.
+func (p *play) Exit(*engine.Context) {
+	p.game.audio.Stop(p.tune)
+	p.tune = 0
 }
 
 func (p *play) Tick(context *engine.Context) {
@@ -273,12 +285,10 @@ func (p *play) announce(context *engine.Context, line string) {
 	context.Scenes.Push(&banner{play: p, line: line}, engine.KeepBelowDrawn|engine.KeepBelowTicking)
 }
 
-// end stops the music and leaves the play for the title, which shows how it ended.
+// end leaves the play and whatever is above it for the title, which shows how it ended.
 func (p *play) end(context *engine.Context, outcome string) {
-	p.game.audio.Stop(p.tune)
-	p.tune = 0
 	result := outcome + " - SCORE " + strconv.Itoa(p.score)
-	context.Scenes.Replace(&title{game: p.game, result: result}, engine.KeepNone)
+	context.Scenes.Reset(&title{game: p.game, result: result})
 }
 
 // stand stands every brick and puts the ball back on the paddle.

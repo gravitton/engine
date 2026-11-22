@@ -6,7 +6,8 @@ import (
 )
 
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
-// presentation.
+// presentation. A scene may also be an Enterer, an Exiter, a Pauser, a Resumer, a Binder and a
+// Snapshotter, which are asked once, when it is pushed.
 type Scene interface {
 	// Tick advances the simulation by one tick, while the scene is the top scene or one the scenes
 	// above it keep ticking, after the scenes it keeps ticking below it.
@@ -18,6 +19,34 @@ type Scene interface {
 	// given 1 until it ticks again once it does, so it never steps back. It changes nothing a
 	// later Tick reads.
 	Draw(screen *Screen, alpha float64)
+}
+
+// Enterer is a scene told when it goes on the stack.
+type Enterer interface {
+	// Enter is called once when the scene is pushed, before its first tick and before it is asked
+	// for its bindings. An error ends the game with it, the scene never on the stack.
+	Enter(context *Context) error
+}
+
+// Exiter is a scene told when it leaves the stack.
+type Exiter interface {
+	// Exit is called once when the scene leaves the stack, by a pop, a replace, a reset or the end
+	// of the game, after it is off the stack.
+	Exit(context *Context)
+}
+
+// Pauser is a scene told when another goes on the stack above it.
+type Pauser interface {
+	// Pause is called when a scene is pushed above this one, before that scene enters, whatever
+	// the flags it is pushed with.
+	Pause(context *Context)
+}
+
+// Resumer is a scene told when it is the top scene again.
+type Resumer interface {
+	// Resume is called when the scene above this one is popped, after that scene exits; a reset
+	// resumes nothing.
+	Resume(context *Context)
 }
 
 // Binder is a scene that reads its input through actions.

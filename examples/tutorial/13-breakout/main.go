@@ -50,6 +50,7 @@ const (
 	volumeStep   = 3
 	quietest     = -24
 	loudest      = 12
+	pauseLower   = 12
 )
 
 const (
@@ -86,8 +87,8 @@ func setup(services engine.Services) (engine.Scene, error) {
 	return &title{game: g}, nil
 }
 
-// game is what every scene shares: the sprites, the fonts and the sounds, loaded once, and the
-// volume of the mix.
+// game is what every scene shares: the sprites, the fonts and the sounds, loaded once, the volume
+// of the mix the player turned, and how far below it the scene shown lowers it.
 type game struct {
 	brick   draw.Sprite
 	paddle  draw.Sprite
@@ -102,7 +103,8 @@ type game struct {
 		lose   audio.Clip
 		music  audio.Clip
 	}
-	volume float32
+	volume  float32
+	lowered float32
 }
 
 func load(services engine.Services) (*game, error) {
@@ -192,12 +194,23 @@ func (g *game) turnVolume(pressed input.Set[input.Key]) {
 	}
 
 	g.volume = geom.Clamp(g.volume+step, quietest, loudest)
+	g.mix()
+}
+
+// lower lowers the mix the decibels given below the volume the player turned, none for zero.
+func (g *game) lower(decibels float32) {
+	g.lowered = decibels
+	g.mix()
+}
+
+// mix sets the volume of the mix: the player's lowered by the scene shown, silent at the quietest.
+func (g *game) mix() {
 	if g.volume == quietest {
 		g.audio.SetVolume(float32(math.Inf(-1)))
 		return
 	}
 
-	g.audio.SetVolume(g.volume)
+	g.audio.SetVolume(g.volume - g.lowered)
 }
 
 // centered draws the line in the font centered across the playfield, which the matrix puts on the

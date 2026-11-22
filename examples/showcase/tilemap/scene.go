@@ -91,10 +91,17 @@ func newScene(square, hexagon draw.Texture) *scene {
 	return s
 }
 
+// Enter frames the map on the screen.
+func (s *scene) Enter(context *engine.Context) error {
+	s.view.frame(s.grid().Bounds(), context.Screen)
+
+	return nil
+}
+
 // Tick moves the camera, switches the layout for a key from 1 to 4 pressed and frames it, switches
 // the movement for M, sets the goal for a left click, and moves the scout a tick on.
 func (s *scene) Tick(context *engine.Context) {
-	s.view.advance(s.grid().Bounds(), context)
+	s.view.advance(context)
 
 	keys := context.Input.Keys.Pressed
 	for i, key := range layoutKeys {
@@ -131,7 +138,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 	layout := s.layouts[s.current]
 	g := layout.grid
-	world := screen.View(s.view.at(g.Bounds(), screen.Size(), alpha))
+	world := screen.View(s.view.camera.At(alpha, draw.Camera.Lerp))
 
 	for cell := range g.All() {
 		tint := draw.Color{}

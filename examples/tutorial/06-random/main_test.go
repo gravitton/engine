@@ -11,7 +11,7 @@ import (
 )
 
 func TestScene(t *testing.T) {
-	t.Run("scatters a field on the first tick", func(t *testing.T) {
+	t.Run("scatters a field as it enters", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Seed: seed}, setup)
 
 		g.Step(1)

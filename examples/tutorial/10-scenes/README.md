@@ -1,13 +1,18 @@
 # Scenes
 
-A title, the play of a box crossing the screen, a pause over the play, and a minimap in its corner.
+A title fading into the play of a box crossing the screen, a pause over the play, and a minimap in
+its corner.
 
 New since [motion](../09-motion): a game is a stack of scenes, where [snake](../08-snake) waits,
 plays and stands frozen in one scene by state of its own. A tick changes the stack through
-`context.Scenes`; the change lands after the tick. `Replace` swaps the title for the play, `Push`
-puts a scene on top, and `Pop` takes it off again. What a pushed scene keeps of the one below is in
+`context.Scenes`; the change lands after the tick. `Push` puts a scene on top, `Pop` takes it off
+again, and `Replace` swaps the top for another. What a pushed scene keeps of the one below is in
 its flags:
 
+- The title fades into the play through a `scene.Fade`, a transition that is a scene itself,
+  pushed with `KeepBelowDrawn`: it covers the title in black over its ticks, puts the play in the
+  title's place beneath it with a `Replace`, uncovers the play over as many and pops itself.
+  Neither scene ticks while the screen fades.
 - The pause is pushed with `KeepBelowDrawn`: the play stays drawn beneath it, but only the top
   scene ticks, so the play stands still until the pause is popped.
 - The minimap is pushed with `KeepBelowTicking` too: the play goes on ticking beneath it, before
@@ -24,7 +29,7 @@ go -C examples run ./tutorial/10-scenes
 
 | Input              | Action                                     |
 |--------------------|--------------------------------------------|
-| Enter              | Starts the play from the title             |
+| Enter              | Fades from the title into the play         |
 | Escape             | Pauses the play, and resumes it            |
 | Tab, held          | Shows the minimap while the play goes on   |
 | Closing the window | Quits                                      |

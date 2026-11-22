@@ -23,21 +23,15 @@ const (
 )
 
 // view is the camera the map is drawn through, moved by the input of each tick and drawn between
-// where its last two ticks left it, and what it needs of the tick before: whether it has framed the
-// map yet, and its zoom against the one that fits it.
+// where its last two ticks left it, and its zoom against the one that fits the map.
 type view struct {
 	camera engine.Interpolated[draw.Camera]
-	framed bool
 	level  float64
 }
 
-// advance moves the camera a tick on: framing the bounds on the first tick, then turned by Q and E
-// held, panned by the right mouse button dragged, and zoomed about the cursor by the wheel.
-func (v *view) advance(bounds geom.Box[float64], context *engine.Context) {
-	if !v.framed {
-		v.frame(bounds, context.Screen)
-	}
-
+// advance moves the camera a tick on: turned by Q and E held, panned by the right mouse button
+// dragged, and zoomed about the cursor by the wheel.
+func (v *view) advance(context *engine.Context) {
 	camera := v.turn(v.camera.Current(), context.Input.Keys.Held)
 	camera = v.pan(camera, context.Input.Mouse)
 	v.camera.Set(v.zoom(camera, context.Screen, context.Input.Mouse))
@@ -46,9 +40,8 @@ func (v *view) advance(bounds geom.Box[float64], context *engine.Context) {
 // frame sets the camera that fits the bounds to the screen, unturned, with nothing drawn between
 // it and the camera before.
 func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int]) {
-	v.camera.Reset(fitted(bounds, screen))
+	v.camera.Reset(draw.CameraFitting(screen.Grow(-2*margin), bounds))
 	v.level = 1
-	v.framed = true
 }
 
 // turn returns the camera turned with Q and E held: a quarter turn in turnTicks, Q against
@@ -88,19 +81,4 @@ func (v *view) zoom(camera draw.Camera, screen geom.Size[int], mouse input.Mouse
 	v.level = level
 
 	return camera
-}
-
-// at returns the camera to draw through between where its last two ticks left it, or the one that
-// fits the bounds to the screen before the first tick has framed them.
-func (v *view) at(bounds geom.Box[float64], screen geom.Size[int], alpha float64) draw.Camera {
-	if !v.framed {
-		return fitted(bounds, screen)
-	}
-
-	return v.camera.At(alpha, draw.Camera.Lerp)
-}
-
-// fitted returns the camera that fits the bounds to the screen within the margin.
-func fitted(bounds geom.Box[float64], screen geom.Size[int]) draw.Camera {
-	return draw.CameraFitting(screen.Grow(-2*margin), bounds)
 }

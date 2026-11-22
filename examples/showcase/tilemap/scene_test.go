@@ -94,14 +94,13 @@ func TestScene_Tick(t *testing.T) {
 		g.Step(1)
 		geomtest.AssertNumber(t, g.spacing(), cellWidth)
 	})
-	t.Run("frames the map before the first tick", func(t *testing.T) {
+	t.Run("frames the map on the screen it enters on", func(t *testing.T) {
 		g := start(t)
-		g.Input.Elapsed = 0
+		g.Input.Screen = geom.Sz(400, 800)
 		g.Step(1)
 		framed := enginetest.Center(g.tile(0, 0))
-		g.Input.Elapsed = tick
 
-		g.Step(1)
+		g.Press(input.KeyDigit1)
 		assert.Equal(t, enginetest.Center(g.tile(0, 0)), framed)
 	})
 	t.Run("keeps the camera on a screen that changes", func(t *testing.T) {

@@ -22,12 +22,21 @@ func TestPause(t *testing.T) {
 			assert.Less(t, p.ball.Current().Y, at.Y, key.String()+": ")
 		}
 	})
-	t.Run("ends the game on Q, the music stopped", func(t *testing.T) {
+	t.Run("lowers the mix while it stands, and brings it back", func(t *testing.T) {
+		g, shared, _ := playing(t, nil)
+
+		g.Press(input.KeyEscape)
+		assert.Equal(t, shared.lowered, float32(pauseLower))
+		g.Press(input.KeyEscape)
+		assert.Equal(t, shared.lowered, float32(0))
+	})
+	t.Run("ends the game on Q, the music stopped and the mix back", func(t *testing.T) {
 		g, shared, p := playing(t, nil)
 		g.Press(input.KeyEscape)
 
 		g.Press(input.KeyQ)
 		assert.Contains(t, texts(g, shared.font), "GAME ENDED - SCORE 0")
 		assert.Equal(t, p.tune, 0)
+		assert.Equal(t, shared.lowered, float32(0))
 	})
 }

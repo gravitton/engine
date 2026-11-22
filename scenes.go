@@ -4,16 +4,17 @@ import "github.com/gravitton/engine/input"
 
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
 // that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
-// change queued outside a tick is applied after the next one. The top scene ticks, after the
-// scenes it keeps ticking below it, and popping the last scene ends the game. The zero value is an
-// empty stack with nothing queued.
+// change queued outside a tick is applied after the next one. A change queued by a scene told of another, as it enters or exits, is applied after the
+// changes queued before it. The top scene ticks, after the scenes it keeps ticking below it, and
+// popping the last scene ends the game. The zero value is an empty stack with nothing queued.
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
 	contexts []*input.Bindings
 }
 
-// Push queues the scene to go on top of the stack. It panics with ErrNoScene for a nil scene.
+// Push queues the scene to go on top of the stack, pausing the top scene before it enters. It
+// panics with ErrNoScene for a nil scene.
 func (s *Scenes) Push(scene Scene, flags SceneFlags) {
 	if scene == nil {
 		panic(ErrNoScene)
@@ -23,19 +24,30 @@ func (s *Scenes) Push(scene Scene, flags SceneFlags) {
 }
 
 // Pop queues the removal of the top scene, whichever scene queues it: a scene ticking below the
-// top pops the top, not itself. Popping an empty stack does nothing.
+// top pops the top, not itself. The scene below resumes once the top exits. Popping an empty
+// stack does nothing.
 func (s *Scenes) Pop() {
 	s.commands = append(s.commands, sceneCommand{operation: scenePop})
 }
 
-// Replace queues the removal of the top scene and the scene in its place; on an empty stack it is
-// a Push. It panics with ErrNoScene for a nil scene.
+// Replace queues the removal of the top scene and the scene in its place, the scene below neither
+// paused nor resumed; on an empty stack it is a Push. It panics with ErrNoScene for a nil scene.
 func (s *Scenes) Replace(scene Scene, flags SceneFlags) {
 	if scene == nil {
 		panic(ErrNoScene)
 	}
 
 	s.commands = append(s.commands, sceneCommand{operation: sceneReplace, scene: scene, flags: flags})
+}
+
+// Reset queues the removal of every scene, top first, none of them resumed, and the scene alone on
+// the stack, keeping nothing below. It panics with ErrNoScene for a nil scene.
+func (s *Scenes) Reset(scene Scene) {
+	if scene == nil {
+		panic(ErrNoScene)
+	}
+
+	s.commands = append(s.commands, sceneCommand{operation: sceneReset, scene: scene})
 }
 
 // actions returns the actions of the tick after previous, read from the state through the bindings
@@ -58,43 +70,112 @@ func (s *Scenes) tick(context *Context) {
 	}
 }
 
-// apply runs the queued commands in order and empties the queue, keeping its capacity.
-func (s *Scenes) apply() {
-	for i, c := range s.commands {
+// apply runs the queued commands in order, those the scenes queue as they are told of them
+// included, and empties the queue, keeping its capacity. It stops at the first scene that fails
+// to enter and returns its error.
+func (s *Scenes) apply(context *Context) error {
+	for i := 0; i < len(s.commands); i++ {
+		c := s.commands[i]
 		s.commands[i] = sceneCommand{}
 
+		var err error
 		switch c.operation {
 		case scenePush:
-			s.pushEntry(c.scene, c.flags)
+			s.pauseTop(context)
+			err = s.enter(c.scene, c.flags, context)
 		case scenePop:
-			s.popEntry()
+			s.exitTop(context)
+			s.resumeTop(context)
 		case sceneReplace:
-			s.popEntry()
-			s.pushEntry(c.scene, c.flags)
+			s.exitTop(context)
+			err = s.enter(c.scene, c.flags, context)
+		case sceneReset:
+			s.exitAll(context)
+			err = s.enter(c.scene, KeepNone, context)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	s.commands = s.commands[:0]
+
+	return nil
 }
 
-func (s *Scenes) pushEntry(scene Scene, flags SceneFlags) {
+// enter tells the scene it enters and puts it on the stack, with what it is asked once, unless it
+// fails to enter.
+func (s *Scenes) enter(scene Scene, flags SceneFlags, context *Context) error {
+	if enterer, ok := scene.(Enterer); ok {
+		if err := enterer.Enter(context); err != nil {
+			return err
+		}
+	}
+
 	entry := sceneEntry{scene: scene, flags: flags}
 	if binder, ok := scene.(Binder); ok {
 		entry.bindings = binder.Bindings()
 	}
-	if snapshotter, ok := scene.(Snapshotter); ok {
-		entry.snapshotter = snapshotter
-	}
+	entry.exiter, _ = scene.(Exiter)
+	entry.pauser, _ = scene.(Pauser)
+	entry.resumer, _ = scene.(Resumer)
+	entry.snapshotter, _ = scene.(Snapshotter)
 	s.entries = append(s.entries, entry)
+
+	return nil
 }
 
-func (s *Scenes) popEntry() {
+// exitTop takes the top scene off the stack and tells it it exited; on an empty stack it does
+// nothing.
+func (s *Scenes) exitTop(context *Context) {
 	if len(s.entries) == 0 {
 		return
 	}
 
 	last := len(s.entries) - 1
+	exiter := s.entries[last].exiter
 	s.entries[last] = sceneEntry{}
 	s.entries = s.entries[:last]
+	if exiter != nil {
+		exiter.Exit(context)
+	}
+}
+
+// exitAll takes every scene off the stack, top first, each told it exited.
+func (s *Scenes) exitAll(context *Context) {
+	for len(s.entries) > 0 {
+		s.exitTop(context)
+	}
+}
+
+// pauseTop tells the top scene, if any, it is paused.
+func (s *Scenes) pauseTop(context *Context) {
+	if top := s.top(); top != nil && top.pauser != nil {
+		top.pauser.Pause(context)
+	}
+}
+
+// resumeTop tells the top scene, if any, it is resumed.
+func (s *Scenes) resumeTop(context *Context) {
+	if top := s.top(); top != nil && top.resumer != nil {
+		top.resumer.Resume(context)
+	}
+}
+
+// top returns the top scene, nil on an empty stack.
+func (s *Scenes) top() *sceneEntry {
+	if len(s.entries) == 0 {
+		return nil
+	}
+
+	return &s.entries[len(s.entries)-1]
+}
+
+// end ends the game: every scene exits, top first, and what is queued, by them or before, is
+// dropped.
+func (s *Scenes) end(context *Context) {
+	s.exitAll(context)
+	clear(s.commands)
+	s.commands = s.commands[:0]
 }
 
 // draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer
@@ -116,16 +197,18 @@ func (s *Scenes) draw(screen *Screen, alpha float64) {
 }
 
 // lowest returns the index of the lowest scene the scenes above it keep by the flag, the top
-// scene's where it keeps nothing by it.
+// scene's where it keeps nothing by it, and zero on an empty stack, which a frame draws before the
+// first scene enters.
 func (s *Scenes) lowest(flag SceneFlags) int {
 	i := len(s.entries) - 1
 	for i > 0 && s.entries[i].flags&flag != 0 {
 		i--
 	}
 
-	return i
+	return max(i, 0)
 }
 
+// isEmpty reports whether the stack holds no scene.
 func (s *Scenes) isEmpty() bool {
 	return len(s.entries) == 0
 }
@@ -144,12 +227,15 @@ const (
 )
 
 // sceneEntry is a scene on the stack, with the flags it was pushed with, its bindings if it is a
-// Binder, itself as a Snapshotter if it is one, and whether it was drawn at its last tick and has
-// not ticked since.
+// Binder, itself as each of the interfaces it is told through and as a Snapshotter, nil where it
+// is not one, and whether it was drawn at its last tick and has not ticked since.
 type sceneEntry struct {
 	scene       Scene
 	flags       SceneFlags
 	bindings    *input.Bindings
+	exiter      Exiter
+	pauser      Pauser
+	resumer     Resumer
 	snapshotter Snapshotter
 	frozen      bool
 }
@@ -161,6 +247,7 @@ const (
 	scenePush sceneOperation = iota
 	scenePop
 	sceneReplace
+	sceneReset
 )
 
 // sceneCommand is a change of the stack, queued until the tick that asks for it ends.

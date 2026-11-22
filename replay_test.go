@@ -129,6 +129,14 @@ func TestReplay(t *testing.T) {
 
 		assert.ErrorIs(t, g.Step(g.engine, 1), engine.ErrDiverged)
 	})
+	t.Run("checks what a scene does as it enters with the tick that enters it", func(t *testing.T) {
+		replay := &engine.Replay{}
+		startWith(t, engine.Config{RecordTo: replay}, drawing(1)).step(2)
+
+		startWith(t, engine.Config{PlayFrom: replay}, drawing(1)).step(2)
+		g := startWith(t, engine.Config{PlayFrom: replay}, drawing(2))
+		assert.ErrorIs(t, g.Step(g.engine, 1), engine.ErrDiverged)
+	})
 	t.Run("keeps a run of ticks of equal input as one", func(t *testing.T) {
 		short, _ := recordTaped(t, engine.Config{}, 1, nil).MarshalBinary()
 		long, _ := recordTaped(t, engine.Config{}, 100, nil).MarshalBinary()
@@ -280,4 +288,17 @@ func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *g
 	}
 
 	return config.RecordTo
+}
+
+// drawing returns a told scene that draws the given number of numbers from the random source as it
+// enters.
+func drawing(numbers int) *told {
+	scene := toldOf("drawing", nil)
+	scene.entering = func(context *engine.Context) {
+		for range numbers {
+			context.Random.IntN(10)
+		}
+	}
+
+	return scene
 }

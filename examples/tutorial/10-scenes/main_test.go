@@ -16,12 +16,22 @@ func TestScenes(t *testing.T) {
 		g.Step(60)
 		title := g.Commands()
 
-		g.Press(input.KeyEnter)
+		begin(g)
 		assert.NotEqual(t, g.Commands(), title)
+	})
+	t.Run("fades out of the title and into the play", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setup)
+		g.Press(input.KeyEnter)
+
+		g.Step(fadeTicks - 1)
+		assert.Length(t, g.Commands(), 2)
+		assert.Equal(t, g.Commands()[1].Style.Tint, black)
+		g.Step(fadeTicks)
+		assert.Length(t, g.Commands(), 1)
 	})
 	t.Run("moves the box of the play by its speed a tick, wrapping round", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		before := x(g)
 
 		g.Step(1)
@@ -33,7 +43,7 @@ func TestScenes(t *testing.T) {
 	})
 	t.Run("freezes the play under the pause", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		g.Press(input.KeyEscape)
 		before := x(g)
 
@@ -43,7 +53,7 @@ func TestScenes(t *testing.T) {
 	})
 	t.Run("lets the play move on once the pause is popped", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		g.Press(input.KeyEscape)
 		before := x(g)
 
@@ -54,7 +64,7 @@ func TestScenes(t *testing.T) {
 	})
 	t.Run("shows the minimap while Tab is held, the play moving on beneath it", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		g.Input.Keys = input.SetOf(input.KeyTab)
 		g.Step(1)
 		before := x(g)
@@ -65,7 +75,7 @@ func TestScenes(t *testing.T) {
 	})
 	t.Run("draws the box on the minimap where it is on the screen", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		g.Input.Keys = input.SetOf(input.KeyTab)
 
 		g.Step(30)
@@ -75,14 +85,14 @@ func TestScenes(t *testing.T) {
 	})
 	t.Run("hides the minimap once Tab is let go", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 
 		g.Hold(input.KeyTab, 10)
 		assert.Length(t, g.Commands(), 1)
 	})
 	t.Run("freezes the play and the minimap under the pause", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
-		g.Press(input.KeyEnter)
+		begin(g)
 		g.Input.Keys = input.SetOf(input.KeyTab)
 		g.Step(1)
 		g.Input.Keys = input.SetOf(input.KeyTab, input.KeyEscape)
@@ -93,6 +103,13 @@ func TestScenes(t *testing.T) {
 		assert.Length(t, g.Commands(), 4)
 		assert.Equal(t, x(g), before)
 	})
+}
+
+// begin starts the play from the title, runs the fade into it, which ticks first in the frame
+// Enter is let go in, and the first tick of the play.
+func begin(g *enginetest.Game) {
+	g.Press(input.KeyEnter)
+	g.Step(2 * fadeTicks)
 }
 
 func x(g *enginetest.Game) float32 {

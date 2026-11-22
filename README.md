@@ -25,7 +25,7 @@ A 2D game engine above a replaceable driver
 
 - **Replaceable driver** – the game never names the library under it: `main` picks Ebitengine, raylib or the headless driver, and every driver passes the same conformance suite.
 - **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
-- **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, and every change lands after the tick that asks for it.
+- **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, every change lands after the tick that asks for it, the scenes told as they enter, exit, pause and resume, and a fade from one to the next is a scene itself.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
@@ -254,8 +254,8 @@ audio the game plays silent.
 
 ### Scenes
 
-A scene changes the stack through `context.Scenes`; `Push`, `Pop` and `Replace` land after the tick
-that asks for them:
+A scene changes the stack through `context.Scenes`; `Push`, `Pop`, `Replace` and `Reset`, every
+scene removed and one alone in their place, land after the tick that asks for them:
 
 ```go
 if context.Input.Keys.Pressed.Contains(input.KeyEscape) {
@@ -267,6 +267,26 @@ A scene pushed with `KeepBelowDrawn` keeps the scene below drawn beneath it, wha
 orders, and one pushed with `KeepBelowTicking` keeps it ticking, before itself; a scene below that
 does not tick stands still at its last tick. The game ends when the user closes the window or the
 last scene is popped.
+
+A scene is told as the stack changes through the methods it has: `Enter` as it is pushed, before
+its first tick, `Exit` as it leaves, `Pause` as a scene is pushed above it and `Resume` as that one
+is popped. The first scene enters on the first tick, with the screen and the random source, and
+every scene exits as the game ends:
+
+```go
+func (p *Play) Enter(context *engine.Context) error {
+	p.scatter(context.Random)
+
+	return nil
+}
+```
+
+A transition is a scene of its own. A `scene.Fade` pushed with `KeepBelowDrawn` fades the screen
+to a color, puts the next scene in place of the one below and fades back in:
+
+```go
+context.Scenes.Push(&scene.Fade{Next: newPlay(), Ticks: 20, Color: black}, engine.KeepBelowDrawn)
+```
 
 ### Randomness
 

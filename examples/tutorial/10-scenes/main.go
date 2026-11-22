@@ -1,6 +1,6 @@
-// Scenes is a stack of scenes: a title that Enter replaces with the play, a box crossing the
-// screen; a pause that Escape pushes over the play and pops again, the play frozen beneath it; and
-// a minimap shown while Tab is held, the play moving on beneath it.
+// Scenes is a stack of scenes: a title that Enter fades into the play, a box crossing the screen;
+// a pause that Escape pushes over the play and pops again, the play frozen beneath it; and a
+// minimap shown while Tab is held, the play moving on beneath it.
 package main
 
 import (
@@ -11,6 +11,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/scene"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -19,6 +20,7 @@ const (
 	side          = 60
 	minimapZoom   = 0.25
 	minimapMargin = 16
+	fadeTicks     = 20
 )
 
 var (
@@ -27,6 +29,7 @@ var (
 	blue       = draw.RGB(90, 170, 250)
 	shade      = draw.NRGBA(0, 0, 0, 160)
 	backdrop   = draw.NRGBA(0, 0, 0, 200)
+	black      = draw.RGB(0, 0, 0)
 	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
@@ -44,7 +47,7 @@ type title struct{}
 
 func (title) Tick(context *engine.Context) {
 	if context.Input.Keys.Pressed.Contains(input.KeyEnter) {
-		context.Scenes.Replace(&play{}, engine.KeepNone)
+		context.Scenes.Push(&scene.Fade{Next: &play{}, Ticks: fadeTicks, Color: black}, engine.KeepBelowDrawn)
 	}
 }
 

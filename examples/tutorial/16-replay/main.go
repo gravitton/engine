@@ -86,13 +86,11 @@ func setup(engine.Services) (engine.Scene, error) {
 	return s, nil
 }
 
-// scene is the field: its bindings, and its state, which it snapshots: the player, the drifters
-// and whether the first tick scattered them yet.
+// scene is the field: its bindings, and its state, which it snapshots: the player and the drifters.
 type scene struct {
-	bindings  input.Bindings
-	player    engine.Interpolated[geom.Point[float64]]
-	drifters  [drifters]drifter
-	scattered bool
+	bindings input.Bindings
+	player   engine.Interpolated[geom.Point[float64]]
+	drifters [drifters]drifter
 }
 
 // drifter is a box drifting across the field, bouncing off its edges.
@@ -108,14 +106,15 @@ func (s *scene) Bindings() *input.Bindings {
 func (s *scene) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&s.player)
 	stream.Value(&s.drifters)
-	stream.Value(&s.scattered)
+}
+
+func (s *scene) Enter(context *engine.Context) error {
+	s.scatter(context.Random)
+
+	return nil
 }
 
 func (s *scene) Tick(context *engine.Context) {
-	if !s.scattered {
-		s.scatter(context.Random)
-	}
-
 	actions := context.Actions
 	steer := geom.Vec(actions.Axis(moveLeft, moveRight), actions.Axis(moveUp, moveDown)).Multiply(steerSpeed)
 	player := field.Nearest(s.player.Current().Add(steer))
@@ -128,10 +127,6 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	if !s.scattered {
-		return
-	}
-
 	for i := range s.drifters {
 		s.box(screen, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
 	}
@@ -145,7 +140,6 @@ func (s *scene) scatter(rand *random.Rand) {
 		s.drifters[i].at.Reset(at)
 		s.drifters[i].velocity = s.speed(rand, geom.Vec(rand.Range(-1, 1), rand.Range(-1, 1)))
 	}
-	s.scattered = true
 }
 
 // drift moves the drifter by its velocity, turning it back off the edges of the field, and knocks

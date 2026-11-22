@@ -1,5 +1,5 @@
-// Random is a scene of boxes scattered at random places, sizes and colors, and a left click
-// scatters another, all from the random source of the engine, seeded by the config.
+// Random is a scene of boxes scattered at random places, sizes and colors as it enters, and a left
+// click scatters another, all from the random source of the engine, seeded by the config.
 package main
 
 import (
@@ -45,8 +45,14 @@ type box struct {
 	tint   draw.Color
 }
 
+func (s *scene) Enter(context *engine.Context) error {
+	s.boxes = s.scatter(context.Random, context.Screen)
+
+	return nil
+}
+
 func (s *scene) Tick(context *engine.Context) {
-	if s.boxes == nil || context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
 		s.boxes = s.scatter(context.Random, context.Screen)
 	}
 }
