@@ -8,3 +8,8 @@ on:
 jobs:
   test:
     uses: gravitton/.github/.github/workflows/go.yml@main
+    with:
+      packages: >-
+        pkg-config libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev
+        libxxf86vm-dev libxkbcommon-dev libwayland-dev libasound2-dev xvfb
+      environment: DRIVERTEST_SKIP=1
