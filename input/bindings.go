@@ -1,3 +1,5 @@
+//engine:simulation
+
 package input
 
 // Bindings is one context of input: the keys and mouse buttons that make each action. A source may

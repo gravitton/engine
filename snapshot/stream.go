@@ -1,3 +1,5 @@
+//engine:simulation
+
 package snapshot
 
 import (

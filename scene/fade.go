@@ -30,6 +30,8 @@ type Fade struct {
 // Tick advances the fade by one tick; once the screen has faded out it queues the next scene in
 // place of the scene below and the fade above it again, and once it has faded back in it pops the
 // fade.
+//
+//engine:simulation
 func (f *Fade) Tick(context *engine.Context) {
 	f.tick++
 	if f.tick < f.Ticks {
@@ -59,6 +61,8 @@ func (f *Fade) Draw(screen *engine.Screen, alpha float64) {
 }
 
 // Snapshot passes the stream the progress of the fade.
+//
+//engine:simulation
 func (f *Fade) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&f.tick)
 	stream.Value(&f.fadingIn)

@@ -134,6 +134,8 @@ func (e *Engine) simulate(input *driver.Input) error {
 
 // step runs one tick: the scenes tick on the input of the tick, and the changes they queued land in
 // the same tick, so the state it leaves holds them.
+//
+//engine:simulation
 func (e *Engine) step(screen geom.Size[int]) error {
 	if e.isReplayDone() {
 		return driver.ErrQuit
@@ -160,6 +162,8 @@ func (e *Engine) step(screen geom.Size[int]) error {
 }
 
 // isReplayDone reports whether the replay of the config has played its last tick.
+//
+//engine:simulation
 func (e *Engine) isReplayDone() bool {
 	return e.playFrom != nil && e.player.IsDone()
 }
@@ -167,6 +171,8 @@ func (e *Engine) isReplayDone() bool {
 // read gives the tick its screen and its input: those of the replay of the config while it plays,
 // and those of the driver otherwise. It returns the hash the replay recorded the tick with, and
 // zero with no replay.
+//
+//engine:simulation
 func (e *Engine) read(screen geom.Size[int]) uint64 {
 	tick, recorded := journal.Tick{Screen: screen, State: e.tracker.State()}, uint64(0)
 	if e.playFrom != nil {
@@ -180,6 +186,8 @@ func (e *Engine) read(screen geom.Size[int]) uint64 {
 
 // start enters the scene of setup at the start of the first tick, so it is given the screen and the
 // input of the tick, and does nothing after.
+//
+//engine:simulation
 func (e *Engine) start() error {
 	if e.first == nil {
 		return nil
@@ -193,6 +201,8 @@ func (e *Engine) start() error {
 
 // tick ticks the scenes on the actions of the tick, read through their bindings, and clears what
 // the input pressed, released, moved and scrolled once the tick has seen it.
+//
+//engine:simulation
 func (e *Engine) tick() {
 	e.context.Actions = e.scenes.actions(e.context.Actions, e.context.Input)
 	e.scenes.tick(&e.context)
@@ -201,6 +211,8 @@ func (e *Engine) tick() {
 
 // follow records the tick in the record of the config and checks it against the hash the replay of
 // the config recorded it with, with either set.
+//
+//engine:simulation
 func (e *Engine) follow(recorded uint64) error {
 	if e.recordTo == nil && e.playFrom == nil {
 		return nil
@@ -219,6 +231,8 @@ func (e *Engine) follow(recorded uint64) error {
 }
 
 // hash returns the hash of the state of the simulation.
+//
+//engine:simulation
 func (e *Engine) hash() uint64 {
 	e.stream = snapshot.Stream{}
 	e.visit(&e.stream)
@@ -228,6 +242,8 @@ func (e *Engine) hash() uint64 {
 
 // visit passes the stream the state of the simulation: the random source, the actions and every
 // scene on the stack that is a Snapshotter, bottom first.
+//
+//engine:simulation
 func (e *Engine) visit(stream *snapshot.Stream) {
 	stream.Value(&e.random)
 	stream.Value(&e.context.Actions)
@@ -239,6 +255,8 @@ func (e *Engine) visit(stream *snapshot.Stream) {
 }
 
 // isEnded reports whether the game has ended: its first scene entered and its stack empty since.
+//
+//engine:simulation
 func (e *Engine) isEnded() bool {
 	return e.first == nil && e.scenes.isEmpty()
 }

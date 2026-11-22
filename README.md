@@ -29,6 +29,7 @@ A 2D game engine above a replaceable driver
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
+- **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -315,6 +316,34 @@ func (p *Play) Snapshot(stream *snapshot.Stream) {
 A replay is written to bytes by `MarshalBinary` and read back by `UnmarshalBinary`, and in a test
 `enginetest.CheckReplay` records a run, plays it back and names any value of the scene it ends
 holding otherwise.
+
+### Determinism
+
+A replay reproduces a run only while its ticks follow rules no compiler checks: no range over a
+map, no wall clock, no random source but the context's, no transcendental of `math`, no goroutine,
+and every product rounded before it is added. The `determinism` passes of the `analysis` module
+check them, in a module of its own so the engine gains no dependency for it, over the code marked
+as simulation: the directive in a doc comment marks its function, and above the package clause the
+whole file.
+
+```go
+// Tick moves the ship and the rocks.
+//
+//engine:simulation
+func (p *Play) Tick(context *engine.Context) {
+```
+
+A game adds its command as a tool of its module:
+
+```shell
+go get -tool github.com/gravitton/engine/analysis/cmd/enginevet
+```
+
+and runs it alone, or as the tool of `go vet`:
+
+```shell
+go tool enginevet ./...
+```
 
 ### Drivers
 

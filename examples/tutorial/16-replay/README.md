@@ -19,6 +19,12 @@ every architecture, and `Replay.UnmarshalBinary` reads them back. The test plays
 `enginetest.CheckReplay`, which also fails for a value of the scene that ends otherwise without
 any hash catching it.
 
+A replay holds only while every tick follows rules no compiler checks: no range over a map, no
+wall clock, no random source but the context's, no transcendental of `math`, no goroutine, and
+every product rounded before it is added. The functions the ticks run say they are simulation with
+`//engine:simulation` in their doc comments, and the examples vet them with the `enginevet` tool of
+their module, which `Draw` beside them never meets.
+
 ## Run
 
 ```shell
@@ -27,6 +33,10 @@ go -C examples run ./tutorial/16-replay -record run.replay
 
 ```shell
 go -C examples run ./tutorial/16-replay -replay run.replay
+```
+
+```shell
+go -C examples tool enginevet ./...
 ```
 
 ## Input

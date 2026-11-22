@@ -1,3 +1,5 @@
+//engine:simulation
+
 package engine
 
 import "github.com/gravitton/engine/input"

@@ -103,17 +103,20 @@ func (s *scene) Bindings() *input.Bindings {
 	return &s.bindings
 }
 
+//engine:simulation
 func (s *scene) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&s.player)
 	stream.Value(&s.drifters)
 }
 
+//engine:simulation
 func (s *scene) Enter(context *engine.Context) error {
 	s.scatter(context.Random)
 
 	return nil
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	actions := context.Actions
 	steer := geom.Vec(actions.Axis(moveLeft, moveRight), actions.Axis(moveUp, moveDown)).Multiply(steerSpeed)
@@ -134,6 +137,8 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 }
 
 // scatter puts the drifters at random places of the field, each drifting a random way.
+//
+//engine:simulation
 func (s *scene) scatter(rand *random.Rand) {
 	for i := range s.drifters {
 		at := geom.Pt(rand.Range(0, field.Width()), rand.Range(0, field.Height()))
@@ -144,6 +149,8 @@ func (s *scene) scatter(rand *random.Rand) {
 
 // drift moves the drifter by its velocity, turning it back off the edges of the field, and knocks
 // it away from the player at a random speed where they touch.
+//
+//engine:simulation
 func (s *scene) drift(rand *random.Rand, d *drifter, player geom.Point[float64]) {
 	at := d.at.Current().Add(d.velocity)
 	if at.X < 0 || at.X > field.Width() {
@@ -159,6 +166,8 @@ func (s *scene) drift(rand *random.Rand, d *drifter, player geom.Point[float64])
 }
 
 // speed returns the direction at a speed drawn from the source.
+//
+//engine:simulation
 func (s *scene) speed(rand *random.Rand, direction geom.Vector[float64]) geom.Vector[float64] {
 	return direction.Normalize().Multiply(rand.Range(minSpeed, maxSpeed))
 }
@@ -168,6 +177,8 @@ func (s *scene) box(screen *engine.Screen, at geom.Point[float64], order int32, 
 }
 
 // boxAt returns the box of a side centered on the point.
+//
+//engine:simulation
 func boxAt(center geom.Point[float64]) geom.Box[float64] {
 	return geom.BoxFromSize(geom.SzU[float64](side)).MoveTo(center)
 }
