@@ -16,25 +16,79 @@ const (
 	hashPrime  = 1099511628211
 )
 
-// Stream visits state to hash it. The zero value has visited nothing.
+// The modes of a stream.
+const (
+	modeHash mode = iota
+	modeCapture
+	modeRestore
+)
+
+// Stream visits state, value by value, to hash it, to capture it, or to restore a capture into
+// it. The zero value hashes and has visited nothing; CaptureTo and RestoreFrom return the others.
 type Stream struct {
-	// hash is the 64-bit FNV-1a hash of the values visited, xor its offset basis, so that the zero
-	// value holds the hash of nothing.
+	// mode is what the stream does with the values it visits.
+	mode mode
+	// hash is the 64-bit FNV-1a hash of the values a hashing stream visited, xor its offset basis,
+	// so that the zero value holds the hash of nothing.
 	hash uint64
+	// capture is the capture a capturing stream fills and a restoring stream reads.
+	capture *Capture
+	// restored is the number of values a restoring stream has put back.
+	restored int
+	// offset is the number of bytes of the capture the values put back took.
+	offset int
+	// failed reports whether a restoring stream met a value the capture does not hold next.
+	failed bool
 }
 
-// Value mixes one value of the state into the hash. It panics with ErrNotPlain for a T that is not
-// plain data.
+// CaptureTo returns a stream that captures the values it visits into the capture, emptied first
+// and its memory kept, so a capture reused allocates nothing once it has room.
+func CaptureTo(capture *Capture) Stream {
+	capture.data = capture.data[:0]
+	capture.types = capture.types[:0]
+
+	return Stream{mode: modeCapture, capture: capture}
+}
+
+// RestoreFrom returns a stream that puts the values of the capture back into the values it
+// visits, in the order they were captured.
+func RestoreFrom(capture *Capture) Stream {
+	return Stream{mode: modeRestore, capture: capture}
+}
+
+// Value visits one value of the state. It panics with ErrNotPlain for a T that is not plain data.
 func (s *Stream) Value[T any](value *T) {
+	t := reflect.TypeFor[T]()
+	layout := layoutOf(t)
 	memory := unsafe.Slice((*byte)(unsafe.Pointer(value)), unsafe.Sizeof(*value))
-	for _, leaf := range leavesOf(reflect.TypeFor[T]()) {
-		s.mix(memory[leaf.offset : leaf.offset+leaf.size])
+
+	switch s.mode {
+	case modeHash:
+		for _, leaf := range layout.leaves {
+			s.mix(leaf.of(memory))
+		}
+	case modeCapture:
+		s.capture.append(t, layout, memory)
+	case modeRestore:
+		s.restore(t, layout, memory)
 	}
 }
 
-// Sum returns the hash of the values visited.
+// Sum returns the hash of the values a hashing stream visited, and the hash of nothing for a
+// stream that captures or restores.
 func (s *Stream) Sum() uint64 {
 	return s.hash ^ hashOffset
+}
+
+// Err returns ErrMismatch for a restoring stream that visited other values than its capture
+// holds: one of another type, more values or fewer. A restore stops at the first value of another
+// type or beyond the capture, and leaves it and every value after it as it was.
+func (s *Stream) Err() error {
+	if s.mode == modeRestore && (s.failed || s.restored != len(s.capture.types)) {
+		return ErrMismatch
+	}
+
+	return nil
 }
 
 // mix mixes the number held in memory into the hash, its bytes in little-endian order whatever
@@ -59,27 +113,74 @@ func (s *Stream) mix(memory []byte) {
 	s.hash = hash ^ hashOffset
 }
 
-// leaf is a number within a value of plain data: where it lies and how many bytes it takes.
+// restore puts the next value of the capture back into memory, a value of the type laid out by
+// the layout, unless the capture holds no such value next.
+func (s *Stream) restore(t reflect.Type, layout layout, memory []byte) {
+	if s.failed || s.restored == len(s.capture.types) || s.capture.types[s.restored] != t {
+		s.failed = true
+		return
+	}
+
+	for _, run := range layout.runs {
+		s.offset += copy(run.of(memory), s.capture.data[s.offset:])
+	}
+	s.restored++
+}
+
+// Capture is the state a stream captured, to be restored by the same process: the numbers of
+// every value visited, none of the bytes between them, so two captures of equal state hold the
+// same, and the type of each. A copy shares the memory of the capture it copies. The zero value
+// holds nothing.
+type Capture struct {
+	// data is the numbers of the values captured, one value after another.
+	data []byte
+	// types is the type of each value captured, in the order captured.
+	types []reflect.Type
+}
+
+// append appends the value held in memory, of the type laid out by the layout.
+func (c *Capture) append(t reflect.Type, layout layout, memory []byte) {
+	c.types = append(c.types, t)
+	for _, run := range layout.runs {
+		c.data = append(c.data, run.of(memory)...)
+	}
+}
+
+// layout is where the numbers within a value of a type lie: each number, in the order of its
+// fields, and the runs of numbers with no byte between them.
+type layout struct {
+	leaves []leaf
+	runs   []leaf
+}
+
+// layoutsByType holds the layout of every type of plain data a stream has visited. It holds no
+// state of a simulation, so it changes no hash.
+var layoutsByType sync.Map
+
+// layoutOf returns the layout of a value of the type, and panics with ErrNotPlain for a type that
+// is not plain data.
+func layoutOf(t reflect.Type) layout {
+	if found, ok := layoutsByType.Load(t); ok {
+		return found.(layout)
+	}
+
+	leaves := appendLeaves(nil, t, 0, t.String())
+	found := layout{leaves: leaves, runs: runsOf(leaves)}
+	layoutsByType.Store(t, found)
+
+	return found
+}
+
+// leaf is a range of bytes within a value of plain data, a number or a run of them: where it
+// lies and how many bytes it takes.
 type leaf struct {
 	offset uintptr
 	size   uintptr
 }
 
-// leavesByType holds the numbers of every type of plain data a stream has visited. It holds no
-// state of a simulation, so it changes no hash.
-var leavesByType sync.Map
-
-// leavesOf returns the numbers within a value of the type, in the order of its fields, and panics
-// with ErrNotPlain for a type that is not plain data.
-func leavesOf(t reflect.Type) []leaf {
-	if found, ok := leavesByType.Load(t); ok {
-		return found.([]leaf)
-	}
-
-	found := appendLeaves(nil, t, 0, t.String())
-	leavesByType.Store(t, found)
-
-	return found
+// of returns the bytes of memory, a value of plain data, the leaf takes.
+func (l leaf) of(memory []byte) []byte {
+	return memory[l.offset : l.offset+l.size]
 }
 
 // appendLeaves appends the numbers within a value of the type lying at the offset, and panics with
@@ -109,3 +210,21 @@ func appendLeaves(dst []leaf, t reflect.Type, offset uintptr, path string) []lea
 		panic(fmt.Errorf("%w: %s is a %s", ErrNotPlain, path, t.Kind()))
 	}
 }
+
+// runsOf returns the leaves, numbers in the order of the fields, joined where one ends where the
+// next begins.
+func runsOf(leaves []leaf) []leaf {
+	var runs []leaf
+	for _, next := range leaves {
+		if last := len(runs) - 1; last >= 0 && runs[last].offset+runs[last].size == next.offset {
+			runs[last].size += next.size
+			continue
+		}
+		runs = append(runs, next)
+	}
+
+	return runs
+}
+
+// mode is what a stream does with the values it visits.
+type mode uint8

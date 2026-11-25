@@ -29,6 +29,7 @@ A 2D game engine above a replaceable driver
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
+- **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
 - **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
@@ -316,6 +317,28 @@ func (p *Play) Snapshot(stream *snapshot.Stream) {
 A replay is written to bytes by `MarshalBinary` and read back by `UnmarshalBinary`, and in a test
 `enginetest.CheckReplay` records a run, plays it back and names any value of the scene it ends
 holding otherwise.
+
+### Rewind
+
+`Config.Rewind` keeps a history of the last ticks, a capture of each, and `context.Timeline`
+moves along it: a `Step` back in every tick runs the game backwards, a step forward runs it again
+along the ticks gone back from, and a step of zero holds it still, the ticks ahead kept until a
+tick that asks for no step goes on live and drops them. A game keeps captures of its own, a quick
+save in memory:
+
+```go
+if actions.Pressed.Contains(save) {
+	context.Timeline.Capture(&p.saved)
+}
+if actions.Pressed.Contains(load) {
+	context.Timeline.Restore(&p.saved)
+}
+```
+
+A capture holds the scenes on the stack and what each `Snapshotter` passes its stream, and a
+restore puts them back after the tick that asks, the changes of the tick dropped. A run that
+rewinds replays as it ran, and in a test `enginetest.CheckRewind` restores a capture, runs the
+same steps again and names any value of the scene no snapshot holds.
 
 ### Determinism
 

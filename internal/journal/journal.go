@@ -38,7 +38,7 @@ func (j *Journal) Reset(seed uint64) {
 // Append records a tick: what it was given and the hash of the state it left.
 func (j *Journal) Append(tick Tick, hash uint64) {
 	j.hashes = append(j.hashes, hash)
-	if last := len(j.runs) - 1; last >= 0 && j.runs[last].tick.same(tick) {
+	if last := len(j.runs) - 1; last >= 0 && j.runs[last].tick.equal(tick) {
 		j.runs[last].ticks++
 		return
 	}
@@ -59,9 +59,9 @@ type Tick struct {
 	State input.State
 }
 
-// same reports whether the ticks are given the same bit for bit, so that a run never takes a
+// equal reports whether the ticks are given the same bit for bit, so that a run never takes a
 // negative zero for a zero.
-func (t Tick) same(other Tick) bool {
+func (t Tick) equal(other Tick) bool {
 	return t.Screen == other.Screen &&
 		t.State.Keys == other.State.Keys &&
 		t.State.Mouse.Buttons == other.State.Mouse.Buttons &&

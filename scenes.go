@@ -2,7 +2,10 @@
 
 package engine
 
-import "github.com/gravitton/engine/input"
+import (
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
+)
 
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
 // that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
@@ -176,8 +179,34 @@ func (s *Scenes) top() *sceneEntry {
 // dropped.
 func (s *Scenes) end(context *Context) {
 	s.exitAll(context)
+	s.drop()
+}
+
+// restore puts the entries on the stack in place of its scenes and drops what is queued, no scene
+// told; each is drawn at its last tick until it ticks again, its state at the tick before being
+// that of another history.
+func (s *Scenes) restore(entries []sceneEntry) {
+	clear(s.entries)
+	s.entries = append(s.entries[:0], entries...)
+	for i := range s.entries {
+		s.entries[i].frozen = true
+	}
+	s.drop()
+}
+
+// drop empties the queue, applying none of it and keeping its capacity.
+func (s *Scenes) drop() {
 	clear(s.commands)
 	s.commands = s.commands[:0]
+}
+
+// visit passes the stream every scene on the stack that is a Snapshotter, bottom first.
+func (s *Scenes) visit(stream *snapshot.Stream) {
+	for _, entry := range s.entries {
+		if entry.snapshotter != nil {
+			entry.snapshotter.Snapshot(stream)
+		}
+	}
 }
 
 // draw draws the top scene and the scenes it keeps drawn below it, bottom first, each on a layer

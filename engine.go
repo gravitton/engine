@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
@@ -15,8 +16,8 @@ import (
 )
 
 const (
-	// tickRate is the number of ticks per second.
-	tickRate = 60
+	// TickRate is the number of ticks of the simulation per second.
+	TickRate = 60
 	// maxTicksPerFrame bounds the catch-up ticks of a display frame after a hitch.
 	maxTicksPerFrame = 4
 )
@@ -27,10 +28,11 @@ type Engine struct {
 	clock   clock.Clock
 	tracker tracker.Tracker
 
-	first   Scene
-	scenes  Scenes
-	context Context
-	random  random.Rand
+	first    Scene
+	scenes   Scenes
+	timeline Timeline
+	context  Context
+	random   random.Rand
 
 	recordTo *Replay
 	playFrom *Replay
@@ -51,12 +53,14 @@ type Engine struct {
 // setup returns neither a scene nor an error. The window of the config is the driver's to open.
 func New(config Config, setup Setup) (*Engine, error) {
 	e := &Engine{
-		clock:    clock.AtRate(tickRate, maxTicksPerFrame),
+		clock:    clock.AtRate(TickRate, maxTicksPerFrame),
+		timeline: Timeline{length: int(max(config.Rewind, 0) / (time.Second / TickRate))},
 		recordTo: config.RecordTo,
 		playFrom: config.PlayFrom,
 		recorder: config.FrameRecorder,
 	}
 	e.context.Scenes = &e.scenes
+	e.context.Timeline = &e.timeline
 	e.context.Random = &e.random
 	e.random.Seed(e.openReplays(config.Seed))
 
@@ -78,9 +82,10 @@ func New(config Config, setup Setup) (*Engine, error) {
 // scenes draw between the last two ticks, which the recorder of the config is given first with the
 // clips the ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to
 // close the window, the stack is empty or the replay of the config has played, the error of a
-// scene that fails to enter, and an error matching ErrDiverged when a tick of the replay leaves
-// another state than it left when recorded. Any error ends the game, every scene on the stack
-// exiting, top first.
+// scene that fails to enter, an error matching ErrDiverged when a tick of the replay leaves
+// another state than it left when recorded, and snapshot.ErrMismatch when a restore of the
+// Timeline meets scenes that visit other values than they captured. Any error ends the game, every
+// scene on the stack exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 
@@ -91,6 +96,12 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	e.present(input.Screen, frame)
 
 	return nil
+}
+
+// Timeline returns the history of the game, whose changes asked between frames are applied after
+// the next tick.
+func (e *Engine) Timeline() *Timeline {
+	return &e.timeline
 }
 
 // Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for
@@ -132,8 +143,8 @@ func (e *Engine) simulate(input *driver.Input) error {
 	return nil
 }
 
-// step runs one tick: the scenes tick on the input of the tick, and the changes they queued land in
-// the same tick, so the state it leaves holds them.
+// step runs one tick: the scenes tick on the input of the tick, and the changes they asked of the
+// stack and the timeline land in the same tick, so the state it leaves holds them.
 //
 //engine:simulation
 func (e *Engine) step(screen geom.Size[int]) error {
@@ -147,7 +158,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	}
 
 	e.tick()
-	if err := e.scenes.apply(&e.context); err != nil {
+	if err := e.settle(); err != nil {
 		return err
 	}
 
@@ -209,6 +220,58 @@ func (e *Engine) tick() {
 	e.tracker.Clear()
 }
 
+// settle applies what the tick asked of the stack and the timeline: a restore in place of the
+// changes of the stack, then the captures asked for, and then the capture of a live tick into the
+// history.
+//
+//engine:simulation
+func (e *Engine) settle() error {
+	if e.timeline.restored == nil {
+		if err := e.scenes.apply(&e.context); err != nil {
+			return err
+		}
+	}
+	if e.timeline.restored != nil {
+		if err := e.restore(e.timeline.restored); err != nil {
+			return err
+		}
+	}
+
+	for _, capture := range e.timeline.captures {
+		e.capture(capture)
+	}
+	if e.timeline.isLive() {
+		e.capture(e.timeline.next())
+	}
+	e.timeline.settle()
+
+	return nil
+}
+
+// capture fills the capture with the stack and the values of the state.
+//
+//engine:simulation
+func (e *Engine) capture(capture *Capture) {
+	clear(capture.entries)
+	capture.entries = append(capture.entries[:0], e.scenes.entries...)
+
+	e.stream = snapshot.CaptureTo(&capture.values)
+	e.visitCaptured(&e.stream)
+}
+
+// restore puts the stack and the values of the capture back, and returns snapshot.ErrMismatch
+// where the scenes visit other values than they captured.
+//
+//engine:simulation
+func (e *Engine) restore(capture *Capture) error {
+	e.scenes.restore(capture.entries)
+
+	e.stream = snapshot.RestoreFrom(&capture.values)
+	e.visitCaptured(&e.stream)
+
+	return e.stream.Err()
+}
+
 // follow records the tick in the record of the config and checks it against the hash the replay of
 // the config recorded it with, with either set.
 //
@@ -247,11 +310,16 @@ func (e *Engine) hash() uint64 {
 func (e *Engine) visit(stream *snapshot.Stream) {
 	stream.Value(&e.random)
 	stream.Value(&e.context.Actions)
-	for _, entry := range e.scenes.entries {
-		if entry.snapshotter != nil {
-			entry.snapshotter.Snapshot(stream)
-		}
-	}
+	e.scenes.visit(stream)
+}
+
+// visitCaptured passes the stream the state a capture holds: the random source and every scene on
+// the stack that is a Snapshotter, bottom first.
+//
+//engine:simulation
+func (e *Engine) visitCaptured(stream *snapshot.Stream) {
+	stream.Value(&e.random)
+	e.scenes.visit(stream)
 }
 
 // isEnded reports whether the game has ended: its first scene entered and its stack empty since.

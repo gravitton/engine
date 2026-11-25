@@ -1,16 +1,16 @@
 // Package engine runs a 2D game above a replaceable driver.
 //
-// A game is a stack of [Scene]s. The simulation runs in ticks of a fixed duration, sixty a second,
-// whatever the rate of the display: each display frame runs the ticks the time since the last one
-// owes, each ticking the top scene after the scenes it keeps ticking below it and applying the
-// changes of the stack they queued on [Scenes], and then draws the scenes from the lowest one the
-// top keeps drawn, those that tick interpolated between their last two ticks. After a hitch a
+// A game is a stack of [Scene]s. The simulation runs in ticks of a fixed duration, [TickRate] a
+// second, whatever the rate of the display: each display frame runs the ticks the time since the
+// last one owes, each ticking the top scene after the scenes it keeps ticking below it and applying
+// the changes of the stack they queued on [Scenes], and then draws the scenes from the lowest one
+// the top keeps drawn, those that tick interpolated between their last two ticks. After a hitch a
 // frame runs at most four ticks and drops the time beyond them, so the game slows down instead of
 // stalling to catch up. A [Setup] returns the first scene from the [Services] of the engine, and
 // [Run] hands the engine to a driver, which owns the window and calls it; only package main picks
-// the driver. The game ends when the user asks to close the window or its last scene is popped.
-// A scene keeps a value it draws between its ticks in an [Interpolated], set once a tick and drawn
-// at the alpha of the frame.
+// the driver. The game ends when the user asks to close the window or its last scene is popped. A
+// scene keeps a value it draws between its ticks in an [Interpolated], set once a tick and drawn at
+// the alpha of the frame.
 //
 // A scene is told of the changes of the stack that concern it through the interfaces it may
 // implement, as they are applied: an [Enterer] enters as it is pushed, before its first tick, and
@@ -45,6 +45,14 @@
 // input it was recorded with and the game ended after the last; a tick that leaves another state
 // ends the frame with [ErrDiverged].
 //
+// A tick goes back in time through the [Timeline] of its [Context]. A [Capture] holds the state a
+// tick left, the scenes on the stack and what every Snapshotter passes its stream, and a restore
+// puts it back after the tick that asks, the changes the tick queued on the stack dropped and no
+// scene told; the actions follow the input and are not restored. Config.Rewind keeps a history of
+// the last ticks, a capture of each, which Step moves along; a game keeps captures of its own
+// besides. A run that rewinds replays as it ran. A restore into scenes that visit other
+// values than they captured ends the frame with snapshot.ErrMismatch.
+//
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //
@@ -58,18 +66,18 @@
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
 // with audio as the driver pulls it. On a driver without audio a game plays silent.
 //
-// Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene, View.Sprite with
-// [ErrNoScreen] for the zero view, Audio.Load with [ErrNoFormat] for a buffer of no format it
+// Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene, View.Sprite
+// with [ErrNoScreen] for the zero view, Audio.Load with [ErrNoFormat] for a buffer of no format it
 // loads, and Audio.Play with [ErrNoClip] for a clip it did not load.
 //
 // What the scenes drew and played in a frame is read back as plain data through a [FrameRecorder]
 // of the [Config], so a test asserts what was asked to be drawn and played rather than the
 // triangles and samples it became.
 //
-// Once the stack, its queue, the screen and its views and the clips played have held the most a
-// frame needs, a frame allocates nothing, and mixing never does. A recording grows by the hash of
-// every tick it records and by a run of input where the input changes; playing it back allocates
-// nothing.
+// Once the stack, its queue, the screen and its views, the clips played and the history have held
+// the most a frame needs, a frame allocates nothing, and mixing never does. A recording grows by
+// the hash of every tick it records and by a run of input where the input changes; playing it back
+// allocates nothing.
 //
 // Only Audio is safe for concurrent use, since the driver mixes it on a goroutine of its own. The
 // rest is not: the driver calls the engine on the main goroutine, and the scenes, their screen and

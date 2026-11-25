@@ -8,6 +8,82 @@ import (
 	"github.com/gravitton/engine/snapshot"
 )
 
+func TestCaptureTo(t *testing.T) {
+	t.Run("captures the values visited, to be restored in the order captured", func(t *testing.T) {
+		count, at := state{Count: 3, Speed: 1.5, flag: true, Cells: [3]int16{1, 2, 3}}, kinds{Int8: -8, Complex64: complex(1, 2)}
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&count)
+		captured.Value(&at)
+
+		var restoredCount state
+		var restoredAt kinds
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&restoredCount)
+		restored.Value(&restoredAt)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredCount, count)
+		assert.Equal(t, restoredAt, at)
+	})
+	t.Run("empties the capture first", func(t *testing.T) {
+		first, second := int32(1), int64(2)
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&first)
+		captured = snapshot.CaptureTo(&capture)
+		captured.Value(&second)
+
+		var restoredSecond int64
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&restoredSecond)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredSecond, second)
+	})
+	t.Run("allocates nothing once the capture has room", func(t *testing.T) {
+		value := state{Count: 1}
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&value)
+		assert.Allocates(t, func() {
+			captured := snapshot.CaptureTo(&capture)
+			captured.Value(&value)
+			errSink = captured.Err()
+		}, 0)
+	})
+}
+
+func TestRestoreFrom(t *testing.T) {
+	t.Run("puts back what the values held when captured", func(t *testing.T) {
+		value := state{Count: 3, Speed: math.Copysign(0, -1), Cells: [3]int16{4, 5, 6}}
+		capture := captureOf(value)
+
+		value = state{Count: 9, Speed: 2, flag: true}
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&value)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, math.Float64bits(value.Speed), math.Float64bits(math.Copysign(0, -1)))
+		assert.Equal(t, value, state{Count: 3, Speed: math.Copysign(0, -1), Cells: [3]int16{4, 5, 6}})
+	})
+	t.Run("restores a capture any number of times", func(t *testing.T) {
+		capture := captureOf(int64(7))
+		for range 2 {
+			value := int64(0)
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Value(&value)
+			assert.Equal(t, value, int64(7))
+		}
+	})
+	t.Run("allocates nothing", func(t *testing.T) {
+		value := state{Count: 1}
+		capture := captureOf(value)
+		assert.Allocates(t, func() {
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Value(&value)
+			errSink = restored.Err()
+		}, 0)
+	})
+}
+
 func TestStream_Value(t *testing.T) {
 	t.Run("hashes every kind of plain data, by each of its fields", func(t *testing.T) {
 		base := kinds{true, -1, 2, -3, 4, -5, 6, 7, 8, 9, 10, 1.5, 2.5, complex(1, 2), complex(3, 4)}
@@ -119,6 +195,65 @@ func TestStream_Sum(t *testing.T) {
 	})
 }
 
+func TestStream_Err(t *testing.T) {
+	t.Run("is nil for a stream that hashes or captures", func(t *testing.T) {
+		value := int64(1)
+		var hashed snapshot.Stream
+		hashed.Value(&value)
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&value)
+
+		assert.NoError(t, hashed.Err())
+		assert.NoError(t, captured.Err())
+	})
+	t.Run("is ErrMismatch for a restore of a value of another type, which it leaves with the rest", func(t *testing.T) {
+		first, second := int64(1), int64(2)
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&first)
+		captured.Value(&second)
+
+		other, after := uint64(5), int64(6)
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&other)
+		restored.Value(&after)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, other, uint64(5))
+		assert.Equal(t, after, int64(6))
+	})
+	t.Run("is ErrMismatch for a restore of more values than captured", func(t *testing.T) {
+		capture := captureOf(int64(1))
+		first, more := int64(0), int64(9)
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&first)
+		restored.Value(&more)
+
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, first, int64(1))
+		assert.Equal(t, more, int64(9))
+	})
+	t.Run("is ErrMismatch for a restore of fewer values than captured", func(t *testing.T) {
+		var capture snapshot.Capture
+		first, second := int64(1), int64(2)
+		captured := snapshot.CaptureTo(&capture)
+		captured.Value(&first)
+		captured.Value(&second)
+
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Value(&first)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+	})
+	t.Run("is ErrMismatch for a restore of the zero capture", func(t *testing.T) {
+		value := int64(1)
+		restored := snapshot.RestoreFrom(&snapshot.Capture{})
+		restored.Value(&value)
+
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, value, int64(1))
+	})
+}
+
 // visitOf visits the zero value of the type.
 func visitOf[T any](stream *snapshot.Stream) {
 	var value T
@@ -131,6 +266,15 @@ func sum[T any](value T) uint64 {
 	stream.Value(&value)
 
 	return stream.Sum()
+}
+
+// captureOf returns the capture of the value alone.
+func captureOf[T any](value T) snapshot.Capture {
+	var capture snapshot.Capture
+	captured := snapshot.CaptureTo(&capture)
+	captured.Value(&value)
+
+	return capture
 }
 
 // kinds holds one field of every kind of number.
@@ -172,5 +316,8 @@ type state struct {
 	Cells [3]int16
 }
 
-// sumSink keeps the result of a run measured for its allocations.
-var sumSink uint64
+// sumSink and errSink keep the results of the runs measured for their allocations.
+var (
+	sumSink uint64
+	errSink error
+)

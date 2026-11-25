@@ -1,0 +1,16 @@
+// Package snapshot visits the state of a simulation, value by value, through a [Stream]: whatever
+// owns state passes every value of it to the stream in a fixed order, and the stream hashes the
+// values, captures them, or restores a capture into them.
+//
+// State is plain data: booleans and numbers, and arrays and structs of them, with no pointer,
+// slice, string, map, interface, channel or function anywhere within. [Stream.Value] panics with
+// [ErrNotPlain] for any other, naming the field that is not.
+//
+// The hash reads every number in little-endian order, never the bytes between the fields of a
+// struct, so equal state hashes the same on every architecture. A [Capture] holds the numbers as
+// they lie in memory, to be restored by the same process alone, and the type of every value, so a
+// restore into other values than were captured fails with [ErrMismatch].
+//
+// A stream allocates nothing as it hashes or restores, nor as it captures once its capture has
+// room.
+package snapshot

@@ -52,6 +52,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
 16. [replay](tutorial/16-replay) – boxes drifting from one seed and one steered among them, a run
     written to a file and played back from it: the input of every tick recorded, a scene's state
     as plain data, and every tick played back checked against the state it left.
+17. [rewind](tutorial/17-rewind) – the drifting boxes run backwards and forwards through their last
+    ten seconds, and moments kept in slots to return to: a history of captures, and captures a
+    game keeps.
 
 ## Showcase
 

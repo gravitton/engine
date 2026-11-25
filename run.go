@@ -1,6 +1,10 @@
 package engine
 
-import "github.com/gravitton/engine/driver"
+import (
+	"time"
+
+	"github.com/gravitton/engine/driver"
+)
 
 // Run runs the game of setup on the driver until the user asks to close the window, the last
 // scene is popped or the driver fails, and returns the error of New or the failure. It must be
@@ -15,8 +19,8 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 }
 
 // Config is the configuration of a game. Its zero value is an untitled window of the default size,
-// its random source seeded by zero, its run neither recorded nor played back, and its frames
-// recorded by nothing.
+// its random source seeded by zero, no history kept, its run neither recorded nor played back,
+// and its frames recorded by nothing.
 type Config struct {
 	// Config is the window the driver opens.
 	driver.Config
@@ -31,6 +35,9 @@ type Config struct {
 	// given the input and the screen recorded, and ends after the last tick recorded. A tick that
 	// leaves another state than it left when recorded ends the frame with ErrDiverged.
 	PlayFrom *Replay
+	// Rewind is how long a history the Timeline keeps, in whole ticks, a capture of each. Zero or
+	// less keeps none and costs nothing.
+	Rewind time.Duration
 
 	// FrameRecorder is given what the scenes drew and played in every frame. It may be nil.
 	FrameRecorder FrameRecorder

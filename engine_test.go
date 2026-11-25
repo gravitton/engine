@@ -369,6 +369,18 @@ func TestEngine_Frame(t *testing.T) {
 	})
 }
 
+func TestEngine_Timeline(t *testing.T) {
+	var c engine.Capture
+	s := countedOf(nil)
+	g := start(t, s)
+	g.engine.Timeline().Capture(&c)
+	g.step(3)
+	g.engine.Timeline().Restore(&c)
+	g.step(1)
+
+	assert.Equal(t, s.count, int64(1))
+}
+
 func ExampleNew() {
 	d := headless.New()
 
