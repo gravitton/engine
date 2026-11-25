@@ -130,10 +130,11 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
+	world := screen.View(draw.CameraFitting(screen.Size(), field))
 	for i := range s.drifters {
-		s.box(screen, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
+		s.box(world, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
 	}
-	s.box(screen, s.player.At(alpha, geom.Point[float64].Lerp), orderPlayer, orange)
+	s.box(world, s.player.At(alpha, geom.Point[float64].Lerp), orderPlayer, orange)
 }
 
 // scatter puts the drifters at random places of the field, each drifting a random way.
@@ -172,8 +173,8 @@ func (s *scene) speed(rand *random.Rand, direction geom.Vector[float64]) geom.Ve
 	return direction.Normalize().Multiply(rand.Range(minSpeed, maxSpeed))
 }
 
-func (s *scene) box(screen *engine.Screen, at geom.Point[float64], order int32, tint draw.Color) {
-	screen.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: order, Tint: tint})
+func (s *scene) box(target engine.Target, at geom.Point[float64], order int32, tint draw.Color) {
+	target.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: order, Tint: tint})
 }
 
 // boxAt returns the box of a side centered on the point.
