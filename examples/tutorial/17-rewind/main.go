@@ -43,10 +43,12 @@ const (
 	moveDown
 	goBack
 	goForward
-	toSlot
-	slot1
-	slot2
-	slot3
+	keep1
+	keep2
+	keep3
+	return1
+	return2
+	return3
 )
 
 const (
@@ -90,10 +92,12 @@ func setup(services engine.Services) (engine.Scene, error) {
 	s.bindings.BindKeys(moveDown, input.KeyArrowDown, input.KeyS)
 	s.bindings.BindKeys(goBack, input.KeyR)
 	s.bindings.BindKeys(goForward, input.KeyF)
-	s.bindings.BindKeys(toSlot, input.KeyShiftLeft, input.KeyShiftRight)
-	s.bindings.BindKeys(slot1, input.KeyDigit1)
-	s.bindings.BindKeys(slot2, input.KeyDigit2)
-	s.bindings.BindKeys(slot3, input.KeyDigit3)
+	s.bindings.BindKeys(keep1, input.KeyDigit1)
+	s.bindings.BindKeys(keep2, input.KeyDigit2)
+	s.bindings.BindKeys(keep3, input.KeyDigit3)
+	s.bindings.BindModifiedKeys(return1, input.ModifierShift, input.KeyDigit1)
+	s.bindings.BindModifiedKeys(return2, input.ModifierShift, input.KeyDigit2)
+	s.bindings.BindModifiedKeys(return3, input.ModifierShift, input.KeyDigit3)
 	s.player.Reset(field.Center())
 
 	return s, nil
@@ -183,20 +187,20 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	s.drawHistory(world)
 }
 
-// keep keeps the moment in the slot of the number pressed, or returns to it with Shift held, in
-// place of any step through the history the tick asked for.
+// keep keeps the moment in the slot whose keep is pressed, or returns to the one whose return is,
+// in place of any step through the history the tick asked for.
 //
 //engine:simulation
 func (s *scene) keep(timeline *engine.Timeline, actions input.Actions) {
-	for i, slot := range [slots]input.Action{slot1, slot2, slot3} {
-		if !actions.Pressed.Contains(slot) {
-			continue
-		}
-		if actions.Held.Contains(toSlot) {
+	keeps := [slots]input.Action{keep1, keep2, keep3}
+	returns := [slots]input.Action{return1, return2, return3}
+	for i := range s.slots {
+		if actions.Pressed.Contains(returns[i]) {
 			timeline.Restore(&s.slots[i])
-			continue
 		}
-		timeline.Capture(&s.slots[i])
+		if actions.Pressed.Contains(keeps[i]) {
+			timeline.Capture(&s.slots[i])
+		}
 	}
 }
 

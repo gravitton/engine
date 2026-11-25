@@ -17,6 +17,10 @@ const (
 	confirm
 	left
 	right
+	alone
+	shifted
+	controlled
+	shiftedControlled
 )
 
 func TestActions_Next(t *testing.T) {
@@ -130,8 +134,10 @@ func TestActions_Next(t *testing.T) {
 		var play, menu input.Bindings
 		play.BindKeys(jump, input.KeySpace, input.KeyW)
 		play.BindMouseButtons(fire, input.MouseButtonLeft)
+		play.BindModifiedKeys(shifted, input.ModifierShift, input.KeySpace)
+		play.BindModifiedMouseButtons(controlled, input.ModifierControl, input.MouseButtonLeft)
 		menu.BindKeys(back, input.KeyEscape)
-		state := down(input.KeySpace, input.KeyEscape)
+		state := down(input.KeySpace, input.KeyEscape, input.KeyShiftLeft)
 
 		assert.Allocates(t, func() {
 			actionsSink = actionsSink.Next(state, &menu, &play)

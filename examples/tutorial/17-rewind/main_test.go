@@ -140,6 +140,13 @@ func TestRewind(t *testing.T) {
 		g.Press(input.KeyDigit3)
 		assert.Equal(t, tints(g.CommandsOfOrder(orderSlot)), []draw.Color{empty, empty, orange})
 	})
+	t.Run("keeps no moment in a slot it returns to", func(t *testing.T) {
+		g := enginetest.Start(t, config, setup)
+		g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		g.Press(input.KeyDigit3)
+
+		assert.Equal(t, tints(g.CommandsOfOrder(orderSlot)), []draw.Color{empty, empty, empty})
+	})
 	t.Run("returns to nothing from an empty slot", func(t *testing.T) {
 		g := enginetest.Start(t, config, setup)
 		held(g, 10, input.KeyArrowRight)

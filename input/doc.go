@@ -3,14 +3,18 @@
 // and the actions of a game read from that state through its bindings.
 //
 // A game names what the player does as its own [Action]s and binds keys and mouse buttons to them
-// in [Bindings], one context of input each. The [Actions] of a tick follow from those of the tick
+// in [Bindings], one context of input each, alone or with [Modifiers] held, the binding with the
+// most modifiers held winning its source. The [Actions] of a tick follow from those of the tick
 // before and the state of input of the tick through a stack of contexts, the top one first, each
-// hiding the sources it binds from the contexts below it, so a key a menu binds acts in the menu
-// alone. The actions of every context land in one set, so contexts read together give their
-// actions numbers of their own.
+// hiding the sources it binds and the keys of their modifiers from the contexts below it, so a key
+// a menu binds acts in the menu alone. The actions of every context land in one set, so contexts
+// read together give their actions numbers of their own.
 //
 // Every value is plain data of a fixed size, so the input of a frame and the actions of a tick are
 // recorded as they are. A [Set] is a value: every method returns a new set and leaves the receiver
 // as it was. The zero value of an enum, such as [KeyNone] or [ActionNone], is the absence of one,
 // which a [Set] never holds.
+//
+// [Bindings.BindModifiedKeys] and [Bindings.BindModifiedMouseButtons] panic with [ErrModifier]
+// for modifiers other than those of the Modifier constants.
 package input

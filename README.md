@@ -131,6 +131,7 @@ const (
 	Left
 	Right
 	Jump
+	Restart
 )
 
 func NewPlay() *Play {
@@ -138,6 +139,7 @@ func NewPlay() *Play {
 	p.bindings.BindKeys(Left, input.KeyArrowLeft, input.KeyA)
 	p.bindings.BindKeys(Right, input.KeyArrowRight, input.KeyD)
 	p.bindings.BindKeys(Jump, input.KeySpace)
+	p.bindings.BindModifiedKeys(Restart, input.ModifierControl, input.KeyR)
 
 	return p
 }
@@ -151,13 +153,19 @@ func (p *Play) Tick(context *engine.Context) {
 	if p.grounded() && context.Actions.PressedWithin(Jump, 8) {
 		p.jump()
 	}
+	if context.Actions.Pressed.Contains(Restart) {
+		p.restart()
+	}
 }
 ```
 
 `Axis` is minus one, zero or one by which of two actions is held, and `PressedWithin` keeps a press
-for the few ticks a jump pressed just before landing needs. The bindings of every scene that ticks
-are read, the top scene's first, and a key they bind is hidden from the scenes below, so a menu
-over a play that goes on beneath takes its own keys and leaves the play the rest.
+for the few ticks a jump pressed just before landing needs. A binding may take modifiers, Shift,
+Control, Alt or Meta, held with its key, and while they are held it wins over the bindings of the
+key with fewer, so Control with R restarts and never also does what R alone does. The bindings of
+every scene that ticks are read, the top scene's first, and a key they bind is hidden from the
+scenes below, so a menu over a play that goes on beneath takes its own keys and leaves the play the
+rest.
 
 ### Drawing
 

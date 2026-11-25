@@ -33,6 +33,130 @@ func TestBindings_BindKeys(t *testing.T) {
 	})
 }
 
+func TestBindings_BindModifiedKeys(t *testing.T) {
+	t.Run("holds the action while a key is held with every modifier, by either of its keys", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			modifier input.Modifiers
+			left     input.Key
+			right    input.Key
+		}{
+			{"shift", input.ModifierShift, input.KeyShiftLeft, input.KeyShiftRight},
+			{"control", input.ModifierControl, input.KeyControlLeft, input.KeyControlRight},
+			{"alt", input.ModifierAlt, input.KeyAltLeft, input.KeyAltRight},
+			{"meta", input.ModifierMeta, input.KeyMetaLeft, input.KeyMetaRight},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				var bindings input.Bindings
+				bindings.BindModifiedKeys(fire, c.modifier, input.KeyDigit1, input.KeyDigit2)
+
+				for _, modifier := range []input.Key{c.left, c.right} {
+					for _, key := range []input.Key{input.KeyDigit1, input.KeyDigit2} {
+						assert.Equal(t, input.Actions{}.Next(held(modifier, key), &bindings).Held, input.SetOf(fire))
+					}
+				}
+				assert.True(t, input.Actions{}.Next(held(input.KeyDigit1), &bindings).Held.IsEmpty())
+				assert.True(t, input.Actions{}.Next(held(c.left), &bindings).Held.IsEmpty())
+			})
+		}
+	})
+	t.Run("holds nothing while one of the modifiers is not held", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindModifiedKeys(shiftedControlled, input.ModifierShift|input.ModifierControl, input.KeyDigit1)
+
+		assert.True(t, input.Actions{}.Next(held(input.KeyShiftLeft, input.KeyDigit1), &bindings).Held.IsEmpty())
+		assert.Equal(t, input.Actions{}.Next(held(input.KeyShiftLeft, input.KeyControlRight, input.KeyDigit1), &bindings).Held, input.SetOf(shiftedControlled))
+	})
+	t.Run("makes only the actions of the bindings of a key with the most modifiers held", func(t *testing.T) {
+		bindings := modifiedBindings()
+		cases := []struct {
+			name    string
+			state   input.State
+			actions input.Set[input.Action]
+		}{
+			{"alone with none held", held(input.KeyDigit1), input.SetOf(alone)},
+			{"shifted with shift held", held(input.KeyShiftLeft, input.KeyDigit1), input.SetOf(shifted)},
+			{"both with both held", held(input.KeyShiftLeft, input.KeyControlLeft, input.KeyDigit1), input.SetOf(shiftedControlled)},
+			{"alone with a modifier no binding takes held", held(input.KeyAltLeft, input.KeyDigit1), input.SetOf(alone)},
+			{"shifted with a modifier no binding takes held beside shift", held(input.KeyShiftLeft, input.KeyAltLeft, input.KeyDigit1), input.SetOf(shifted)},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				assert.Equal(t, input.Actions{}.Next(c.state, &bindings).Held, c.actions)
+			})
+		}
+	})
+	t.Run("makes every action of the bindings of a key with as many modifiers held", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindKeys(alone, input.KeyDigit1)
+		bindings.BindModifiedKeys(shifted, input.ModifierShift, input.KeyDigit1)
+		bindings.BindModifiedKeys(controlled, input.ModifierControl, input.KeyDigit1)
+
+		actions := input.Actions{}.Next(held(input.KeyShiftLeft, input.KeyControlLeft, input.KeyDigit1), &bindings)
+		assert.Equal(t, actions.Held, input.SetOf(shifted, controlled))
+	})
+	t.Run("leaves the bindings of other keys to their own modifiers", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindKeys(alone, input.KeyDigit1)
+		bindings.BindModifiedKeys(shifted, input.ModifierShift, input.KeyDigit2)
+
+		actions := input.Actions{}.Next(held(input.KeyShiftLeft, input.KeyDigit1, input.KeyDigit2), &bindings)
+		assert.Equal(t, actions.Held, input.SetOf(alone, shifted))
+	})
+	t.Run("presses the action on the tick its key is pressed with the modifiers held", func(t *testing.T) {
+		bindings := modifiedBindings()
+		state := down(input.KeyDigit1)
+		state.Keys.Held = state.Keys.Held.Add(input.KeyShiftLeft)
+		ticks := next(&bindings, held(input.KeyShiftLeft), state)
+
+		assert.Equal(t, ticks[1].Buttons, input.Buttons[input.Action]{Held: input.SetOf(shifted), Pressed: input.SetOf(shifted)})
+	})
+	t.Run("holds without pressing the action of a modifier pressed while its key is held", func(t *testing.T) {
+		bindings := modifiedBindings()
+		state := down(input.KeyShiftLeft)
+		state.Keys.Held = state.Keys.Held.Add(input.KeyDigit1)
+		ticks := next(&bindings, down(input.KeyDigit1), state, held(input.KeyDigit1))
+
+		assert.Equal(t, ticks[1].Buttons, input.Buttons[input.Action]{Held: input.SetOf(shifted), Released: input.SetOf(alone)})
+		assert.Equal(t, ticks[2].Buttons, input.Buttons[input.Action]{Held: input.SetOf(alone), Released: input.SetOf(shifted)})
+	})
+	t.Run("agrees with BindKeys for no modifiers", func(t *testing.T) {
+		var modified input.Bindings
+		modified.BindModifiedKeys(jump, 0, input.KeySpace)
+		bindings := keyBindings(jump, input.KeySpace)
+
+		for _, state := range []input.State{held(), down(input.KeySpace), held(input.KeyShiftLeft, input.KeySpace)} {
+			assert.Equal(t, input.Actions{}.Next(state, &modified), input.Actions{}.Next(state, &bindings))
+		}
+	})
+	t.Run("hides the keys of the modifiers from the contexts after it", func(t *testing.T) {
+		var play, menu input.Bindings
+		play.BindKeys(alone, input.KeyShiftLeft, input.KeyShiftRight, input.KeyControlLeft)
+		menu.BindModifiedKeys(shifted, input.ModifierShift, input.KeyDigit1)
+
+		assert.True(t, input.Actions{}.Next(held(input.KeyShiftLeft), &menu, &play).Held.IsEmpty())
+		assert.True(t, input.Actions{}.Next(held(input.KeyShiftRight), &menu, &play).Held.IsEmpty())
+		assert.Equal(t, input.Actions{}.Next(held(input.KeyControlLeft), &menu, &play).Held, input.SetOf(alone))
+	})
+	t.Run("reads no modifier a context before it hides", func(t *testing.T) {
+		var play, menu input.Bindings
+		play.BindKeys(alone, input.KeyDigit1)
+		play.BindModifiedKeys(shifted, input.ModifierShift, input.KeyDigit1)
+		menu.BindKeys(back, input.KeyShiftLeft)
+
+		actions := input.Actions{}.Next(held(input.KeyShiftLeft, input.KeyDigit1), &menu, &play)
+		assert.Equal(t, actions.Held, input.SetOf(back, alone))
+	})
+	t.Run("panics for an unknown modifier", func(t *testing.T) {
+		var bindings input.Bindings
+
+		assert.PanicsWith(t, func() {
+			bindings.BindModifiedKeys(shifted, input.ModifierMeta<<1, input.KeyDigit1)
+		}, input.ErrModifier)
+	})
+}
+
 func TestBindings_BindMouseButtons(t *testing.T) {
 	t.Run("holds the action while any of the buttons is held", func(t *testing.T) {
 		var bindings input.Bindings
@@ -49,4 +173,57 @@ func TestBindings_BindMouseButtons(t *testing.T) {
 
 		assert.True(t, input.Actions{}.Next(held(input.Key(input.MouseButtonLeft)), &bindings).Held.IsEmpty())
 	})
+}
+
+func TestBindings_BindModifiedMouseButtons(t *testing.T) {
+	var bindings input.Bindings
+	bindings.BindMouseButtons(alone, input.MouseButtonLeft)
+	bindings.BindModifiedMouseButtons(controlled, input.ModifierControl, input.MouseButtonLeft, input.MouseButtonRight)
+	clicked := func(button input.MouseButton, keys ...input.Key) input.State {
+		state := held(keys...)
+		state.Mouse.Buttons = buttonsDown(button)
+
+		return state
+	}
+	t.Run("holds the action while a button is held with every modifier", func(t *testing.T) {
+		for _, button := range []input.MouseButton{input.MouseButtonLeft, input.MouseButtonRight} {
+			assert.Equal(t, input.Actions{}.Next(clicked(button, input.KeyControlRight), &bindings).Held, input.SetOf(controlled))
+		}
+		assert.True(t, input.Actions{}.Next(clicked(input.MouseButtonRight), &bindings).Held.IsEmpty())
+	})
+	t.Run("makes only the actions of the bindings of a button with the most modifiers held", func(t *testing.T) {
+		assert.Equal(t, input.Actions{}.Next(clicked(input.MouseButtonLeft), &bindings).Held, input.SetOf(alone))
+		assert.Equal(t, input.Actions{}.Next(clicked(input.MouseButtonLeft, input.KeyControlLeft), &bindings).Held, input.SetOf(controlled))
+	})
+	t.Run("agrees with BindMouseButtons for no modifiers", func(t *testing.T) {
+		var modified, plain input.Bindings
+		modified.BindModifiedMouseButtons(fire, 0, input.MouseButtonLeft)
+		plain.BindMouseButtons(fire, input.MouseButtonLeft)
+
+		for _, state := range []input.State{held(), clicked(input.MouseButtonLeft), clicked(input.MouseButtonLeft, input.KeyShiftLeft)} {
+			assert.Equal(t, input.Actions{}.Next(state, &modified), input.Actions{}.Next(state, &plain))
+		}
+	})
+	t.Run("hides the keys of the modifiers from the contexts after it", func(t *testing.T) {
+		play := keyBindings(jump, input.KeyControlLeft)
+
+		assert.True(t, input.Actions{}.Next(held(input.KeyControlLeft), &bindings, &play).Held.IsEmpty())
+	})
+	t.Run("panics for an unknown modifier", func(t *testing.T) {
+		var bindings input.Bindings
+
+		assert.PanicsWith(t, func() {
+			bindings.BindModifiedMouseButtons(controlled, input.ModifierMeta<<1, input.MouseButtonLeft)
+		}, input.ErrModifier)
+	})
+}
+
+// modifiedBindings returns the bindings of one key alone, with Shift and with Shift and Control.
+func modifiedBindings() input.Bindings {
+	var bindings input.Bindings
+	bindings.BindKeys(alone, input.KeyDigit1)
+	bindings.BindModifiedKeys(shifted, input.ModifierShift, input.KeyDigit1)
+	bindings.BindModifiedKeys(shiftedControlled, input.ModifierShift|input.ModifierControl, input.KeyDigit1)
+
+	return bindings
 }

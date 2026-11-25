@@ -25,10 +25,12 @@ stands at, and the clock the ticks the scene played, a value of its snapshot, ov
 `engine.TickRate`.
 
 The slots are `engine.Capture` values the scene keeps: a number asks `Timeline.Capture` to fill one
-with the state the tick leaves, and Shift with it asks `Timeline.Restore` to put it back. A capture
-holds the scenes on the stack and what the scene's `Snapshot` passes its stream, so the player and
-the drifters come back, and the slots, which it does not pass, stay as they are. The actions follow
-the keys held now, so the number held as a slot is restored is not pressed again.
+with the state the tick leaves, and Shift with it asks `Timeline.Restore` to put it back. Each is an
+action of its own: `Bindings.BindModifiedKeys` binds the number with Shift, which wins over the
+number alone while Shift is held, so a return never keeps a moment too. A capture holds the scenes
+on the stack and what the scene's `Snapshot` passes its stream, so the player and the drifters come
+back, and the slots, which it does not pass, stay as they are. The actions follow the keys held now,
+so the number held as a slot is restored is not pressed again.
 
 The test checks the snapshot with `enginetest.CheckRewind`, which restores a capture, runs the same
 steps again and names any value of the scene no snapshot holds, and a run that rewinds with
