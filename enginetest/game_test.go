@@ -183,6 +183,14 @@ func TestGame_Commands(t *testing.T) {
 
 		assert.Equal(t, commands[0].Style.Order, int32(0))
 	})
+	t.Run("returns paths the frames after it leave as they are", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&outline{}))
+		g.Step(1)
+		first := g.Commands()
+
+		g.Step(1)
+		assert.Equal(t, first[0].Path, triangleAt(1))
+	})
 }
 
 func TestGame_CommandsOfOrder(t *testing.T) {
@@ -196,6 +204,14 @@ func TestGame_CommandsOfOrder(t *testing.T) {
 	})
 	t.Run("returns none for an order nothing is drawn in", func(t *testing.T) {
 		assert.Empty(t, g.CommandsOfOrder(2))
+	})
+	t.Run("returns paths the frames after it leave as they are", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&outline{}))
+		g.Step(1)
+		first := g.CommandsOfOrder(0)
+
+		g.Step(1)
+		assert.Equal(t, first[0].Path, triangleAt(1))
 	})
 }
 
@@ -260,6 +276,16 @@ func TestCenter(t *testing.T) {
 }
 
 // setupOf returns the setup that starts with the scene.
+// triangleAt returns the path outline fills, its first corner at x.
+func triangleAt(x float64) draw.Path {
+	var path draw.Path
+	path.PointXY(x, 0)
+	path.PointXY(9, 9)
+	path.PointXY(0, 9)
+
+	return path
+}
+
 func setupOf(scene engine.Scene) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
 		return scene, nil
@@ -348,6 +374,23 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
 	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
 	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
+}
+
+// outline is a scene that fills the triangle of triangleAt the count of frames it drew.
+type outline struct {
+	frames int
+	path   draw.Path
+}
+
+func (o *outline) Tick(*engine.Context) {}
+
+func (o *outline) Draw(screen *engine.Screen, _ float64) {
+	o.frames++
+	o.path.Reset()
+	o.path.PointXY(float64(o.frames), 0)
+	o.path.PointXY(9, 9)
+	o.path.PointXY(0, 9)
+	screen.Fill(&o.path, geom.IdentityMatrix[float64](), draw.Style{})
 }
 
 // failures is a test that notes the messages it is failed with and goes on.

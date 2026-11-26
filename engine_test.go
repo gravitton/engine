@@ -624,6 +624,12 @@ var (
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
 	faint             = draw.NRGBA(128, 0, 0, 64)
 	unit              = draw.SolidSprite(geom.Sz(1, 1))
+	box               = func() draw.Path {
+		var path draw.Path
+		path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
+
+		return path
+	}()
 
 	errSetup = errors.New("setup")
 )

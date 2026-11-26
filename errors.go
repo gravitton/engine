@@ -6,8 +6,15 @@ var (
 	// ErrNoScene is returned by New and Run when the setup returns no scene and no error, and is
 	// the panic of Scenes.Push, Scenes.Replace and Scenes.Reset given no scene.
 	ErrNoScene = errors.New("engine: no scene")
-	// ErrNoScreen is the panic of View.Sprite on a view Screen.View did not make.
+	// ErrNoScreen is the panic of View.Sprite, View.Fill and View.Stroke on a view Screen.View did
+	// not make.
 	ErrNoScreen = errors.New("engine: view with no screen")
+	// ErrJoin is the panic of Screen.Stroke and View.Stroke given a stroke whose join is
+	// draw.JoinNone or no join at all.
+	ErrJoin = errors.New("engine: unknown join")
+	// ErrCap is the panic of Screen.Stroke and View.Stroke given a stroke whose cap is draw.CapNone
+	// or no cap at all.
+	ErrCap = errors.New("engine: unknown cap")
 	// ErrNoFormat is the panic of Audio.Load given a buffer of other than one or two channels or of
 	// no sample rate.
 	ErrNoFormat = errors.New("engine: buffer of no format")

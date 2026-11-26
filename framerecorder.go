@@ -3,6 +3,7 @@ package engine
 import (
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/internal/render"
 )
 
 // FrameRecorder receives what the scenes drew and played in every display frame, once they have
@@ -18,7 +19,7 @@ type FrameRecorder interface {
 type FrameRecord struct {
 	// Clears are the colors of the clears, in the order recorded.
 	Clears []draw.Color
-	// Commands are the sprites, in the order recorded, as Drawing.Commands returns them.
+	// Commands are the sprites and paths, in the order recorded, as Drawing.Commands returns them.
 	Commands []draw.Command
 	// Plays are the clips played, in the order asked.
 	Plays []audio.Play
@@ -28,6 +29,7 @@ type FrameRecord struct {
 // none.
 type LastFrame struct {
 	FrameRecord
+	paths render.Paths
 }
 
 // Record copies the drawing and the plays over the frame it kept, so one that has held the most a
@@ -35,5 +37,11 @@ type LastFrame struct {
 func (l *LastFrame) Record(drawing Drawing, plays []audio.Play) {
 	l.Clears = append(l.Clears[:0], drawing.Clears()...)
 	l.Commands = append(l.Commands[:0], drawing.Commands()...)
+	l.paths.Reset()
+	for i := range l.Commands {
+		if command := &l.Commands[i]; !command.Path.IsEmpty() {
+			command.Path = l.paths.Copy(&command.Path)
+		}
+	}
 	l.Plays = append(l.Plays[:0], plays...)
 }

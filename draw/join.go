@@ -1,0 +1,72 @@
+package draw
+
+import "fmt"
+
+// Join is how a stroke turns a corner of its path, on the outer side of the turn.
+type Join int
+
+const (
+	// JoinMiter extends the two sides until they meet in a point, or bevels the corner where that
+	// point reaches past the miter limit of the stroke.
+	JoinMiter Join = iota
+	// JoinBevel cuts the corner straight across from one side to the other.
+	JoinBevel
+
+	// JoinNone is the absence of a join.
+	JoinNone Join = -1
+)
+
+// Joins returns every join but JoinNone, in order.
+func Joins() [2]Join {
+	return [2]Join{JoinMiter, JoinBevel}
+}
+
+// ParseJoin returns the join with the name String prints, and an error for any other string.
+func ParseJoin(name string) (Join, error) {
+	if name == JoinNone.String() {
+		return JoinNone, nil
+	}
+
+	for _, join := range Joins() {
+		if join.String() == name {
+			return join, nil
+		}
+	}
+
+	return JoinNone, fmt.Errorf("draw: unknown join %q", name)
+}
+
+// IsNone reports whether the join is neither JoinMiter nor JoinBevel, so every other value counts
+// as JoinNone.
+func (j Join) IsNone() bool {
+	return j != JoinMiter && j != JoinBevel
+}
+
+// String returns the name of the join without its Join prefix, such as "Miter".
+func (j Join) String() string {
+	switch j {
+	case JoinMiter:
+		return "Miter"
+	case JoinBevel:
+		return "Bevel"
+	default:
+		return "None"
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler with the name String prints.
+func (j Join) MarshalText() ([]byte, error) {
+	return []byte(j.String()), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler through ParseJoin.
+func (j *Join) UnmarshalText(text []byte) error {
+	join, err := ParseJoin(string(text))
+	if err != nil {
+		return err
+	}
+
+	*j = join
+
+	return nil
+}

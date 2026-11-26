@@ -31,7 +31,7 @@ A 2D game engine above a replaceable driver
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
-- **Sprites, text and a camera** – textures from images, sprites tinted, sorted and batched, text from a font baked once, on the screen or in a world seen through a camera.
+- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen or in a world seen through a camera.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
 
@@ -188,6 +188,25 @@ A texture is created in the setup or later and reaches the driver with the next 
 `draw.SolidSprite` is plain white, which its tint colors; a `draw.Color` is the tint of a style and
 what the screen is cleared to alike. The sprites of a frame are sorted by
 their order, lowest beneath, and drawn in as few draws as they fit.
+
+A shape is drawn as a path: a game keeps one, adds the values of `gravitton/geometry` to it, each
+by the method named for its kind, and fills it, strokes it or both. Points and open kinds go on
+along one contour and a closed kind is a contour of its own; `Reset` keeps the memory, so a path
+rebuilt every frame allocates nothing:
+
+```go
+outline.Reset()
+outline.RegularPolygon(hexagon)
+outline.PointXY(0, 0)
+outline.PointXY(40, 20)
+
+screen.Fill(&outline, geom.IdentityMatrix[float64](), draw.Style{Tint: draw.RGB(240, 130, 60)})
+screen.Stroke(&outline, draw.Stroke{Width: 4, Join: draw.JoinBevel, Cap: draw.CapSquare}, geom.IdentityMatrix[float64](), draw.Style{})
+```
+
+A stroke is a band of its width centred on the path, in the path's space, so a camera's zoom
+scales it; its corners are mitered up to a limit or beveled, and the ends of an open contour butt
+or square.
 
 A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto
 the box of the cell, so a tile drawn under it fills the cell on every layout:

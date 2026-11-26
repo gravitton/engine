@@ -55,6 +55,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
 17. [rewind](tutorial/17-rewind) – the drifting boxes run backwards and forwards through their last
     ten seconds, and moments kept in slots to return to: a history of captures, and captures a
     game keeps.
+18. [shapes](tutorial/18-shapes) – a star and a line bent at the cursor, filled and stroked: a path
+    rebuilt every frame, its corners mitered or beveled and its ends butt or square.
 
 ## Showcase
 

@@ -349,6 +349,14 @@ func (s *sprites) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], sty
 	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
 }
 
+func (s *sprites) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	*s = append(*s, draw.Command{Path: *path, Transform: transform.Cast[float32](), Style: style})
+}
+
+func (s *sprites) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	*s = append(*s, draw.Command{Path: *path, Stroke: stroke, Transform: transform.Cast[float32](), Style: style})
+}
+
 func drawn(font text.Font, line string) sprites {
 	var target sprites
 	font.Draw(&target, line, identity, draw.Style{})

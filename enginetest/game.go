@@ -135,23 +135,42 @@ func (g *Game) Clears() []draw.Color {
 	return slices.Clone(g.recording.Clears)
 }
 
-// Commands returns a copy of the sprites of the last frame, in the order recorded, which the frames
-// after it leave as it is.
+// Commands returns a copy of the sprites and paths of the last frame, in the order recorded, which
+// the frames after it leave as it is.
 func (g *Game) Commands() []draw.Command {
-	return slices.Clone(g.recording.Commands)
+	commands := make([]draw.Command, 0, len(g.recording.Commands))
+	for _, command := range g.recording.Commands {
+		commands = append(commands, g.copied(command))
+	}
+
+	return commands
 }
 
-// CommandsOfOrder returns the sprites of the last frame whose style has the given order, in the
-// order recorded.
+// CommandsOfOrder returns a copy of the sprites and paths of the last frame whose style has the
+// given order, in the order recorded, which the frames after it leave as it is.
 func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 	var commands []draw.Command
 	for _, command := range g.recording.Commands {
 		if command.Style.Order == order {
-			commands = append(commands, command)
+			commands = append(commands, g.copied(command))
 		}
 	}
 
 	return commands
+}
+
+// copied returns the command with a path of its own, where the recording reuses its path for the
+// next frame.
+func (g *Game) copied(command draw.Command) draw.Command {
+	if command.Path.IsEmpty() {
+		return command
+	}
+
+	var path draw.Path
+	path.Path(&command.Path)
+	command.Path = path
+
+	return command
 }
 
 // Plays returns a copy of the clips the ticks of the last frame played, in the order asked.

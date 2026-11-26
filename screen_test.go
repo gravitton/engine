@@ -97,6 +97,79 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 }
 
+func TestScreen_Fill(t *testing.T) {
+	t.Run("records a fill of a copy of the path, as asked", func(t *testing.T) {
+		var path draw.Path
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			path.Reset()
+			path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
+			screen.Fill(&path, at(1), draw.Style{Order: 2})
+			path.Reset()
+			path.PointXY(9, 9)
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Path: box, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+	})
+	t.Run("records nothing of an empty path", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Fill(&draw.Path{}, at(0), draw.Style{})
+		}))
+
+		g.step(1)
+		assert.Empty(t, g.recording.Commands)
+	})
+	t.Run("is drawn into the frame", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Fill(&box, at(10), draw.Style{})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](10, 0))
+		assert.Equal(t, g.Frame.Vertices[2].Position, geom.Pt[float32](12, 2))
+	})
+}
+
+func TestScreen_Stroke(t *testing.T) {
+	t.Run("records a stroke of a copy of the path, as asked", func(t *testing.T) {
+		stroke := draw.Stroke{Width: 2, Join: draw.JoinBevel, Cap: draw.CapSquare}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Stroke(&box, stroke, at(1), draw.Style{Order: 2})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Path: box, Stroke: stroke, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+	})
+	t.Run("records nothing of no width, a negative one or an empty path", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Stroke(&box, draw.Stroke{}, at(0), draw.Style{})
+			screen.Stroke(&box, draw.Stroke{Width: -1}, at(0), draw.Style{})
+			screen.Stroke(&draw.Path{}, draw.Stroke{Width: 1}, at(0), draw.Style{})
+		}))
+
+		g.step(1)
+		assert.Empty(t, g.recording.Commands)
+	})
+	t.Run("panics for no join", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
+		}, engine.ErrJoin)
+	})
+	t.Run("panics for no cap", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Cap: draw.Cap(7)}, at(0), draw.Style{})
+		}, engine.ErrCap)
+	})
+	t.Run("is drawn into the frame", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Stroke(&box, draw.Stroke{Width: 2}, at(10), draw.Style{})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](10, 1))
+	})
+}
+
 func TestScreen_View(t *testing.T) {
 	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
@@ -135,6 +208,8 @@ func TestScreen_View(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			for _, target := range [2]engine.Target{screen.View(draw.Camera{}), screen.View(draw.Camera{Zoom: 2})} {
 				target.Sprite(unit, at(0), draw.Style{})
+				target.Fill(&box, at(0), draw.Style{})
+				target.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 			}
 		}))
 		g.step(1)
@@ -162,6 +237,45 @@ func TestView_Sprite(t *testing.T) {
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
 			engine.View{}.Sprite(unit, at(0), draw.Style{})
+		}, engine.ErrNoScreen)
+	})
+}
+
+func TestView_Fill(t *testing.T) {
+	t.Run("records among the commands of the screen, mapped by the camera", func(t *testing.T) {
+		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.View(camera).Fill(&box, at(3), draw.Style{Order: 1})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{
+			{Path: box, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("panics for the zero view", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			engine.View{}.Fill(&box, at(0), draw.Style{})
+		}, engine.ErrNoScreen)
+	})
+}
+
+func TestView_Stroke(t *testing.T) {
+	t.Run("records among the commands of the screen, mapped by the camera", func(t *testing.T) {
+		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
+		stroke := draw.Stroke{Width: 1}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.View(camera).Stroke(&box, stroke, at(3), draw.Style{Order: 1})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{
+			{Path: box, Stroke: stroke, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("panics for the zero view", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			engine.View{}.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }

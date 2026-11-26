@@ -54,6 +54,30 @@ func TestLastFrame_Record(t *testing.T) {
 		g.step(2)
 		assert.Equal(t, recording.Commands[0].Transform, drawnAt(1))
 	})
+	t.Run("keeps a copy of the paths the next frame does not write", func(t *testing.T) {
+		var recording engine.LastFrame
+		var path draw.Path
+		frames := 0
+		recorder := recorderFunc(func(drawing engine.Drawing) {
+			if frames == 1 {
+				recording.Record(drawing, nil)
+			}
+		})
+		g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+			frames++
+			path.Reset()
+			path.PointXY(float64(frames), 0)
+			path.PointXY(9, 9)
+			screen.Fill(&path, at(0), draw.Style{})
+			screen.Sprite(unit, at(0), draw.Style{})
+		}))
+
+		g.step(2)
+		var expected draw.Path
+		expected.PointXY(1, 0)
+		expected.PointXY(9, 9)
+		assert.Equal(t, recording.Commands[0].Path, expected)
+	})
 	t.Run("keeps the clips the ticks of the frame played, in the order asked", func(t *testing.T) {
 		g, clip := played(t)
 		g.Input.Elapsed = 2 * tick
@@ -81,6 +105,8 @@ func TestLastFrame_Record(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
 			screen.Sprite(unit, at(0), draw.Style{})
+			screen.Fill(&box, at(0), draw.Style{})
+			screen.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 		}))
 		g.step(1)
 

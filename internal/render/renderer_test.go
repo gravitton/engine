@@ -128,6 +128,134 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 		assert.Equal(t, frame.Indices[len(frame.Indices)-6:], []uint16{0, 1, 2, 0, 2, 3})
 	})
+	t.Run("fills a convex contour as a fan from its first point", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: square, Transform: at(10)})
+
+		assert.Equal(t, positions(frame), []geom.Point[float32]{
+			geom.Pt[float32](10, 0), geom.Pt[float32](14, 0), geom.Pt[float32](14, 4), geom.Pt[float32](10, 4),
+		})
+		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3})
+	})
+	t.Run("fills a concave contour by its triangulation", func(t *testing.T) {
+		notch := geom.Pol([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(6.0, 0.0), geom.Pt(6.0, 6.0), geom.Pt(3.0, 2.0), geom.Pt(0.0, 6.0)})
+		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.Polygon(notch)
+		}), Transform: at(0)})
+
+		assert.Length(t, frame.Indices, 9)
+		assert.EqualDelta(t, area(frame), notch.Area(), 1e-9)
+	})
+	t.Run("fills every contour on its own, an open one as though closed", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
+			path.PointXY(10, 0)
+			path.PointXY(14, 0)
+			path.PointXY(10, 4)
+		}), Transform: at(0)})
+
+		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 7}, Indices: driver.Span{Count: 9}}})
+		assert.EqualDelta(t, area(frame), 12, 1e-9)
+	})
+	t.Run("fills nothing of a contour enclosing no area", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.PointXY(0, 0)
+			path.PointXY(5, 0)
+			path.PointXY(9, 0)
+			path.Close()
+		}), Transform: at(0)})
+
+		assert.Equal(t, frame, driver.Frame{})
+	})
+	t.Run("colors every point of a path with the tint, premultiplied", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: square, Transform: at(0), Style: draw.Style{Tint: faint}})
+
+		assert.Equal(t, colors(frame), []color.RGBA{faintPremultiplied, faintPremultiplied, faintPremultiplied, faintPremultiplied})
+	})
+	t.Run("draws a path with the zero texture, after a sprite of another", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Sprite: sheet.Sprite(), Transform: at(0)}, draw.Command{Path: square, Transform: at(0), Style: draw.Style{Order: 1}})
+
+		assert.Equal(t, frame.Draws, []driver.Draw{
+			{Texture: 1, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
+			{Vertices: driver.Span{First: 4, Count: 4}, Indices: driver.Span{First: 6, Count: 6}},
+		})
+	})
+	t.Run("strokes an edge with a band of the width centred on it", func(t *testing.T) {
+		frame := flushed(nil, stroked(segment, draw.Stroke{Width: 2}))
+
+		assert.Equal(t, positions(frame), []geom.Point[float32]{
+			geom.Pt[float32](0, 1), geom.Pt[float32](10, 1), geom.Pt[float32](10, -1), geom.Pt[float32](0, -1),
+		})
+		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3})
+	})
+	t.Run("squares the ends half the width past them", func(t *testing.T) {
+		frame := flushed(nil, stroked(segment, draw.Stroke{Width: 2, Cap: draw.CapSquare}))
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1, -1), geom.Pt[float32](11, 1)))
+		assert.EqualDelta(t, area(frame), 24, 1e-9)
+	})
+	t.Run("miters a corner within the limit", func(t *testing.T) {
+		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2}))
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -1), geom.Pt[float32](11, 10)))
+		assert.EqualDelta(t, area(frame), 41, 1e-9)
+	})
+	t.Run("bevels a corner past the limit", func(t *testing.T) {
+		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: 1.4}))
+
+		assert.EqualDelta(t, area(frame), 40.5, 1e-9)
+	})
+	t.Run("reads a limit below one as one", func(t *testing.T) {
+		assert.Equal(t, flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: -3})), flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: 1})))
+	})
+	t.Run("bevels a corner asked to", func(t *testing.T) {
+		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2, Join: draw.JoinBevel}))
+
+		assert.EqualDelta(t, area(frame), 40.5, 1e-9)
+	})
+	t.Run("joins the bands on the outer side of a turn either way", func(t *testing.T) {
+		mirrored := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(10.0, -10.0)}))
+		})
+		frame := flushed(nil, draw.Command{Path: mirrored, Stroke: draw.Stroke{Width: 2}, Transform: at(0)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -10), geom.Pt[float32](11, 1)))
+	})
+	t.Run("joins a closed contour where its end meets its start too", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: square, Stroke: draw.Stroke{Width: 2, Cap: draw.CapSquare}, Transform: at(0)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1, -1), geom.Pt[float32](5, 5)))
+		assert.EqualDelta(t, area(frame), 4*8+4, 1e-9)
+	})
+	t.Run("goes straight on through a point on the line", func(t *testing.T) {
+		straight := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(4.0, 0.0), geom.Pt(10.0, 0.0)}))
+		})
+		frame := flushed(nil, draw.Command{Path: straight, Stroke: draw.Stroke{Width: 2}, Transform: at(0)})
+
+		assert.Length(t, frame.Vertices, 8)
+		assert.EqualDelta(t, area(frame), 20, 1e-9)
+	})
+	t.Run("strokes nothing of a contour of one point", func(t *testing.T) {
+		dot := pathOf(func(path *draw.Path) {
+			path.PointXY(3, 3)
+			path.Close()
+		})
+
+		assert.Equal(t, flushed(nil, draw.Command{Path: dot, Stroke: draw.Stroke{Width: 2, Cap: draw.CapSquare}, Transform: at(0)}), driver.Frame{})
+	})
+	t.Run("goes on into the next draw with a contour too large for one", func(t *testing.T) {
+		disc := geom.RegPol(geom.Pt(0.0, 0.0), geom.Sz(2e4, 2e4), 70000, 0, 0)
+		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.RegularPolygon(disc)
+		}), Transform: geom.IdentityMatrix[float32]()})
+
+		assert.Length(t, frame.Draws, 2)
+		for _, run := range frame.Draws {
+			assert.LessOrEqual(t, run.Vertices.Count, uint32(1<<16))
+		}
+		assert.Length(t, frame.Indices, 3*(70000-2))
+		assert.EqualDelta(t, area(frame), disc.Area(), disc.Area()*1e-6)
+	})
 	t.Run("leaves the frame empty for nothing", func(t *testing.T) {
 		assert.Equal(t, flushed(nil), driver.Frame{})
 	})
@@ -138,6 +266,8 @@ func TestRenderer_Flush(t *testing.T) {
 		commands := []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}},
 			{Sprite: unit, Transform: at(1)},
+			{Path: square, Transform: at(2)},
+			stroked(corner, draw.Stroke{Width: 2, Cap: draw.CapSquare}),
 		}
 		flush := func() {
 			frame.Reset()
@@ -173,6 +303,11 @@ func BenchmarkRenderer_Flush(b *testing.B) {
 			}
 		})
 	}
+}
+
+// stroked returns the command of a stroke of the path at the origin.
+func stroked(path draw.Path, stroke draw.Stroke) draw.Command {
+	return draw.Command{Path: path, Stroke: stroke, Transform: at(0)}
 }
 
 // flushed returns the frame a renderer flushes the clears and commands into.
@@ -215,6 +350,35 @@ func texels(frame driver.Frame) []geom.Point[float32] {
 	return points
 }
 
+// bounds returns the box of the positions of the vertices of the frame.
+func bounds(frame driver.Frame) geom.Box[float32] {
+	return geom.Pol(positions(frame)).Bounds()
+}
+
+// area returns the sum of the areas of the triangles of the frame, those that overlap counted
+// once each.
+func area(frame driver.Frame) float64 {
+	sum := 0.0
+	for _, run := range frame.Draws {
+		vertices := frame.Vertices[run.Vertices.First:]
+		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
+		for i := 0; i < len(indices); i += 3 {
+			triangle := geom.Pol([]geom.Point[float32]{vertices[indices[i]].Position, vertices[indices[i+1]].Position, vertices[indices[i+2]].Position})
+			sum += triangle.Area()
+		}
+	}
+
+	return sum
+}
+
+// pathOf returns the path the build makes.
+func pathOf(build func(path *draw.Path)) draw.Path {
+	var path draw.Path
+	build(&path)
+
+	return path
+}
+
 func colors(frame driver.Frame) []color.RGBA {
 	var result []color.RGBA
 	for _, vertex := range frame.Vertices {
@@ -231,6 +395,15 @@ var (
 	faintPremultiplied = color.RGBA{R: 32, A: 64}
 	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	unit               = draw.SolidSprite(geom.Sz(1, 1))
-	sheet              = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
-	other              = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
+	square             = pathOf(func(path *draw.Path) {
+		path.Box(geom.BoxFromSize(geom.Sz(4.0, 4.0)))
+	})
+	segment = pathOf(func(path *draw.Path) {
+		path.Segment(geom.Seg(geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0)))
+	})
+	corner = pathOf(func(path *draw.Path) {
+		path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(10.0, 10.0)}))
+	})
+	sheet = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
+	other = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
 )

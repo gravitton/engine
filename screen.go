@@ -1,25 +1,32 @@
 package engine
 
 import (
+	"fmt"
+
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/render"
 	geom "github.com/gravitton/geometry"
 )
 
-// Target is what sprites are recorded onto: the Screen, and a View of it, the world.
+// Target is what sprites and paths are recorded onto: the Screen, and a View of it, the world.
 type Target interface {
 	// Sprite records a draw of the sprite, centered on the origin of the transform.
 	Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style)
+	// Fill records a fill of the path with the tint of the style.
+	Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style)
+	// Stroke records a stroke of the path with the tint of the style.
+	Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style)
 }
 
-// Screen is what the scenes record onto in one display frame: clears of the screen and sprites.
-// The engine empties it before every frame.
+// Screen is what the scenes record onto in one display frame: clears of the screen, sprites and
+// paths. The engine empties it before every frame.
 type Screen struct {
 	drawing     Drawing
 	size        geom.Size[int]
 	layer       uint32
 	projections []projection
+	paths       render.Paths
 }
 
 // Size returns the size of the screen in pixels, the space a transform maps into.
@@ -44,6 +51,39 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], styl
 	s.drawing.commands = append(s.drawing.commands, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
 }
 
+// Fill records a fill of the path with the tint of the style, mapped onto the screen by the
+// transform, which is rounded to float32 as for a sprite. The screen keeps a copy of the path, so
+// the caller may change it once Fill returns. Every contour is filled on its own, an open one as
+// though closed: contours that overlap blend twice, one that crosses itself is filled in part, and
+// one enclosing no area draws nothing. An empty path records nothing.
+func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	if path.IsEmpty() {
+		return
+	}
+
+	s.drawing.commands = append(s.drawing.commands, draw.Command{Path: s.paths.Copy(path), Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
+}
+
+// Stroke records a stroke of the path with the tint of the style, mapped onto the screen by the
+// transform after the stroke widens it, so the transform scales the width too. The screen keeps a
+// copy of the path, as Fill does. A translucent stroke blends twice where it overlaps itself, on
+// the inner side of a corner among others, and a contour of a single point draws nothing. A stroke
+// of no width, or an empty path, records nothing. It panics with ErrJoin and ErrCap for a join or a
+// cap that IsNone.
+func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	if stroke.Join.IsNone() {
+		panic(fmt.Errorf("%w: %d", ErrJoin, stroke.Join))
+	}
+	if stroke.Cap.IsNone() {
+		panic(fmt.Errorf("%w: %d", ErrCap, stroke.Cap))
+	}
+	if !(stroke.Width > 0) || path.IsEmpty() {
+		return
+	}
+
+	s.drawing.commands = append(s.drawing.commands, draw.Command{Path: s.paths.Copy(path), Stroke: stroke, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
+}
+
 // View returns the screen seen through the camera, for the sprites of the world.
 func (s *Screen) View(camera draw.Camera) View {
 	s.projections = append(s.projections, projection{screen: s, matrix: camera.Matrix(s.size)})
@@ -58,6 +98,7 @@ func (s *Screen) reset(size geom.Size[int]) {
 	s.size = size
 	s.layer = 0
 	s.projections = s.projections[:0]
+	s.paths.Reset()
 }
 
 // raise starts a new layer: every sprite recorded after it draws above every sprite recorded
@@ -71,7 +112,7 @@ func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
 	renderer.Flush(s.drawing.clears, s.drawing.commands, frame)
 }
 
-// View is the screen seen through a camera: the sprites it records are placed in the world and
+// View is the screen seen through a camera: the sprites and paths it records are placed in the world and
 // mapped onto the screen by the camera, at the size of the screen when Screen.View made it. It
 // lasts the Draw it is made in, after which the screen reuses it for a view of a later frame; its
 // zero value has no screen to record onto.
@@ -87,6 +128,27 @@ func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style d
 	}
 
 	v.projection.screen.Sprite(sprite, v.projection.matrix.Multiply(transform), style)
+}
+
+// Fill records a fill of the path, placed in the world by the transform and mapped onto the screen
+// by the camera, as Screen.Fill does. It panics with ErrNoScreen for the zero view.
+func (v View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	if v.projection == nil {
+		panic(ErrNoScreen)
+	}
+
+	v.projection.screen.Fill(path, v.projection.matrix.Multiply(transform), style)
+}
+
+// Stroke records a stroke of the path, placed in the world by the transform and mapped onto the
+// screen by the camera, as Screen.Stroke does, so the camera's zoom scales its width. It panics
+// with ErrNoScreen for the zero view, and with ErrJoin and ErrCap as Screen.Stroke does.
+func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	if v.projection == nil {
+		panic(ErrNoScreen)
+	}
+
+	v.projection.screen.Stroke(path, stroke, v.projection.matrix.Multiply(transform), style)
 }
 
 // projection is what a view maps through: the screen and the matrix of its camera. The screen
@@ -110,7 +172,7 @@ func (d Drawing) Clears() []draw.Color {
 	return d.clears
 }
 
-// Commands returns the sprites, in the order recorded, each on the layer of the scene that drew
+// Commands returns the sprites and paths, in the order recorded, each on the layer of the scene that drew
 // it: the lowest scene drawn on the first, each scene above on the next.
 func (d Drawing) Commands() []draw.Command {
 	return d.commands

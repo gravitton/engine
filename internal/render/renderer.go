@@ -1,5 +1,5 @@
-// Package render sorts the sprites of a display frame and batches them into the triangles of a
-// driver's frame.
+// Package render turns the draws a display frame recorded into the triangles of a driver's frame:
+// it keeps copies of their paths for the frame and sorts and batches them.
 package render
 
 import (
@@ -15,18 +15,31 @@ import (
 // maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
 const maxVertices = 1 << 16
 
-// Renderer moves the clears and sprites of a display frame into the frame of a driver. The zero
+// tolerance is how far, in pixels, the points of a path may lie from its curves.
+const tolerance = 0.25
+
+// Renderer moves the clears and draws of a display frame into the frame of a driver. The zero
 // value is ready to use.
 type Renderer struct {
-	keys []sortKey
+	keys      []sortKey
+	points    []geom.Point[float64]
+	triangles []int
+	vertices  []driver.Vertex
+	slots     []int32
+	used      []int
+	stroker   stroker
 }
 
-// Flush appends the clears, premultiplied, and the sprites of the commands to the frame, keeping
+// Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
 // what it holds.
 //
-// The clears keep the order given. The sprites follow their layer, then their order, then the
+// The clears keep the order given. The commands follow their layer, then their order, then the
 // order given, and run in as few draws as they fit: a draw ends where the texture changes or its
-// vertices are full.
+// vertices are full. A command of a path fills or strokes it, with the zero texture, and any other
+// draws its sprite. A fill triangulates every contour on its own, so contours that overlap blend
+// twice and one that crosses itself is filled in part, and a stroke overlaps itself on the inner
+// side of a corner. A contour too large for one draw goes on into the next, each copying the
+// vertices its triangles use.
 func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
@@ -50,12 +63,153 @@ func (r *Renderer) key(command *draw.Command, index int) sortKey {
 	}
 }
 
-// batch appends the quad of the command to the last draw of the frame, or to a new one where the
-// last is of another texture or full.
+// batch appends the triangles of the command to the frame.
 func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
-	texture := command.Sprite.Texture.ID
+	if !command.Path.IsEmpty() {
+		if command.Stroke.Width > 0 {
+			r.batchStroke(command, frame)
+
+			return
+		}
+
+		r.batchFill(command, frame)
+
+		return
+	}
+
+	r.batchSprite(command, frame)
+}
+
+// batchFill appends the triangles that fill every contour of the path of the command.
+func (r *Renderer) batchFill(command *draw.Command, frame *driver.Frame) {
+	for contour := range command.Path.Contours() {
+		r.points = contour.AppendPolygon(r.points[:0], tolerance)
+		r.triangulate()
+		r.batchTriangles(r.points, r.triangles, command, frame)
+	}
+}
+
+// triangulate replaces the triangles with those that fill the polygon of the points: a fan from
+// its first vertex where it is convex, and none where it encloses no area.
+func (r *Renderer) triangulate() {
+	r.triangles = r.triangles[:0]
+	polygon := geom.Pol(r.points)
+	if polygon.Area() == 0 {
+		return
+	}
+
+	if !polygon.IsConvex() {
+		r.triangles = polygon.AppendTriangulate(r.triangles)
+
+		return
+	}
+
+	for i := 2; i < len(r.points); i++ {
+		r.triangles = append(r.triangles, 0, i-1, i)
+	}
+}
+
+// batchStroke appends the triangles that stroke every contour of the path of the command.
+func (r *Renderer) batchStroke(command *draw.Command, frame *driver.Frame) {
+	for contour := range command.Path.Contours() {
+		r.points = contour.AppendPolyline(r.points[:0], tolerance)
+		r.stroker.stroke(r.points, contour.IsClosed(), command.Stroke)
+		r.batchTriangles(r.stroker.points, r.stroker.triangles, command, frame)
+	}
+}
+
+// batchTriangles appends the triangles, of indices into the points, mapped by the transform of the
+// command and colored with its tint, to the last draw of the frame where they fit, or to new draws
+// of the zero texture.
+func (r *Renderer) batchTriangles(points []geom.Point[float64], triangles []int, command *draw.Command, frame *driver.Frame) {
+	if len(triangles) == 0 {
+		return
+	}
+
+	tint := r.premultiplied(command.Style.Tint)
+	r.vertices = r.vertices[:0]
+	for _, point := range points {
+		r.vertices = append(r.vertices, driver.Vertex{Position: point.Cast[float32]().Transform(command.Transform), Color: tint})
+	}
+
+	if len(r.vertices) > maxVertices {
+		r.batchSplit(triangles, frame)
+
+		return
+	}
+
+	run := r.run(frame, 0, len(r.vertices))
+	base := uint16(run.Vertices.Count)
+	frame.Vertices = append(frame.Vertices, r.vertices...)
+	for _, index := range triangles {
+		frame.Indices = append(frame.Indices, base+uint16(index))
+	}
+	run.Vertices.Count += uint32(len(r.vertices))
+	run.Indices.Count += uint32(len(triangles))
+}
+
+// batchSplit appends the triangles, of indices into the vertices, to as many draws as they fill,
+// each copying the vertices its triangles use. The slots hold where a vertex is in the current
+// draw, -1 where it is not yet, and used the vertices that are.
+func (r *Renderer) batchSplit(triangles []int, frame *driver.Frame) {
+	r.slots = slices.Grow(r.slots[:0], len(r.vertices))[:len(r.vertices)]
+	for i := range r.slots {
+		r.slots[i] = -1
+	}
+
+	r.used = r.used[:0]
+	run := r.run(frame, 0, 3)
+	for i := 0; i < len(triangles); i += 3 {
+		triangle := triangles[i : i+3]
+		if int(run.Vertices.Count)+r.missing(triangle) > maxVertices {
+			for _, vertex := range r.used {
+				r.slots[vertex] = -1
+			}
+			r.used = r.used[:0]
+			run = r.run(frame, 0, maxVertices)
+		}
+
+		for _, vertex := range triangle {
+			if r.slots[vertex] < 0 {
+				r.slots[vertex] = int32(run.Vertices.Count)
+				r.used = append(r.used, vertex)
+				frame.Vertices = append(frame.Vertices, r.vertices[vertex])
+				run.Vertices.Count++
+			}
+			frame.Indices = append(frame.Indices, uint16(r.slots[vertex]))
+		}
+		run.Indices.Count += 3
+	}
+}
+
+// missing returns how many vertices of the triangle the current draw has no slot for yet.
+func (r *Renderer) missing(triangle []int) int {
+	count := 0
+	for _, vertex := range triangle {
+		if r.slots[vertex] < 0 {
+			count++
+		}
+	}
+
+	return count
+}
+
+// batchSprite appends the quad of the sprite of the command to the last draw of the frame, or to a
+// new one where the last is of another texture or full.
+func (r *Renderer) batchSprite(command *draw.Command, frame *driver.Frame) {
+	run := r.run(frame, command.Sprite.Texture.ID, 4)
+	base := uint16(run.Vertices.Count)
+	frame.Vertices = r.appendQuad(frame.Vertices, command)
+	frame.Indices = append(frame.Indices, base, base+1, base+2, base, base+2, base+3)
+	run.Vertices.Count += 4
+	run.Indices.Count += 6
+}
+
+// run returns the last draw of the frame, or a new one where the last is of another texture or has
+// no room for the count of vertices.
+func (r *Renderer) run(frame *driver.Frame, texture driver.TextureID, count int) *driver.Draw {
 	last := len(frame.Draws) - 1
-	if last < 0 || frame.Draws[last].Texture != texture || frame.Draws[last].Vertices.Count+4 > maxVertices {
+	if last < 0 || frame.Draws[last].Texture != texture || int(frame.Draws[last].Vertices.Count)+count > maxVertices {
 		frame.Draws = append(frame.Draws, driver.Draw{
 			Texture:  texture,
 			Vertices: driver.Span{First: uint32(len(frame.Vertices))},
@@ -64,12 +218,7 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 		last++
 	}
 
-	run := &frame.Draws[last]
-	base := uint16(run.Vertices.Count)
-	frame.Vertices = r.appendQuad(frame.Vertices, command)
-	frame.Indices = append(frame.Indices, base, base+1, base+2, base, base+2, base+3)
-	run.Vertices.Count += 4
-	run.Indices.Count += 6
+	return &frame.Draws[last]
 }
 
 // appendQuad appends the corners of the sprite of the command, centered on the origin of its
