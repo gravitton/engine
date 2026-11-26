@@ -9,6 +9,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// tolerance is how far the tests flatten a curve from it.
+const tolerance = 0.1
+
 func TestPath_Contours(t *testing.T) {
 	t.Run("yields the contours in the order added, the open one last", func(t *testing.T) {
 		var path draw.Path
@@ -99,8 +102,109 @@ func TestPath_Polyline(t *testing.T) {
 		var path draw.Path
 		path.Polyline(geom.PolLn(append(slices.Clone(zigzag), zigzag[0])))
 
-		assert.Equal(t, contours(&path), []shape{{points: append(slices.Clone(zigzag), zigzag[0])}})
+		for contour := range path.Contours() {
+			assert.False(t, contour.IsClosed())
+			assert.Equal(t, contour.AppendPolyline(nil, 0), append(slices.Clone(zigzag), zigzag[0]))
+		}
 	})
+}
+
+func TestPath_Arc(t *testing.T) {
+	t.Run("goes on along the open contour, from its start to its end", func(t *testing.T) {
+		var path draw.Path
+		path.PointXY(0, 0)
+		path.Arc(quarter)
+		path.PointXY(0, 9)
+
+		points := slices.Concat([]geom.Point[float64]{geom.Pt(0.0, 0.0)}, quarter.AppendPolyline(nil, tolerance), []geom.Point[float64]{geom.Pt(0.0, 9.0)})
+		assert.Equal(t, contours(&path), []shape{{points: points}})
+	})
+	t.Run("starts a contour where none is open", func(t *testing.T) {
+		var path draw.Path
+		path.Arc(quarter)
+
+		assert.Equal(t, contours(&path), []shape{{points: quarter.AppendPolyline(nil, tolerance)}})
+	})
+	t.Run("adds no point equal to the end", func(t *testing.T) {
+		var path draw.Path
+		path.Point(quarter.Start())
+		path.Arc(quarter)
+		path.Point(quarter.End())
+
+		assert.Equal(t, contours(&path), []shape{{points: quarter.AppendPolyline(nil, tolerance)}})
+	})
+}
+
+func TestPath_QuadraticBezier(t *testing.T) {
+	curve := geom.QuadraticBezier[float64]{Start: geom.Pt(0.0, 0.0), Control: geom.Pt(4.0, 8.0), End: geom.Pt(8.0, 0.0)}
+	var path draw.Path
+	path.PointXY(0, 0)
+	path.QuadraticBezier(curve)
+
+	assert.Equal(t, contours(&path), []shape{{points: curve.AppendPolyline(nil, tolerance)}})
+}
+
+func TestPath_CubicBezier(t *testing.T) {
+	curve := geom.CubicBezier[float64]{Start: geom.Pt(0.0, 0.0), Control1: geom.Pt(0.0, 8.0), Control2: geom.Pt(8.0, -8.0), End: geom.Pt(8.0, 0.0)}
+	var path draw.Path
+	path.CubicBezier(curve)
+	path.PointXY(9, 0)
+
+	assert.Equal(t, contours(&path), []shape{{points: append(curve.AppendPolyline(nil, tolerance), geom.Pt(9.0, 0.0))}})
+}
+
+func TestPath_Circle(t *testing.T) {
+	t.Run("is a closed contour of its own", func(t *testing.T) {
+		circle := geom.Circ(geom.Pt(3.0, 3.0), 2.0)
+		var path draw.Path
+		path.PointXY(9, 9)
+		path.Circle(circle)
+		path.PointXY(9, 9)
+
+		assert.Equal(t, contours(&path), []shape{
+			{points: []geom.Point[float64]{geom.Pt(9.0, 9.0)}},
+			{points: circle.AppendPolygon(nil, tolerance), closed: true},
+			{points: []geom.Point[float64]{geom.Pt(9.0, 9.0)}},
+		})
+	})
+	t.Run("of no radius is its center", func(t *testing.T) {
+		var path draw.Path
+		path.Circle(geom.Circ(geom.Pt(3.0, 3.0), 0.0))
+
+		assert.Equal(t, contours(&path), []shape{{points: []geom.Point[float64]{geom.Pt(3.0, 3.0)}, closed: true}})
+	})
+}
+
+func TestPath_Capsule(t *testing.T) {
+	capsule := geom.Cap(geom.Pt(1.0, 1.0), geom.Pt(6.0, 3.0), 1.5)
+	var path draw.Path
+	path.Capsule(capsule)
+
+	assert.Equal(t, contours(&path), []shape{{points: capsule.AppendPolygon(nil, tolerance), closed: true}})
+}
+
+func TestPath_Sector(t *testing.T) {
+	t.Run("is its center and its arc", func(t *testing.T) {
+		sector := quarter.Sector()
+		var path draw.Path
+		path.Sector(sector)
+
+		assert.Equal(t, contours(&path), []shape{{points: sector.AppendPolygon(nil, tolerance), closed: true}})
+	})
+	t.Run("of the whole disc leaves out its center", func(t *testing.T) {
+		var path draw.Path
+		path.Sector(geom.Sector[float64]{Center: geom.Pt(3.0, 3.0), Radius: 2, Sweep: 2 * geom.Pi})
+
+		assert.Equal(t, contours(&path), []shape{{points: geom.Circ(geom.Pt(3.0, 3.0), 2.0).AppendPolygon(nil, tolerance), closed: true}})
+	})
+}
+
+func TestPath_Ellipse(t *testing.T) {
+	ellipse := geom.Ell(geom.Pt(4.0, 3.0), geom.Sz(3.0, 1.5), 0.4)
+	var path draw.Path
+	path.Ellipse(ellipse)
+
+	assert.Equal(t, contours(&path), []shape{{points: ellipse.AppendPolygon(nil, tolerance), closed: true}})
 }
 
 func TestPath_Polygon(t *testing.T) {
@@ -130,14 +234,6 @@ func TestPath_Polygon(t *testing.T) {
 	})
 }
 
-func TestPath_Box(t *testing.T) {
-	box := geom.BoxFromMinMax(geom.Pt(1.0, 2.0), geom.Pt(5.0, 4.0))
-	var path draw.Path
-	path.Box(box)
-
-	assert.Equal(t, contours(&path), []shape{{points: slices.Collect(box.Vertices()), closed: true}})
-}
-
 func TestPath_Rectangle(t *testing.T) {
 	rectangle := geom.Rect(geom.Pt(3.0, 3.0), geom.Sz(4.0, 2.0), 0.5)
 	var path draw.Path
@@ -152,6 +248,14 @@ func TestPath_RegularPolygon(t *testing.T) {
 	path.RegularPolygon(hexagon)
 
 	assert.Equal(t, contours(&path), []shape{{points: slices.Collect(hexagon.Vertices()), closed: true}})
+}
+
+func TestPath_Box(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(1.0, 2.0), geom.Pt(5.0, 4.0))
+	var path draw.Path
+	path.Box(box)
+
+	assert.Equal(t, contours(&path), []shape{{points: slices.Collect(box.Vertices()), closed: true}})
 }
 
 func TestPath_Path(t *testing.T) {
@@ -176,6 +280,17 @@ func TestPath_Path(t *testing.T) {
 		path.Path(&other)
 
 		assert.Equal(t, path, other)
+	})
+	t.Run("adds every kind, each with its own values", func(t *testing.T) {
+		var path, other draw.Path
+		every(&path)
+		every(&other)
+		path.Path(&other)
+
+		var expected draw.Path
+		every(&expected)
+		every(&expected)
+		assert.Equal(t, contours(&path), contours(&expected))
 	})
 	t.Run("doubles a path added to itself", func(t *testing.T) {
 		var path draw.Path
@@ -253,9 +368,7 @@ func TestPath_Reset(t *testing.T) {
 		var path draw.Path
 		build := func() {
 			path.Reset()
-			path.Polygon(geom.Pol(zigzag))
-			path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
-			path.PointXY(9, 9)
+			every(&path)
 		}
 		build()
 
@@ -312,6 +425,34 @@ func TestContour_AppendPolygon(t *testing.T) {
 			assert.Equal(t, contour.AppendPolygon(nil, 0.25), zigzag)
 		}
 	})
+	t.Run("drops a last point equal to the first", func(t *testing.T) {
+		var path draw.Path
+		path.Arc(geom.Ac(geom.Pt(0.0, 0.0), 5.0, 0, 2*geom.Pi))
+
+		for contour := range path.Contours() {
+			points := contour.AppendPolygon(nil, tolerance)
+			assert.NotEqual(t, points[len(points)-1], points[0])
+		}
+	})
+	t.Run("flattens the curves into more points at a lesser tolerance", func(t *testing.T) {
+		var path draw.Path
+		every(&path)
+
+		for contour := range path.Contours() {
+			assert.Greater(t, len(contour.AppendPolygon(nil, tolerance/100)), len(contour.AppendPolygon(nil, tolerance)))
+		}
+	})
+	t.Run("allocates nothing into a slice with room", func(t *testing.T) {
+		var path draw.Path
+		every(&path)
+		dst := make([]geom.Point[float64], 0, 4096)
+
+		assert.Allocates(t, func() {
+			for contour := range path.Contours() {
+				dst = contour.AppendPolygon(dst[:0], tolerance)
+			}
+		}, 0)
+	})
 	t.Run("keeps what dst holds", func(t *testing.T) {
 		var path draw.Path
 		path.PointXY(1, 1)
@@ -339,6 +480,17 @@ func TestContour_AppendPolyline(t *testing.T) {
 			assert.Equal(t, contour.AppendPolyline(nil, 0.25), append(slices.Clone(zigzag), zigzag[0]))
 		}
 	})
+	t.Run("ends a closed contour of curves at its first point once again", func(t *testing.T) {
+		var path draw.Path
+		path.Arc(geom.Ac(geom.Pt(0.0, 0.0), 5.0, 0, 2*geom.Pi))
+		path.Close()
+
+		for contour := range path.Contours() {
+			polyline := contour.AppendPolyline(nil, tolerance)
+			assert.Equal(t, polyline[len(polyline)-1], polyline[0])
+			assert.NotEqual(t, polyline[len(polyline)-2], polyline[0])
+		}
+	})
 	t.Run("appends a closed contour of one point once", func(t *testing.T) {
 		var path draw.Path
 		path.PointXY(1, 1)
@@ -353,7 +505,7 @@ func TestContour_AppendPolyline(t *testing.T) {
 func TestContour_Properties(t *testing.T) {
 	t.Run("a polyline is closed where its contour is", func(t *testing.T) {
 		var path draw.Path
-		path.Polygon(geom.Pol(zigzag))
+		every(&path)
 		path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
 		path.Polyline(geom.PolLn(zigzag))
 
@@ -363,7 +515,7 @@ func TestContour_Properties(t *testing.T) {
 	})
 	t.Run("a polygon is the polyline less its repeated end", func(t *testing.T) {
 		var path draw.Path
-		path.Polygon(geom.Pol(zigzag))
+		every(&path)
 		path.Polyline(geom.PolLn(zigzag))
 
 		for contour := range path.Contours() {
@@ -382,14 +534,29 @@ type shape struct {
 	closed bool
 }
 
-// contours returns the contours of the path as plain data.
+// contours returns the contours of the path as plain data, flattened within the tolerance.
 func contours(path *draw.Path) []shape {
 	var shapes []shape
 	for contour := range path.Contours() {
-		shapes = append(shapes, shape{points: contour.AppendPolygon(nil, 0), closed: contour.IsClosed()})
+		shapes = append(shapes, shape{points: contour.AppendPolygon(nil, tolerance), closed: contour.IsClosed()})
 	}
 
 	return shapes
 }
 
-var zigzag = []geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(4.0, 2.0), geom.Pt(8.0, 0.0), geom.Pt(8.0, 6.0)}
+// every adds a contour of each closed curve to the path, and one of points and the open curves.
+func every(path *draw.Path) {
+	path.Circle(geom.Circ(geom.Pt(3.0, 3.0), 2.0))
+	path.Capsule(geom.Cap(geom.Pt(1.0, 1.0), geom.Pt(6.0, 3.0), 1.5))
+	path.Sector(quarter.Sector())
+	path.Ellipse(geom.Ell(geom.Pt(4.0, 3.0), geom.Sz(3.0, 1.5), 0.4))
+	path.PointXY(0, 0)
+	path.Arc(quarter)
+	path.QuadraticBezier(geom.QuadraticBezier[float64]{Start: geom.Pt(0.0, 5.0), Control: geom.Pt(4.0, 8.0), End: geom.Pt(8.0, 0.0)})
+	path.CubicBezier(geom.CubicBezier[float64]{Start: geom.Pt(8.0, 0.0), Control1: geom.Pt(0.0, 8.0), Control2: geom.Pt(8.0, -8.0), End: geom.Pt(9.0, 0.0)})
+}
+
+var (
+	zigzag  = []geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(4.0, 2.0), geom.Pt(8.0, 0.0), geom.Pt(8.0, 6.0)}
+	quarter = geom.Ac(geom.Pt(0.0, 0.0), 5.0, 0, geom.Pi/2)
+)

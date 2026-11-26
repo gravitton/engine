@@ -59,10 +59,11 @@
 // A scene draws by recording onto the [Screen]: clears, sprites and paths it fills and strokes,
 // placed on the screen by a transform or, through the [View] of a camera, in the world. Nothing is
 // drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses its own at
-// once. What a frame draws is sorted by the scene that drew it, a scene above every scene below
-// it, then by the order of its style, lowest first, then by the order it was recorded in. A draw
-// of the driver spans at most 65 536 vertices, and a path too large for one goes on into the
-// next.
+// once. A curve of a path is flattened within a quarter of a pixel of the screen, however its
+// transform stretches it. What a frame draws is sorted by the scene that drew it, a scene above
+// every scene below it, then by the order of its style, lowest first, then by the order it was
+// recorded in. A draw of the driver spans at most 65 536 vertices, and a path too large for one
+// goes on into the next.
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver

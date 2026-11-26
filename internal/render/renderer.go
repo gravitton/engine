@@ -15,7 +15,7 @@ import (
 // maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
 const maxVertices = 1 << 16
 
-// tolerance is how far, in pixels, the points of a path may lie from its curves.
+// tolerance is how far, in pixels on the screen, the points of a path may lie from its curves.
 const tolerance = 0.25
 
 // Renderer moves the clears and draws of a display frame into the frame of a driver. The zero
@@ -82,8 +82,9 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 
 // batchFill appends the triangles that fill every contour of the path of the command.
 func (r *Renderer) batchFill(command *draw.Command, frame *driver.Frame) {
+	flatness := r.flatness(command)
 	for contour := range command.Path.Contours() {
-		r.points = contour.AppendPolygon(r.points[:0], tolerance)
+		r.points = contour.AppendPolygon(r.points[:0], flatness)
 		r.triangulate()
 		r.batchTriangles(r.points, r.triangles, command, frame)
 	}
@@ -111,11 +112,19 @@ func (r *Renderer) triangulate() {
 
 // batchStroke appends the triangles that stroke every contour of the path of the command.
 func (r *Renderer) batchStroke(command *draw.Command, frame *driver.Frame) {
+	flatness := r.flatness(command)
 	for contour := range command.Path.Contours() {
-		r.points = contour.AppendPolyline(r.points[:0], tolerance)
-		r.stroker.stroke(r.points, contour.IsClosed(), command.Stroke)
+		r.points = contour.AppendPolyline(r.points[:0], flatness)
+		r.stroker.stroke(r.points, contour.IsClosed(), command.Stroke, flatness)
 		r.batchTriangles(r.stroker.points, r.stroker.triangles, command, frame)
 	}
+}
+
+// flatness returns the tolerance in the space of the path of the command: the tolerance on the
+// screen divided by the most its transform stretches a length, so a curve stays as smooth however
+// it is zoomed. A transform that collapses the path gives an infinite one, the fewest points.
+func (r *Renderer) flatness(command *draw.Command) float64 {
+	return tolerance / command.Transform.MaxScale()
 }
 
 // batchTriangles appends the triangles, of indices into the points, mapped by the transform of the

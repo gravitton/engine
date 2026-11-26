@@ -145,6 +145,34 @@ func TestRenderer_Flush(t *testing.T) {
 		assert.Length(t, frame.Indices, 9)
 		assert.EqualDelta(t, area(frame), notch.Area(), 1e-9)
 	})
+	t.Run("fills a curve within the tolerance on the screen however it is scaled", func(t *testing.T) {
+		disc := pathOf(func(path *draw.Path) {
+			path.Circle(geom.Circ(geom.Pt(0.0, 0.0), 1.0))
+		})
+		near := flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](40, 40)})
+		far := flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](4, 4)})
+
+		assert.Greater(t, len(near.Vertices), len(far.Vertices))
+		assert.EqualDelta(t, area(near), geom.Pi*40*40, 2*geom.Pi*40*0.25)
+		assert.EqualDelta(t, area(far), geom.Pi*4*4, 2*geom.Pi*4*0.25)
+	})
+	t.Run("flattens a curve by the most its transform stretches it", func(t *testing.T) {
+		disc := pathOf(func(path *draw.Path) {
+			path.Circle(geom.Circ(geom.Pt(0.0, 0.0), 1.0))
+		})
+		sheared := flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](1, 40).Shear(1, 0)})
+		stretched := flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](1, 40)})
+
+		assert.GreaterOrEqual(t, len(sheared.Vertices), len(stretched.Vertices))
+		assert.Greater(t, len(stretched.Vertices), len(flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](1, 1)}).Vertices))
+	})
+	t.Run("flattens a curve its transform collapses to its fewest points", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.Circle(geom.Circ(geom.Pt(0.0, 0.0), 1e6))
+		}), Transform: geom.ScaleMatrix[float32](0, 0)})
+
+		assert.Length(t, frame.Vertices, 3)
+	})
 	t.Run("fills every contour on its own, an open one as though closed", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
 			path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))
@@ -193,6 +221,12 @@ func TestRenderer_Flush(t *testing.T) {
 		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1, -1), geom.Pt[float32](11, 1)))
 		assert.EqualDelta(t, area(frame), 24, 1e-9)
 	})
+	t.Run("rounds the ends with half circles of half the width", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: segment, Stroke: draw.Stroke{Width: 2, Cap: draw.CapRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-10, -10), geom.Pt[float32](110, 10)))
+		assert.EqualDelta(t, area(frame)/100, 20+geom.Pi, 0.1)
+	})
 	t.Run("miters a corner within the limit", func(t *testing.T) {
 		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2}))
 
@@ -211,6 +245,28 @@ func TestRenderer_Flush(t *testing.T) {
 		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2, Join: draw.JoinBevel}))
 
 		assert.EqualDelta(t, area(frame), 40.5, 1e-9)
+	})
+	t.Run("rounds a corner with an arc of half the width about it", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: corner, Stroke: draw.Stroke{Width: 2, Join: draw.JoinRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -10), geom.Pt[float32](110, 100)))
+		assert.EqualDelta(t, area(frame)/100, 40+geom.Pi/4, 0.05)
+	})
+	t.Run("rounds a corner turning either way", func(t *testing.T) {
+		mirrored := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(10.0, -10.0)}))
+		})
+		frame := flushed(nil, draw.Command{Path: mirrored, Stroke: draw.Stroke{Width: 2, Join: draw.JoinRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -100), geom.Pt[float32](110, 10)))
+	})
+	t.Run("rounds a turn straight back with a half circle, which no other join covers", func(t *testing.T) {
+		back := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(5.0, 0.0)}))
+		})
+
+		assert.Greater(t, bounds(flushed(nil, stroked(back, draw.Stroke{Width: 2, Join: draw.JoinRound}))).Max.X, float32(10.5))
+		assert.Equal(t, bounds(flushed(nil, stroked(back, draw.Stroke{Width: 2}))).Max.X, float32(10))
 	})
 	t.Run("joins the bands on the outer side of a turn either way", func(t *testing.T) {
 		mirrored := pathOf(func(path *draw.Path) {
@@ -268,6 +324,10 @@ func TestRenderer_Flush(t *testing.T) {
 			{Sprite: unit, Transform: at(1)},
 			{Path: square, Transform: at(2)},
 			stroked(corner, draw.Stroke{Width: 2, Cap: draw.CapSquare}),
+			stroked(corner, draw.Stroke{Width: 2, Join: draw.JoinRound, Cap: draw.CapRound}),
+			{Path: pathOf(func(path *draw.Path) {
+				path.Ellipse(geom.Ell(geom.Pt(0.0, 0.0), geom.Sz(30.0, 10.0), 0.3))
+			}), Transform: geom.ScaleMatrix[float32](3, 3)},
 		}
 		flush := func() {
 			frame.Reset()

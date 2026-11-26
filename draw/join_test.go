@@ -10,7 +10,7 @@ import (
 
 func TestJoins(t *testing.T) {
 	t.Run("lists both in order", func(t *testing.T) {
-		assert.Equal(t, draw.Joins(), [2]draw.Join{draw.JoinMiter, draw.JoinBevel})
+		assert.Equal(t, draw.Joins(), [3]draw.Join{draw.JoinMiter, draw.JoinBevel, draw.JoinRound})
 	})
 	t.Run("returns a fresh array", func(t *testing.T) {
 		values := draw.Joins()
@@ -36,7 +36,7 @@ func TestParseJoin(t *testing.T) {
 		assert.Equal(t, parsed, draw.JoinNone)
 	})
 	t.Run("unknown is an error", func(t *testing.T) {
-		parsed, err := draw.ParseJoin("Round")
+		parsed, err := draw.ParseJoin("Arch")
 
 		assert.Error(t, err)
 		assert.Equal(t, parsed, draw.JoinNone)
@@ -47,6 +47,7 @@ func TestJoin_IsNone(t *testing.T) {
 	t.Run("the constants", func(t *testing.T) {
 		assert.False(t, draw.JoinMiter.IsNone())
 		assert.False(t, draw.JoinBevel.IsNone())
+		assert.False(t, draw.JoinRound.IsNone())
 	})
 	t.Run("none and out of range", func(t *testing.T) {
 		assert.True(t, draw.JoinNone.IsNone())
@@ -58,6 +59,7 @@ func TestJoin_String(t *testing.T) {
 	t.Run("the constants", func(t *testing.T) {
 		assert.Equal(t, draw.JoinMiter.String(), "Miter")
 		assert.Equal(t, draw.JoinBevel.String(), "Bevel")
+		assert.Equal(t, draw.JoinRound.String(), "Round")
 	})
 	t.Run("none and out of range", func(t *testing.T) {
 		assert.Equal(t, draw.JoinNone.String(), "None")
@@ -84,6 +86,6 @@ func TestJoin_JSON(t *testing.T) {
 	t.Run("an unknown name is an error", func(t *testing.T) {
 		var decoded draw.Join
 
-		assert.Error(t, json.Unmarshal([]byte(`"Round"`), &decoded))
+		assert.Error(t, json.Unmarshal([]byte(`"Arch"`), &decoded))
 	})
 }

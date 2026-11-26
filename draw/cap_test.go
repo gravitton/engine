@@ -10,7 +10,7 @@ import (
 
 func TestCaps(t *testing.T) {
 	t.Run("lists both in order", func(t *testing.T) {
-		assert.Equal(t, draw.Caps(), [2]draw.Cap{draw.CapButt, draw.CapSquare})
+		assert.Equal(t, draw.Caps(), [3]draw.Cap{draw.CapButt, draw.CapSquare, draw.CapRound})
 	})
 	t.Run("returns a fresh array", func(t *testing.T) {
 		values := draw.Caps()
@@ -36,7 +36,7 @@ func TestParseCap(t *testing.T) {
 		assert.Equal(t, parsed, draw.CapNone)
 	})
 	t.Run("unknown is an error", func(t *testing.T) {
-		parsed, err := draw.ParseCap("Round")
+		parsed, err := draw.ParseCap("Arrow")
 
 		assert.Error(t, err)
 		assert.Equal(t, parsed, draw.CapNone)
@@ -47,6 +47,7 @@ func TestCap_IsNone(t *testing.T) {
 	t.Run("the constants", func(t *testing.T) {
 		assert.False(t, draw.CapButt.IsNone())
 		assert.False(t, draw.CapSquare.IsNone())
+		assert.False(t, draw.CapRound.IsNone())
 	})
 	t.Run("none and out of range", func(t *testing.T) {
 		assert.True(t, draw.CapNone.IsNone())
@@ -58,6 +59,7 @@ func TestCap_String(t *testing.T) {
 	t.Run("the constants", func(t *testing.T) {
 		assert.Equal(t, draw.CapButt.String(), "Butt")
 		assert.Equal(t, draw.CapSquare.String(), "Square")
+		assert.Equal(t, draw.CapRound.String(), "Round")
 	})
 	t.Run("none and out of range", func(t *testing.T) {
 		assert.Equal(t, draw.CapNone.String(), "None")
@@ -84,6 +86,6 @@ func TestCap_JSON(t *testing.T) {
 	t.Run("an unknown name is an error", func(t *testing.T) {
 		var decoded draw.Cap
 
-		assert.Error(t, json.Unmarshal([]byte(`"Round"`), &decoded))
+		assert.Error(t, json.Unmarshal([]byte(`"Arrow"`), &decoded))
 	})
 }

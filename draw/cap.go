@@ -10,14 +10,16 @@ const (
 	CapButt Cap = iota
 	// CapSquare ends the stroke square, half its width past the end of its path.
 	CapSquare
+	// CapRound ends the stroke with a half circle of half its width about the end of its path.
+	CapRound
 
 	// CapNone is the absence of a cap.
 	CapNone Cap = -1
 )
 
 // Caps returns every cap but CapNone, in order.
-func Caps() [2]Cap {
-	return [2]Cap{CapButt, CapSquare}
+func Caps() [3]Cap {
+	return [3]Cap{CapButt, CapSquare, CapRound}
 }
 
 // ParseCap returns the cap with the name String prints, and an error for any other string.
@@ -35,10 +37,10 @@ func ParseCap(name string) (Cap, error) {
 	return CapNone, fmt.Errorf("draw: unknown cap %q", name)
 }
 
-// IsNone reports whether the cap is neither CapButt nor CapSquare, so every other value counts as
-// CapNone.
+// IsNone reports whether the cap is none of CapButt, CapSquare and CapRound, so every other value
+// counts as CapNone.
 func (c Cap) IsNone() bool {
-	return c != CapButt && c != CapSquare
+	return c != CapButt && c != CapSquare && c != CapRound
 }
 
 // String returns the name of the cap without its Cap prefix, such as "Butt".
@@ -48,6 +50,8 @@ func (c Cap) String() string {
 		return "Butt"
 	case CapSquare:
 		return "Square"
+	case CapRound:
+		return "Round"
 	default:
 		return "None"
 	}

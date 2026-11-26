@@ -11,14 +11,16 @@ const (
 	JoinMiter Join = iota
 	// JoinBevel cuts the corner straight across from one side to the other.
 	JoinBevel
+	// JoinRound rounds the corner with an arc of half the width about it.
+	JoinRound
 
 	// JoinNone is the absence of a join.
 	JoinNone Join = -1
 )
 
 // Joins returns every join but JoinNone, in order.
-func Joins() [2]Join {
-	return [2]Join{JoinMiter, JoinBevel}
+func Joins() [3]Join {
+	return [3]Join{JoinMiter, JoinBevel, JoinRound}
 }
 
 // ParseJoin returns the join with the name String prints, and an error for any other string.
@@ -36,10 +38,10 @@ func ParseJoin(name string) (Join, error) {
 	return JoinNone, fmt.Errorf("draw: unknown join %q", name)
 }
 
-// IsNone reports whether the join is neither JoinMiter nor JoinBevel, so every other value counts
-// as JoinNone.
+// IsNone reports whether the join is none of JoinMiter, JoinBevel and JoinRound, so every other
+// value counts as JoinNone.
 func (j Join) IsNone() bool {
-	return j != JoinMiter && j != JoinBevel
+	return j != JoinMiter && j != JoinBevel && j != JoinRound
 }
 
 // String returns the name of the join without its Join prefix, such as "Miter".
@@ -49,6 +51,8 @@ func (j Join) String() string {
 		return "Miter"
 	case JoinBevel:
 		return "Bevel"
+	case JoinRound:
+		return "Round"
 	default:
 		return "None"
 	}

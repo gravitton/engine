@@ -190,23 +190,26 @@ what the screen is cleared to alike. The sprites of a frame are sorted by
 their order, lowest beneath, and drawn in as few draws as they fit.
 
 A shape is drawn as a path: a game keeps one, adds the values of `gravitton/geometry` to it, each
-by the method named for its kind, and fills it, strokes it or both. Points and open kinds go on
-along one contour and a closed kind is a contour of its own; `Reset` keeps the memory, so a path
-rebuilt every frame allocates nothing:
+by the method named for its kind, and fills it, strokes it or both. Points and open kinds, arcs and
+Bézier curves among them, go on along one contour, and a closed kind, a circle or an ellipse as
+well as a polygon, is a contour of its own; `Reset` keeps the memory, so a path rebuilt every frame
+allocates nothing:
 
 ```go
 outline.Reset()
 outline.RegularPolygon(hexagon)
+outline.Circle(geom.Circ(geom.Pt(120.0, 0.0), 30.0))
 outline.PointXY(0, 0)
-outline.PointXY(40, 20)
+outline.Arc(geom.Ac(geom.Pt(40.0, 0.0), 40.0, 0, geom.Pi/2))
 
 screen.Fill(&outline, geom.IdentityMatrix[float64](), draw.Style{Tint: draw.RGB(240, 130, 60)})
-screen.Stroke(&outline, draw.Stroke{Width: 4, Join: draw.JoinBevel, Cap: draw.CapSquare}, geom.IdentityMatrix[float64](), draw.Style{})
+screen.Stroke(&outline, draw.Stroke{Width: 4, Join: draw.JoinRound, Cap: draw.CapRound}, geom.IdentityMatrix[float64](), draw.Style{})
 ```
 
 A stroke is a band of its width centred on the path, in the path's space, so a camera's zoom
-scales it; its corners are mitered up to a limit or beveled, and the ends of an open contour butt
-or square.
+scales it; its corners are mitered up to a limit, beveled or rounded, and the ends of an open
+contour butt, square or round. A curve is flattened into as many straight pieces as keep it within
+a quarter of a pixel of the screen, so it stays smooth at any zoom.
 
 A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto
 the box of the cell, so a tile drawn under it fills the cell on every layout:
