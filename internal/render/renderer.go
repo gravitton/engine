@@ -5,6 +5,7 @@ package render
 import (
 	"cmp"
 	"image/color"
+	"math"
 	"slices"
 
 	"github.com/gravitton/engine/draw"
@@ -15,7 +16,7 @@ import (
 // maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
 const maxVertices = 1 << 16
 
-// tolerance is how far, in pixels on the screen, the points of a path may lie from its curves.
+// tolerance is how far, in pixels of the screen, the points of a path may lie from its curves.
 const tolerance = 0.25
 
 // Renderer moves the clears and draws of a display frame into the frame of a driver. The zero
@@ -24,6 +25,7 @@ type Renderer struct {
 	keys      []sortKey
 	points    []geom.Point[float64]
 	triangles []int
+	mesh      mesh
 	vertices  []driver.Vertex
 	slots     []int32
 	used      []int
@@ -38,8 +40,11 @@ type Renderer struct {
 // vertices are full. A command of a path fills or strokes it, with the zero texture, and any other
 // draws its sprite. A fill triangulates every contour on its own, so contours that overlap blend
 // twice and one that crosses itself is filled in part, and a stroke overlaps itself on the inner
-// side of a corner. A contour too large for one draw goes on into the next, each copying the
-// vertices its triangles use.
+// side of a corner. The edges of a fill and the outside of a stroke fade out over a pixel of the
+// screen, half inside them and half outside, measured by the most the transform stretches a
+// length, and a contour or a stroke thinner than a pixel is spread over a pixel, as faint as it is
+// thinner. A transform that collapses the path draws nothing of it. A contour too large for one draw goes on
+// into the next, each copying the vertices its triangles use.
 func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, frame *driver.Frame) {
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
@@ -66,13 +71,7 @@ func (r *Renderer) key(command *draw.Command, index int) sortKey {
 // batch appends the triangles of the command to the frame.
 func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 	if !command.Path.IsEmpty() {
-		if command.Stroke.Width > 0 {
-			r.batchStroke(command, frame)
-
-			return
-		}
-
-		r.batchFill(command, frame)
+		r.batchPath(command, frame)
 
 		return
 	}
@@ -80,13 +79,35 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 	r.batchSprite(command, frame)
 }
 
-// batchFill appends the triangles that fill every contour of the path of the command.
-func (r *Renderer) batchFill(command *draw.Command, frame *driver.Frame) {
-	flatness := r.flatness(command)
+// batchPath appends the triangles that fill or stroke the path of the command, measured by a pixel
+// of the screen in the space of the path: one over the most its transform stretches a length, so a
+// curve stays as smooth and an edge fades as far however it is zoomed. A transform that collapses
+// the path draws nothing of it.
+func (r *Renderer) batchPath(command *draw.Command, frame *driver.Frame) {
+	pixel := 1 / command.Transform.MaxScale()
+	if math.IsInf(pixel, 1) {
+		return
+	}
+
+	if command.Stroke.Width > 0 {
+		r.batchStroke(command, pixel, frame)
+
+		return
+	}
+
+	r.batchFill(command, pixel, frame)
+}
+
+// batchFill appends the triangles that fill every contour of the path of the command, their edges
+// faded over the pixel, a contour thinner than a pixel as faint as it is thinner.
+func (r *Renderer) batchFill(command *draw.Command, pixel float64, frame *driver.Frame) {
+	tint := r.premultiplied(command.Style.Tint)
 	for contour := range command.Path.Contours() {
-		r.points = contour.AppendPolygon(r.points[:0], flatness)
+		r.points = contour.AppendPolygon(r.points[:0], tolerance*pixel)
 		r.triangulate()
-		r.batchTriangles(r.points, r.triangles, command, frame)
+		r.mesh.reset()
+		strength := r.mesh.polygon(r.points, r.triangles, pixel)
+		r.batchMesh(r.faded(tint, strength), command, frame)
 	}
 }
 
@@ -110,39 +131,52 @@ func (r *Renderer) triangulate() {
 	}
 }
 
-// batchStroke appends the triangles that stroke every contour of the path of the command.
-func (r *Renderer) batchStroke(command *draw.Command, frame *driver.Frame) {
-	flatness := r.flatness(command)
+// batchStroke appends the triangles that stroke every contour of the path of the command, its
+// outside faded; a stroke thinner than a pixel is a pixel wide and as faint as it is thinner.
+func (r *Renderer) batchStroke(command *draw.Command, pixel float64, frame *driver.Frame) {
+	stroke, tint := command.Stroke, r.premultiplied(command.Style.Tint)
+	if stroke.Width < pixel {
+		tint = r.faded(tint, stroke.Width/pixel)
+		stroke.Width = pixel
+	}
+
 	for contour := range command.Path.Contours() {
-		r.points = contour.AppendPolyline(r.points[:0], flatness)
-		r.stroker.stroke(r.points, contour.IsClosed(), command.Stroke, flatness)
-		r.batchTriangles(r.stroker.points, r.stroker.triangles, command, frame)
+		r.points = contour.AppendPolyline(r.points[:0], tolerance*pixel)
+		r.mesh.reset()
+		r.stroker.stroke(&r.mesh, r.points, contour.IsClosed(), stroke, pixel)
+		r.batchMesh(tint, command, frame)
 	}
 }
 
-// flatness returns the tolerance in the space of the path of the command: the tolerance on the
-// screen divided by the most its transform stretches a length, so a curve stays as smooth however
-// it is zoomed. A transform that collapses the path gives an infinite one, the fewest points.
-func (r *Renderer) flatness(command *draw.Command) float64 {
-	return tolerance / command.Transform.MaxScale()
+// faded returns the premultiplied color with every channel scaled by the factor.
+func (r *Renderer) faded(c color.RGBA, factor float64) color.RGBA {
+	return color.RGBA{
+		R: uint8(math.Round(float64(c.R) * factor)),
+		G: uint8(math.Round(float64(c.G) * factor)),
+		B: uint8(math.Round(float64(c.B) * factor)),
+		A: uint8(math.Round(float64(c.A) * factor)),
+	}
 }
 
-// batchTriangles appends the triangles, of indices into the points, mapped by the transform of the
-// command and colored with its tint, to the last draw of the frame where they fit, or to new draws
-// of the zero texture.
-func (r *Renderer) batchTriangles(points []geom.Point[float64], triangles []int, command *draw.Command, frame *driver.Frame) {
-	if len(triangles) == 0 {
+// batchMesh appends the triangles of the mesh, mapped by the transform of the command, a covered
+// point colored with the tint and any other transparent, to the last draw of the frame where they
+// fit, or to new draws of the zero texture.
+func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driver.Frame) {
+	if len(r.mesh.triangles) == 0 {
 		return
 	}
 
-	tint := r.premultiplied(command.Style.Tint)
 	r.vertices = r.vertices[:0]
-	for _, point := range points {
-		r.vertices = append(r.vertices, driver.Vertex{Position: point.Cast[float32]().Transform(command.Transform), Color: tint})
+	for i, point := range r.mesh.points {
+		vertex := driver.Vertex{Position: point.Cast[float32]().Transform(command.Transform)}
+		if r.mesh.covered[i] {
+			vertex.Color = tint
+		}
+		r.vertices = append(r.vertices, vertex)
 	}
 
 	if len(r.vertices) > maxVertices {
-		r.batchSplit(triangles, frame)
+		r.batchSplit(r.mesh.triangles, frame)
 
 		return
 	}
@@ -150,11 +184,11 @@ func (r *Renderer) batchTriangles(points []geom.Point[float64], triangles []int,
 	run := r.run(frame, 0, len(r.vertices))
 	base := uint16(run.Vertices.Count)
 	frame.Vertices = append(frame.Vertices, r.vertices...)
-	for _, index := range triangles {
+	for _, index := range r.mesh.triangles {
 		frame.Indices = append(frame.Indices, base+uint16(index))
 	}
 	run.Vertices.Count += uint32(len(r.vertices))
-	run.Indices.Count += uint32(len(triangles))
+	run.Indices.Count += uint32(len(r.mesh.triangles))
 }
 
 // batchSplit appends the triangles, of indices into the vertices, to as many draws as they fill,

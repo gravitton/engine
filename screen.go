@@ -55,7 +55,10 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], styl
 // transform, which is rounded to float32 as for a sprite. The screen keeps a copy of the path, so
 // the caller may change it once Fill returns. Every contour is filled on its own, an open one as
 // though closed: contours that overlap blend twice, one that crosses itself is filled in part, and
-// one enclosing no area draws nothing. An empty path records nothing.
+// one enclosing no area draws nothing. Every edge fades out over a pixel of the screen, half inside
+// it and half outside, a pixel being measured by the most the transform stretches a length; a
+// contour thinner than a pixel is spread over one, as faint as it is thinner, and a transform that
+// collapses the path draws nothing of it. An empty path records nothing.
 func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	if path.IsEmpty() {
 		return
@@ -67,9 +70,10 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // Stroke records a stroke of the path with the tint of the style, mapped onto the screen by the
 // transform after the stroke widens it, so the transform scales the width too. The screen keeps a
 // copy of the path, as Fill does. A translucent stroke blends twice where it overlaps itself, on
-// the inner side of a corner among others, and a contour of a single point draws nothing. A stroke
-// of no width, or an empty path, records nothing. It panics with ErrJoin and ErrCap for a join or a
-// cap that IsNone.
+// the inner side of a corner among others, and a contour of a single point draws nothing. Its
+// outside fades as the edges of a fill do, and a stroke thinner than a pixel of the screen is drawn
+// a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records nothing.
+// It panics with ErrJoin and ErrCap for a join or a cap that IsNone.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	if stroke.Join.IsNone() {
 		panic(fmt.Errorf("%w: %d", ErrJoin, stroke.Join))

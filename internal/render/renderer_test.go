@@ -128,13 +128,28 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 		assert.Equal(t, frame.Indices[len(frame.Indices)-6:], []uint16{0, 1, 2, 0, 2, 3})
 	})
-	t.Run("fills a convex contour as a fan from its first point", func(t *testing.T) {
+	t.Run("fills a convex contour as a fan from its first point, pulled in half a pixel", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: square, Transform: at(10)})
 
-		assert.Equal(t, positions(frame), []geom.Point[float32]{
-			geom.Pt[float32](10, 0), geom.Pt[float32](14, 0), geom.Pt[float32](14, 4), geom.Pt[float32](10, 4),
+		assert.Equal(t, positions(frame)[:4], []geom.Point[float32]{
+			geom.Pt[float32](10.5, 0.5), geom.Pt[float32](13.5, 0.5), geom.Pt[float32](13.5, 3.5), geom.Pt[float32](10.5, 3.5),
 		})
-		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3})
+		assert.Equal(t, frame.Indices[:6], []uint16{0, 1, 2, 0, 2, 3})
+	})
+	t.Run("fades every edge of a fill to half a pixel past it", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: square, Transform: at(10)})
+
+		assert.Equal(t, positions(frame)[4:], []geom.Point[float32]{
+			geom.Pt[float32](9.5, -0.5), geom.Pt[float32](14.5, -0.5), geom.Pt[float32](14.5, 4.5), geom.Pt[float32](9.5, 4.5),
+		})
+		assert.Equal(t, frame.Indices[6:], []uint16{0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0})
+		assert.EqualDelta(t, coverage(frame), 16, 0.5)
+	})
+	t.Run("fades the edges over a pixel of the screen however the path is scaled", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: square, Transform: geom.ScaleMatrix[float32](10, 10)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -0.5), geom.Pt[float32](40.5, 40.5)))
+		assert.EqualDelta(t, coverage(frame), 1600, 0.5)
 	})
 	t.Run("fills a concave contour by its triangulation", func(t *testing.T) {
 		notch := geom.Pol([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(6.0, 0.0), geom.Pt(6.0, 6.0), geom.Pt(3.0, 2.0), geom.Pt(0.0, 6.0)})
@@ -142,8 +157,8 @@ func TestRenderer_Flush(t *testing.T) {
 			path.Polygon(notch)
 		}), Transform: at(0)})
 
-		assert.Length(t, frame.Indices, 9)
-		assert.EqualDelta(t, area(frame), notch.Area(), 1e-9)
+		assert.Equal(t, frame.Indices[:9], []uint16{1, 2, 3, 0, 1, 3, 4, 0, 3})
+		assert.EqualDelta(t, coverage(frame), notch.Area(), 1)
 	})
 	t.Run("fills a curve within the tolerance on the screen however it is scaled", func(t *testing.T) {
 		disc := pathOf(func(path *draw.Path) {
@@ -153,8 +168,8 @@ func TestRenderer_Flush(t *testing.T) {
 		far := flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](4, 4)})
 
 		assert.Greater(t, len(near.Vertices), len(far.Vertices))
-		assert.EqualDelta(t, area(near), geom.Pi*40*40, 2*geom.Pi*40*0.25)
-		assert.EqualDelta(t, area(far), geom.Pi*4*4, 2*geom.Pi*4*0.25)
+		assert.EqualDelta(t, coverage(near), geom.Pi*40*40, 2*geom.Pi*40*0.25)
+		assert.EqualDelta(t, coverage(far), geom.Pi*4*4, 2*geom.Pi*4*0.25)
 	})
 	t.Run("flattens a curve by the most its transform stretches it", func(t *testing.T) {
 		disc := pathOf(func(path *draw.Path) {
@@ -166,12 +181,25 @@ func TestRenderer_Flush(t *testing.T) {
 		assert.GreaterOrEqual(t, len(sheared.Vertices), len(stretched.Vertices))
 		assert.Greater(t, len(stretched.Vertices), len(flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](1, 1)}).Vertices))
 	})
-	t.Run("flattens a curve its transform collapses to its fewest points", func(t *testing.T) {
-		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
-			path.Circle(geom.Circ(geom.Pt(0.0, 0.0), 1e6))
-		}), Transform: geom.ScaleMatrix[float32](0, 0)})
+	t.Run("spreads a fill thinner than a pixel over a pixel, as faint as it is thinner", func(t *testing.T) {
+		sliver := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.Box(geom.BoxFromSize(geom.Sz(20.0, 0.05)))
+		}), Transform: at(0)})
+		speck := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
+			path.Box(geom.BoxFromSize(geom.Sz(0.1, 0.1)))
+		}), Transform: at(0)})
 
-		assert.Length(t, frame.Vertices, 3)
+		assert.EqualDelta(t, coverage(sliver), 1, 0.01)
+		assert.EqualDelta(t, bounds(sliver).Size().Height, 2, 1e-3)
+		assert.EqualDelta(t, coverage(speck), 0.01, 0.005)
+	})
+	t.Run("draws nothing of a path its transform collapses", func(t *testing.T) {
+		disc := pathOf(func(path *draw.Path) {
+			path.Circle(geom.Circ(geom.Pt(0.0, 0.0), 1e6))
+		})
+
+		assert.Equal(t, flushed(nil, draw.Command{Path: disc, Transform: geom.ScaleMatrix[float32](0, 0)}), driver.Frame{})
+		assert.Equal(t, flushed(nil, draw.Command{Path: disc, Stroke: draw.Stroke{Width: 2}, Transform: geom.ScaleMatrix[float32](0, 0)}), driver.Frame{})
 	})
 	t.Run("fills every contour on its own, an open one as though closed", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
@@ -181,8 +209,8 @@ func TestRenderer_Flush(t *testing.T) {
 			path.PointXY(10, 4)
 		}), Transform: at(0)})
 
-		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 7}, Indices: driver.Span{Count: 9}}})
-		assert.EqualDelta(t, area(frame), 12, 1e-9)
+		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 2 * 7}, Indices: driver.Span{Count: 9 + 6*7}}})
+		assert.EqualDelta(t, coverage(frame), 12, 1)
 	})
 	t.Run("fills nothing of a contour enclosing no area", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
@@ -194,49 +222,67 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, frame, driver.Frame{})
 	})
-	t.Run("colors every point of a path with the tint, premultiplied", func(t *testing.T) {
+	t.Run("colors every point of a path within its edges with the tint, premultiplied, and every other transparent", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: square, Transform: at(0), Style: draw.Style{Tint: faint}})
 
-		assert.Equal(t, colors(frame), []color.RGBA{faintPremultiplied, faintPremultiplied, faintPremultiplied, faintPremultiplied})
+		assert.Equal(t, colors(frame), []color.RGBA{faintPremultiplied, faintPremultiplied, faintPremultiplied, faintPremultiplied, {}, {}, {}, {}})
 	})
 	t.Run("draws a path with the zero texture, after a sprite of another", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Sprite: sheet.Sprite(), Transform: at(0)}, draw.Command{Path: square, Transform: at(0), Style: draw.Style{Order: 1}})
 
 		assert.Equal(t, frame.Draws, []driver.Draw{
 			{Texture: 1, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
-			{Vertices: driver.Span{First: 4, Count: 4}, Indices: driver.Span{First: 6, Count: 6}},
+			{Vertices: driver.Span{First: 4, Count: 8}, Indices: driver.Span{First: 6, Count: 30}},
 		})
 	})
-	t.Run("strokes an edge with a band of the width centred on it", func(t *testing.T) {
+	t.Run("strokes an edge with a band of the width centred on it, its butt ends faded too", func(t *testing.T) {
 		frame := flushed(nil, stroked(segment, draw.Stroke{Width: 2}))
 
 		assert.Equal(t, positions(frame), []geom.Point[float32]{
-			geom.Pt[float32](0, 1), geom.Pt[float32](10, 1), geom.Pt[float32](10, -1), geom.Pt[float32](0, -1),
+			geom.Pt[float32](0.5, 0.5), geom.Pt[float32](9.5, 0.5), geom.Pt[float32](9.5, -0.5), geom.Pt[float32](0.5, -0.5),
+			geom.Pt[float32](-0.5, 1.5), geom.Pt[float32](10.5, 1.5), geom.Pt[float32](10.5, -1.5), geom.Pt[float32](-0.5, -1.5),
 		})
-		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3})
+		assert.Length(t, frame.Indices, 6+4*6)
+		assert.EqualDelta(t, coverage(frame), 20, 0.5)
+	})
+	t.Run("fades only the sides of an edge that goes on into a cap", func(t *testing.T) {
+		frame := flushed(nil, stroked(segment, draw.Stroke{Width: 2, Cap: draw.CapSquare}))
+
+		assert.Equal(t, positions(frame)[:4], []geom.Point[float32]{
+			geom.Pt[float32](0, 0.5), geom.Pt[float32](10, 0.5), geom.Pt[float32](10, -0.5), geom.Pt[float32](0, -0.5),
+		})
+	})
+	t.Run("draws a stroke thinner than a pixel a pixel wide, as faint as it is thinner", func(t *testing.T) {
+		frame := flushed(nil, draw.Command{Path: segment, Stroke: draw.Stroke{Width: 0.25}, Transform: at(0), Style: draw.Style{Tint: faint}})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -1), geom.Pt[float32](10.5, 1)))
+		assert.Equal(t, colors(frame)[0], color.RGBA{R: 8, A: 16})
+		assert.EqualDelta(t, coverage(frame), 10*0.25*64.0/255, 0.1)
 	})
 	t.Run("squares the ends half the width past them", func(t *testing.T) {
 		frame := flushed(nil, stroked(segment, draw.Stroke{Width: 2, Cap: draw.CapSquare}))
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1, -1), geom.Pt[float32](11, 1)))
-		assert.EqualDelta(t, area(frame), 24, 1e-9)
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1.5, -1.5), geom.Pt[float32](11.5, 1.5)))
+		assert.EqualDelta(t, coverage(frame), 24, 0.5)
 	})
 	t.Run("rounds the ends with half circles of half the width", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: segment, Stroke: draw.Stroke{Width: 2, Cap: draw.CapRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-10, -10), geom.Pt[float32](110, 10)))
-		assert.EqualDelta(t, area(frame)/100, 20+geom.Pi, 0.1)
+		assert.EqualDelta(t, bounds(frame).Min.X, -10.5, 0.05)
+		assert.EqualDelta(t, bounds(frame).Max.X, 110.5, 0.05)
+		assert.EqualDelta(t, bounds(frame).Max.Y, 10.5, 0.05)
+		assert.EqualDelta(t, coverage(frame)/100, 20+geom.Pi, 0.1)
 	})
 	t.Run("miters a corner within the limit", func(t *testing.T) {
 		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2}))
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -1), geom.Pt[float32](11, 10)))
-		assert.EqualDelta(t, area(frame), 41, 1e-9)
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -1.5), geom.Pt[float32](11.5, 10.5)))
+		assert.EqualDelta(t, coverage(frame), 41, 0.5)
 	})
 	t.Run("bevels a corner past the limit", func(t *testing.T) {
 		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: 1.4}))
 
-		assert.EqualDelta(t, area(frame), 40.5, 1e-9)
+		assert.EqualDelta(t, coverage(frame), 40.5, 0.5)
 	})
 	t.Run("reads a limit below one as one", func(t *testing.T) {
 		assert.Equal(t, flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: -3})), flushed(nil, stroked(corner, draw.Stroke{Width: 2, MiterLimit: 1})))
@@ -244,13 +290,30 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("bevels a corner asked to", func(t *testing.T) {
 		frame := flushed(nil, stroked(corner, draw.Stroke{Width: 2, Join: draw.JoinBevel}))
 
-		assert.EqualDelta(t, area(frame), 40.5, 1e-9)
+		assert.EqualDelta(t, coverage(frame), 40.5, 0.5)
+	})
+	t.Run("bevels a corner turning almost straight back within half a pixel of its sides", func(t *testing.T) {
+		back := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(0.0, 1.0)}))
+		})
+		frame := flushed(nil, stroked(back, draw.Stroke{Width: 2, Join: draw.JoinBevel}))
+
+		assert.LessOrEqual(t, bounds(frame).Max.X, float32(11.5))
+	})
+	t.Run("adds nothing of a round corner too slight to turn", func(t *testing.T) {
+		slight := pathOf(func(path *draw.Path) {
+			path.Polyline(geom.PolLn([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(10.0, 0.0), geom.Pt(20.0, 1e-15)}))
+		})
+		frame := flushed(nil, stroked(slight, draw.Stroke{Width: 2, Join: draw.JoinRound}))
+
+		assert.Length(t, frame.Vertices, 2*8)
 	})
 	t.Run("rounds a corner with an arc of half the width about it", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: corner, Stroke: draw.Stroke{Width: 2, Join: draw.JoinRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -10), geom.Pt[float32](110, 100)))
-		assert.EqualDelta(t, area(frame)/100, 40+geom.Pi/4, 0.05)
+		assert.EqualDelta(t, bounds(frame).Max.X, 110.5, 0.05)
+		assert.EqualDelta(t, bounds(frame).Max.Y, 100.5, 0.05)
+		assert.EqualDelta(t, coverage(frame)/100, 40+geom.Pi/4, 0.05)
 	})
 	t.Run("rounds a corner turning either way", func(t *testing.T) {
 		mirrored := pathOf(func(path *draw.Path) {
@@ -258,7 +321,8 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 		frame := flushed(nil, draw.Command{Path: mirrored, Stroke: draw.Stroke{Width: 2, Join: draw.JoinRound}, Transform: geom.ScaleMatrix[float32](10, 10)})
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -100), geom.Pt[float32](110, 10)))
+		assert.EqualDelta(t, bounds(frame).Max.X, 110.5, 0.05)
+		assert.EqualDelta(t, bounds(frame).Min.Y, -100.5, 0.05)
 	})
 	t.Run("rounds a turn straight back with a half circle, which no other join covers", func(t *testing.T) {
 		back := pathOf(func(path *draw.Path) {
@@ -274,13 +338,13 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 		frame := flushed(nil, draw.Command{Path: mirrored, Stroke: draw.Stroke{Width: 2}, Transform: at(0)})
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](0, -10), geom.Pt[float32](11, 1)))
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -10.5), geom.Pt[float32](11.5, 1.5)))
 	})
 	t.Run("joins a closed contour where its end meets its start too", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: square, Stroke: draw.Stroke{Width: 2, Cap: draw.CapSquare}, Transform: at(0)})
 
-		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1, -1), geom.Pt[float32](5, 5)))
-		assert.EqualDelta(t, area(frame), 4*8+4, 1e-9)
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-1.5, -1.5), geom.Pt[float32](5.5, 5.5)))
+		assert.EqualDelta(t, coverage(frame), 4*8+4, 0.5)
 	})
 	t.Run("goes straight on through a point on the line", func(t *testing.T) {
 		straight := pathOf(func(path *draw.Path) {
@@ -288,8 +352,8 @@ func TestRenderer_Flush(t *testing.T) {
 		})
 		frame := flushed(nil, draw.Command{Path: straight, Stroke: draw.Stroke{Width: 2}, Transform: at(0)})
 
-		assert.Length(t, frame.Vertices, 8)
-		assert.EqualDelta(t, area(frame), 20, 1e-9)
+		assert.Length(t, frame.Vertices, 2*8)
+		assert.EqualDelta(t, coverage(frame), 20, 0.5)
 	})
 	t.Run("strokes nothing of a contour of one point", func(t *testing.T) {
 		dot := pathOf(func(path *draw.Path) {
@@ -305,12 +369,12 @@ func TestRenderer_Flush(t *testing.T) {
 			path.RegularPolygon(disc)
 		}), Transform: geom.IdentityMatrix[float32]()})
 
-		assert.Length(t, frame.Draws, 2)
+		assert.Length(t, frame.Draws, 4)
 		for _, run := range frame.Draws {
 			assert.LessOrEqual(t, run.Vertices.Count, uint32(1<<16))
 		}
-		assert.Length(t, frame.Indices, 3*(70000-2))
-		assert.EqualDelta(t, area(frame), disc.Area(), disc.Area()*1e-6)
+		assert.Length(t, frame.Indices, 3*(70000-2)+6*70000)
+		assert.EqualDelta(t, coverage(frame), disc.Area(), disc.Area()*1e-6)
 	})
 	t.Run("leaves the frame empty for nothing", func(t *testing.T) {
 		assert.Equal(t, flushed(nil), driver.Frame{})
@@ -415,16 +479,17 @@ func bounds(frame driver.Frame) geom.Box[float32] {
 	return geom.Pol(positions(frame)).Bounds()
 }
 
-// area returns the sum of the areas of the triangles of the frame, those that overlap counted
-// once each.
-func area(frame driver.Frame) float64 {
+// coverage returns the sum of the areas of the triangles of the frame, each weighted by the mean
+// alpha of its corners, those that overlap counted once each.
+func coverage(frame driver.Frame) float64 {
 	sum := 0.0
 	for _, run := range frame.Draws {
 		vertices := frame.Vertices[run.Vertices.First:]
 		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
 		for i := 0; i < len(indices); i += 3 {
-			triangle := geom.Pol([]geom.Point[float32]{vertices[indices[i]].Position, vertices[indices[i+1]].Position, vertices[indices[i+2]].Position})
-			sum += triangle.Area()
+			a, b, c := vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]
+			triangle := geom.Pol([]geom.Point[float32]{a.Position, b.Position, c.Position})
+			sum += triangle.Area() * (float64(a.Color.A) + float64(b.Color.A) + float64(c.Color.A)) / (3 * 255)
 		}
 	}
 

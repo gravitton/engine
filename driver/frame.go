@@ -74,7 +74,8 @@ type Vertex struct {
 	// Texel is the point of the texture of the draw at the corner, in texels from its top-left,
 	// read for every texture but the zero one.
 	Texel geom.Point[float32]
-	// Color is the premultiplied color of the corner, blended across the triangle.
+	// Color is the premultiplied color of the corner, blended across the triangle by how near a
+	// point is to each corner.
 	Color color.RGBA
 }
 

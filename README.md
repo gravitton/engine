@@ -209,7 +209,9 @@ screen.Stroke(&outline, draw.Stroke{Width: 4, Join: draw.JoinRound, Cap: draw.Ca
 A stroke is a band of its width centred on the path, in the path's space, so a camera's zoom
 scales it; its corners are mitered up to a limit, beveled or rounded, and the ends of an open
 contour butt, square or round. A curve is flattened into as many straight pieces as keep it within
-a quarter of a pixel of the screen, so it stays smooth at any zoom.
+a quarter of a pixel of the screen, so it stays smooth at any zoom, and every edge fades out over a
+pixel, so shapes are antialiased the same on every driver; a shape or a stroke thinner than a pixel
+is spread over one and fainter rather than lost.
 
 A map is a grid of [`gravitton/grid`][link-grid]: the matrix of a cell maps the unit square onto
 the box of the cell, so a tile drawn under it fills the cell on every layout:

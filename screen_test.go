@@ -125,8 +125,8 @@ func TestScreen_Fill(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](10, 0))
-		assert.Equal(t, g.Frame.Vertices[2].Position, geom.Pt[float32](12, 2))
+		assert.Equal(t, g.Frame.Vertices[4].Position, geom.Pt[float32](9.5, -0.5))
+		assert.Equal(t, g.Frame.Vertices[6].Position, geom.Pt[float32](12.5, 2.5))
 	})
 }
 
@@ -166,7 +166,7 @@ func TestScreen_Stroke(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](10, 1))
+		assert.Equal(t, g.Frame.Vertices[4].Position, geom.Pt[float32](10, 1.5))
 	})
 }
 

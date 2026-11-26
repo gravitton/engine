@@ -60,7 +60,8 @@
 // placed on the screen by a transform or, through the [View] of a camera, in the world. Nothing is
 // drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses its own at
 // once. A curve of a path is flattened within a quarter of a pixel of the screen, however its
-// transform stretches it. What a frame draws is sorted by the scene that drew it, a scene above
+// transform stretches it, and its edges fade out over a pixel, so a shape is drawn smooth the same
+// on every driver. What a frame draws is sorted by the scene that drew it, a scene above
 // every scene below it, then by the order of its style, lowest first, then by the order it was
 // recorded in. A draw of the driver spans at most 65 536 vertices, and a path too large for one
 // goes on into the next.

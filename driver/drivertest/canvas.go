@@ -42,13 +42,15 @@ func (c *canvas) clear(fill color.RGBA) {
 	c.frame.Clears = append(c.frame.Clears, driver.Clear{Color: fill})
 }
 
-// quad is a box of the screen drawn from a box of a texture in one color, as two triangles, after
-// a number of vertices its draw spans and none of its indices name.
+// quad is a box of the screen drawn from a box of a texture in one color, or fading from it on the
+// left to transparent on the right, as two triangles, after a number of vertices its draw spans and
+// none of its indices name.
 type quad struct {
 	box     geom.Box[float32]
 	texture driver.TextureID
 	texels  geom.Box[float32]
 	color   color.RGBA
+	fading  bool
 	reverse bool
 	after   int
 }
@@ -64,7 +66,11 @@ func (c *canvas) quad(q quad) {
 		{geom.Pt(q.box.Min.X, q.box.Max.Y), geom.Pt(q.texels.Min.X, q.texels.Max.Y)},
 	}
 	for _, corner := range corners {
-		c.frame.Vertices = append(c.frame.Vertices, driver.Vertex{Position: corner[0], Texel: corner[1], Color: q.color})
+		vertex := driver.Vertex{Position: corner[0], Texel: corner[1], Color: q.color}
+		if q.fading && corner[0].X == q.box.Max.X {
+			vertex.Color = color.RGBA{}
+		}
+		c.frame.Vertices = append(c.frame.Vertices, vertex)
 	}
 
 	indices := [6]uint16{0, 1, 2, 0, 2, 3}

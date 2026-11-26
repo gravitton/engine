@@ -27,7 +27,7 @@ const (
 	trackWidth   = 16
 	lineWidth    = 24
 	outlineWidth = 6
-	guideWidth   = 2
+	guideWidth   = 1
 	zoomStep     = 1.25
 	spinStep     = math.Pi / 4 / engine.TickRate
 )

@@ -207,6 +207,18 @@ func cases() []testCase {
 			},
 		},
 		{
+			name: "the colors of the corners blend across a triangle, by how near each is",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 64, 16), color: white, fading: true})
+			}},
+			check: func(p *pixels) {
+				p.expect("next to the colored corners", 0, 8, color.RGBA{R: 253, G: 253, B: 253, A: 253})
+				p.expect("halfway across", 31, 8, color.RGBA{R: 130, G: 130, B: 130, A: 130})
+				p.expect("three quarters of the way across", 47, 8, color.RGBA{R: 66, G: 66, B: 66, A: 66})
+				p.expect("next to the transparent corners", 63, 8, color.RGBA{R: 2, G: 2, B: 2, A: 2})
+			},
+		},
+		{
 			name: "the tint multiplies the texel",
 			frames: []func(c *canvas){func(c *canvas) {
 				texture := c.create(geom.Sz(1, 1))
