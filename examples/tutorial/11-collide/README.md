@@ -12,6 +12,8 @@ in one tick is not turned back twice. The edges of the screen are four more boxe
 The ball is drawn as any picture is, from an embedded PNG of a white disc on a transparent square,
 which the tint colors: only the circle it collides as knows it is round.
 
+![Collide](screenshot.png)
+
 ## Run
 
 ```shell

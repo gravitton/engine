@@ -448,8 +448,10 @@ func TestPlay(t *testing.T) {
 
 `g.Plays()` gives the clips the frame played with their playback, so a test asserts a sound was
 asked for rather than the samples it became, and `g.IsEnded()` reports that the game ended, its
-last scene popped or its window asked to close. The engine runs the same way on `driver/headless`
-alone, with a `LastFrame` in its config, where a test needs the frames the driver is given.
+last scene popped or its window asked to close. `g.Capture()` runs a frame and returns the pixels
+the headless driver drew it as, where the picture itself matters. The engine runs the same way on
+`driver/headless` alone, with a `LastFrame` in its config, where a test needs the frames the driver
+is given.
 
 The [examples](examples) teach the engine a step at a time, each a program of its own with its
 test.

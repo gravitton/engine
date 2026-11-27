@@ -17,6 +17,8 @@ Squares and diamonds step to their four sides at first, and with M to their corn
 also turns the scout's sight from a diamond into a square; a hexagon always steps to its six
 neighbors.
 
+![Tilemap](animation.gif)
+
 ## Run
 
 ```shell

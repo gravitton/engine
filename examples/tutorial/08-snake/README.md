@@ -33,6 +33,8 @@ after a crash are the state of one scene, the title and the end drawn over the b
 The font is Go Regular by Bigelow & Holmes, under the license in
 [go-regular-license.txt](go-regular-license.txt).
 
+![Snake](screenshot.png)
+
 ## Run
 
 ```shell

@@ -18,6 +18,8 @@ held, pressed and released as keys are, whichever source made them:
   another and Space starts again rather than jumping, while the arrows still run the box. An Escape
   held as the menu opens is held there but not pressed, so the menu stays until it is pressed again.
 
+![Actions](screenshot.png)
+
 ## Run
 
 ```shell

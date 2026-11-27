@@ -9,6 +9,8 @@ same order on every run, and another seed other fields: a run is the seed and th
 given. The first field is scattered as the scene enters, an `Enter` the engine calls at the
 start of the first tick, the first the source reaches.
 
+![Random](screenshot.png)
+
 ## Run
 
 ```shell

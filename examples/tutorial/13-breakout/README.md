@@ -39,6 +39,8 @@ the largest whole zoom the window holds so its pixels stay square, and the curso
 into it through the inverse of that matrix. A world larger than the screen, seen through a camera,
 is the [camera](../14-camera) step after this game.
 
+![Breakout](screenshot.png)
+
 ## Run
 
 ```shell

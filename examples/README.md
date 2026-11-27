@@ -66,3 +66,13 @@ What the engine draws with the `gravitton` libraries.
 
 - [tilemap](showcase/tilemap) – the map of the libraries on a `grid` of each layout, a scout
   walking the cheapest path to a goal and lighting what it sees.
+
+## Pictures
+
+The picture in the README of every example is drawn by its `TestDemo` on the headless driver, from
+a scripted run: a screenshot of a step of the tutorial, a looping animation of a showcase. The tests
+skip unless `DEMO` is set; with it, they write the pictures again:
+
+```shell
+DEMO=1 go -C examples test -run TestDemo ./...
+```

@@ -18,6 +18,8 @@ same runes of ASCII, which needs no file.
 The font is Go Regular by Bigelow & Holmes, under the license in
 [go-regular-license.txt](go-regular-license.txt).
 
+![Text](screenshot.png)
+
 ## Run
 
 ```shell

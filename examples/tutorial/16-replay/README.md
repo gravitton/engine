@@ -25,6 +25,8 @@ every product rounded before it is added. The functions the ticks run say they a
 `//engine:simulation` in their doc comments, and the examples vet them with the `enginevet` tool of
 their module, which `Draw` beside them never meets.
 
+![Replay](screenshot.png)
+
 ## Run
 
 ```shell

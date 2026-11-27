@@ -7,6 +7,8 @@ embedded PNG with `Services.Textures`. `Texture.Sprite` is the sprite of the who
 `draw.Sprite` of a smaller `Region` draws only those texels; the transform scales a texel to
 several pixels.
 
+![Picture](screenshot.png)
+
 ## Run
 
 ```shell

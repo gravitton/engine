@@ -1,7 +1,8 @@
 // Package enginetest runs a game in its tests: started from its setup on a headless driver, stepped
 // a frame at a time with the input the test sets, and read back from the recording of its last
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
-// rather than the pixels they became, and the clips it asked to play rather than their samples.
+// rather than the pixels they became, and the clips it asked to play rather than their samples;
+// Capture gives the pixels where the picture itself matters.
 //
 // Start fails the test on an error of the setup, and Step on an error of a frame, such as a replay
 // that diverged, through Fatalf, so a game is started in the test or the section that steps it. A
@@ -16,6 +17,7 @@ package enginetest
 
 import (
 	"errors"
+	"image"
 	"slices"
 	"testing"
 
@@ -61,11 +63,18 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 // ended. It fails the test on an error of a frame, the game ended by it.
 func (g *Game) Step(frames int) {
 	g.t.Helper()
+	g.run(g.engine, frames)
+}
+
+// run runs the given number of frames of the handler, failing the test on an error of a frame, as
+// Step does.
+func (g *Game) run(handler driver.Handler, frames int) {
+	g.t.Helper()
 	if g.ended {
 		return
 	}
 
-	if err := g.driver.Step(g.engine, frames); err != nil {
+	if err := g.driver.Step(handler, frames); err != nil {
 		g.ended = true
 		*g.recording = engine.LastFrame{}
 		if !errors.Is(err, driver.ErrQuit) {
@@ -178,10 +187,41 @@ func (g *Game) Plays() []audio.Play {
 	return slices.Clone(g.recording.Plays)
 }
 
+// Capture runs a frame that asks for the pixels of the screen and returns them, drawn in software,
+// or nil where the game ended before or in that frame. The frames that do not ask draw nothing.
+func (g *Game) Capture() *image.RGBA {
+	g.t.Helper()
+	g.run(capturing{g.engine}, 1)
+	if g.ended {
+		return nil
+	}
+
+	capture := g.Input.Capture
+
+	return &image.RGBA{
+		Pix:    slices.Clone(capture.Pixels),
+		Stride: 4 * capture.Size.Width,
+		Rect:   image.Rect(0, 0, capture.Size.Width, capture.Size.Height),
+	}
+}
+
 // IsEnded reports whether the game ended: its last scene was popped, or its window was asked to
 // close. The frame it ended in drew and played nothing.
 func (g *Game) IsEnded() bool {
 	return g.ended
+}
+
+// capturing is the engine of a game asking every frame it runs for the pixels of the screen.
+type capturing struct {
+	*engine.Engine
+}
+
+// Frame runs the frame of the engine and asks for its capture.
+func (c capturing) Frame(input *driver.Input, frame *driver.Frame) error {
+	err := c.Engine.Frame(input, frame)
+	frame.Capture = true
+
+	return err
 }
 
 // Center returns the point of the screen the sprite of the command is drawn centered on.

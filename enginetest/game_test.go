@@ -2,6 +2,8 @@ package enginetest_test
 
 import (
 	"fmt"
+	"image"
+	"image/color"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -233,6 +235,31 @@ func TestGame_Plays(t *testing.T) {
 		g.Plays()[0].Playback.Pan = 1
 
 		assert.Equal(t, plays[0].Playback.Pan, float32(-1))
+	})
+}
+
+func TestGame_Capture(t *testing.T) {
+	t.Run("returns the pixels the frame drew on the screen", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(&probe{}))
+
+		capture := g.Capture()
+		assert.Equal(t, capture.Bounds(), image.Rect(0, 0, 16, 12))
+		assert.Equal(t, capture.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+		assert.Equal(t, capture.RGBAAt(2, 3), color.RGBA{R: 255, G: 255, B: 255, A: 255})
+	})
+	t.Run("returns pixels of its own, which the captures after it leave as they are", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(&probe{}))
+
+		capture := g.Capture()
+		g.Capture().Pix[0] = 9
+		assert.Equal(t, capture.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+	})
+	t.Run("returns nil for a game that ends in its frame", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
+
+		g.Step(1)
+		assert.Nil(t, g.Capture())
+		assert.True(t, g.IsEnded())
 	})
 }
 

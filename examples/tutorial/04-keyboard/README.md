@@ -9,6 +9,8 @@ steer the box for as long as they are held, made one way by `geom.DirectionFromA
 cancelling; `Pressed` are those that went down since the tick before, so Space switches the color
 once however long it is held. Both are sets, and `IsEmpty` tells whether any key at all is in one.
 
+![Keyboard](screenshot.png)
+
 ## Run
 
 ```shell

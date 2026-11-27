@@ -8,6 +8,8 @@ scrolled since the tick before. The box is kept as a `geom.Box`, and drawn by th
 box, which maps a sprite of one pixel onto all of it: the way every later step fills a box it
 holds, where a sprite of its own size under a translation draws what is held as a point.
 
+![Mouse](screenshot.png)
+
 ## Run
 
 ```shell
