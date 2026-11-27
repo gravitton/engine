@@ -8,7 +8,7 @@ require (
 	github.com/gen2brain/raylib-go/raylib v0.63.0
 	github.com/gravitton/assert v1.9.0
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
-	github.com/gravitton/geometry v1.21.0
+	github.com/gravitton/geometry v1.22.0
 )
 
 require (
