@@ -30,10 +30,11 @@ type Renderer struct {
 	slots     []int32
 	used      []int
 	stroker   stroker
+	screen    geom.Matrix[float32]
 }
 
 // Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
-// what it holds.
+// what it holds. The commands map onto a screen of points, each scale pixels of the frame wide.
 //
 // The clears keep the order given. The commands follow their layer, then their order, then the
 // order given, and run in as few draws as they fit: a draw ends where the texture changes or its
@@ -45,7 +46,8 @@ type Renderer struct {
 // length, and a contour or a stroke thinner than a pixel is spread over a pixel, as faint as it is
 // thinner. A transform that collapses the path draws nothing of it. A contour too large for one draw goes on
 // into the next, each copying the vertices its triangles use.
-func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, scale float64, frame *driver.Frame) {
+	r.screen = geom.ScaleMatrix(float32(scale), float32(scale))
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
 	}
@@ -84,7 +86,7 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 // curve stays as smooth and an edge fades as far however it is zoomed. A transform that collapses
 // the path draws nothing of it.
 func (r *Renderer) batchPath(command *draw.Command, frame *driver.Frame) {
-	pixel := 1 / command.Transform.MaxScale()
+	pixel := 1 / r.transform(command).MaxScale()
 	if math.IsInf(pixel, 1) {
 		return
 	}
@@ -166,9 +168,10 @@ func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driv
 		return
 	}
 
+	transform := r.transform(command)
 	r.vertices = r.vertices[:0]
 	for i, point := range r.mesh.points {
-		vertex := driver.Vertex{Position: point.Cast[float32]().Transform(command.Transform)}
+		vertex := driver.Vertex{Position: point.Cast[float32]().Transform(transform)}
 		if r.mesh.covered[i] {
 			vertex.Color = tint
 		}
@@ -270,7 +273,7 @@ func (r *Renderer) run(frame *driver.Frame, texture driver.TextureID, count int)
 func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
 	region := command.Sprite.Region.Cast[float32]()
 	w, h := region.Size().Scale(0.5).XY()
-	transform := command.Transform
+	transform := r.transform(command)
 	tint := r.premultiplied(command.Style.Tint)
 
 	return append(vertices,
@@ -279,6 +282,11 @@ func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) [
 		driver.Vertex{Position: geom.Pt(w, h).Transform(transform), Texel: region.Max, Color: tint},
 		driver.Vertex{Position: geom.Pt(-w, h).Transform(transform), Texel: geom.Pt(region.Min.X, region.Max.Y), Color: tint},
 	)
+}
+
+// transform returns the transform of the command onto the pixels of the frame.
+func (r *Renderer) transform(command *draw.Command) geom.Matrix[float32] {
+	return r.screen.Multiply(command.Transform)
 }
 
 // premultiplied returns the color with every channel multiplied by its alpha, as the standard

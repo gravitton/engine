@@ -17,14 +17,16 @@ type Tracker struct {
 	sampled bool
 }
 
-// Sample adds the input of a display frame to the state of the next tick.
-func (t *Tracker) Sample(report *driver.Input) {
+// Sample adds the input of a display frame to the state of the next tick, its cursor in points of
+// the scale, pixels of the screen to a point.
+func (t *Tracker) Sample(report *driver.Input, scale float64) {
+	cursor := report.Cursor.Divide(scale)
 	t.state.Keys = t.track(t.state.Keys, report.Keys)
 	t.state.Mouse.Buttons = t.track(t.state.Mouse.Buttons, report.MouseButtons)
 	if t.sampled {
-		t.state.Mouse.Delta = t.state.Mouse.Delta.Add(report.Cursor.Subtract(t.state.Mouse.Cursor))
+		t.state.Mouse.Delta = t.state.Mouse.Delta.Add(cursor.Subtract(t.state.Mouse.Cursor))
 	}
-	t.state.Mouse.Cursor = report.Cursor
+	t.state.Mouse.Cursor = cursor
 	t.sampled = true
 	t.state.Mouse.Wheel = t.state.Mouse.Wheel.Add(report.Wheel)
 }

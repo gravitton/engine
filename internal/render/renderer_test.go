@@ -16,7 +16,7 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("appends to what the frame holds", func(t *testing.T) {
 		var renderer render.Renderer
 		frame := driver.Frame{Clears: []driver.Clear{{Color: darkPremultiplied}}}
-		renderer.Flush([]draw.Color{faint}, nil, &frame)
+		renderer.Flush([]draw.Color{faint}, nil, 1, &frame)
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
@@ -65,6 +65,14 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, positions(frame), []geom.Point[float32]{
 			geom.Pt[float32](6, 12.5), geom.Pt[float32](14, 12.5), geom.Pt[float32](14, 27.5), geom.Pt[float32](6, 27.5),
+		})
+	})
+	t.Run("maps the corners onto the pixels of the scale", func(t *testing.T) {
+		transform := geom.IdentityMatrix[float32]().Translate(10, 20)
+		frame := flushedAt(2, nil, draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 5)), Transform: transform})
+
+		assert.Equal(t, positions(frame), []geom.Point[float32]{
+			geom.Pt[float32](16, 35), geom.Pt[float32](24, 35), geom.Pt[float32](24, 45), geom.Pt[float32](16, 45),
 		})
 	})
 	t.Run("spans the size of the region wherever it starts", func(t *testing.T) {
@@ -150,6 +158,12 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -0.5), geom.Pt[float32](40.5, 40.5)))
 		assert.EqualDelta(t, coverage(frame), 1600, 0.5)
+	})
+	t.Run("fades the edges over a pixel of the frame at the scale", func(t *testing.T) {
+		frame := flushedAt(2, nil, draw.Command{Path: square, Transform: at(0)})
+
+		assert.Equal(t, bounds(frame), geom.BoxFromMinMax(geom.Pt[float32](-0.5, -0.5), geom.Pt[float32](8.5, 8.5)))
+		assert.EqualDelta(t, coverage(frame), 64, 0.5)
 	})
 	t.Run("fills a concave contour by its triangulation", func(t *testing.T) {
 		notch := geom.Pol([]geom.Point[float64]{geom.Pt(0.0, 0.0), geom.Pt(6.0, 0.0), geom.Pt(6.0, 6.0), geom.Pt(3.0, 2.0), geom.Pt(0.0, 6.0)})
@@ -395,7 +409,7 @@ func TestRenderer_Flush(t *testing.T) {
 		}
 		flush := func() {
 			frame.Reset()
-			renderer.Flush(clears, commands, &frame)
+			renderer.Flush(clears, commands, 1, &frame)
 		}
 		flush()
 
@@ -423,7 +437,7 @@ func BenchmarkRenderer_Flush(b *testing.B) {
 			var frame driver.Frame
 			for b.Loop() {
 				frame.Reset()
-				renderer.Flush(nil, commands, &frame)
+				renderer.Flush(nil, commands, 1, &frame)
 			}
 		})
 	}
@@ -434,11 +448,16 @@ func stroked(path draw.Path, stroke draw.Stroke) draw.Command {
 	return draw.Command{Path: path, Stroke: stroke, Transform: at(0)}
 }
 
-// flushed returns the frame a renderer flushes the clears and commands into.
+// flushed returns the frame a renderer flushes the clears and commands into, a pixel to a point.
 func flushed(clears []draw.Color, commands ...draw.Command) driver.Frame {
+	return flushedAt(1, clears, commands...)
+}
+
+// flushedAt returns the frame a renderer flushes the clears and commands into at the scale.
+func flushedAt(scale float64, clears []draw.Color, commands ...draw.Command) driver.Frame {
 	var renderer render.Renderer
 	var frame driver.Frame
-	renderer.Flush(clears, commands, &frame)
+	renderer.Flush(clears, commands, scale, &frame)
 
 	return frame
 }

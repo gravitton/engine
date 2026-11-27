@@ -24,12 +24,14 @@ type Target interface {
 type Screen struct {
 	drawing     Drawing
 	size        geom.Size[int]
+	scale       float64
 	layer       uint32
 	projections []projection
 	paths       render.Paths
 }
 
-// Size returns the size of the screen in pixels, the space a transform maps into.
+// Size returns the size of the screen in points, the space a transform maps into, each as many
+// pixels of the display wide as its density asks.
 func (s *Screen) Size() geom.Size[int] {
 	return s.size
 }
@@ -55,10 +57,11 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], styl
 // transform, which is rounded to float32 as for a sprite. The screen keeps a copy of the path, so
 // the caller may change it once Fill returns. Every contour is filled on its own, an open one as
 // though closed: contours that overlap blend twice, one that crosses itself is filled in part, and
-// one enclosing no area draws nothing. Every edge fades out over a pixel of the screen, half inside
-// it and half outside, a pixel being measured by the most the transform stretches a length; a
-// contour thinner than a pixel is spread over one, as faint as it is thinner, and a transform that
-// collapses the path draws nothing of it. An empty path records nothing.
+// one enclosing no area draws nothing. Every edge fades out over a pixel of the display, half
+// inside it and half outside, a pixel being measured by the most the transform and the scale of the
+// display stretch a length; a contour thinner than a pixel is spread over one, as faint as it is
+// thinner, and a transform that collapses the path draws nothing of it. An empty path records
+// nothing.
 func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	if path.IsEmpty() {
 		return
@@ -71,8 +74,9 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // transform after the stroke widens it, so the transform scales the width too. The screen keeps a
 // copy of the path, as Fill does. A translucent stroke blends twice where it overlaps itself, on
 // the inner side of a corner among others, and a contour of a single point draws nothing. Its
-// outside fades as the edges of a fill do, and a stroke thinner than a pixel of the screen is drawn
-// a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records nothing.
+// outside fades as the edges of a fill do, and a stroke thinner than a pixel of the display is
+// drawn a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records
+// nothing.
 // It panics with ErrJoin and ErrCap for a join or a cap that IsNone.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	if stroke.Join.IsNone() {
@@ -95,11 +99,12 @@ func (s *Screen) View(camera draw.Camera) View {
 	return View{projection: &s.projections[len(s.projections)-1]}
 }
 
-// reset empties the screen, keeping its capacity, for a screen of the size.
-func (s *Screen) reset(size geom.Size[int]) {
+// reset empties the screen, keeping its capacity, for a screen of the size in points, each the
+// scale of pixels wide.
+func (s *Screen) reset(size geom.Size[int], scale float64) {
 	s.drawing.clears = s.drawing.clears[:0]
 	s.drawing.commands = s.drawing.commands[:0]
-	s.size = size
+	s.size, s.scale = size, scale
 	s.layer = 0
 	s.projections = s.projections[:0]
 	s.paths.Reset()
@@ -113,7 +118,7 @@ func (s *Screen) raise() {
 
 // flush moves what the screen recorded into the frame through the renderer.
 func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
-	renderer.Flush(s.drawing.clears, s.drawing.commands, frame)
+	renderer.Flush(s.drawing.clears, s.drawing.commands, s.scale, frame)
 }
 
 // View is the screen seen through a camera: the sprites and paths it records are placed in the world and

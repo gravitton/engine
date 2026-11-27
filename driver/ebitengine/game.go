@@ -62,11 +62,12 @@ func (g *game) Layout(outsideWidth, outsideHeight int) (int, int) {
 }
 
 // LayoutF makes the screen one pixel per pixel of the display, so nothing is scaled, and reports
-// the size of the screen, rounded up as Ebitengine rounds it. It takes the outside size
-// unrounded, which Layout cannot at a fractional scale.
+// the size of the screen, rounded up as Ebitengine rounds it, and the scale of the display. It
+// takes the outside size unrounded, which Layout cannot at a fractional scale.
 func (g *game) LayoutF(outsideWidth, outsideHeight float64) (float64, float64) {
-	screen := geom.Sz(outsideWidth, outsideHeight).Scale(g.deviceScaleFactor())
-	g.input.Screen = screen.Ceil().Int()
+	scale := g.deviceScaleFactor()
+	screen := geom.Sz(outsideWidth, outsideHeight).Scale(scale)
+	g.input.Screen, g.input.Scale = screen.Ceil().Int(), scale
 
 	return screen.XY()
 }

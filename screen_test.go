@@ -15,14 +15,29 @@ var (
 )
 
 func TestScreen_Size(t *testing.T) {
-	var size geom.Size[int]
-	g := start(t, sceneFunc(func(screen *engine.Screen) {
-		size = screen.Size()
-	}))
-	g.Input.Screen = geom.Sz(320, 180)
+	for _, row := range []struct {
+		name     string
+		screen   geom.Size[int]
+		scale    float64
+		expected geom.Size[int]
+	}{
+		{"is the screen of the driver where it reports no scale", geom.Sz(320, 180), 0, geom.Sz(320, 180)},
+		{"is the screen of the driver at a scale of one", geom.Sz(320, 180), 1, geom.Sz(320, 180)},
+		{"is the screen in points of the scale", geom.Sz(640, 360), 2, geom.Sz(320, 180)},
+		{"is the screen in points of a fractional scale", geom.Sz(1920, 1080), 1.5, geom.Sz(1280, 720)},
+		{"rounds up a part of a point", geom.Sz(641, 359), 2, geom.Sz(321, 180)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			var size geom.Size[int]
+			g := start(t, sceneFunc(func(screen *engine.Screen) {
+				size = screen.Size()
+			}))
+			g.Input.Screen, g.Input.Scale = row.screen, row.scale
 
-	g.step(1)
-	assert.Equal(t, size, geom.Sz(320, 180))
+			g.step(1)
+			assert.Equal(t, size, row.expected)
+		})
+	}
 }
 
 func TestScreen_Bounds(t *testing.T) {
@@ -73,6 +88,16 @@ func TestScreen_Sprite(t *testing.T) {
 			{Sprite: unit, Transform: drawnAt(1), Style: draw.Style{Order: 2}},
 			{Sprite: draw.SolidSprite(geom.Sz(2, 4)), Transform: drawnAt(0), Style: draw.Style{Tint: draw.RGB(24, 24, 40)}},
 		})
+	})
+	t.Run("records in points and draws onto the pixels of the scale", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Sprite(unit, at(1), draw.Style{})
+		}))
+		g.Input.Scale = 2
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, drawnAt(1))
+		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](1, -1))
 	})
 	t.Run("starts every frame with none", func(t *testing.T) {
 		first := true

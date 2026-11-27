@@ -14,6 +14,9 @@ type Input struct {
 	Elapsed time.Duration
 	// Screen is the size of the screen in pixels, the space of every Vertex position.
 	Screen geom.Size[int]
+	// Scale is how many pixels of the screen a point spans, the device-independent pixel the size
+	// of the window is given in, taken as one where it is not positive.
+	Scale float64
 
 	// Keys are the keys held.
 	Keys input.Set[input.Key]

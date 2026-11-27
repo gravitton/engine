@@ -15,7 +15,7 @@ const (
 	zoomStep = 1.25
 	// outlineWidth is the width of the outlines of the shapes, in units of the world.
 	outlineWidth = 2
-	// margin is how far the legend lies from the bottom-left corner of the screen, in pixels.
+	// margin is how far the legend lies from the bottom-left corner of the screen, in points.
 	margin = 12
 )
 

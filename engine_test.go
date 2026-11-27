@@ -246,6 +246,18 @@ func TestEngine_Frame(t *testing.T) {
 		g.step(1)
 		assert.Equal(t, screens, []geom.Size[int]{geom.Sz(800, 600), geom.Sz(800, 600)})
 	})
+	t.Run("gives every tick the screen and the cursor in points of the scale", func(t *testing.T) {
+		var screen geom.Size[int]
+		scene := &scripted{every: func(context *engine.Context) {
+			screen = context.Screen
+		}}
+		g := start(t, scene)
+		g.Input.Screen, g.Input.Scale, g.Input.Cursor = geom.Sz(800, 600), 2, geom.Pt(10.0, 20.0)
+
+		g.step(1)
+		assert.Equal(t, screen, geom.Sz(400, 300))
+		assert.Equal(t, scene.inputs[0].Mouse.Cursor, geom.Pt(5.0, 10.0))
+	})
 	t.Run("gives every tick the keys held and the cursor", func(t *testing.T) {
 		scene := &scripted{}
 		g := start(t, scene)

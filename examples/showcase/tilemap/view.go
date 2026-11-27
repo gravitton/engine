@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	// margin is the room in pixels the map leaves at the edges of the screen it is framed in.
+	// margin is the room in points the map leaves at the edges of the screen it is framed in.
 	margin = 24
 	// zoomStep is how much a notch of the wheel zooms the map.
 	zoomStep = 1.25

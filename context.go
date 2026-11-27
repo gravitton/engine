@@ -13,7 +13,7 @@ type Context struct {
 	Scenes *Scenes
 	// Timeline is the history of the game, changed after the tick.
 	Timeline *Timeline
-	// Screen is the size of the screen in pixels, the space of the cursor and of what the scenes draw.
+	// Screen is the size of the screen in points, the space of the cursor and of what the scenes draw.
 	Screen geom.Size[int]
 	// Input is the state of input of the tick, device by device.
 	Input input.State

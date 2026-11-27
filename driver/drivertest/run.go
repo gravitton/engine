@@ -50,7 +50,7 @@ func Run(d driver.Driver) Outcome {
 	}
 
 	s := &suite{cases: cases()}
-	err := d.Run(driver.Config{Title: "drivertest", Size: geom.Sz(2*side, 2*side)}, s)
+	err := d.Run(driver.Config{Title: "drivertest", Size: geom.SzU(window)}, s)
 	if err == nil && len(s.results) < len(s.cases) {
 		err = fmt.Errorf("drivertest: the driver stopped after %d of %d cases", len(s.results), len(s.cases))
 	}

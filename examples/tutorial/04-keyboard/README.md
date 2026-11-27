@@ -21,7 +21,7 @@ go -C examples run ./tutorial/04-keyboard
 
 | Input              | Action                                           |
 |--------------------|--------------------------------------------------|
-| Arrow keys, held   | Steer the box, four pixels a tick, diagonals too |
+| Arrow keys, held   | Steer the box, four points a tick, diagonals too |
 | Space              | Switches the color of the box                    |
 | Any key, held      | Lights the screen                                |
 | Closing the window | Quits                                            |

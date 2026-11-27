@@ -32,6 +32,7 @@ A 2D game engine above a replaceable driver
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
 - **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen or in a world seen through a camera.
+- **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
 
@@ -118,7 +119,7 @@ p.zoom += mouse.Wheel.Y
 ```
 
 A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
-pixels the screen is drawn in; `mouse.Delta` is how far it moved, and the wheel what it scrolled,
+points the screen is drawn in; `mouse.Delta` is how far it moved, and the wheel what it scrolled,
 since the tick before.
 
 A game may name what the player does as actions of its own instead, bound to keys and mouse
@@ -169,9 +170,11 @@ rest.
 
 ### Drawing
 
-A scene draws by recording onto the screen; nothing is drawn as it is recorded. A sprite is a
-region of a texture, drawn centered on its transform, a matrix of [`gravitton/geometry`][link-geometry],
-one pixel per texel unless the transform scales it. Its style gives it a tint and an order:
+A scene draws by recording onto the screen; nothing is drawn as it is recorded. The screen is
+measured in points, which the engine maps onto the pixels of the display, two to a point on most
+high-density ones, so a game is as large on any. A sprite is a region of a texture, drawn centered
+on its transform, a matrix of [`gravitton/geometry`][link-geometry], one point per texel unless the
+transform scales it. Its style gives it a tint and an order:
 
 ```go
 sheet := services.Textures.CreateFromImage(picture)
@@ -209,7 +212,7 @@ screen.Stroke(&outline, draw.Stroke{Width: 4, Join: draw.JoinRound, Cap: draw.Ca
 A stroke is a band of its width centred on the path, in the path's space, so a camera's zoom
 scales it; its corners are mitered up to a limit, beveled or rounded, and the ends of an open
 contour butt, square or round. A curve is flattened into as many straight pieces as keep it within
-a quarter of a pixel of the screen, so it stays smooth at any zoom, and every edge fades out over a
+a quarter of a pixel of the display, so it stays smooth at any zoom, and every edge fades out over a
 pixel, so shapes are antialiased the same on every driver; a shape or a stroke thinner than a pixel
 is spread over one and fainter rather than lost.
 
@@ -441,7 +444,7 @@ func TestPlay(t *testing.T) {
 
 	crate := g.Commands()[0]
 	if enginetest.Center(crate) != geom.Pt[float32](40, 100) {
-		t.Error("the crate did not move four pixels a tick")
+		t.Error("the crate did not move four points a tick")
 	}
 }
 ```

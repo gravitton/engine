@@ -15,10 +15,10 @@ type State struct {
 type Mouse struct {
 	// Buttons are the mouse buttons held, pressed and released.
 	Buttons Buttons[MouseButton]
-	// Cursor is where the cursor is, in pixels of the screen, the space the scenes draw in; it
+	// Cursor is where the cursor is, in points of the screen, the space the scenes draw in; it
 	// lies outside the screen while the cursor is outside the window.
 	Cursor geom.Point[float64]
-	// Delta is how far the cursor moved since the previous tick, in pixels of the screen, nothing
+	// Delta is how far the cursor moved since the previous tick, in points of the screen, nothing
 	// at the first.
 	Delta geom.Vector[float64]
 	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a

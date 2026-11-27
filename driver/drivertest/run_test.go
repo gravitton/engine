@@ -73,6 +73,18 @@ func TestRun(t *testing.T) {
 
 		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the screen of 32x32 is smaller than the 64 by 64 pixels the cases draw in")
 	})
+	t.Run("passes a screen of the window at the scale", func(t *testing.T) {
+		d := screen(256)
+		d.Input.Scale = 2
+
+		assert.Empty(t, report(drivertest.Run(d)).errors)
+	})
+	t.Run("fails a screen that is not the window at the scale", func(t *testing.T) {
+		d := screen(128)
+		d.Input.Scale = 2
+
+		assert.Equal(t, report(drivertest.Run(d)).errors[0], "clears fill the whole screen in order: the screen of 128x128 is not the window at the scale of 2, 256x256")
+	})
 	t.Run("fails every pixel that is not what the contract says", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, frame: func(frame *driver.Frame) {
 			frame.Draws = frame.Draws[:0]

@@ -7,8 +7,12 @@ import (
 	"github.com/gravitton/engine/driver"
 )
 
-// side is the length of the square at the top-left of the screen the cases draw in, in pixels.
-const side = 64
+const (
+	// side is the length of the square at the top-left of the screen the cases draw in, in pixels.
+	side = 64
+	// window is the length of the side of the square window the suite opens, in points.
+	window = 2 * side
+)
 
 // suite is the handler that runs the cases one after another, each its frames and the frame after,
 // whose input brings back the capture of its last.

@@ -16,7 +16,7 @@ It has no use for the mouse, so it reads none.
 | [text](../07-text)         | The title in an embedded TrueType font, the score in the basic one              |
 
 New here is a board of cells. It is a `grid.Grid` of what lies on each cell, nothing, the snake or
-an apple, 12 by 7 cells of 20 pixels, small enough that a wall or the tail is never far, and the
+an apple, 12 by 7 cells of 20 points, small enough that a wall or the tail is never far, and the
 snake is the list of its cells, head first. Every few ticks the snake steps: the grid is asked of
 the cell ahead, and outside the grid, or under the snake, the snake crashes; with an apple on it the
 snake grows, and anywhere else the tail leaves its cell, which is why the head may take the cell the

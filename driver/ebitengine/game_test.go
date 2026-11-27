@@ -37,6 +37,7 @@ func TestGame_LayoutF(t *testing.T) {
 
 		assert.Equal(t, geom.Sz(g.LayoutF(640, 360)), geom.Sz(640.0, 360.0))
 		assert.Equal(t, g.input.Screen, geom.Sz(640, 360))
+		assert.Equal(t, g.input.Scale, 1.0)
 	})
 	t.Run("rounds the screen of the input up", func(t *testing.T) {
 		g := unmonitored()

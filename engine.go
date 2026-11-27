@@ -93,7 +93,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		e.scenes.end(&e.context)
 		return err
 	}
-	e.present(input.Screen, frame)
+	e.present(input, frame)
 
 	return nil
 }
@@ -131,11 +131,11 @@ func (e *Engine) simulate(input *driver.Input) error {
 		return driver.ErrQuit
 	}
 
-	e.tracker.Sample(input)
+	e.tracker.Sample(input, e.scale(input))
 	e.clock.Advance(input.Elapsed)
 
 	for e.clock.Step() {
-		if err := e.step(input.Screen); err != nil {
+		if err := e.step(e.points(input)); err != nil {
 			return err
 		}
 	}
@@ -330,10 +330,10 @@ func (e *Engine) isEnded() bool {
 }
 
 // present fills the frame with the textures created since the last frame and what the scenes draw
-// on a screen of the size between the last two ticks, after the recorder of the config is given it
-// with the clips the ticks played.
-func (e *Engine) present(screen geom.Size[int], frame *driver.Frame) {
-	e.screen.reset(screen)
+// on the screen of the input between the last two ticks, after the recorder of the config is given
+// it with the clips the ticks played.
+func (e *Engine) present(input *driver.Input, frame *driver.Frame) {
+	e.screen.reset(e.points(input), e.scale(input))
 	e.scenes.draw(&e.screen, e.clock.Alpha())
 
 	e.plays = e.audio.played(e.plays)
@@ -341,6 +341,23 @@ func (e *Engine) present(screen geom.Size[int], frame *driver.Frame) {
 
 	e.textures.flush(frame)
 	e.screen.flush(&e.renderer, frame)
+}
+
+// scale returns how many pixels of the screen of the input a point spans, one where the driver
+// reports none.
+func (e *Engine) scale(input *driver.Input) float64 {
+	if input.Scale > 0 {
+		return input.Scale
+	}
+
+	return 1
+}
+
+// points returns the size of the screen of the input in points, rounded up to cover every pixel.
+func (e *Engine) points(input *driver.Input) geom.Size[int] {
+	scale := e.scale(input)
+
+	return geom.Sz(float64(input.Screen.Width)/scale, float64(input.Screen.Height)/scale).Ceil().Int()
 }
 
 // record gives the recorder of the config, if any, what the scenes drew and played in the frame.

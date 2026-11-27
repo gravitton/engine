@@ -56,10 +56,15 @@
 // A game creates its textures from images through the [Textures] of its [Services], in its setup or
 // later; what it creates reaches the driver with the next display frame.
 //
+// The screen is measured in points, the device-independent pixels the size of the window is given
+// in: the size of the screen, the cursor and what the scenes draw are in points, which the engine
+// maps onto the pixels of the display at the scale its driver reports, so a game looks as large on
+// a display of any density, and a replay plays the same on every one.
+//
 // A scene draws by recording onto the [Screen]: clears, sprites and paths it fills and strokes,
 // placed on the screen by a transform or, through the [View] of a camera, in the world. Nothing is
 // drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses its own at
-// once. A curve of a path is flattened within a quarter of a pixel of the screen, however its
+// once. A curve of a path is flattened within a quarter of a pixel of the display, however its
 // transform stretches it, and its edges fade out over a pixel, so a shape is drawn smooth the same
 // on every driver. What a frame draws is sorted by the scene that drew it, a scene above
 // every scene below it, then by the order of its style, lowest first, then by the order it was

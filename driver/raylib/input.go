@@ -10,14 +10,15 @@ import (
 // sampler reads what raylib reports of the devices and the window into the input of a frame.
 type sampler struct{}
 
-// sample sets the size of the screen, the keys and mouse buttons held, the cursor and the wheel,
-// both in the pixels of the screen, and whether the window is being closed.
+// sample sets the size of the screen and its scale, the keys and mouse buttons held, the cursor
+// and the wheel, both in the pixels of the screen, and whether the window is being closed.
 func (s sampler) sample(report *driver.Input) {
 	scale := rl.GetWindowScaleDPI()
 	position := rl.GetMousePosition()
 	wheel := rl.GetMouseWheelMoveV()
 
 	report.Screen = geom.Sz(rl.GetRenderWidth(), rl.GetRenderHeight())
+	report.Scale = float64(scale.X)
 	report.Keys = s.held(keys, rl.IsKeyDown)
 	report.MouseButtons = s.held(mouseButtons, rl.IsMouseButtonDown)
 	report.Cursor = geom.Pt(float64(position.X*scale.X), float64(position.Y*scale.Y))

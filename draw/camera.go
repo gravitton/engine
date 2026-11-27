@@ -8,18 +8,19 @@ import (
 
 // Camera maps the world onto the screen: its center to the middle of the screen, zoomed and turned
 // about it. A method that turns the camera stores its angle normalized to [0, 2π). The zero value
-// maps the world origin to the middle of the screen, one pixel per unit.
+// maps the world origin to the middle of the screen, one point of the screen per unit.
 type Camera struct {
 	// Center is the point of the world at the middle of the screen.
 	Center geom.Point[float64]
-	// Zoom is how many pixels a unit of the world covers, one when zero.
+	// Zoom is how many points of the screen a unit of the world covers, one when zero.
 	Zoom float64
 	// Angle is how far the camera is turned, in radians by increasing angle, so the world turns the
 	// other way on the screen.
 	Angle float64
-	// PixelPerfect rounds the translation of the mapping to whole pixels, so whole units land on
-	// whole pixels at a whole zoom, unturned. A method that changes the camera about a point or a
-	// view of the screen then holds it to half a pixel.
+	// PixelPerfect rounds the translation of the mapping to whole points, so whole units land on
+	// whole points at a whole zoom, unturned, and on whole pixels where a point is a whole number of
+	// them. A method that changes the camera about a point or a view of the screen then holds it
+	// to half a point.
 	PixelPerfect bool
 }
 
@@ -40,7 +41,7 @@ func (c Camera) Translate(vector geom.Vector[float64]) Camera {
 	return Camera{c.Center.Add(vector), c.Zoom, c.Angle, c.PixelPerfect}
 }
 
-// Pan returns the camera with the world moved on the screen by the offset in pixels.
+// Pan returns the camera with the world moved on the screen by the offset in points.
 func (c Camera) Pan(offset geom.Vector[float64]) Camera {
 	return c.Translate(offset.Rotate(c.Angle).Divide(c.zoom()).Negate())
 }

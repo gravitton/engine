@@ -18,7 +18,7 @@ and again thin over themselves to show the path they follow. A `draw.Stroke` giv
 join of the corners and the cap of the ends, which J and C switch. The curves are flattened into
 straight pieces for the screen, more of them the closer the camera zooms, so they stay smooth
 however close it gets, and every edge fades out over a pixel, so none is jagged. The white guide is
-a pixel wide: zoomed out, it is thinner than a pixel and drawn a pixel wide but fainter, rather
+a point wide: zoomed out, it is thinner than a pixel and drawn a pixel wide but fainter, rather
 than breaking up.
 
 ![Shapes](screenshot.png)

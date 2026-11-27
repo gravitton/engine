@@ -29,7 +29,7 @@ type testCase struct {
 }
 
 // failures checks the capture the input of the frame after the case brought back: one of the
-// screen it reports, large enough to hold the cases.
+// screen it reports, large enough to hold the cases and the window at the scale it reports.
 func (c testCase) failures(input *driver.Input) []string {
 	capture := input.Capture
 	switch {
@@ -41,12 +41,24 @@ func (c testCase) failures(input *driver.Input) []string {
 		return []string{fmt.Sprintf("the capture of %v holds %d bytes, not %d", capture.Size, len(capture.Pixels), 4*capture.Size.Area())}
 	case capture.Size.Width < side || capture.Size.Height < side:
 		return []string{fmt.Sprintf("the screen of %v is smaller than the %d by %d pixels the cases draw in", capture.Size, side, side)}
+	case input.Screen != c.window(input.Scale):
+		return []string{fmt.Sprintf("the screen of %v is not the window at the scale of %v, %v", input.Screen, input.Scale, c.window(input.Scale))}
 	}
 
 	p := &pixels{capture: capture}
 	c.check(p)
 
 	return p.failures
+}
+
+// window returns the size in pixels of the window the suite opens at the scale, one where it is not
+// positive, rounded up.
+func (c testCase) window(scale float64) geom.Size[int] {
+	if !(scale > 0) {
+		scale = 1
+	}
+
+	return geom.SzU(window).Float().Scale(scale).Ceil().Int()
 }
 
 // cases returns the cases of the suite, in the order they run.
