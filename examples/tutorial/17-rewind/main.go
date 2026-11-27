@@ -147,15 +147,15 @@ func (s *scene) Enter(context *engine.Context) error {
 func (s *scene) Tick(context *engine.Context) {
 	s.kept, s.cursor = context.Timeline.Len(), context.Timeline.Cursor()
 	actions := context.Actions
-	steer := geom.Vec(actions.Axis(moveLeft, moveRight), actions.Axis(moveUp, moveDown)).Multiply(steerSpeed)
+	steer := actions.Held.Direction(moveLeft, moveRight, moveUp, moveDown).Vector[float64](steerSpeed)
 	switch {
-	case actions.Held.Contains(goBack) || actions.Held.Contains(goForward):
+	case actions.Held.ContainsAny(goBack, goForward):
 		s.rewinding = true
 	case !steer.IsZero():
 		s.rewinding = false
 	}
 	if s.rewinding {
-		context.Timeline.Step(int(actions.Axis(goBack, goForward)))
+		context.Timeline.Step(int(actions.Held.Sign(goBack, goForward)))
 		s.keep(context.Timeline, actions)
 		return
 	}

@@ -182,13 +182,7 @@ func (g *game) sound(clip audio.Clip, x float64) {
 
 // turnVolume turns the whole mix a step down on minus and up on equals, silent at the bottom.
 func (g *game) turnVolume(pressed input.Set[input.Key]) {
-	step := float32(0)
-	if pressed.Contains(input.KeyMinus) {
-		step -= volumeStep
-	}
-	if pressed.Contains(input.KeyEqual) {
-		step += volumeStep
-	}
+	step := float32(pressed.Sign(input.KeyMinus, input.KeyEqual)) * volumeStep
 	if step == 0 {
 		return
 	}

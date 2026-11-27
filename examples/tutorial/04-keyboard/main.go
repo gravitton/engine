@@ -39,12 +39,7 @@ type scene struct {
 
 func (s *scene) Tick(context *engine.Context) {
 	keys := context.Input.Keys
-	direction := geom.DirectionFromAxes(
-		keys.Held.Contains(input.KeyArrowLeft),
-		keys.Held.Contains(input.KeyArrowRight),
-		keys.Held.Contains(input.KeyArrowUp),
-		keys.Held.Contains(input.KeyArrowDown),
-	)
+	direction := keys.Held.Direction(input.KeyArrowLeft, input.KeyArrowRight, input.KeyArrowUp, input.KeyArrowDown)
 	s.offset = s.offset.Add(direction.Vector[float64](speed))
 	if keys.Pressed.Contains(input.KeySpace) {
 		s.blue = !s.blue

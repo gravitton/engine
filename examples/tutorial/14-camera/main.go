@@ -51,15 +51,10 @@ func (s *scene) Tick(context *engine.Context) {
 	screen, keys, mouse := context.Screen, context.Input.Keys, context.Input.Mouse
 	camera := s.camera.Current()
 
-	if keys.Held.Contains(input.KeyQ) {
-		camera = camera.RotateAt(screen, mouse.Cursor, -turnStep)
+	if turn := keys.Held.Sign(input.KeyQ, input.KeyE); turn != 0 {
+		camera = camera.RotateAt(screen, mouse.Cursor, turn*turnStep)
 	}
-	if keys.Held.Contains(input.KeyE) {
-		camera = camera.RotateAt(screen, mouse.Cursor, turnStep)
-	}
-
-	dragged := mouse.Buttons.Held.Union(mouse.Buttons.Released).Difference(mouse.Buttons.Pressed)
-	if dragged.Contains(input.MouseButtonRight) {
+	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 

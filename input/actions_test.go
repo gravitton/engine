@@ -15,8 +15,6 @@ const (
 	pause
 	back
 	confirm
-	left
-	right
 	alone
 	shifted
 	controlled
@@ -143,28 +141,6 @@ func TestActions_Next(t *testing.T) {
 			actionsSink = actionsSink.Next(state, &menu, &play)
 		}, 0)
 	})
-}
-
-func TestActions_Axis(t *testing.T) {
-	bindings := keyBindings(left, input.KeyArrowLeft)
-	bindings.BindKeys(right, input.KeyArrowRight)
-	cases := []struct {
-		name  string
-		state input.State
-		axis  float64
-	}{
-		{"is zero while neither is held", held(), 0},
-		{"is minus one while the negative alone is held", held(input.KeyArrowLeft), -1},
-		{"is one while the positive alone is held", held(input.KeyArrowRight), 1},
-		{"is zero while both are held", held(input.KeyArrowLeft, input.KeyArrowRight), 0},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			actions := input.Actions{}.Next(c.state, &bindings)
-			assert.Equal(t, actions.Axis(left, right), c.axis)
-			assert.Equal(t, actions.Axis(right, left), -c.axis)
-		})
-	}
 }
 
 func TestActions_PressedWithin(t *testing.T) {

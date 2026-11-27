@@ -27,7 +27,7 @@ func (p pause) Exit(*engine.Context) {
 func (p pause) Tick(context *engine.Context) {
 	keys := context.Input.Keys.Pressed
 	switch {
-	case keys.Contains(input.KeyEscape) || keys.Contains(input.KeyP):
+	case keys.ContainsAny(input.KeyEscape, input.KeyP):
 		context.Scenes.Pop()
 	case keys.Contains(input.KeyQ):
 		p.play.end(context, "GAME ENDED")

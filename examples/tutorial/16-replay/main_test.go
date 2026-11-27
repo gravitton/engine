@@ -9,6 +9,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
+	"github.com/gravitton/geometry/geomtest"
 )
 
 func TestReplay(t *testing.T) {
@@ -16,7 +17,7 @@ func TestReplay(t *testing.T) {
 		assert.Equal(t, scattered(t, seed), scattered(t, seed))
 		assert.NotEqual(t, scattered(t, seed+1), scattered(t, seed))
 	})
-	t.Run("steers the player by the arrows and by WASD", func(t *testing.T) {
+	t.Run("steers the player by the arrows and by WASD, as fast across as along", func(t *testing.T) {
 		for _, keys := range [][2]input.Key{{input.KeyArrowRight, input.KeyArrowDown}, {input.KeyD, input.KeyS}} {
 			g := enginetest.Start(t, config, setup)
 			g.Step(1)
@@ -24,7 +25,7 @@ func TestReplay(t *testing.T) {
 
 			g.Input.Keys = input.SetOf(keys[:]...)
 			g.Step(11)
-			assert.Equal(t, player(g).Subtract(before), geom.Vec[float32](10*steerSpeed, 10*steerSpeed))
+			geomtest.AssertVector(t, player(g).Subtract(before), geom.DirectionDownRight.Vector[float32](10*steerSpeed))
 		}
 	})
 	t.Run("plays back a run as it was drawn, whatever is held", func(t *testing.T) {

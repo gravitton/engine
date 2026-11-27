@@ -38,6 +38,15 @@ type Buttons[E ~uint8] struct {
 	Released Set[E]
 }
 
+// HeldBefore returns the buttons held at the tick before. A button both pressed and released since
+// then counts as changed twice, so it was held before exactly when it is held now.
+func (b Buttons[E]) HeldBefore() Set[E] {
+	onlyPressed := b.Pressed.Difference(b.Released)
+	onlyReleased := b.Released.Difference(b.Pressed)
+
+	return b.Held.Difference(onlyPressed).Union(onlyReleased)
+}
+
 // without returns the buttons with the given ones neither held, pressed nor released.
 func (b Buttons[E]) without(buttons Set[E]) Buttons[E] {
 	return Buttons[E]{

@@ -72,8 +72,7 @@ func (s *scene) Tick(context *engine.Context) {
 	camera := s.camera.Current()
 	s.spin.Set(s.spin.Current() + spinStep)
 
-	dragged := mouse.Buttons.Held.Union(mouse.Buttons.Released).Difference(mouse.Buttons.Pressed)
-	if dragged.Contains(input.MouseButtonRight) {
+	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))

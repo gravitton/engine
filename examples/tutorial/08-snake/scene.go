@@ -141,12 +141,7 @@ func (s *scene) restart(rand *random.Rand) {
 // steer takes an arrow pressed as the turn of the next step, unless it would turn the snake back
 // into itself. The first starts the game, and the snake steps at once.
 func (s *scene) steer(keys input.Set[input.Key]) {
-	direction := geom.DirectionFromAxes(
-		keys.Contains(input.KeyArrowLeft),
-		keys.Contains(input.KeyArrowRight),
-		keys.Contains(input.KeyArrowUp),
-		keys.Contains(input.KeyArrowDown),
-	)
+	direction := keys.Direction(input.KeyArrowLeft, input.KeyArrowRight, input.KeyArrowUp, input.KeyArrowDown)
 	if !direction.IsCardinal() || direction == s.facing.Opposite() {
 		return
 	}

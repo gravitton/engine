@@ -119,7 +119,7 @@ func (s *scene) Enter(context *engine.Context) error {
 //engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	actions := context.Actions
-	steer := geom.Vec(actions.Axis(moveLeft, moveRight), actions.Axis(moveUp, moveDown)).Multiply(steerSpeed)
+	steer := actions.Held.Direction(moveLeft, moveRight, moveUp, moveDown).Vector[float64](steerSpeed)
 	player := field.Nearest(s.player.Current().Add(steer))
 	s.player.Set(player)
 

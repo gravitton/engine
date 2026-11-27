@@ -41,20 +41,6 @@ func (a Actions) Next(state State, contexts ...*Bindings) Actions {
 	}
 }
 
-// Axis returns the axis of the two actions held: minus one while only negative is held, one
-// while only positive is, and zero while both or neither are.
-func (a Actions) Axis(negative, positive Action) float64 {
-	axis := 0.0
-	if a.Held.Contains(negative) {
-		axis--
-	}
-	if a.Held.Contains(positive) {
-		axis++
-	}
-
-	return axis
-}
-
 // PressedWithin reports whether the action was pressed in the given number of ticks up to this
 // one, this one included. A press is buffered for 255 ticks, so more ticks count as 255, and no
 // ticks reports false.

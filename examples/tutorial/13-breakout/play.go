@@ -96,7 +96,7 @@ func (p *play) Exit(*engine.Context) {
 func (p *play) Tick(context *engine.Context) {
 	keys, mouse := context.Input.Keys, context.Input.Mouse
 	p.game.turnVolume(keys.Pressed)
-	if keys.Pressed.Contains(input.KeyEscape) || keys.Pressed.Contains(input.KeyP) {
+	if keys.Pressed.ContainsAny(input.KeyEscape, input.KeyP) {
 		context.Scenes.Push(pause{play: p}, engine.KeepBelowDrawn)
 		return
 	}
@@ -146,10 +146,10 @@ func (p *play) steer(context *engine.Context) {
 	keys, mouse := context.Input.Keys.Held, context.Input.Mouse
 	x := p.paddle.Current()
 
-	if keys.Contains(input.KeyArrowLeft) || keys.Contains(input.KeyA) {
+	if keys.ContainsAny(input.KeyArrowLeft, input.KeyA) {
 		x -= paddleSpeed
 	}
-	if keys.Contains(input.KeyArrowRight) || keys.Contains(input.KeyD) {
+	if keys.ContainsAny(input.KeyArrowRight, input.KeyD) {
 		x += paddleSpeed
 	}
 	if !mouse.Delta.IsZero() {

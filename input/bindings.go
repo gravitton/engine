@@ -115,7 +115,7 @@ func (m Modifiers) keys() Set[Key] {
 func (m Modifiers) held(keys Set[Key]) Modifiers {
 	var held Modifiers
 	for i, pair := range modifierKeys {
-		if m.includes(1<<i) && (keys.Contains(pair[0]) || keys.Contains(pair[1])) {
+		if m.includes(1<<i) && keys.ContainsAny(pair[0], pair[1]) {
 			held |= 1 << i
 		}
 	}

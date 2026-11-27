@@ -47,23 +47,14 @@ func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int]) {
 // turn returns the camera turned with Q and E held: a quarter turn in turnTicks, Q against
 // increasing angle and E by it, and not at all for both.
 func (v *view) turn(camera draw.Camera, keys input.Set[input.Key]) draw.Camera {
-	if keys.Contains(input.KeyQ) {
-		camera = camera.Rotate(-math.Pi / 2 / turnTicks)
-	}
-	if keys.Contains(input.KeyE) {
-		camera = camera.Rotate(math.Pi / 2 / turnTicks)
-	}
-
-	return camera
+	return camera.Rotate(keys.Sign(input.KeyQ, input.KeyE) * math.Pi / 2 / turnTicks)
 }
 
 // pan returns the camera moved with the right mouse button dragged, keeping the point of the world
-// under the cursor as it moves. A drag runs from the tick the button went down to the tick it came
-// up: the button was down the tick before where it is held or was just released, and was not just
-// pressed.
+// under the cursor as it moves. A drag pans at every tick the button was down at the tick before,
+// from the tick after it went down to the tick it came up.
 func (v *view) pan(camera draw.Camera, mouse input.Mouse) draw.Camera {
-	dragged := mouse.Buttons.Held.Union(mouse.Buttons.Released).Difference(mouse.Buttons.Pressed)
-	if dragged.Contains(input.MouseButtonRight) {
+	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 

@@ -8,7 +8,7 @@ constants numbered from one, and binds keys and mouse buttons to them in `input.
 gives its bindings through `Bindings` and reads the actions of the tick in `context.Actions`,
 held, pressed and released as keys are, whichever source made them:
 
-- Running is bound to the arrows, to A and D and to the mouse buttons at once; `Axis` turns the two
+- Running is bound to the arrows, to A and D and to the mouse buttons at once; `Sign` turns the two
   actions into minus one, zero or one, so both held stand still.
 - A jump pressed a few ticks before the box lands still jumps as it lands: `PressedWithin` keeps a
   press for the ticks given.

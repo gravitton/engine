@@ -22,7 +22,7 @@ func (t *title) Tick(context *engine.Context) {
 	switch {
 	case keys.Contains(input.KeyEscape):
 		context.Scenes.Pop()
-	case keys.Contains(input.KeySpace) || keys.Contains(input.KeyEnter) || buttons.Contains(input.MouseButtonLeft):
+	case keys.ContainsAny(input.KeySpace, input.KeyEnter) || buttons.Contains(input.MouseButtonLeft):
 		context.Scenes.Replace(newPlay(t.game), engine.KeepNone)
 	}
 }

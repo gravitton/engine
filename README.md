@@ -112,15 +112,27 @@ if keys.Pressed.Contains(input.KeySpace) {
 if !keys.Held.IsEmpty() {
 	p.wake()
 }
+if keys.Pressed.ContainsAny(input.KeyEscape, input.KeyP) {
+	p.pause()
+}
 if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
 	p.target = mouse.Cursor
 }
+if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
+	p.camera = p.camera.Pan(mouse.Delta)
+}
+p.turn += keys.Held.Sign(input.KeyQ, input.KeyE)
+p.walk(keys.Held.Direction(input.KeyA, input.KeyD, input.KeyW, input.KeyS))
 p.zoom += mouse.Wheel.Y
 ```
 
 A key is named by its place on the keyboard, whatever its layout prints on it. The cursor is in the
 points the screen is drawn in; `mouse.Delta` is how far it moved, and the wheel what it scrolled,
-since the tick before.
+since the tick before. `HeldBefore` is what was down at the tick before, so a drag pans from the
+tick after the press to the tick of the release; `Sign` is minus one, zero or one by which of two
+keys a set holds, and `Direction` the way of four it holds, one of eight or none, opposite keys
+canceling, so a diagonal moves as fast as a straight line and a game that moves four ways keeps
+the cardinal ones.
 
 A game may name what the player does as actions of its own instead, bound to keys and mouse
 buttons. A scene gives its bindings through `Bindings`, and reads the actions of the tick in
@@ -150,7 +162,7 @@ func (p *Play) Bindings() *input.Bindings {
 }
 
 func (p *Play) Tick(context *engine.Context) {
-	p.x += float64(context.Actions.Axis(Left, Right) * speed)
+	p.x += context.Actions.Held.Sign(Left, Right) * speed
 	if p.grounded() && context.Actions.PressedWithin(Jump, 8) {
 		p.jump()
 	}
@@ -160,7 +172,7 @@ func (p *Play) Tick(context *engine.Context) {
 }
 ```
 
-`Axis` is minus one, zero or one by which of two actions is held, and `PressedWithin` keeps a press
+Actions are read as keys are, `Sign` and `HeldBefore` included, and `PressedWithin` keeps a press
 for the few ticks a jump pressed just before landing needs. A binding may take modifiers, Shift,
 Control, Alt or Meta, held with its key, and while they are held it wins over the bindings of the
 key with fewer, so Control with R restarts and never also does what R alone does. The bindings of

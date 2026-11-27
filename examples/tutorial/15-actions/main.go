@@ -89,7 +89,7 @@ func (p *play) Tick(context *engine.Context) {
 	reach := float64(context.Screen.Width-side) / 2
 	box := p.box.Current()
 
-	box.X = geom.Clamp(box.X+float64(actions.Axis(moveLeft, moveRight)*runSpeed), -reach, reach)
+	box.X = geom.Clamp(box.X+actions.Held.Sign(moveLeft, moveRight)*runSpeed, -reach, reach)
 	p.fall += gravity
 	box.Y = min(box.Y+p.fall, 0)
 	if box.Y == 0 {
