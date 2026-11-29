@@ -135,6 +135,15 @@ func TestScene_drawRay(t *testing.T) {
 		assert.Length(t, s.hits, bounces)
 		assert.Length(t, s.line, bounces+2)
 	})
+	t.Run("ends where it reaches a shape after the last reflection, never passing through it", func(t *testing.T) {
+		g, s := start(t)
+		floor, ceiling := geom.Bx(geom.Pt(-460.0, 0.0), geom.Pt(460.0, 10.0)), geom.Bx(geom.Pt(-460.0, -80.0), geom.Pt(460.0, -70.0))
+		s.field, s.balls = field{floor, ceiling}, nil
+		g.Input.Cursor = screenAt(source.AddXY(10, 10))
+
+		g.Step(1)
+		assert.EqualDelta(t, s.line[len(s.line)-1].Y, floor.Min.Y, 1e-9)
+	})
 	t.Run("reflects across the notch of a polygon, reaching it again", func(t *testing.T) {
 		g, s := start(t)
 		notch := geom.Pol([]geom.Point[float64]{

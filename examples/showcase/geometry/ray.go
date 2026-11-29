@@ -23,24 +23,30 @@ const (
 var source = geom.Pt(-460.0, -35.0)
 
 // drawRay casts the ray from the source toward the cursor, reflects it where it first reaches a
-// shape or a ball, the balls where they are drawn at the alpha, up to bounces times, ends it at the
-// edge of the field, and draws it with the normal at every reflection.
+// shape or a ball, the balls where they are drawn at the alpha, up to bounces times, ends it where
+// it reaches one after the last or else at the edge of the field, and draws it with the normal at
+// every reflection.
 func (s *scene) drawRay(world engine.View, alpha float64) {
 	ray := geom.RayThrough(source, s.cursor)
 	s.line = append(s.line[:0], source)
 	s.hits = s.hits[:0]
-	for range bounces {
+	for {
 		hit, ok := s.cast(ray, alpha)
 		if !ok {
+			if out, ok := ray.ClipBox(bounds); ok {
+				s.line = append(s.line, out.End)
+			}
+
 			break
 		}
 
 		s.line = append(s.line, hit.Point)
+		if len(s.hits) == bounces {
+			break
+		}
+
 		s.hits = append(s.hits, hit)
 		ray = geom.Ry(hit.Point, ray.Vector.Reflect(hit.Normal))
-	}
-	if out, ok := ray.ClipBox(bounds); ok {
-		s.line = append(s.line, out.End)
 	}
 
 	identity := geom.IdentityMatrix[float64]()
