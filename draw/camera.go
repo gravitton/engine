@@ -83,9 +83,9 @@ func (c Camera) RotateAt(screen geom.Size[int], point geom.Point[float64], angle
 }
 
 // ZoomAround returns the camera zoomed by the factor about the pivot, which keeps its place on the
-// screen. A factor of zero returns the camera.
+// screen. A factor of zero or one returns the camera.
 func (c Camera) ZoomAround(pivot geom.Point[float64], factor float64) Camera {
-	if factor == 0 {
+	if factor == 0 || factor == 1 {
 		return c
 	}
 
@@ -93,7 +93,7 @@ func (c Camera) ZoomAround(pivot geom.Point[float64], factor float64) Camera {
 }
 
 // ZoomAt returns the camera zoomed by the factor about the point of a screen of the size, which
-// keeps the point of the world under it. A factor of zero returns the camera.
+// keeps the point of the world under it. A factor of zero or one returns the camera.
 func (c Camera) ZoomAt(screen geom.Size[int], point geom.Point[float64], factor float64) Camera {
 	return c.ZoomAround(c.unrounded().WorldAt(screen, point), factor)
 }

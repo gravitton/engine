@@ -68,6 +68,12 @@ func TestCamera_Translate(t *testing.T) {
 
 		assert.Equal(t, camera.Translate(vector).MoveTo(camera.Center), camera)
 	})
+	t.Run("returns the camera for no vector, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.Translate(geom.Vector[float64]{}), camera, name+": ")
+		}
+		assert.Equal(t, tiny.Translate(geom.Vector[float64]{}), tiny)
+	})
 	t.Run("agrees with WorldAt across the screen points it moves the world between", func(t *testing.T) {
 		from, to := geom.Pt(500.0, 40.0), geom.Pt(120.0, 300.0)
 		for name, camera := range cameras {
@@ -103,10 +109,11 @@ func TestCamera_Pan(t *testing.T) {
 			geomtest.AssertPoint(t, panned.WorldAt(screen, point.Add(offset)), unrounded(camera).WorldAt(screen, point), name+": ")
 		}
 	})
-	t.Run("returns the camera for no offset", func(t *testing.T) {
-		camera := cameras["all"]
-
-		assert.Equal(t, camera.Pan(geom.Vec(0.0, 0.0)), camera)
+	t.Run("returns the camera for no offset, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.Pan(geom.Vector[float64]{}), camera, name+": ")
+		}
+		assert.Equal(t, tiny.Pan(geom.Vector[float64]{}), tiny)
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
@@ -278,6 +285,12 @@ func TestCamera_RotateAround(t *testing.T) {
 			geomtest.AssertAngle(t, back.Angle, camera.Angle, name+": ")
 		}
 	})
+	t.Run("returns the camera for a zero angle, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.RotateAround(pivot, 0), camera, name+": ")
+		}
+		assert.Equal(t, tiny.RotateAround(geom.Pt(1.0, 0.3), 0), tiny)
+	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
 
@@ -310,6 +323,11 @@ func TestCamera_RotateAt(t *testing.T) {
 
 			geomtest.AssertPoint(t, rotated.Center, camera.Center, name+": ")
 			assert.Equal(t, rotated.Angle, camera.Rotate(0.9).Angle, name+": ")
+		}
+	})
+	t.Run("returns the camera for a zero angle, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.RotateAt(screen, point, 0), camera, name+": ")
 		}
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
@@ -348,6 +366,12 @@ func TestCamera_ZoomAround(t *testing.T) {
 		camera := cameras["all"]
 
 		assert.Equal(t, camera.ZoomAround(pivot, 0), camera)
+	})
+	t.Run("returns the camera for a factor of one, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.ZoomAround(pivot, 1), camera, name+": ")
+		}
+		assert.Equal(t, tiny.ZoomAround(geom.Pt(1.0, 0.3), 1), tiny)
 	})
 	t.Run("keeps a camera zoomed about its center on it", func(t *testing.T) {
 		camera := cameras["all"]
@@ -396,6 +420,11 @@ func TestCamera_ZoomAt(t *testing.T) {
 		camera := cameras["all"]
 
 		assert.Equal(t, camera.ZoomAt(screen, point, 0), camera)
+	})
+	t.Run("returns the camera for a factor of one, to the bit", func(t *testing.T) {
+		for name, camera := range cameras {
+			assert.Equal(t, camera.ZoomAt(screen, point, 1), camera, name+": ")
+		}
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
 		camera := cameras["all"]
@@ -633,4 +662,5 @@ var (
 		"pixel perfect": {Center: geom.Pt(10.3, -4.6), Zoom: 1.5, PixelPerfect: true},
 		"all":           {Center: geom.Pt(-40.0, 75.5), Zoom: 0.4, Angle: 4.1, PixelPerfect: true},
 	}
+	tiny = draw.Camera{Center: geom.Pt(1e-17, 0.1)}
 )
