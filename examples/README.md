@@ -59,6 +59,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
     an arc and Bézier curves and a line clicked out to the cursor, both stroked wide, through a
     camera panned and zoomed: a path rebuilt every frame, its curves smooth at any zoom, its
     corners mitered, beveled or rounded and its ends butt, square or round.
+19. [crowd](tutorial/19-crowd) – a field of circles kept apart where they meet, and bursts of more
+    at the center: a spatial hash for the pairs that may touch, and a collision of circles for
+    those that do.
 
 ## Showcase
 

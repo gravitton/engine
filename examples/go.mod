@@ -28,6 +28,7 @@ require (
 	github.com/gen2brain/raylib-go/raylib v0.63.0 // indirect
 	github.com/gravitton/engine/analysis v0.0.0-00010101000000-000000000000 // indirect
 	github.com/gravitton/hexagon v1.9.1 // indirect
+	github.com/gravitton/spatial v0.1.3 // indirect
 	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/jupiterrider/ffi v0.8.0 // indirect
