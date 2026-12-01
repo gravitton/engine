@@ -1,6 +1,7 @@
 package enginetest
 
 import (
+	"os"
 	"reflect"
 	"testing"
 
@@ -32,6 +33,33 @@ func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play fu
 	root := reflect.TypeOf(recorded).String()
 	if path, ok := c.difference(root, reflect.ValueOf(recorded), reflect.ValueOf(played)); ok {
 		t.Fatalf("enginetest: the scene played back ends with another %s than recorded", path)
+	}
+}
+
+// CheckReplayFile plays the replay written to the file back on a game of the config and the setup,
+// to its end, so a run recorded on one machine is checked on another. It fails the test, through
+// Fatalf, where the file cannot be read or holds no replay, and where a tick played back diverges
+// from the state it left when recorded.
+func CheckReplayFile(t testing.TB, config engine.Config, setup engine.Setup, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("enginetest: the replay could not be read: %v", err)
+
+		return
+	}
+
+	replay := &engine.Replay{}
+	if err := replay.UnmarshalBinary(data); err != nil {
+		t.Fatalf("enginetest: the replay of %s could not be read: %v", path, err)
+
+		return
+	}
+
+	config.RecordTo, config.PlayFrom = nil, replay
+	g := Start(t, config, setup)
+	for !g.IsEnded() {
+		g.Step(1)
 	}
 }
 

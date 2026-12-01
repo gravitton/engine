@@ -11,7 +11,8 @@
 //
 // CheckReplay records a game through the steps a test gives and plays the recording back, failing
 // the test where the playback parts from the recording: a tick that diverges, or a value of the
-// scene that ends otherwise. CheckRewind restores a game to a capture and runs the same steps again,
+// scene that ends otherwise. CheckReplayFile plays back a recording kept in a file, so a run
+// recorded on one architecture is checked on another. CheckRewind restores a game to a capture and runs the same steps again,
 // failing the test where the scene ends otherwise than a game run on: a value no snapshot holds.
 package enginetest
 

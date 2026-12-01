@@ -15,8 +15,9 @@ require (
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
-	github.com/gravitton/geometry v1.22.1
+	github.com/gravitton/geometry v1.24.0
 	github.com/gravitton/grid v1.6.1
+	github.com/gravitton/spatial v0.2.0
 	golang.org/x/image v0.48.0
 )
 
@@ -28,7 +29,6 @@ require (
 	github.com/gen2brain/raylib-go/raylib v0.63.0 // indirect
 	github.com/gravitton/engine/analysis v0.0.0-00010101000000-000000000000 // indirect
 	github.com/gravitton/hexagon v1.9.1 // indirect
-	github.com/gravitton/spatial v0.1.3 // indirect
 	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/jupiterrider/ffi v0.8.0 // indirect

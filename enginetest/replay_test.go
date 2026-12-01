@@ -2,6 +2,8 @@ package enginetest_test
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -131,6 +133,42 @@ func TestCheckReplay(t *testing.T) {
 	})
 }
 
+func TestCheckReplayFile(t *testing.T) {
+	t.Run("passes a replay played back as it was recorded", func(t *testing.T) {
+		failing := &failures{TB: t}
+		path := recordedRestless(t, nil)
+
+		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
+		assert.Empty(t, failing.messages)
+	})
+	t.Run("fails a replay whose playback diverges", func(t *testing.T) {
+		failing := &failures{TB: t}
+		hashed := func(r *restless, run int) {
+			r.count += int64(run)
+		}
+		setup := setupRestless(hashed, nil)
+		path := recordedRestless(t, setup)
+
+		enginetest.CheckReplayFile(failing, engine.Config{}, setup, path)
+		assert.Equal(t, failing.messages, []string{"enginetest: the game failed: engine: replay diverged at tick 1 of 4"})
+	})
+	t.Run("fails a file that cannot be read", func(t *testing.T) {
+		failing := &failures{TB: t}
+		path := filepath.Join(t.TempDir(), "missing.replay")
+
+		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
+		assert.Equal(t, failing.messages, []string{"enginetest: the replay could not be read: open " + path + ": no such file or directory"})
+	})
+	t.Run("fails a file that holds no replay", func(t *testing.T) {
+		failing := &failures{TB: t}
+		path := filepath.Join(t.TempDir(), "text.replay")
+		assert.NoError(t, os.WriteFile(path, []byte("no replay"), 0o644))
+
+		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
+		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + " could not be read: engine: not a replay at byte 0: no header"})
+	})
+}
+
 // held holds a value of every kind the comparison of CheckReplay reads.
 type held struct {
 	flag     bool
@@ -187,4 +225,23 @@ func setupRestless(change func(r *restless, run int), played *int) engine.Setup 
 
 		return r, nil
 	}
+}
+
+// recordedRestless returns the file a short run of a restless scene of the setup, the plain one
+// if nil, is written to.
+func recordedRestless(t *testing.T, setup engine.Setup) string {
+	if setup == nil {
+		setup = setupRestless(nil, nil)
+	}
+	replay := &engine.Replay{}
+	g := enginetest.Start(t, engine.Config{Seed: 5, RecordTo: replay}, setup)
+	g.Press(input.KeySpace)
+	g.Step(2)
+
+	data, err := replay.MarshalBinary()
+	assert.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "restless.replay")
+	assert.NoError(t, os.WriteFile(path, data, 0o644))
+
+	return path
 }
