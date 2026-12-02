@@ -1,6 +1,6 @@
 package draw
 
-import "fmt"
+import "github.com/gravitton/errors"
 
 // Join is how a stroke turns a corner of its path, on the outer side of the turn.
 type Join int
@@ -35,7 +35,7 @@ func ParseJoin(name string) (Join, error) {
 		}
 	}
 
-	return JoinNone, fmt.Errorf("draw: unknown join %q", name)
+	return JoinNone, errors.New("draw: unknown join").WithField("name", name)
 }
 
 // IsNone reports whether the join is none of JoinMiter, JoinBevel and JoinRound, so every other

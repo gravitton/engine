@@ -7,7 +7,8 @@
 package main
 
 import (
-	"log"
+	"log/slog"
+	"os"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -19,7 +20,8 @@ var config = engine.Config{Title: "Geometry", Size: geom.Sz(960, 540)}
 
 func main() {
 	if err := engine.Run(config, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 

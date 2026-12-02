@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gravitton/engine/internal/errorstest"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
 )
@@ -44,7 +46,8 @@ func TestParseKey(t *testing.T) {
 		for _, name := range []string{"", "KeyA", "space", "Key(200)"} {
 			key, err := input.ParseKey(name)
 
-			assert.ErrorContains(t, err, fmt.Sprintf("input: unknown key %q", name))
+			assert.Equal(t, err.Error(), "input: unknown key")
+			errorstest.AssertFields(t, err, map[string]any{"name": name})
 			assert.Equal(t, key, input.KeyNone)
 		}
 	})
@@ -106,7 +109,7 @@ func TestKey_UnmarshalText(t *testing.T) {
 	t.Run("returns an error for any other name, keeping the key", func(t *testing.T) {
 		key := input.KeySpace
 
-		assert.ErrorContains(t, key.UnmarshalText([]byte("Spacebar")), `input: unknown key "Spacebar"`)
+		errorstest.AssertFields(t, key.UnmarshalText([]byte("Spacebar")), map[string]any{"name": "Spacebar"})
 		assert.Equal(t, key, input.KeySpace)
 	})
 }

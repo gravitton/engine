@@ -77,7 +77,7 @@ func (q *qoaReader) frame(buffer *Buffer) (int, error) {
 	sliceCount := (samples + qoaSliceLength - 1) / qoaSliceLength
 	stateSize := qoaStateSize * channels
 	if sliceCount > qoaSlicesPerFrame || size < qoaFrameHeaderSize+stateSize+8*sliceCount*channels {
-		return 0, q.fail(ErrInvalidQOA, "frame of %d bytes too small for its slices", size)
+		return 0, q.fail(ErrInvalidQOA, "frame too small for its slices").WithField("size", size)
 	}
 
 	q.body = slices.Grow(q.body[:0], size-qoaFrameHeaderSize)[:size-qoaFrameHeaderSize]
@@ -104,7 +104,7 @@ func (q *qoaReader) format(buffer *Buffer, channels, sampleRate, samples int) er
 	case channels == 0 || sampleRate == 0 || samples == 0:
 		return q.fail(ErrInvalidQOA, "frame of no channel, sample rate or sample")
 	case buffer.Channels == 0 && channels > 2:
-		return q.fail(ErrUnsupportedQOA, "%d channels", channels)
+		return q.fail(ErrUnsupportedQOA, "another number of channels").WithField("channels", channels)
 	case buffer.Channels == 0:
 		buffer.Channels, buffer.SampleRate = channels, sampleRate
 		return nil

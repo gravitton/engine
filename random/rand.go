@@ -3,8 +3,9 @@
 package random
 
 import (
-	"fmt"
 	"math/rand/v2"
+
+	"github.com/gravitton/errors"
 )
 
 // Rand is a seeded generator of random numbers, the PCG of the standard library beneath numbers of
@@ -23,7 +24,7 @@ func (r *Rand) Seed(seed uint64) {
 // one.
 func (r *Rand) IntN(n int) int {
 	if n < 1 {
-		panic(fmt.Errorf("%w: %d", ErrBound, n))
+		panic(errors.Newf("%w: %d", ErrBound, n))
 	}
 
 	bound := uint64(n)

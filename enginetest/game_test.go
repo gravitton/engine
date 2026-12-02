@@ -13,6 +13,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -41,9 +42,9 @@ func TestStart(t *testing.T) {
 		failing := &failures{TB: t}
 
 		enginetest.Start(failing, engine.Config{}, func(engine.Services) (engine.Scene, error) {
-			return nil, fmt.Errorf("no scene")
+			return nil, errors.Newf("no scene")
 		})
-		assert.Equal(t, failing.messages, []string{"enginetest: the setup failed: no scene"})
+		assert.Equal(t, failing.messages, []string{`enginetest: the setup failed: err.msg="no scene"`})
 	})
 }
 
@@ -70,7 +71,7 @@ func TestGame_Step(t *testing.T) {
 		g := enginetest.Start(failing, engine.Config{PlayFrom: replay}, setupOf(&tape{drifts: true}))
 
 		g.Step(5)
-		assert.Equal(t, failing.messages, []string{"enginetest: the game failed: engine: replay diverged at tick 1 of 2"})
+		assert.Equal(t, failing.messages, []string{`enginetest: the game failed: err.msg="engine: replay diverged" err.fields.tick=1 err.fields.ticks=2`})
 		assert.True(t, g.IsEnded())
 	})
 }

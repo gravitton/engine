@@ -1,6 +1,6 @@
 package draw
 
-import "fmt"
+import "github.com/gravitton/errors"
 
 // Cap is how a stroke ends at either end of an open contour.
 type Cap int
@@ -34,7 +34,7 @@ func ParseCap(name string) (Cap, error) {
 		}
 	}
 
-	return CapNone, fmt.Errorf("draw: unknown cap %q", name)
+	return CapNone, errors.New("draw: unknown cap").WithField("name", name)
 }
 
 // IsNone reports whether the cap is none of CapButt, CapSquare and CapRound, so every other value

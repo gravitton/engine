@@ -51,7 +51,7 @@ func (w *wavReader) chunk() (string, uint32, error) {
 func (w *wavReader) format(size uint32) (wavFormat, error) {
 	var body [40]byte
 	if size < 16 || size > uint32(len(body)) {
-		return wavFormat{}, w.fail(ErrUnsupportedWAV, "format chunk of %d bytes", size)
+		return wavFormat{}, w.fail(ErrUnsupportedWAV, "format chunk of another size").WithField("size", size)
 	}
 	if err := w.read(body[:size]); err != nil {
 		return wavFormat{}, w.failWith(ErrTruncatedWAV, err, "format chunk")
@@ -72,11 +72,11 @@ func (w *wavReader) format(size uint32) (wavFormat, error) {
 
 	switch {
 	case f.channels < 1 || f.channels > 2:
-		return wavFormat{}, w.fail(ErrUnsupportedWAV, "%d channels", f.channels)
+		return wavFormat{}, w.fail(ErrUnsupportedWAV, "another number of channels").WithField("channels", f.channels)
 	case f.sampleRate < 1:
 		return wavFormat{}, w.fail(ErrUnsupportedWAV, "no sample rate")
 	case f.decoder() == nil:
-		return wavFormat{}, w.fail(ErrUnsupportedWAV, "encoding %d of %d bits", f.encoding, f.bits)
+		return wavFormat{}, w.fail(ErrUnsupportedWAV, "another encoding").WithField("encoding", f.encoding).WithField("bits", f.bits)
 	}
 
 	return f, nil

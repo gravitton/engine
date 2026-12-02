@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gravitton/engine/internal/errorstest"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
 )
@@ -38,7 +40,8 @@ func TestParseMouseButton(t *testing.T) {
 		for _, name := range []string{"", "MouseButtonLeft", "left", "MouseButton(9)"} {
 			button, err := input.ParseMouseButton(name)
 
-			assert.ErrorContains(t, err, fmt.Sprintf("input: unknown mouse button %q", name))
+			assert.Equal(t, err.Error(), "input: unknown mouse button")
+			errorstest.AssertFields(t, err, map[string]any{"name": name})
 			assert.Equal(t, button, input.MouseButtonNone)
 		}
 	})
@@ -98,7 +101,7 @@ func TestMouseButton_UnmarshalText(t *testing.T) {
 	t.Run("returns an error for any other name, keeping the button", func(t *testing.T) {
 		button := input.MouseButtonMiddle
 
-		assert.ErrorContains(t, button.UnmarshalText([]byte("Wheel")), `input: unknown mouse button "Wheel"`)
+		errorstest.AssertFields(t, button.UnmarshalText([]byte("Wheel")), map[string]any{"name": "Wheel"})
 		assert.Equal(t, button, input.MouseButtonMiddle)
 	})
 }

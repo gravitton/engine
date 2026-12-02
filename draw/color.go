@@ -1,12 +1,12 @@
 package draw
 
 import (
-	"fmt"
 	"image/color"
 	"math"
 	"strconv"
 	"strings"
 
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -37,7 +37,7 @@ func ParseColor(name string) (Color, error) {
 	digits, found := strings.CutPrefix(name, "#")
 	value, err := strconv.ParseUint(digits, 16, 32)
 	if !found || err != nil {
-		return Color{}, fmt.Errorf("draw: unknown color %q", name)
+		return Color{}, errors.New("draw: unknown color").WithField("name", name)
 	}
 
 	switch len(digits) {
@@ -49,7 +49,7 @@ func ParseColor(name string) (Color, error) {
 	case 8:
 		return NRGBA(uint8(value>>24), uint8(value>>16), uint8(value>>8), uint8(value)), nil
 	default:
-		return Color{}, fmt.Errorf("draw: unknown color %q", name)
+		return Color{}, errors.New("draw: unknown color").WithField("name", name)
 	}
 }
 

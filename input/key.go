@@ -3,6 +3,8 @@ package input
 import (
 	"fmt"
 	"slices"
+
+	"github.com/gravitton/errors"
 )
 
 // Key is a physical key, named after the key at its position on a US layout, as the W3C UI Events
@@ -136,7 +138,7 @@ func Keys() [105]Key {
 func ParseKey(name string) (Key, error) {
 	i := slices.Index(keyNames[:], name)
 	if i < 0 {
-		return KeyNone, fmt.Errorf("input: unknown key %q", name)
+		return KeyNone, errors.New("input: unknown key").WithField("name", name)
 	}
 
 	return Key(i), nil

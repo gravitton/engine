@@ -1,11 +1,10 @@
 package engine
 
 import (
-	"fmt"
-
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/render"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -80,10 +79,10 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // It panics with ErrJoin and ErrCap for a join or a cap that IsNone.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	if stroke.Join.IsNone() {
-		panic(fmt.Errorf("%w: %d", ErrJoin, stroke.Join))
+		panic(errors.Newf("%w: %d", ErrJoin, stroke.Join))
 	}
 	if stroke.Cap.IsNone() {
-		panic(fmt.Errorf("%w: %d", ErrCap, stroke.Cap))
+		panic(errors.Newf("%w: %d", ErrCap, stroke.Cap))
 	}
 	if !(stroke.Width > 0) || path.IsEmpty() {
 		return

@@ -7,7 +7,8 @@ package main
 import (
 	"embed"
 	"image/png"
-	"log"
+	"log/slog"
+	"os"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -22,7 +23,8 @@ var config = engine.Config{Title: "Tilemap", Size: geom.Sz(960, 540)}
 
 func main() {
 	if err := engine.Run(config, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 

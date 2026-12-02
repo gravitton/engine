@@ -3,15 +3,17 @@ package audio_test
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"io"
 	"math"
 	"os"
 	"testing"
 	"testing/iotest"
 
+	"github.com/gravitton/engine/internal/errorstest"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/errors"
 )
 
 func TestDecodeWAV(t *testing.T) {
@@ -83,7 +85,9 @@ func TestDecodeWAV(t *testing.T) {
 		_, err := decode(wav(format(1, 1, 8000, 8)))
 
 		assert.ErrorIs(t, err, audio.ErrTruncatedWAV)
-		assert.Equal(t, err.Error(), "audio: truncated wav file: no data chunk at offset 36: EOF")
+		assert.ErrorIs(t, err, io.EOF)
+		assert.Equal(t, err.Error(), "audio: truncated wav file: no data chunk")
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(36)})
 	})
 	t.Run("fails a file cut in its format", func(t *testing.T) {
 		_, err := decode(wav(format(1, 1, 8000, 8))[:30])
@@ -94,7 +98,7 @@ func TestDecodeWAV(t *testing.T) {
 		_, err := decode(wav(format(1, 1, 8000, 8), chunk("data", []byte{1, 2, 3, 4}))[:46])
 
 		assert.ErrorIs(t, err, audio.ErrTruncatedWAV)
-		assert.ErrorContains(t, err, "at offset 46")
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(46)})
 	})
 	t.Run("fails a file cut in a chunk it skips", func(t *testing.T) {
 		_, err := decode(wav(chunk("LIST", []byte{1, 2, 3, 4}))[:22])
@@ -124,6 +128,7 @@ func TestDecodeWAV(t *testing.T) {
 		_, err := decode(wav(chunk("fmt ", make([]byte, 14))))
 
 		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(20), "size": uint32(14)})
 	})
 	t.Run("fails a format chunk too long", func(t *testing.T) {
 		_, err := decode(wav(chunk("fmt ", make([]byte, 42))))
@@ -139,6 +144,7 @@ func TestDecodeWAV(t *testing.T) {
 		_, err := decode(wav(format(1, 3, 8000, 8), chunk("data", nil)))
 
 		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(36), "channels": 3})
 	})
 	t.Run("fails a sound of no sample rate", func(t *testing.T) {
 		_, err := decode(wav(format(1, 1, 0, 8), chunk("data", nil)))
@@ -159,12 +165,13 @@ func TestDecodeWAV(t *testing.T) {
 		_, err := decode(wav(format(2, 1, 8000, 4), chunk("data", nil)))
 
 		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(36), "encoding": uint16(2), "bits": 4})
 	})
 	t.Run("fails data before its format", func(t *testing.T) {
 		_, err := decode(wav(chunk("data", []byte{1, 2})))
 
 		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
-		assert.ErrorContains(t, err, "at offset 20")
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(20)})
 	})
 	t.Run("decodes integers of two bytes as the integer over the largest", func(t *testing.T) {
 		for _, value := range []int64{math.MinInt16, -1, 0, 1, math.MaxInt16} {
@@ -255,12 +262,13 @@ func TestDecodeQOA(t *testing.T) {
 
 		_, err := audio.DecodeQOA(bytes.NewReader(qoa(1, qoaFrame(3, 8000, 1, 0, state, state, state, slice(0), slice(0), slice(0)))))
 		assert.ErrorIs(t, err, audio.ErrUnsupportedQOA)
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(16), "channels": 3})
 	})
 	t.Run("fails a file that ends before the frames of its samples", func(t *testing.T) {
 		_, err := audio.DecodeQOA(bytes.NewReader(stereo[:4144]))
 
 		assert.ErrorIs(t, err, audio.ErrTruncatedQOA)
-		assert.ErrorContains(t, err, "at offset 4144")
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(4144)})
 	})
 	t.Run("fails a file cut in a frame", func(t *testing.T) {
 		_, err := audio.DecodeQOA(bytes.NewReader(stereo[:len(stereo)-1]))
@@ -283,12 +291,13 @@ func TestDecodeQOA(t *testing.T) {
 
 		_, err := audio.DecodeQOA(bytes.NewReader(changed))
 		assert.ErrorIs(t, err, audio.ErrInvalidQOA)
-		assert.ErrorContains(t, err, "at offset 4152")
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(4152)})
 	})
 	t.Run("fails a frame too small for its slices", func(t *testing.T) {
 		_, err := audio.DecodeQOA(bytes.NewReader(qoa(21, qoaFrame(1, 8000, 21, 32, qoaState([4]int16{}, [4]int16{}), slice(0), slice(0)))))
 
 		assert.ErrorIs(t, err, audio.ErrInvalidQOA)
+		errorstest.AssertFields(t, err, map[string]any{"offset": int64(16), "size": 32})
 	})
 	t.Run("fails a frame of more slices than a frame holds", func(t *testing.T) {
 		_, err := audio.DecodeQOA(bytes.NewReader(qoa(5121, qoaFrame(1, 8000, 5121, 65535, qoaState([4]int16{}, [4]int16{})))))

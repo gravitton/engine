@@ -17,7 +17,6 @@
 package enginetest
 
 import (
-	"errors"
 	"image"
 	"slices"
 	"testing"
@@ -28,6 +27,7 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -52,7 +52,7 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	config.FrameRecorder = recording
 	e, err := engine.New(config, setup)
 	if err != nil {
-		t.Fatalf("enginetest: the setup failed: %v", err)
+		t.Fatalf("enginetest: the setup failed: %v", failure{err})
 	}
 	d := headless.New()
 	d.Input.Screen = config.WindowSize()
@@ -79,7 +79,7 @@ func (g *Game) run(handler driver.Handler, frames int) {
 		g.ended = true
 		*g.recording = engine.LastFrame{}
 		if !errors.Is(err, driver.ErrQuit) {
-			g.t.Fatalf("enginetest: the game failed: %v", err)
+			g.t.Fatalf("enginetest: the game failed: %v", failure{err})
 		}
 	}
 }

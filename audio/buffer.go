@@ -1,8 +1,9 @@
 package audio
 
 import (
-	"fmt"
 	"io"
+
+	"github.com/gravitton/errors"
 )
 
 // Buffer is decoded sound in memory: samples, sample frame by sample frame.
@@ -117,13 +118,12 @@ func (s *source) skip(size int64) error {
 	return err
 }
 
-// fail returns the sentinel wrapped with what was wrong, formatted with the arguments, and the
-// offset read so far.
-func (s *source) fail(sentinel error, what string, arguments ...any) error {
-	return fmt.Errorf("%w: %s at offset %d", sentinel, fmt.Sprintf(what, arguments...), s.offset)
+// fail returns the sentinel wrapped with what was wrong, and the offset read so far as a field.
+func (s *source) fail(sentinel error, what string) *errors.Error {
+	return errors.Newf("%w: %s", sentinel, what).WithField("offset", s.offset)
 }
 
-// failWith returns the sentinel wrapped as fail wraps it, and the error that caused it.
-func (s *source) failWith(sentinel, cause error, what string) error {
-	return fmt.Errorf("%w: %s at offset %d: %w", sentinel, what, s.offset, cause)
+// failWith returns the sentinel wrapped as fail wraps it, caused by the error.
+func (s *source) failWith(sentinel, cause error, what string) *errors.Error {
+	return s.fail(sentinel, what).WithCause(cause)
 }

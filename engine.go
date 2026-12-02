@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/gravitton/engine/audio"
@@ -12,6 +11,7 @@ import (
 	"github.com/gravitton/engine/internal/tracker"
 	"github.com/gravitton/engine/random"
 	"github.com/gravitton/engine/snapshot"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -287,7 +287,7 @@ func (e *Engine) follow(recorded uint64) error {
 	}
 
 	if e.playFrom != nil && hash != recorded {
-		return fmt.Errorf("%w at tick %d of %d", ErrDiverged, e.player.Played(), e.playFrom.journal.Len())
+		return errors.Wrap(ErrDiverged).WithField("tick", e.player.Played()).WithField("ticks", e.playFrom.journal.Len())
 	}
 
 	return nil

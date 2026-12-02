@@ -2,13 +2,13 @@ package ebitengine
 
 import (
 	"encoding/binary"
-	"errors"
 	"io"
 	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 	"github.com/hajimehoshi/ebiten/v2/audio"
 )
 

@@ -4,10 +4,11 @@ package snapshot
 
 import (
 	"encoding/binary"
-	"fmt"
 	"reflect"
 	"sync"
 	"unsafe"
+
+	"github.com/gravitton/errors"
 )
 
 const (
@@ -207,7 +208,7 @@ func appendLeaves(dst []leaf, t reflect.Type, offset uintptr, path string) []lea
 		}
 		return dst
 	default:
-		panic(fmt.Errorf("%w: %s is a %s", ErrNotPlain, path, t.Kind()))
+		panic(errors.Newf("%w: %s is a %s", ErrNotPlain, path, t.Kind()))
 	}
 }
 

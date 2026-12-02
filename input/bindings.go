@@ -3,9 +3,10 @@
 package input
 
 import (
-	"fmt"
 	"math/bits"
 	"slices"
+
+	"github.com/gravitton/errors"
 )
 
 // modifierCount is the number of modifiers.
@@ -93,7 +94,7 @@ var modifierKeys = [modifierCount][2]Key{
 // count returns the number of the modifiers. It panics for an unknown modifier.
 func (m Modifiers) count() int {
 	if m&^modifierAll != 0 {
-		panic(fmt.Errorf("%w: %#x", ErrModifier, uint8(m)))
+		panic(errors.Newf("%w: %#x", ErrModifier, uint8(m)))
 	}
 
 	return bits.OnesCount8(uint8(m))

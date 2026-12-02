@@ -3,6 +3,8 @@ package input
 import (
 	"fmt"
 	"slices"
+
+	"github.com/gravitton/errors"
 )
 
 // MouseButton is a button of the mouse. The zero value is MouseButtonNone.
@@ -37,7 +39,7 @@ func MouseButtons() [5]MouseButton {
 func ParseMouseButton(name string) (MouseButton, error) {
 	i := slices.Index(mouseButtonNames[:], name)
 	if i < 0 {
-		return MouseButtonNone, fmt.Errorf("input: unknown mouse button %q", name)
+		return MouseButtonNone, errors.New("input: unknown mouse button").WithField("name", name)
 	}
 
 	return MouseButton(i), nil

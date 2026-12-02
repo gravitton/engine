@@ -5,7 +5,8 @@ package main
 
 import (
 	_ "embed"
-	"log"
+	"log/slog"
+	"os"
 	"strconv"
 
 	"github.com/gravitton/engine"
@@ -41,7 +42,8 @@ var (
 
 func main() {
 	if err := engine.Run(engine.Config{Title: "Text"}, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 

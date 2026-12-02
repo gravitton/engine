@@ -8,6 +8,8 @@ github.com/ebitengine/purego v0.11.3 h1:OB+JLpdm7ioymhyA+6s5kbb/uOuYycAgL8NNTFc5
 github.com/ebitengine/purego v0.11.3/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
 github.com/gravitton/assert v1.9.0 h1:TSE2x8ElQbn2gHUcI6KFJQNdwhmiVM2CwKQKaPHLHEA=
 github.com/gravitton/assert v1.9.0/go.mod h1:yVqrLcw3zNJ/nttsqylX+C5Z12Yow7cC6ZB4k92pHik=
+github.com/gravitton/errors v1.5.0 h1:j7RKAmRcuFA39SOj0z2rEQiv7h2cgivGijPNU8njw6E=
+github.com/gravitton/errors v1.5.0/go.mod h1:jDwJkBGcKwsrhKZoffCFcCXDygPY589yPejW84KPr18=
 github.com/gravitton/geometry v1.24.0 h1:+hq9pEoc6eccJR9v/cS2hwAfJ49dohs0VXmrQWVt/2w=
 github.com/gravitton/geometry v1.24.0/go.mod h1:nCPh9NECpqmw2Pj92cng3Zf6txnWBl+b9Hl6PA1ov04=
 github.com/hajimehoshi/ebiten/v2 v2.10.6 h1:GXnY8UMglSjsszZJpBxbqzdQHkmWqS0vMxD/h93sE7k=

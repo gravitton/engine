@@ -1,7 +1,6 @@
 package drivertest_test
 
 import (
-	"errors"
 	"fmt"
 	"testing"
 
@@ -9,6 +8,7 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/drivertest"
 	"github.com/gravitton/engine/driver/headless"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 

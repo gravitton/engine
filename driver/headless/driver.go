@@ -1,11 +1,11 @@
 package headless
 
 import (
-	"errors"
 	"slices"
 	"time"
 
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 )
 
 // Driver is a driver whose frames run when asked. Its fields are what the handler sees and what

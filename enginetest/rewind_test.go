@@ -45,7 +45,7 @@ func TestCheckRewind(t *testing.T) {
 		enginetest.CheckRewind(failing, engine.Config{}, setupRewinding(rewinding{shifts: true}), func(g *enginetest.Game) {
 			g.Step(2)
 		})
-		assert.Equal(t, failing.messages[0], "enginetest: the game failed: snapshot: values other than captured")
+		assert.Equal(t, failing.messages[0], `enginetest: the game failed: err="snapshot: values other than captured"`)
 	})
 }
 

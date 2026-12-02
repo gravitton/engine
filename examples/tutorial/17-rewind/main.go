@@ -8,7 +8,8 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
+	"os"
 	"time"
 
 	"github.com/gravitton/engine"
@@ -80,7 +81,8 @@ var (
 
 func main() {
 	if err := engine.Run(config, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 

@@ -35,7 +35,7 @@ func TestCheckReplay(t *testing.T) {
 			g.Step(3)
 		})
 		assert.Equal(t, failing.messages, []string{
-			"enginetest: the game failed: engine: replay diverged at tick 1 of 3",
+			`enginetest: the game failed: err.msg="engine: replay diverged" err.fields.tick=1 err.fields.ticks=3`,
 			"enginetest: the scene played back ends with another *enginetest_test.restless.count than recorded",
 		})
 	})
@@ -150,14 +150,14 @@ func TestCheckReplayFile(t *testing.T) {
 		path := recordedRestless(t, setup)
 
 		enginetest.CheckReplayFile(failing, engine.Config{}, setup, path)
-		assert.Equal(t, failing.messages, []string{"enginetest: the game failed: engine: replay diverged at tick 1 of 4"})
+		assert.Equal(t, failing.messages, []string{`enginetest: the game failed: err.msg="engine: replay diverged" err.fields.tick=1 err.fields.ticks=4`})
 	})
 	t.Run("fails a file that cannot be read", func(t *testing.T) {
 		failing := &failures{TB: t}
 		path := filepath.Join(t.TempDir(), "missing.replay")
 
 		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
-		assert.Equal(t, failing.messages, []string{"enginetest: the replay could not be read: open " + path + ": no such file or directory"})
+		assert.Equal(t, failing.messages, []string{`enginetest: the replay could not be read: err="open ` + path + `: no such file or directory"`})
 	})
 	t.Run("fails a file that holds no replay", func(t *testing.T) {
 		failing := &failures{TB: t}
@@ -165,7 +165,7 @@ func TestCheckReplayFile(t *testing.T) {
 		assert.NoError(t, os.WriteFile(path, []byte("no replay"), 0o644))
 
 		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
-		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + " could not be read: engine: not a replay at byte 0: no header"})
+		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + ` could not be read: err.msg="engine: not a replay" err.cause.msg="no header" err.cause.fields.offset=0`})
 	})
 }
 

@@ -4,6 +4,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
@@ -120,7 +123,7 @@ func TestReplay(t *testing.T) {
 		g.step(2)
 		err := g.Step(g.engine, 1)
 		assert.ErrorIs(t, err, engine.ErrDiverged)
-		assert.Equal(t, err.Error(), "engine: replay diverged at tick 3 of 5")
+		errorstest.AssertFields(t, err, map[string]any{"tick": 3, "ticks": 5})
 	})
 	t.Run("checks the random source beside the scenes", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 3, nil)
@@ -195,12 +198,15 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 		assert.NoError(t, read.UnmarshalBinary(data))
 		assert.Equal(t, &read, replay)
 	})
-	t.Run("fails with ErrNotReplay for bytes it did not write, naming the byte", func(t *testing.T) {
+	t.Run("fails with ErrNotReplay for bytes it did not write, caused by an error with the offset", func(t *testing.T) {
 		var replay engine.Replay
 
 		err := replay.UnmarshalBinary([]byte("GRVR\x01"))
+		cause := err.(*errors.Error).Unwrap()[1]
 		assert.ErrorIs(t, err, engine.ErrNotReplay)
-		assert.Equal(t, err.Error(), "engine: not a replay at byte 4: cut short")
+		assert.Equal(t, err.Error(), "engine: not a replay")
+		assert.Equal(t, cause.Error(), "cut short")
+		errorstest.AssertFields(t, cause, map[string]any{"offset": 4})
 	})
 }
 

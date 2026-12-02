@@ -1,12 +1,11 @@
 package ebitengine
 
 import (
-	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -16,10 +15,10 @@ func TestGame_Result(t *testing.T) {
 		assert.ErrorIs(t, (&game{}).result(driver.ErrQuit), ebiten.Termination)
 	})
 	t.Run("terminates for a wrapped ErrQuit", func(t *testing.T) {
-		assert.ErrorIs(t, (&game{}).result(fmt.Errorf("done: %w", driver.ErrQuit)), ebiten.Termination)
+		assert.ErrorIs(t, (&game{}).result(errors.Newf("done: %w", driver.ErrQuit)), ebiten.Termination)
 	})
 	t.Run("returns any other error as it is", func(t *testing.T) {
-		failure := errors.New("failure")
+		failure := errors.Sentinel("failure")
 
 		assert.Same(t, (&game{}).result(failure), failure)
 	})

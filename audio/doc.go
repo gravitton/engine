@@ -8,6 +8,7 @@
 //
 // A decoder allocates the samples it returns. An error of DecodeWAV is one of [ErrNotWAV],
 // [ErrTruncatedWAV] and [ErrUnsupportedWAV], and one of DecodeQOA one of [ErrNotQOA],
-// [ErrTruncatedQOA], [ErrInvalidQOA] and [ErrUnsupportedQOA], wrapped with what was wrong and the
-// offset in the file where it was found; nothing here panics.
+// [ErrTruncatedQOA], [ErrInvalidQOA] and [ErrUnsupportedQOA], wrapped with what was wrong, the
+// offset in the file where it was found as a field, and the error of a read that ended early as
+// its cause; nothing here panics.
 package audio

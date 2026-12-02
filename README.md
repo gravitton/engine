@@ -87,7 +87,8 @@ func setup(services engine.Services) (engine.Scene, error) {
 
 func main() {
 	if err := engine.Run(engine.Config{Title: "Play"}, setup, ebitengine.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 ```
@@ -96,6 +97,10 @@ func main() {
 the last tick, as a fraction of a tick: drawing between the last two ticks moves the crate smoothly
 whatever the rate of the display. `Interpolated` keeps a value at both ticks, set once a tick, and
 `Reset` jumps it with nothing drawn between.
+
+The errors are those of [`gravitton/errors`][link-errors]: a message the same wherever a kind of
+error happens, and what varies, such as the offset of a file that broke, as fields beside it, which
+`slog` logs and `log.Fatal` would not print.
 
 ### Input
 
@@ -351,8 +356,8 @@ lean := context.Random.Range(-maxLean, maxLean)
 A run is its seed and its input. `Config.RecordTo` records a run: the input and the screen of every
 tick, and the hash of the state it left. `Config.PlayFrom` plays one back on a game of its own, from
 its seed, each tick given the input it was recorded with, and a tick that leaves another state
-ends the game with `engine.ErrDiverged`. A scene that is a `Snapshotter` passes its state to the
-hash, value by value, plain data alone:
+ends the game with `engine.ErrDiverged`, the tick as a field. A scene that is a `Snapshotter`
+passes its state to the hash, value by value, plain data alone:
 
 ```go
 func (p *Play) Snapshot(stream *snapshot.Stream) {
@@ -498,6 +503,7 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 [link-go-dev-reference]:    https://pkg.go.dev/github.com/gravitton/engine
 [link-coverage]:            https://coveralls.io/github/gravitton/engine
 
+[link-errors]:              https://github.com/gravitton/errors
 [link-geometry]:            https://github.com/gravitton/geometry
 [link-grid]:                https://github.com/gravitton/grid
 [link-x-image]:             https://pkg.go.dev/golang.org/x/image/font

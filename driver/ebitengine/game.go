@@ -1,9 +1,8 @@
 package ebitengine
 
 import (
-	"errors"
-
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
 )

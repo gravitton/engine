@@ -1,8 +1,6 @@
 package headless_test
 
 import (
-	"errors"
-	"fmt"
 	"image/color"
 	"testing"
 	"time"
@@ -11,6 +9,7 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/drivertest"
 	"github.com/gravitton/engine/driver/headless"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -42,7 +41,7 @@ func TestDriver_Run(t *testing.T) {
 		assert.Equal(t, handler.frames, 3)
 	})
 	t.Run("returns nil for a wrapped quit", func(t *testing.T) {
-		handler := &counter{until: 1, err: fmt.Errorf("game over: %w", driver.ErrQuit)}
+		handler := &counter{until: 1, err: errors.Newf("game over: %w", driver.ErrQuit)}
 
 		assert.NoError(t, (&headless.Driver{}).Run(driver.Config{}, handler))
 	})

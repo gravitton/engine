@@ -26,12 +26,11 @@
 package drivertest
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"testing"
 
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -52,10 +51,10 @@ func Run(d driver.Driver) Outcome {
 	s := &suite{cases: cases()}
 	err := d.Run(driver.Config{Title: "drivertest", Size: geom.SzU(window)}, s)
 	if err == nil && len(s.results) < len(s.cases) {
-		err = fmt.Errorf("drivertest: the driver stopped after %d of %d cases", len(s.results), len(s.cases))
+		err = errors.Newf("drivertest: the driver stopped after %d of %d cases", len(s.results), len(s.cases))
 	}
 	if err == nil && s.late > 0 {
-		err = fmt.Errorf("drivertest: the driver ran %d frames after the handler quit", s.late)
+		err = errors.Newf("drivertest: the driver ran %d frames after the handler quit", s.late)
 	}
 	if d.Features().Audio {
 		s.results = append(s.results, s.audio())

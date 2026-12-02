@@ -2,9 +2,9 @@ package input
 
 import (
 	"encoding/binary"
-	"fmt"
 	"math"
 
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -34,14 +34,14 @@ func (s State) AppendBinary(dst []byte) ([]byte, error) {
 // key or a button that is none.
 func (s *State) UnmarshalBinary(data []byte) error {
 	if len(data) != stateBytes {
-		return fmt.Errorf("%w: %d bytes, not %d", ErrNotState, len(data), stateBytes)
+		return errors.Newf("%w: of another length", ErrNotState).WithField("size", len(data))
 	}
 
 	var state State
 	keys := state.Keys.unmarshalBinary(data[:3*keyBytes], keyCount)
 	buttons := state.Mouse.unmarshalBinary(data[3*keyBytes:])
 	if !keys || !buttons {
-		return fmt.Errorf("%w: a key or a button that is none", ErrNotState)
+		return errors.Newf("%w: a key or a button that is none", ErrNotState)
 	}
 	*s = state
 

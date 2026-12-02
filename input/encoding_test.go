@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/gravitton/engine/internal/errorstest"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -57,25 +59,26 @@ func TestState_UnmarshalBinary(t *testing.T) {
 			name    string
 			change  func(data []byte) []byte
 			message string
+			fields  map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
 				return data[:92]
-			}, "input: not a state of input: 92 bytes, not 93"},
+			}, "input: not a state of input: of another length", map[string]any{"size": 92}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, "input: not a state of input: 94 bytes, not 93"},
+			}, "input: not a state of input: of another length", map[string]any{"size": 94}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
-			}, "input: not a state of input: a key or a button that is none"},
+			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
 			{"a key beyond the last", func(data []byte) []byte {
 				data[41] |= 0x80
 				return data
-			}, "input: not a state of input: a key or a button that is none"},
+			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
 			{"a mouse button beyond the last", func(data []byte) []byte {
 				data[42] |= 0x40
 				return data
-			}, "input: not a state of input: a key or a button that is none"},
+			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -85,6 +88,7 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				err := state.UnmarshalBinary(c.change(data))
 				assert.ErrorIs(t, err, input.ErrNotState)
 				assert.Equal(t, err.Error(), c.message)
+				errorstest.AssertFields(t, err, c.fields)
 				assert.Equal(t, state.Keys, everything().Keys)
 			})
 		}

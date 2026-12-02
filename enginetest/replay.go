@@ -44,14 +44,14 @@ func CheckReplayFile(t testing.TB, config engine.Config, setup engine.Setup, pat
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("enginetest: the replay could not be read: %v", err)
+		t.Fatalf("enginetest: the replay could not be read: %v", failure{err})
 
 		return
 	}
 
 	replay := &engine.Replay{}
 	if err := replay.UnmarshalBinary(data); err != nil {
-		t.Fatalf("enginetest: the replay of %s could not be read: %v", path, err)
+		t.Fatalf("enginetest: the replay of %s could not be read: %v", path, failure{err})
 
 		return
 	}

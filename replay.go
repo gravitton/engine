@@ -1,9 +1,8 @@
 package engine
 
 import (
-	"fmt"
-
 	"github.com/gravitton/engine/internal/journal"
+	"github.com/gravitton/errors"
 )
 
 // Replay is a recorded run of a game: the seed it ran with and, for each of its ticks, the input
@@ -26,12 +25,12 @@ func (r *Replay) MarshalBinary() ([]byte, error) {
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes MarshalBinary writes. It
-// fails with ErrNotReplay, naming the byte and leaving the replay as it was, for other bytes: no
-// header, another version of the format, bytes cut short or left over, or a run of no tick or of
-// an input input.State does not read.
+// fails with ErrNotReplay, caused by an error with the offset as a field, and leaves the replay as
+// it was, for other bytes: no header, another version of the format, bytes cut short or left over,
+// or a run of no tick or of an input input.State does not read.
 func (r *Replay) UnmarshalBinary(data []byte) error {
 	if err := r.journal.UnmarshalBinary(data); err != nil {
-		return fmt.Errorf("%w %w", ErrNotReplay, err)
+		return errors.Wrap(ErrNotReplay).WithCause(err)
 	}
 
 	return nil

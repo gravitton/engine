@@ -1,10 +1,9 @@
 package raylib
 
 import (
-	"errors"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 )
 
 // game is the loop of a handler on raylib, each display frame an update and then a draw.

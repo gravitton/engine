@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"errors"
 	"fmt"
 	"image/color"
 	"log"
@@ -15,6 +14,7 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 

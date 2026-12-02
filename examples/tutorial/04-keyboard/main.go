@@ -3,7 +3,8 @@
 package main
 
 import (
-	"log"
+	"log/slog"
+	"os"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -23,7 +24,8 @@ var (
 
 func main() {
 	if err := engine.Run(engine.Config{Title: "Keyboard"}, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 }
 

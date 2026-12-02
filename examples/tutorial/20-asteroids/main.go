@@ -6,7 +6,7 @@ package main
 
 import (
 	"flag"
-	"log"
+	"log/slog"
 	"os"
 
 	"github.com/gravitton/engine"
@@ -60,17 +60,20 @@ func main() {
 	if *playFrom != "" {
 		replay, err := load(*playFrom)
 		if err != nil {
-			log.Fatal(err)
+			slog.Error("load replay", "path", *playFrom, "err", err)
+			os.Exit(1)
 		}
 		run.Title, run.PlayFrom = "Replay of "+*playFrom, replay
 	}
 
 	if err := engine.Run(run, setup, window.New()); err != nil {
-		log.Fatal(err)
+		slog.Error("run", "err", err)
+		os.Exit(1)
 	}
 	if *recordTo != "" {
 		if err := store(*recordTo, run.RecordTo); err != nil {
-			log.Fatal(err)
+			slog.Error("store replay", "path", *recordTo, "err", err)
+			os.Exit(1)
 		}
 	}
 }
