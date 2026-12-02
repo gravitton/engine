@@ -1,12 +1,13 @@
 package draw
 
-import "image/color"
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"strconv"
+	"strings"
 
-const (
-	// stringSize is the length of what String prints: a hash and two digits a channel.
-	stringSize = 9
-	// hexDigits are the hexadecimal digits String prints, in lower case.
-	hexDigits = "0123456789abcdef"
+	geom "github.com/gravitton/geometry"
 )
 
 // Color is a color in straight alpha: what a screen is cleared to, and the tint the texels of a
@@ -30,6 +31,71 @@ func ColorFrom(c color.NRGBA) Color {
 	return NRGBA(c.R, c.G, c.B, c.A)
 }
 
+// ParseColor returns the color String prints, or of six or three digits for an opaque one, each
+// of three digits doubled, in either case, and an error for any other string.
+func ParseColor(name string) (Color, error) {
+	digits, found := strings.CutPrefix(name, "#")
+	value, err := strconv.ParseUint(digits, 16, 32)
+	if !found || err != nil {
+		return Color{}, fmt.Errorf("draw: unknown color %q", name)
+	}
+
+	switch len(digits) {
+	case 3:
+		r, g, b := uint8(value>>8&0xf), uint8(value>>4&0xf), uint8(value&0xf)
+		return RGB(r*0x11, g*0x11, b*0x11), nil
+	case 6:
+		return RGB(uint8(value>>16), uint8(value>>8), uint8(value)), nil
+	case 8:
+		return NRGBA(uint8(value>>24), uint8(value>>16), uint8(value>>8), uint8(value)), nil
+	default:
+		return Color{}, fmt.Errorf("draw: unknown color %q", name)
+	}
+}
+
+// WithAlpha returns the color at the opacity, from zero for transparent to one for opaque, its
+// red, green and blue kept. An opacity beyond either end is clamped to it, and NaN is transparent.
+func (c Color) WithAlpha(opacity float64) Color {
+	if !(opacity > 0) {
+		c.inverse[3] = 255
+
+		return c
+	}
+
+	c.inverse[3] = 255 - uint8(math.Round(255*min(opacity, 1)))
+
+	return c
+}
+
+// Multiply returns the color multiplied by the tint channel by channel, alpha included, as a tint
+// multiplies the texels of a sprite: opaque white leaves it unchanged.
+func (c Color) Multiply(color Color) Color {
+	for i, channel := range color.inverse {
+		product := uint16(255-c.inverse[i]) * uint16(255-channel)
+		c.inverse[i] = 255 - uint8((product+127)/255)
+	}
+
+	return c
+}
+
+// Lerp returns the color the fraction t of the way to the given one, channel by channel in
+// straight alpha. A t beyond either end is clamped to it, and NaN gives the color.
+func (c Color) Lerp(color Color, t float64) Color {
+	if t >= 1 {
+		return color
+	}
+	if !(t > 0) {
+		return c
+	}
+
+	for i, channel := range color.inverse {
+		start, end := int(255-c.inverse[i]), int(255-channel)
+		c.inverse[i] = 255 - uint8(geom.Lerp(start, end, t))
+	}
+
+	return c
+}
+
 // NRGBA returns the color as the standard library's.
 func (c Color) NRGBA() color.NRGBA {
 	return color.NRGBA{R: 255 - c.inverse[0], G: 255 - c.inverse[1], B: 255 - c.inverse[2], A: 255 - c.inverse[3]}
@@ -47,6 +113,30 @@ func (c Color) String() string {
 
 	return string(buf)
 }
+
+// MarshalText implements encoding.TextMarshaler with the text String prints.
+func (c Color) MarshalText() ([]byte, error) {
+	return c.appendString(make([]byte, 0, stringSize)), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler through ParseColor.
+func (c *Color) UnmarshalText(text []byte) error {
+	parsed, err := ParseColor(string(text))
+	if err != nil {
+		return err
+	}
+
+	*c = parsed
+
+	return nil
+}
+
+const (
+	// stringSize is the length of what String prints: a hash and two digits a channel.
+	stringSize = 9
+	// hexDigits are the hexadecimal digits String prints, in lower case.
+	hexDigits = "0123456789abcdef"
+)
 
 // appendString appends the color as String prints it to dst and returns the extended slice.
 func (c Color) appendString(dst []byte) []byte {
