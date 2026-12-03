@@ -22,7 +22,11 @@ type Tracker struct {
 func (t *Tracker) Sample(report *driver.Input, scale float64) {
 	cursor := report.Cursor.Divide(scale)
 	t.state.Keys = t.track(t.state.Keys, report.Keys)
-	t.state.Mouse.Buttons = t.track(t.state.Mouse.Buttons, report.MouseButtons)
+	buttons := t.track(t.state.Mouse.Buttons, report.MouseButtons)
+	if t.state.Mouse.Buttons.Pressed.IsEmpty() && !buttons.Pressed.IsEmpty() {
+		t.state.Mouse.PressedAt = t.pressedAt(cursor)
+	}
+	t.state.Mouse.Buttons = buttons
 	if t.sampled {
 		t.state.Mouse.Delta = t.state.Mouse.Delta.Add(cursor.Subtract(t.state.Mouse.Cursor))
 	}
@@ -31,16 +35,28 @@ func (t *Tracker) Sample(report *driver.Input, scale float64) {
 	t.state.Mouse.Wheel = t.state.Mouse.Wheel.Add(report.Wheel)
 }
 
+// pressedAt returns where the cursor was when a button went down in the frame of the cursor: where
+// the frame before had it, since the frame sees the press together with the moves after it, or the
+// cursor itself in the first frame.
+func (t *Tracker) pressedAt(cursor geom.Point[float64]) geom.Point[float64] {
+	if t.sampled {
+		return t.state.Mouse.Cursor
+	}
+
+	return cursor
+}
+
 // State returns the state of input of the next tick.
 func (t *Tracker) State() input.State {
 	return t.state
 }
 
-// Clear clears what a tick has seen of the state: the buttons pressed and released, the cursor
-// moved and the wheel scrolled.
+// Clear clears what a tick has seen of the state: the buttons pressed and released and where, the
+// cursor moved and the wheel scrolled.
 func (t *Tracker) Clear() {
 	t.state.Keys = input.Buttons[input.Key]{Held: t.state.Keys.Held}
 	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Buttons.Held}
+	t.state.Mouse.PressedAt = geom.Point[float64]{}
 	t.state.Mouse.Delta = geom.Vector[float64]{}
 	t.state.Mouse.Wheel = geom.Vector[float64]{}
 }

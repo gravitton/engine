@@ -79,6 +79,35 @@ func TestTracker_Sample(t *testing.T) {
 
 		assert.Equal(t, tracking.State().Mouse.Cursor, geom.Pt(30.5, 40.0))
 	})
+	t.Run("presses where the frame before had the cursor, the frame seeing the press with the moves after it", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(10.0, 20.0)}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft), Cursor: geom.Pt(30.0, 40.0)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.PressedAt, geom.Pt(10.0, 20.0))
+	})
+	t.Run("presses where the first frame has the cursor", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft), Cursor: geom.Pt(10.0, 20.0)}, 2)
+
+		assert.Equal(t, tracking.State().Mouse.PressedAt, geom.Pt(5.0, 10.0))
+	})
+	t.Run("keeps where the first press since the tick before went down", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(10.0, 20.0)}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft), Cursor: geom.Pt(30.0, 40.0)}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft, input.MouseButtonRight), Cursor: geom.Pt(50.0, 60.0)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.PressedAt, geom.Pt(10.0, 20.0))
+	})
+	t.Run("presses nowhere while no mouse button is pressed", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft), Cursor: geom.Pt(10.0, 20.0)}, 1)
+		tracking.Clear()
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft), Cursor: geom.Pt(30.0, 40.0)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.PressedAt, geom.Point[float64]{})
+	})
 	t.Run("puts the cursor in points of the scale, and moves it by them", func(t *testing.T) {
 		var tracking tracker.Tracker
 		tracking.Sample(&driver.Input{Cursor: geom.Pt(10.0, 20.0)}, 2)

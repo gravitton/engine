@@ -69,9 +69,9 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 			{"a run cut short", append(header(0, 1), run(1, state)[:20]...), "cut short", map[string]any{"offset": 21}},
 			{"a run of no tick", append(append(header(0, 1), run(0, state)...), hashes(1)...), "a run of no tick or beyond the hashes left", map[string]any{"offset": 17, "ticks": uint64(0)}},
 			{"a run beyond the hashes", append(append(header(0, 1), run(2, state)...), hashes(1)...), "a run of no tick or beyond the hashes left", map[string]any{"offset": 17, "ticks": uint64(2)}},
-			{"runs beyond the hashes", append(append(append(header(0, 2), run(1, state)...), run(1, state)...), hashes(1)...), "runs beyond the hashes left", map[string]any{"offset": 211, "ticks": 2}},
+			{"runs beyond the hashes", append(append(append(header(0, 2), run(1, state)...), run(1, state)...), hashes(1)...), "runs beyond the hashes left", map[string]any{"offset": 243, "ticks": 2}},
 			{"a state it does not read", append(append(header(0, 1), run(1, state[:90])...), hashes(1)...), "input: not a state of input: of another length", map[string]any{"offset": 17, "size": 90}},
-			{"bytes left over", append(append(append(header(0, 1), run(1, state)...), hashes(1)...), 0), "bytes left over", map[string]any{"offset": 122, "size": 1}},
+			{"bytes left over", append(append(append(header(0, 1), run(1, state)...), hashes(1)...), 0), "bytes left over", map[string]any{"offset": 138, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {

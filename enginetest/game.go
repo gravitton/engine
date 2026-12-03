@@ -98,20 +98,23 @@ func (g *Game) Hold(key input.Key, frames int) {
 	g.Step(1)
 }
 
-// Click moves the cursor to the point, holds the mouse button there for a frame and lets it go for
-// the next, beside the buttons the test holds.
+// Click moves the cursor to the point for a frame, holds the mouse button there for the next and
+// lets it go for the one after, beside the buttons the test holds, so the press is at the point.
 func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
 	g.Input.Cursor = point
+	g.Step(1)
 	g.press(button)
 	g.Step(1)
 	g.release(button)
 	g.Step(1)
 }
 
-// Drag holds the mouse button at the point from for a frame, moves the cursor to the point to for
-// the next, and lets the button go for the one after, beside the buttons the test holds.
+// Drag moves the cursor to the point from for a frame, holds the mouse button there for the next,
+// moves the cursor to the point to for the one after, and lets the button go for the last, beside
+// the buttons the test holds, so the press is at the point from.
 func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
 	g.Input.Cursor = from
+	g.Step(1)
 	g.press(button)
 	g.Step(1)
 	g.Input.Cursor = to

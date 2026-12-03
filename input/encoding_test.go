@@ -17,19 +17,20 @@ func TestState_AppendBinary(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.Equal(t, data[0], byte(7))
-		assert.Length(t, data, 94)
+		assert.Length(t, data, 110)
 	})
 	t.Run("encodes the keys and the buttons a bit each and the numbers little-endian", func(t *testing.T) {
 		state := input.State{
 			Keys:  input.Buttons[input.Key]{Held: input.SetOf(input.KeyA)},
-			Mouse: input.Mouse{Buttons: input.Buttons[input.MouseButton]{Released: input.SetOf(input.MouseButtonLeft)}, Cursor: geom.Pt(1.0, 0)},
+			Mouse: input.Mouse{Buttons: input.Buttons[input.MouseButton]{Released: input.SetOf(input.MouseButtonLeft)}, Cursor: geom.Pt(1.0, 0), PressedAt: geom.Pt(0, 2.0)},
 		}
 		data, _ := state.AppendBinary(nil)
 
-		want := make([]byte, 93)
+		want := make([]byte, 109)
 		want[0] = 1 << input.KeyA
 		want[44] = 1 << input.MouseButtonLeft
 		want[51], want[52] = 0xf0, 0x3f
+		want[76] = 0x40
 		assert.Equal(t, data, want)
 	})
 	t.Run("is the same length for every state", func(t *testing.T) {
@@ -50,6 +51,7 @@ func TestState_UnmarshalBinary(t *testing.T) {
 		assert.Equal(t, read.Keys, state.Keys)
 		assert.Equal(t, read.Mouse.Buttons, state.Mouse.Buttons)
 		assert.Equal(t, math.Float64bits(read.Mouse.Cursor.X), math.Float64bits(state.Mouse.Cursor.X))
+		assert.Equal(t, read.Mouse.PressedAt, state.Mouse.PressedAt)
 		assert.True(t, math.IsNaN(read.Mouse.Wheel.Y))
 		again, _ := read.AppendBinary(nil)
 		assert.Equal(t, again, data)
@@ -62,11 +64,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 			fields  map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
-				return data[:92]
-			}, "input: not a state of input: of another length", map[string]any{"size": 92}},
+				return data[:108]
+			}, "input: not a state of input: of another length", map[string]any{"size": 108}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, "input: not a state of input: of another length", map[string]any{"size": 94}},
+			}, "input: not a state of input: of another length", map[string]any{"size": 110}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
@@ -104,10 +106,11 @@ func everything() input.State {
 	return input.State{
 		Keys: input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},
 		Mouse: input.Mouse{
-			Buttons: input.Buttons[input.MouseButton]{Held: buttons, Pressed: buttons, Released: buttons},
-			Cursor:  geom.Pt(math.Copysign(0, -1), 12.5),
-			Delta:   geom.Vec(-3.0, 4),
-			Wheel:   geom.Vec(0.25, math.NaN()),
+			Buttons:   input.Buttons[input.MouseButton]{Held: buttons, Pressed: buttons, Released: buttons},
+			Cursor:    geom.Pt(math.Copysign(0, -1), 12.5),
+			PressedAt: geom.Pt(7.5, -2.0),
+			Delta:     geom.Vec(-3.0, 4),
+			Wheel:     geom.Vec(0.25, math.NaN()),
 		},
 	}
 }

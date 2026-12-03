@@ -69,10 +69,10 @@ func (t Tick) equal(other Tick) bool {
 }
 
 // bits returns the bits of the numbers of the mouse.
-func (t Tick) bits() [6]uint64 {
+func (t Tick) bits() [8]uint64 {
 	m := t.State.Mouse
-	numbers := [6]float64{m.Cursor.X, m.Cursor.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y}
-	var bits [6]uint64
+	numbers := [8]float64{m.Cursor.X, m.Cursor.Y, m.PressedAt.X, m.PressedAt.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y}
+	var bits [8]uint64
 	for i, number := range numbers {
 		bits[i] = math.Float64bits(number)
 	}

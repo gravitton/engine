@@ -18,6 +18,11 @@ type Mouse struct {
 	// Cursor is where the cursor is, in points of the screen, the space the scenes draw in; it
 	// lies outside the screen while the cursor is outside the window.
 	Cursor geom.Point[float64]
+	// PressedAt is where the cursor was when the buttons of Pressed went down: where the frame
+	// before the one that saw the first of them had it, since a frame sees a press together with
+	// the moves after it, and where that frame has it if it is the first. It is the origin while
+	// Pressed is empty.
+	PressedAt geom.Point[float64]
 	// Delta is how far the cursor moved since the previous tick, in points of the screen, nothing
 	// at the first.
 	Delta geom.Vector[float64]

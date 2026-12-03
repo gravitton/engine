@@ -23,9 +23,11 @@ func TestScene(t *testing.T) {
 	})
 	t.Run("leaves the copy at the size the wheel gave it in the same tick", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
+		g.Input.Cursor = geom.Pt(200.0, 100.0)
 		g.Input.Wheel = geom.Vec(0.0, 1.0)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
 
-		g.Click(input.MouseButtonLeft, geom.Pt(200.0, 100.0))
+		g.Step(1)
 		assert.Equal(t, side(g.Commands()[0]), startSide*growStep)
 	})
 	t.Run("grows the box by its step a notch of the wheel", func(t *testing.T) {

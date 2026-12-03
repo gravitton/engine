@@ -129,7 +129,7 @@ func TestGame_Click(t *testing.T) {
 		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
 		g.Click(input.MouseButtonLeft, geom.Pt(3.0, 4.0))
 
-		assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(3.0, 4.0), geom.Pt(3.0, 4.0)})
+		assert.Equal(t, p.held, []geom.Point[float64]{geom.Pt(3.0, 4.0), geom.Pt(3.0, 4.0), geom.Pt(3.0, 4.0)})
 		assert.Equal(t, g.Input.MouseButtons, input.SetOf(input.MouseButtonRight))
 	})
 }
@@ -387,7 +387,7 @@ func (p *probe) Tick(context *engine.Context) {
 		p.shiftHeld++
 	}
 	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
-		p.clicks = append(p.clicks, mouse.Cursor)
+		p.clicks = append(p.clicks, mouse.PressedAt)
 	}
 	if mouse.Buttons.Held.Contains(input.MouseButtonRight) {
 		p.held = append(p.held, mouse.Cursor)
