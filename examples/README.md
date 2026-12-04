@@ -76,8 +76,9 @@ What the engine draws with the `gravitton` libraries.
 - [geometry](showcase/geometry) – one shape of every kind of `gravitton/geometry` in a field, a ray
   reflected off them, balls bouncing among them, a diamond clipped by them and a pellet swept
   against them.
-- [tilemap](showcase/tilemap) – the map of the libraries on a `grid` of each layout, a scout
-  walking the cheapest path to a goal and lighting what it sees.
+- [grid](showcase/grid) – the map of the libraries on a `gravitton/grid` of each layout, a scout
+  walking the cheapest path to a goal and lighting what it sees, among trees and hills drawn back
+  to front.
 
 ## Pictures
 

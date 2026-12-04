@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/geometry/geomtest"
 )
@@ -27,13 +30,19 @@ func TestNewScene(t *testing.T) {
 	})
 	t.Run("starts on squares of the square sheet", func(t *testing.T) {
 		for _, tile := range g.tiles() {
-			assert.Equal(t, tile.Sprite.Texture, square)
+			assert.Equal(t, tile.Sprite.Texture, sheets[0])
 			assert.Equal(t, tile.Transform.B, 0)
 			assert.Equal(t, tile.Transform.D, 0)
 		}
 	})
 	t.Run("sets the scout out for the goal", func(t *testing.T) {
 		assert.NotEmpty(t, g.CommandsOfOrder(orderPath))
+	})
+	t.Run("draws the legend below the map, naming every call", func(t *testing.T) {
+		assert.Equal(t, slices.Collect(g.scene.font.Texts(g.Commands())), []string{legend})
+		for _, center := range g.centers() {
+			assert.Less(t, center.Y, float32(config.WindowSize().Height-60))
+		}
 	})
 }
 
@@ -42,36 +51,26 @@ func TestScene_Tick(t *testing.T) {
 		g := start(t)
 		g.Press(input.KeyDigit2)
 
-		tile := g.tiles()[0]
-		assert.Equal(t, tile.Sprite.Texture, square)
-		assert.NotEqual(t, tile.Transform.B, 0)
-		assert.NotEqual(t, tile.Transform.D, 0)
+		assert.Equal(t, g.tiles()[0].Sprite.Texture, sheets[1])
 	})
 	t.Run("switches to flat-top hexagons with 3", func(t *testing.T) {
 		g := start(t)
 		g.Press(input.KeyDigit3)
 
-		tile := g.tiles()[0]
-		assert.Equal(t, tile.Sprite.Texture, hexagon)
-		assert.Equal(t, tile.Transform.B, 0)
+		assert.Equal(t, g.tiles()[0].Sprite.Texture, sheets[2])
 	})
 	t.Run("switches to pointy-top hexagons with 4", func(t *testing.T) {
 		g := start(t)
 		g.Press(input.KeyDigit4)
 
-		tile := g.tiles()[0]
-		assert.Equal(t, tile.Sprite.Texture, hexagon)
-		geomtest.AssertNumber(t, tile.Transform.A, 0)
-		assert.NotEqual(t, tile.Transform.B, 0)
+		assert.Equal(t, g.tiles()[0].Sprite.Texture, sheets[3])
 	})
 	t.Run("switches back to squares with 1", func(t *testing.T) {
 		g := start(t)
 		g.Press(input.KeyDigit3)
 		g.Press(input.KeyDigit1)
 
-		tile := g.tiles()[0]
-		assert.Equal(t, tile.Sprite.Texture, square)
-		assert.Equal(t, tile.Transform.B, 0)
+		assert.Equal(t, g.tiles()[0].Sprite.Texture, sheets[0])
 	})
 	for _, key := range []input.Key{input.KeyDigit1, input.KeyDigit2, input.KeyDigit3, input.KeyDigit4} {
 		t.Run(fmt.Sprintf("fits the map inside the margin of every screen with %v", key), func(t *testing.T) {
@@ -80,8 +79,7 @@ func TestScene_Tick(t *testing.T) {
 				g.Input.Screen = screen
 				g.Press(key)
 
-				for _, tile := range g.tiles() {
-					center := enginetest.Center(tile)
+				for _, center := range g.centers() {
 					assert.Greater(t, center.X, margin, screen.String()+": ")
 					assert.Less(t, center.X, float32(screen.Width-margin), screen.String()+": ")
 					assert.Greater(t, center.Y, margin, screen.String()+": ")
@@ -101,10 +99,10 @@ func TestScene_Tick(t *testing.T) {
 		g := start(t)
 		g.Input.Screen = geom.Sz(400, 800)
 		g.Step(1)
-		framed := enginetest.Center(g.tile(0, 0))
+		framed := g.center(0, 0)
 
 		g.Press(input.KeyDigit1)
-		assert.Equal(t, enginetest.Center(g.tile(0, 0)), framed)
+		assert.Equal(t, g.center(0, 0), framed)
 	})
 	t.Run("keeps the camera on a screen that changes", func(t *testing.T) {
 		g := start(t)
@@ -119,7 +117,7 @@ func TestScene_Tick(t *testing.T) {
 		g := start(t)
 		g.Step(1)
 		spacing := g.spacing()
-		cursor := enginetest.Center(g.tile(3, 3))
+		cursor := g.center(3, 3)
 		g.Input.Cursor = cursor.Float()
 		g.Input.Wheel = geom.Vec(0.0, 1.0)
 		g.Step(1)
@@ -127,7 +125,7 @@ func TestScene_Tick(t *testing.T) {
 
 		g.Step(1)
 		geomtest.AssertNumber(t, g.spacing(), spacing*zoomStep)
-		geomtest.AssertPoint(t, enginetest.Center(g.tile(3, 3)), cursor)
+		geomtest.AssertPoint(t, g.center(3, 3), cursor)
 	})
 	t.Run("zooms in no further than maxZoom and out no further than minZoom", func(t *testing.T) {
 		for _, scroll := range []float64{100, -100} {
@@ -150,7 +148,7 @@ func TestScene_Tick(t *testing.T) {
 		g := start(t)
 		g.Input.Cursor = geom.Pt(300.0, 200.0)
 		g.Step(1)
-		before := enginetest.Center(g.tile(0, 0))
+		before := g.center(0, 0)
 		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
 		g.Step(1)
 		g.Input.Cursor = geom.Pt(340.0, 225.0)
@@ -158,48 +156,22 @@ func TestScene_Tick(t *testing.T) {
 		g.Input.MouseButtons = input.Set[input.MouseButton]{}
 
 		g.Step(1)
-		geomtest.AssertPoint(t, enginetest.Center(g.tile(0, 0)), before.Add(geom.Vec[float32](40, 25)))
-	})
-	t.Run("turns a quarter turn in turnTicks with Q or E held", func(t *testing.T) {
-		for key, way := range map[input.Key]float32{input.KeyQ: -1, input.KeyE: 1} {
-			g := start(t)
-			g.Step(1)
-			across := g.across()
-			g.Input.Keys = input.SetOf(key)
-			g.Step(turnTicks)
-			g.Input.Keys = input.Set[input.Key]{}
-
-			g.Step(1)
-			turned := g.across()
-			geomtest.AssertNumber(t, turned.X, 0, key.String()+": ")
-			geomtest.AssertNumber(t, turned.Y*way, -across.X)
-		}
-	})
-	t.Run("turns not at all with Q and E held", func(t *testing.T) {
-		g := start(t)
-		g.Step(1)
-		across := g.across()
-		g.Input.Keys = input.SetOf(input.KeyQ, input.KeyE)
-
-		g.Step(10)
-		assert.Equal(t, g.across(), across)
+		geomtest.AssertPoint(t, g.center(0, 0), before.Add(geom.Vec[float32](40, 25)))
 	})
 	t.Run("frames the map again with the key of the layout shown", func(t *testing.T) {
 		g := start(t)
 		g.Step(1)
-		framed := enginetest.Center(g.tile(0, 0))
+		framed := g.center(0, 0)
 		g.Input.Wheel = geom.Vec(0.0, 2.0)
 		g.Step(1)
 		g.Input.Wheel = geom.Vector[float64]{}
 
 		g.Press(input.KeyDigit1)
-		assert.Equal(t, enginetest.Center(g.tile(0, 0)), framed)
+		assert.Equal(t, g.center(0, 0), framed)
 	})
-	t.Run("sets the goal on the cell clicked through a turned, zoomed and panned camera", func(t *testing.T) {
+	t.Run("sets the goal on the cell clicked through a zoomed and panned camera", func(t *testing.T) {
 		g := start(t)
-		g.Input.Keys = input.SetOf(input.KeyE)
-		g.Step(20)
-		g.Input.Keys = input.Set[input.Key]{}
+		g.Step(1)
 		g.Input.Cursor = geom.Pt(500.0, 300.0)
 		g.Input.Wheel = geom.Vec(0.0, 1.0)
 		g.Step(1)
@@ -210,7 +182,7 @@ func TestScene_Tick(t *testing.T) {
 		g.Step(1)
 		g.Input.MouseButtons = input.Set[input.MouseButton]{}
 		g.Step(1)
-		target := enginetest.Center(g.tile(0, 8))
+		target := g.center(0, 8)
 
 		g.Click(input.MouseButtonLeft, target.Float())
 		geomtest.AssertPoint(t, enginetest.Center(g.goal()), target)
@@ -264,15 +236,27 @@ func TestScene_Tick(t *testing.T) {
 	t.Run("sets the goal on the cell clicked", func(t *testing.T) {
 		g := start(t)
 		g.Step(1)
-		target := enginetest.Center(g.tile(0, 8))
+		target := g.center(0, 8)
 
 		g.Click(input.MouseButtonLeft, target.Float())
+		assert.Equal(t, enginetest.Center(g.goal()), target)
+	})
+	t.Run("sets the goal on the cell the button went down on, though the cursor left it in the frame of the press", func(t *testing.T) {
+		g := start(t)
+		g.Step(1)
+		target, left := g.center(0, 8), g.center(1, 8)
+		g.Input.Cursor = target.Float()
+		g.Step(1)
+
+		g.Input.Cursor = left.Float()
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
 		assert.Equal(t, enginetest.Center(g.goal()), target)
 	})
 	t.Run("walks the scout to the goal clicked part way through a step", func(t *testing.T) {
 		g := start(t)
 		g.Step(stepTicks / 2)
-		target := enginetest.Center(g.tile(0, 8))
+		target := g.center(0, 8)
 		g.Click(input.MouseButtonLeft, target.Float())
 
 		g.Step(40 * stepTicks)
@@ -283,7 +267,7 @@ func TestScene_Tick(t *testing.T) {
 		g.Step(1)
 		goal := enginetest.Center(g.goal())
 
-		g.Click(input.MouseButtonLeft, enginetest.Center(g.tile(2, 1)).Float())
+		g.Click(input.MouseButtonLeft, g.center(2, 1).Float())
 		assert.Equal(t, enginetest.Center(g.goal()), goal)
 	})
 	t.Run("ignores a click outside the map", func(t *testing.T) {
@@ -310,6 +294,30 @@ func TestScene_Draw(t *testing.T) {
 		g.Step(40 * stepTicks)
 		assert.Equal(t, g.tile(14, 2).Style.Tint, draw.Color{})
 	})
+	t.Run("draws every cell from the tile of its terrain", func(t *testing.T) {
+		g := start(t)
+
+		g.Step(1)
+		width := tileSize(sheets[0]).Width
+		counts := map[terrain]int{}
+		for _, tile := range g.tiles() {
+			counts[terrain(tile.Sprite.Region.Min.X/width)]++
+		}
+		assert.Equal(t, counts[rough], strings.Count(strings.Join(heroMap, ""), "~"))
+		assert.Equal(t, counts[wall], strings.Count(strings.Join(heroMap, ""), "#"))
+	})
+	t.Run("draws the tiles back to front, on every layout", func(t *testing.T) {
+		g := start(t)
+		g.Step(1)
+
+		for _, key := range layoutKeys {
+			g.Press(key)
+			drawn := g.tiles()
+			for i := 1; i < len(drawn); i++ {
+				assert.GreaterOrEqual(t, bottom(drawn[i]), bottom(drawn[i-1])-1e-3, key.String()+": ")
+			}
+		}
+	})
 	t.Run("draws the path from the scout to the goal", func(t *testing.T) {
 		g := start(t)
 
@@ -328,22 +336,22 @@ func TestScene_Draw(t *testing.T) {
 	}
 }
 
-// playFor runs the map for the given number of frames of the given duration, E held throughout, and
-// returns the sprites of the last.
+// playFor runs the map for the given number of frames of the given duration, and returns the
+// sprites of the last.
 func playFor(t *testing.T, frame time.Duration, frames int) []draw.Command {
 	t.Helper()
 	g := start(t)
 	g.Input.Elapsed = frame
-	g.Input.Keys = input.SetOf(input.KeyE)
 
 	g.Step(frames)
 
 	return g.Commands()
 }
 
-// game is the map run by a headless driver on the screen of the example.
+// game is the map run by a headless driver on the screen of the example, and its scene.
 type game struct {
 	*enginetest.Game
+	scene *scene
 }
 
 // tiles returns the tiles of the last frame, row by row.
@@ -351,9 +359,30 @@ func (g *game) tiles() []draw.Command {
 	return g.CommandsOfOrder(orderTile)
 }
 
-// tile returns the tile of the cell at the column and row in the last frame.
+// tile returns the tile of the cell at the column and row in the last frame, drawn on squares with
+// the whole map in view, row by row.
 func (g *game) tile(x, y int) draw.Command {
 	return g.tiles()[y*15+x]
+}
+
+// center returns the center on the screen of the cell at the column and row, through the camera.
+func (g *game) center(x, y int) geom.Point[float32] {
+	return g.screenAt(g.scene.grid().Cell(geom.Pt(x, y)).Center())
+}
+
+// centers returns the centers on the screen of every cell of the grid shown, through the camera.
+func (g *game) centers() []geom.Point[float32] {
+	var centers []geom.Point[float32]
+	for cell := range g.scene.grid().All() {
+		centers = append(centers, g.screenAt(cell.Center()))
+	}
+
+	return centers
+}
+
+// screenAt returns the point of the screen at the point of the world, through the camera.
+func (g *game) screenAt(point geom.Point[float64]) geom.Point[float32] {
+	return g.scene.view.camera.Current().ScreenAt(g.Input.Screen, point).Cast[float32]()
 }
 
 // scout returns the scout of the last frame.
@@ -366,10 +395,10 @@ func (g *game) goal() draw.Command {
 	return g.CommandsOfOrder(orderGoal)[0]
 }
 
-// isCenter reports whether the point is the center of a tile of the last frame.
+// isCenter reports whether the point is the center of a cell of the grid shown, on the screen.
 func (g *game) isCenter(point geom.Point[float32]) bool {
-	for _, tile := range g.tiles() {
-		if enginetest.Center(tile) == point {
+	for _, center := range g.centers() {
+		if center.DistanceTo(point) < 1e-2 {
 			return true
 		}
 	}
@@ -392,15 +421,14 @@ func (g *game) hasDiagonalStep() bool {
 }
 
 // spacing returns the distance on the screen between the centers of the first two cells of the top
-// row in the last frame.
+// row.
 func (g *game) spacing() float32 {
-	return float32(enginetest.Center(g.tile(0, 0)).DistanceTo(enginetest.Center(g.tile(1, 0))))
+	return float32(g.center(0, 0).DistanceTo(g.center(1, 0)))
 }
 
-// across returns the vector on the screen from the center of the first cell of the top row to the
-// second in the last frame.
-func (g *game) across() geom.Vector[float32] {
-	return enginetest.Center(g.tile(1, 0)).Subtract(enginetest.Center(g.tile(0, 0)))
+// bottom returns how low on the screen the bottom of the sprite the command draws lies.
+func bottom(command draw.Command) float32 {
+	return enginetest.Center(command).Y + command.Transform.E*float32(command.Sprite.Region.Height())/2
 }
 
 // ends returns the ends of the line of the path the command draws.
@@ -414,13 +442,23 @@ func ends(command draw.Command) (from, to geom.Point[float32]) {
 func start(t *testing.T) *game {
 	t.Helper()
 
-	return &game{enginetest.Start(t, config, func(engine.Services) (engine.Scene, error) {
-		return newScene(square, hexagon), nil
-	})}
+	g := &game{}
+	g.Game = enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
+		g.scene = newScene(text.BasicFont(services.Textures), sheets, marker)
+		return g.scene, nil
+	})
+
+	return g
 }
 
-// The sheets of the example: four tiles of a square, and four of a flat-top hexagon.
+// The sheets of the example: a row of three tiles for each layout, each a block of a face of a cell
+// with room above it and its side below, and the marker.
 var (
-	square  = draw.Texture{ID: 1, Size: geom.Sz(64, 16)}
-	hexagon = draw.Texture{ID: 2, Size: geom.Sz(64, 14)}
+	sheets = [4]draw.Texture{
+		{ID: 1, Size: geom.Sz(192, tileHead+64+tileDepth)},
+		{ID: 2, Size: geom.Sz(192, tileHead+32+tileDepth)},
+		{ID: 3, Size: geom.Sz(192, tileHead+55+tileDepth)},
+		{ID: 4, Size: geom.Sz(192, tileHead+74+tileDepth)},
+	}
+	marker = draw.Texture{ID: 5, Size: geom.Sz(64, 64)}
 )

@@ -22,7 +22,8 @@ var heroMap = []string{
 	"...............",
 }
 
-// terrain is what covers a cell of the map, and the tile of a sheet that draws it.
+// terrain is what covers a cell of the map, and the tile of a sheet that draws it: grass, a forest
+// on rough ground, and a peak on a wall.
 type terrain uint8
 
 const (
@@ -31,9 +32,14 @@ const (
 	wall
 )
 
-// markerTile is the tile of a sheet after those of the terrains, plain to be tinted, that draws the
-// scout and the goal.
-const markerTile = 3
+// A tile of a sheet, as the generator draws it: a block whose top face fills a cell, with room
+// above the face for what stands on it and its side hanging below the face.
+const (
+	// tileHead is the room above the top face of a tile, in pixels of its sheet.
+	tileHead = 48
+	// tileDepth is how far the side of a tile hangs below its top face, in pixels of its sheet.
+	tileDepth = 10
+)
 
 // cost returns what a step onto the terrain costs, and +Inf for a wall, which no step enters.
 func (t terrain) cost() float64 {
@@ -59,10 +65,9 @@ func tile(sheet draw.Texture, position int) draw.Sprite {
 	return draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(position*size.Width, 0), size)}
 }
 
-// tileSize returns the size of a tile of the sheet, a row of the tiles of the terrains and the
-// marker.
+// tileSize returns the size of a tile of the sheet, a row of the tiles of the terrains.
 func tileSize(sheet draw.Texture) geom.Size[int] {
-	return geom.Sz(sheet.Size.Width/(markerTile+1), sheet.Size.Height)
+	return geom.Sz(sheet.Size.Width/(int(wall)+1), sheet.Size.Height)
 }
 
 // paint covers the cells of the grid with the terrains of the map, and returns where the map puts

@@ -18,8 +18,6 @@ const (
 	minZoom = 0.5
 	// maxZoom is how far in the map zooms, against the zoom that fits it to the screen.
 	maxZoom = 8.0
-	// turnTicks is how many ticks Q or E held take to turn the map a quarter turn.
-	turnTicks = 60
 )
 
 // view is the camera the map is drawn through, moved by the input of each tick and drawn between
@@ -29,25 +27,21 @@ type view struct {
 	level  float64
 }
 
-// advance moves the camera a tick on: turned by Q and E held, panned by the right mouse button
-// dragged, and zoomed about the cursor by the wheel.
+// advance moves the camera a tick on: panned by the right mouse button dragged, and zoomed about
+// the cursor by the wheel. It never turns, since what stands up from the map is drawn back to front
+// as the map lies unturned.
 func (v *view) advance(context *engine.Context) {
-	camera := v.turn(v.camera.Current(), context.Input.Keys.Held)
-	camera = v.pan(camera, context.Input.Mouse)
+	camera := v.pan(v.camera.Current(), context.Input.Mouse)
 	v.camera.Set(v.zoom(camera, context.Screen, context.Input.Mouse))
 }
 
-// frame sets the camera that fits the bounds to the screen, unturned, with nothing drawn between
-// it and the camera before.
-func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int]) {
-	v.camera.Reset(draw.CameraFitting(screen.Grow(-2*margin), bounds))
+// frame sets the camera that fits the bounds to the screen within its margin, the room of the
+// legend kept clear at its bottom and as much at its top so the map stays centered, with nothing
+// drawn between it and the camera before.
+func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int], legend int) {
+	room := geom.Sz(screen.Width-2*margin, screen.Height-2*margin-2*legend)
+	v.camera.Reset(draw.CameraFitting(room, bounds))
 	v.level = 1
-}
-
-// turn returns the camera turned with Q and E held: a quarter turn in turnTicks, Q against
-// increasing angle and E by it, and not at all for both.
-func (v *view) turn(camera draw.Camera, keys input.Set[input.Key]) draw.Camera {
-	return camera.Rotate(keys.Sign(input.KeyQ, input.KeyE) * math.Pi / 2 / turnTicks)
 }
 
 // pan returns the camera moved with the right mouse button dragged, keeping the point of the world
