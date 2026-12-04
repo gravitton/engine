@@ -30,6 +30,7 @@ A 2D game engine above a replaceable driver
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
+- **Saves** – a game kept for years, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
 - **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen or in a world seen through a camera.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
@@ -391,6 +392,43 @@ A capture holds the scenes on the stack and what each `Snapshotter` passes its s
 restore puts them back after the tick that asks, the changes of the tick dropped. A run that
 rewinds replays as it ran, and in a test `enginetest.CheckRewind` restores a capture, runs the
 same steps again and names any value of the scene no snapshot holds.
+
+### Saves
+
+A save is what a game keeps between runs, written field by field so it outlives the layout of the
+state it came from, never the memory a capture holds. `save.NewEncoder` writes the fields under
+the version of the save, and `WriteFile` writes beside the file, syncs to the disk and moves the
+save over it, so the file holds the old save or the new one whole, whatever stops the write:
+
+```go
+e := save.NewEncoder(2)
+e.Uint(uint64(len(p.boxes)))
+for _, b := range p.boxes {
+	e.Float(b.X)
+	e.Float(b.Y)
+	e.Uint(uint64(b.color))
+}
+err := e.WriteFile(path)
+```
+
+`save.NewDecoder` reads them back in the same order, its `Version` telling which fields the save
+holds, so a game reads every version it ever wrote and refuses the others. A field read past the
+end returns zero, so the game reads every field and checks `Err` once:
+
+```go
+d, err := save.NewDecoder(data)
+if err != nil {
+	return err
+}
+boxes := make([]box, d.Uint())
+for i := range boxes {
+	boxes[i].X, boxes[i].Y = d.Float(), d.Float()
+	if d.Version() >= 2 {
+		boxes[i].color = d.Uint()
+	}
+}
+return d.Err()
+```
 
 ### Determinism
 

@@ -1,0 +1,151 @@
+package save
+
+import (
+	"encoding/binary"
+	"hash/crc32"
+	"math"
+
+	"github.com/gravitton/errors"
+)
+
+// Decoder reads the fields of a save in the order an Encoder wrote them. It keeps the bytes it was
+// made from, not a copy, so they must not change while it reads.
+type Decoder struct {
+	data    []byte
+	offset  int
+	version uint32
+	err     error
+}
+
+// NewDecoder returns the decoder of the fields of the save, and an error matching ErrNotSave, with
+// the offset as a field, for bytes with no header or of another checksum.
+func NewDecoder(data []byte) (*Decoder, error) {
+	if len(data) < headerSize || string(data[:len(magic)]) != magic {
+		return nil, errors.Newf("%w: no header", ErrNotSave).WithField("offset", 0)
+	}
+	if binary.LittleEndian.Uint32(data[len(magic):]) != crc32.ChecksumIEEE(data[len(magic)+4:]) {
+		return nil, errors.Newf("%w: another checksum", ErrNotSave).WithField("offset", len(magic))
+	}
+
+	return &Decoder{data: data, offset: headerSize, version: binary.LittleEndian.Uint32(data[len(magic)+4:])}, nil
+}
+
+// Version returns the version of the save, which tells the game the fields it holds.
+func (d *Decoder) Version() uint32 {
+	return d.version
+}
+
+// Bool reads a boolean.
+func (d *Decoder) Bool() bool {
+	start := d.offset
+	read := d.bytes(1)
+	if read == nil {
+		return false
+	}
+	if read[0] > 1 {
+		d.fail(start, "a boolean of another value")
+		return false
+	}
+
+	return read[0] == 1
+}
+
+// Int reads a signed integer.
+func (d *Decoder) Int() int64 {
+	if d.err != nil {
+		return 0
+	}
+
+	value, n := binary.Varint(d.data[d.offset:])
+	if !d.number(n) {
+		return 0
+	}
+
+	return value
+}
+
+// Uint reads an unsigned integer.
+func (d *Decoder) Uint() uint64 {
+	if d.err != nil {
+		return 0
+	}
+
+	value, n := binary.Uvarint(d.data[d.offset:])
+	if !d.number(n) {
+		return 0
+	}
+
+	return value
+}
+
+// Float reads a floating-point number.
+func (d *Decoder) Float() float64 {
+	read := d.bytes(8)
+	if read == nil {
+		return 0
+	}
+
+	return math.Float64frombits(binary.LittleEndian.Uint64(read))
+}
+
+// Text reads a string.
+func (d *Decoder) Text() string {
+	start := d.offset
+	length := d.Uint()
+	if d.err == nil && length > uint64(len(d.data)-d.offset) {
+		d.fail(start, "cut short")
+	}
+
+	return string(d.bytes(int(min(length, math.MaxInt))))
+}
+
+// Err returns nil once every field of the save is read, and otherwise an error matching ErrNotSave
+// with the offset as a field: the first read that failed, cut short or of a value its kind does
+// not take, or with no read failed, the fields left over, their size a field too.
+func (d *Decoder) Err() error {
+	if d.err == nil && d.offset < len(d.data) {
+		return errors.Newf("%w: fields left over", ErrNotSave).WithField("offset", d.offset).WithField("size", len(d.data)-d.offset)
+	}
+
+	return d.err
+}
+
+// bytes reads the next n bytes, and nil once the decoder has failed.
+func (d *Decoder) bytes(n int) []byte {
+	if d.err != nil {
+		return nil
+	}
+	if len(d.data)-d.offset < n {
+		d.fail(d.offset, "cut short")
+		return nil
+	}
+
+	read := d.data[d.offset : d.offset+n]
+	d.offset += n
+
+	return read
+}
+
+// number moves past a varint of n bytes, as the binary package counts them, and reports whether
+// it was whole: none is cut short and a negative count too long.
+func (d *Decoder) number(n int) bool {
+	if n == 0 {
+		d.fail(d.offset, "cut short")
+		return false
+	}
+	if n < 0 {
+		d.fail(d.offset, "a number too long")
+		return false
+	}
+
+	d.offset += n
+
+	return true
+}
+
+// fail fails the decoder at the offset, unless it failed already.
+func (d *Decoder) fail(offset int, what string) {
+	if d.err == nil {
+		d.err = errors.Newf("%w: %s", ErrNotSave, what).WithField("offset", offset)
+	}
+}

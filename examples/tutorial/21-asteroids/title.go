@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/scene"
@@ -14,7 +16,7 @@ const (
 )
 
 // title waits for the player to start a game, fading into it, and shows how the last one ended
-// once there is one.
+// once there is one, and the best score once one is kept.
 type title struct {
 	game   *game
 	result string
@@ -49,5 +51,8 @@ func (t *title) Draw(screen *engine.Screen, _ float64) {
 	}
 	if t.result != "" {
 		t.game.centered(screen, t.result, middle.Add(geom.Vec(0.0, 70)), 2, muted)
+	}
+	if t.game.best > 0 {
+		t.game.centered(screen, fmt.Sprintf("BEST %d", t.game.best), middle.Add(geom.Vec(0.0, 100)), 2, muted)
 	}
 }

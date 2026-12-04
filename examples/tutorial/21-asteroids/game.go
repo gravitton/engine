@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"embed"
+	"log/slog"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
@@ -25,11 +26,14 @@ const (
 var wavs embed.FS
 
 // game is what every scene shares, loaded once: the font and the sounds, and the audio they play
-// through.
+// through; and the best score and the file it is kept in between runs, which is no scene's state,
+// so neither a replay nor a restore takes it back.
 type game struct {
-	font   text.Font
-	audio  *engine.Audio
-	sounds struct {
+	font     text.Font
+	audio    *engine.Audio
+	bestFile string
+	best     int
+	sounds   struct {
 		shot      sound
 		rocks     [len(tiers)]sound
 		crash     sound
@@ -46,8 +50,13 @@ type sound struct {
 	volume float32
 }
 
-func newGame(services engine.Services) (*game, error) {
-	g := &game{font: text.BasicFont(services.Textures), audio: services.Audio}
+// newGame returns the game of the services, its best score read from the file of the path, zero
+// where the file holds none it reads, which it logs.
+func newGame(services engine.Services, path string) (*game, error) {
+	g := &game{font: text.BasicFont(services.Textures), audio: services.Audio, bestFile: path}
+	if err := g.loadBest(); err != nil {
+		slog.Warn("best score not loaded", "path", path, "err", err)
+	}
 
 	files := []struct {
 		name   string

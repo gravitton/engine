@@ -62,7 +62,10 @@ hundred lines in files split by subject, its README showing which steps it uses 
 19. [crowd](tutorial/19-crowd) – a field of circles kept apart where they meet, and bursts of more
     at the center: a spatial hash for the pairs that may touch, and a collision of circles for
     those that do.
-20. [asteroids](tutorial/20-asteroids) · game – a ship among rocks drifting in a world larger than
+20. [saves](tutorial/20-saves) – a board of boxes placed and deleted by clicks, saved and
+    loaded: a game kept in a file field by field under a version, a save of an older version read
+    and an unknown one refused.
+21. [asteroids](tutorial/21-asteroids) · game – a ship among rocks drifting in a world larger than
     the screen, shooting them apart and collecting the crystals they leave: a world wrapped at its
     edges, seen through a camera that follows the ship across them.
 

@@ -10,7 +10,7 @@ import (
 
 func TestDemo(t *testing.T) {
 	demo.Skip(t)
-	g := enginetest.Start(t, config, setup)
+	g := enginetest.Start(t, config, setupIn(t))
 
 	g.Press(input.KeySpace)
 	g.Step(2*fadeTicks + 2)

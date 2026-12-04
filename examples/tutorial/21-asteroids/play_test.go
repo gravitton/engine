@@ -124,7 +124,7 @@ func TestPlay(t *testing.T) {
 		assert.Equal(t, p.lives, lives)
 		assert.True(t, p.ship.isFlying())
 	})
-	t.Run("fades into the title once no life is left, showing the score", func(t *testing.T) {
+	t.Run("fades into the title once no life is left, showing the score, kept as the best", func(t *testing.T) {
 		g, p := playing(t)
 		clearRocks(p)
 		p.ship.shielded, p.lives = 0, 1
@@ -132,14 +132,17 @@ func TestPlay(t *testing.T) {
 		addRock(p, tierSmall, geom.Pt(100.0, 100.0))
 
 		g.Step(downTicks + 2*fadeTicks + 1)
-		assert.Equal(t, texts(g, p.game.font), []string{"ASTEROIDS", "PRESS SPACE OR CLICK", "SCORE 100 - WAVE 1"})
+		assert.Equal(t, texts(g, p.game.font), []string{"ASTEROIDS", "PRESS SPACE OR CLICK", "SCORE 100 - WAVE 1", "BEST 100"})
+		assert.Equal(t, p.game.best, 100)
 	})
-	t.Run("leaves for the title on Escape", func(t *testing.T) {
+	t.Run("leaves for the title on Escape, keeping no best of a game left", func(t *testing.T) {
 		g, p := playing(t)
+		p.score = 50
 
 		g.Press(input.KeyEscape)
 		g.Step(2 * fadeTicks)
 		assert.Contains(t, texts(g, p.game.font), "GAME LEFT")
+		assert.Equal(t, p.game.best, 0)
 	})
 	t.Run("collects a crystal the ship meets, scoring it", func(t *testing.T) {
 		g, p := playing(t)

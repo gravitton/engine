@@ -2,7 +2,7 @@
 
 A ship among rocks drifting in a world larger than the screen, shooting them apart into smaller ones
 and collecting the crystals they leave, wave after wave, three lives to do it in, with a title
-before it and a map of the whole world over it.
+before it, the best score kept between runs, and a map of the whole world over it.
 
 A game step of the tutorial: no idea of its own but one, the steps before it at work in one game,
 and the ball of [breakout](../13-breakout), the game before it, swept no more: no body moves
@@ -25,6 +25,7 @@ farther in a tick than a shot and the smallest rock span together, so none passe
 | [replay](../16-replay)     | `-record` and `-replay`, the simulation marked and vetted                      |
 | [shapes](../18-shapes)     | The ship, its flame, the rocks, the shots and the crystals filled and stroked  |
 | [crowd](../19-crowd)       | A broad phase giving the pairs to test, filled anew every tick                 |
+| [saves](../20-saves)       | The best score kept between runs, shown on the title                           |
 
 [picture](../03-picture), [snake](../08-snake) and [rewind](../17-rewind) have no part in it:
 everything is drawn as paths or solid sprites, the world is no grid, and a game played for its
@@ -52,6 +53,11 @@ through a camera of its own that follows the camera's center, so it never jumps 
 come from a seed of their own and are only drawn, so they leave the simulation and its replay as
 they are.
 
+The best score is a save of its own, read as the game starts and written when a game ends beating
+it, in the user's configuration directory or the file `-best` names. It is no scene's state: a
+replay rebuilds the game from its seed and input alone, and a best score read from a file would
+make it depend on the file, so it only shows on the title.
+
 The broad phase wraps too: a `spatial.WrappedHash` over the world pairs a rock past the right edge
 with a shot at the left one, each pair once. The map Tab holds is the world centered on the ship,
 every body at its copy nearest the ship, and the view of the camera outlined.
@@ -60,7 +66,7 @@ A replay plays back on any machine. The ship turns by a rotation whose cosine an
 fractions, so no sine or cosine, whose last bit may differ between architectures, steers the
 simulation. The test plays back `testdata/flight.replay` through `enginetest.CheckReplayFile`, so a
 flight recorded on one machine is checked on another; after a change to the simulation,
-`go -C examples test ./tutorial/20-asteroids -run TestReplay -record` records it again. Its
+`go -C examples test ./tutorial/21-asteroids -run TestReplay -record` records it again. Its
 `-record` is a switch of the test; the game's own takes the file a run is written to.
 
 ![Asteroids](screenshot.png)
@@ -68,15 +74,15 @@ flight recorded on one machine is checked on another; after a change to the simu
 ## Run
 
 ```shell
-go -C examples run ./tutorial/20-asteroids
+go -C examples run ./tutorial/21-asteroids
 ```
 
 ```shell
-go -C examples run ./tutorial/20-asteroids -record flight.replay
+go -C examples run ./tutorial/21-asteroids -record flight.replay
 ```
 
 ```shell
-go -C examples run ./tutorial/20-asteroids -replay flight.replay
+go -C examples run ./tutorial/21-asteroids -replay flight.replay
 ```
 
 ## Input
