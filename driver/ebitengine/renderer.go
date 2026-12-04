@@ -14,6 +14,7 @@ import (
 // keeps the capture of the last, its pixels in a buffer it reuses.
 type renderer struct {
 	textures map[driver.TextureID]*ebiten.Image
+	targets  map[driver.TextureID]bool
 	fill     color.RGBA
 	vertices []ebiten.Vertex
 	options  ebiten.DrawTrianglesOptions
@@ -33,9 +34,11 @@ func (r *renderer) apply(frame *driver.Frame) {
 		white := r.newImage(image.Rect(0, 0, 3, 3))
 		white.Fill(image.White)
 		r.textures = map[driver.TextureID]*ebiten.Image{0: white}
+		r.targets = map[driver.TextureID]bool{}
 	}
 	for _, create := range frame.Creates {
 		r.textures[create.Texture] = r.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
+		r.targets[create.Texture] = create.Target
 	}
 	for _, upload := range frame.Uploads {
 		if texture, created := r.textures[upload.Texture]; created {
@@ -45,30 +48,55 @@ func (r *renderer) apply(frame *driver.Frame) {
 }
 
 // draw clears the screen itself, Ebitengine's own clear being off, so the frame's clears are the
-// only pass over every pixel, draws the triangles from their textures, but for those of a texture
-// never created, and captures the screen.
+// only pass over every pixel, fills the targets the frame clears, draws the triangles from their
+// textures into their targets, but for those of a texture never created or a target never created
+// as one, and captures the screen.
 // A clear's color is passed through the fill field, since a pointer boxes into a color.Color
 // without the allocation the value would cost.
 func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
-	if len(frame.Clears) == 0 {
+	if !r.isScreenCleared(frame) {
 		screen.Clear()
 	}
 	for _, c := range frame.Clears {
-		r.fill = c.Color
-		screen.Fill(&r.fill)
+		if into, drawn := r.target(screen, c.Target); drawn {
+			r.fill = c.Color
+			into.Fill(&r.fill)
+		}
 	}
 
 	for _, run := range frame.Draws {
+		into, drawn := r.target(screen, run.Target)
 		texture, created := r.textures[run.Texture]
-		if !created {
+		if !drawn || !created {
 			continue
 		}
 
 		r.vertices = r.appendVertices(r.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
-		screen.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, &r.options)
+		into.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, &r.options)
 	}
 
 	r.captureScreen(screen, frame.Capture)
+}
+
+// isScreenCleared reports whether a clear of the frame fills the screen.
+func (r *renderer) isScreenCleared(frame *driver.Frame) bool {
+	for _, c := range frame.Clears {
+		if c.Target == 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+// target returns the image drawn into for the target, the screen for the zero ID, and false for a
+// texture never created as a target.
+func (r *renderer) target(screen *ebiten.Image, target driver.TextureID) (*ebiten.Image, bool) {
+	if target == 0 {
+		return screen, true
+	}
+
+	return r.textures[target], r.targets[target]
 }
 
 // captureScreen reads the pixels of the screen into the capture when asked, which Ebitengine keeps

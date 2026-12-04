@@ -8,8 +8,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// renderer keeps the textures of the engine and draws a frame in software when it asks for a
-// capture, so a frame that asks for none costs nothing but its uploads.
+// renderer keeps the textures of the engine and draws a frame in software: the draws into its
+// targets always, since their pixels outlast the frame, and those of the screen only when the frame
+// asks for a capture, so a frame that asks for none costs nothing but its uploads and its targets.
 type renderer struct {
 	textures map[driver.TextureID]texture
 }
@@ -22,54 +23,81 @@ func (r *renderer) apply(frame *driver.Frame) {
 		r.textures = map[driver.TextureID]texture{0: {size: geom.Sz(1, 1), pixels: []byte{255, 255, 255, 255}}}
 	}
 	for _, create := range frame.Creates {
-		r.textures[create.Texture] = texture{size: create.Size, pixels: make([]byte, 4*create.Size.Area())}
+		r.textures[create.Texture] = texture{size: create.Size, pixels: make([]byte, 4*create.Size.Area()), target: create.Target}
 	}
 	for _, upload := range frame.Uploads {
 		copy(r.textures[upload.Texture].pixels, upload.Pixels)
 	}
 }
 
-// draw fills the capture with the screen of the given size the frame draws when it asks for one,
-// and otherwise empties it, drawing nothing, since no window would show it.
+// draw draws the clears and the draws of the frame into their targets, and into a transparent
+// screen of the given size in the pixels of the capture when the frame asks for one, emptying the
+// capture otherwise, since no window would show it. A clear or a draw of a texture never created as
+// a target is skipped, as is a draw from a texture never created.
 func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
-	if frame.Capture {
-		r.rasterize(frame, screen, capture)
-		return
-	}
-
-	*capture = driver.Capture{Pixels: capture.Pixels[:0]}
-}
-
-// rasterize draws the clears and the draws of the frame on a transparent screen of the given size,
-// in the pixels of the capture, but for the draws of a texture never created.
-func (r *renderer) rasterize(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
-	length := 4 * screen.Area()
-	pixels := slices.Grow(capture.Pixels[:0], length)[:length]
-	clear(pixels)
-	*capture = driver.Capture{Size: screen, Pixels: pixels}
-
-	target := surface{size: screen, pixels: pixels}
+	surfaces := r.surfaces(frame, screen, capture)
 	for _, c := range frame.Clears {
-		target.fill([4]float64{float64(c.Color.R), float64(c.Color.G), float64(c.Color.B), float64(c.Color.A)})
+		if into, drawn := surfaces.of(c.Target); drawn {
+			into.fill([4]float64{float64(c.Color.R), float64(c.Color.G), float64(c.Color.B), float64(c.Color.A)})
+		}
 	}
 	for _, run := range frame.Draws {
+		into, drawn := surfaces.of(run.Target)
 		from := r.textures[run.Texture]
-		if from.isEmpty() {
+		if !drawn || from.isEmpty() {
 			continue
 		}
 
 		vertices := frame.Vertices[run.Vertices.First : run.Vertices.First+run.Vertices.Count]
 		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
 		for i := 0; i+2 < len(indices); i += 3 {
-			target.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, from)
+			into.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]}, from)
 		}
 	}
 }
 
-// texture is the size and the premultiplied pixels of a texture.
+// surfaces returns what the frame draws into: its targets, and the screen of the given size in the
+// pixels of the capture, cleared, when the frame asks for a capture, the capture emptied otherwise.
+func (r *renderer) surfaces(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) surfaces {
+	if !frame.Capture {
+		*capture = driver.Capture{Pixels: capture.Pixels[:0]}
+
+		return surfaces{textures: r.textures}
+	}
+
+	length := 4 * screen.Area()
+	pixels := slices.Grow(capture.Pixels[:0], length)[:length]
+	clear(pixels)
+	*capture = driver.Capture{Size: screen, Pixels: pixels}
+
+	return surfaces{textures: r.textures, screen: surface{size: screen, pixels: pixels}, captured: true}
+}
+
+// surfaces is what one frame draws into: the targets among the textures, and the screen when it is
+// captured.
+type surfaces struct {
+	textures map[driver.TextureID]texture
+	screen   surface
+	captured bool
+}
+
+// of returns the surface of the target, the screen for the zero ID, and false for the screen when
+// it is not captured and for a texture never created as a target.
+func (s surfaces) of(target driver.TextureID) (surface, bool) {
+	if target == 0 {
+		return s.screen, s.captured
+	}
+
+	t := s.textures[target]
+
+	return surface{size: t.size, pixels: t.pixels}, t.target
+}
+
+// texture is the size and the premultiplied pixels of a texture, and whether it is a target.
 type texture struct {
 	size   geom.Size[int]
 	pixels []byte
+	target bool
 }
 
 // isEmpty reports whether the texture holds no texel, as one never created does.
@@ -86,7 +114,7 @@ func (t texture) sample(texel geom.Point[float64]) [4]float64 {
 	return [4]float64{float64(t.pixels[i]), float64(t.pixels[i+1]), float64(t.pixels[i+2]), float64(t.pixels[i+3])}
 }
 
-// surface is the premultiplied pixels of a screen of the size, drawn into.
+// surface is the premultiplied pixels of a screen or a target of the size, drawn into.
 type surface struct {
 	size   geom.Size[int]
 	pixels []byte

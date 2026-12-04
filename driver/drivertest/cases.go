@@ -219,6 +219,94 @@ func cases() []testCase {
 			},
 		},
 		{
+			name: "a target is drawn into in its own pixels and drawn from in texels from its top-left",
+			frames: []func(c *canvas){func(c *canvas) {
+				target := c.createTarget(geom.Sz(4, 4))
+				c.quad(quad{target: target, box: box(0, 0, 2, 2), color: red})
+				c.quad(quad{target: target, box: box(2, 0, 4, 2), color: green})
+				c.quad(quad{target: target, box: box(0, 2, 2, 4), color: blue})
+				c.quad(quad{texture: target, box: box(0, 0, 32, 32), texels: box(0, 0, 4, 4), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("its top-left quarter", 8, 8, red)
+				p.expect("its top-right quarter", 24, 8, green)
+				p.expect("its bottom-left quarter", 8, 24, blue)
+				p.expect("its bottom-right quarter, never drawn into", 24, 24, black)
+			},
+		},
+		{
+			name: "a draw into a target leaves the screen as it was",
+			frames: []func(c *canvas){func(c *canvas) {
+				target := c.createTarget(geom.Sz(16, 16))
+				c.clear(blue)
+				c.quad(quad{target: target, box: box(0, 0, 16, 16), color: red})
+			}},
+			check: func(p *pixels) {
+				p.expect("the screen where the target was drawn into", 8, 8, blue)
+			},
+		},
+		{
+			name: "a target starts transparent black",
+			frames: []func(c *canvas){func(c *canvas) {
+				target := c.createTarget(geom.Sz(1, 1))
+				c.clear(blue)
+				c.quad(quad{texture: target, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("the screen beneath it", 8, 8, blue)
+			},
+		},
+		{
+			name: "a target keeps its pixels from frame to frame",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					target := c.createTarget(geom.Sz(1, 1))
+					c.quad(quad{target: target, box: box(0, 0, 1, 1), color: green})
+				},
+				func(c *canvas) {
+					c.quad(quad{texture: c.created(), box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+				},
+			},
+			check: func(p *pixels) {
+				p.expect("drawn into a frame ago", 8, 8, green)
+			},
+		},
+		{
+			name: "a clear of a target fills it alone, before the draws into it",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					target := c.createTarget(geom.Sz(2, 1))
+					c.quad(quad{target: target, box: box(0, 0, 2, 1), color: blue})
+				},
+				func(c *canvas) {
+					c.clear(blue)
+					c.quad(quad{target: c.created(), box: box(1, 0, 2, 1), color: green})
+					c.clearTarget(c.created(), red)
+					c.quad(quad{texture: c.created(), box: box(0, 0, 32, 16), texels: box(0, 0, 2, 1), color: white})
+				},
+			},
+			check: func(p *pixels) {
+				p.expect("the texel cleared", 8, 8, red)
+				p.expect("the texel drawn into after the clear", 24, 8, green)
+				p.expect("the screen beside it", 48, 8, blue)
+			},
+		},
+		{
+			name: "a clear and a draw into a texture never created as a target are skipped",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(1, 1))
+				c.upload(texture, green)
+				c.clearTarget(texture, red)
+				c.quad(quad{target: texture, box: box(0, 0, 1, 1), color: red})
+				c.clearTarget(missing, red)
+				c.quad(quad{target: missing, box: box(0, 0, 1, 1), color: red})
+				c.quad(quad{texture: texture, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("the texture as uploaded", 8, 8, green)
+			},
+		},
+		{
 			name: "the colors of the corners blend across a triangle, by how near each is",
 			frames: []func(c *canvas){func(c *canvas) {
 				c.quad(quad{box: box(0, 0, 64, 16), color: white, fading: true})

@@ -405,7 +405,7 @@ func ExampleNew() {
 
 	err = d.Step(e, 1)
 	fmt.Println(err, recording.Clears, d.Frame.Clears)
-	// Output: <nil> [#181828ff] [{{24 24 40 255}}]
+	// Output: <nil> [#181828ff] [{0 {24 24 40 255}}]
 }
 
 // action is what a scripted scene does in a tick.

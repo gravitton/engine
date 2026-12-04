@@ -23,6 +23,14 @@ func (c *canvas) create(size geom.Size[int]) driver.TextureID {
 	return *c.next
 }
 
+// createTarget asks for a target of the size and returns its ID.
+func (c *canvas) createTarget(size geom.Size[int]) driver.TextureID {
+	*c.next++
+	c.frame.Creates = append(c.frame.Creates, driver.Create{Texture: *c.next, Size: size, Target: true})
+
+	return *c.next
+}
+
 // created returns the ID of the texture created last, by this case or an earlier frame of it.
 func (c *canvas) created() driver.TextureID {
 	return *c.next
@@ -42,10 +50,16 @@ func (c *canvas) clear(fill color.RGBA) {
 	c.frame.Clears = append(c.frame.Clears, driver.Clear{Color: fill})
 }
 
-// quad is a box of the screen drawn from a box of a texture in one color, or fading from it on the
-// left to transparent on the right, as two triangles, after a number of vertices its draw spans and
-// none of its indices name.
+// clearTarget fills the target with the color.
+func (c *canvas) clearTarget(target driver.TextureID, fill color.RGBA) {
+	c.frame.Clears = append(c.frame.Clears, driver.Clear{Target: target, Color: fill})
+}
+
+// quad is a box of a target, the screen where it is zero, drawn from a box of a texture in one
+// color, or fading from it on the left to transparent on the right, as two triangles, after a
+// number of vertices its draw spans and none of its indices name.
 type quad struct {
+	target  driver.TextureID
 	box     geom.Box[float32]
 	texture driver.TextureID
 	texels  geom.Box[float32]
@@ -81,6 +95,7 @@ func (c *canvas) quad(q quad) {
 		indices[i] += uint16(q.after)
 	}
 	c.frame.Draws = append(c.frame.Draws, driver.Draw{
+		Target:   q.target,
 		Texture:  q.texture,
 		Vertices: driver.Span{First: first, Count: uint32(q.after) + 4},
 		Indices:  driver.Span{First: uint32(len(c.frame.Indices)), Count: 6},

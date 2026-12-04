@@ -6,15 +6,16 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Frame is what one display frame presents. The screen starts every frame transparent black; a
-// driver applies the Creates, then the Uploads, then the Clears in order, then the Draws in order,
-// and captures the screen last.
+// Frame is what one display frame presents. The screen starts every frame transparent black, and a
+// target, a texture drawn into, starts transparent black as it is created and keeps its pixels
+// from frame to frame. A driver applies the Creates, then the Uploads, then the Clears in order,
+// then the Draws in order, each into its target, and captures the screen last.
 type Frame struct {
 	// Creates are the textures to create.
 	Creates []Create
 	// Uploads are the pixels to write into textures.
 	Uploads []Upload
-	// Clears are the fills of the screen with one color.
+	// Clears are the fills of the screen or of targets with one color.
 	Clears []Clear
 	// Vertices are the corners the Draws span.
 	Vertices []Vertex
@@ -44,12 +45,14 @@ func (f *Frame) Reset() {
 // opaque white, so a draw of solid colors needs no texture of its own.
 type TextureID uint32
 
-// Create is the request for a texture, transparent black until uploaded.
+// Create is the request for a texture, transparent black until uploaded or drawn into.
 type Create struct {
 	// Texture is the name the draws and uploads give the texture.
 	Texture TextureID
 	// Size is the size of the texture in texels.
 	Size geom.Size[int]
+	// Target is whether draws may draw into the texture.
+	Target bool
 }
 
 // Upload is the pixels of a whole texture, which replace what it held.
@@ -61,15 +64,18 @@ type Upload struct {
 	Pixels []byte
 }
 
-// Clear is the fill of the whole screen with one color, unblended.
+// Clear is the fill of the whole of a target with one color, unblended.
 type Clear struct {
+	// Target is the texture filled, the screen for the zero ID; a clear of a texture never created as
+	// a target is skipped.
+	Target TextureID
 	// Color is the premultiplied color of every pixel.
 	Color color.RGBA
 }
 
 // Vertex is a corner of a triangle.
 type Vertex struct {
-	// Position is where the corner lands, in pixels from the top-left of the screen.
+	// Position is where the corner lands, in pixels from the top-left of the target.
 	Position geom.Point[float32]
 	// Texel is the point of the texture of the draw at the corner, in texels from its top-left,
 	// read for every texture but the zero one.
@@ -79,9 +85,12 @@ type Vertex struct {
 	Color color.RGBA
 }
 
-// Draw is a run of triangles of one texture drawn source over the screen, on premultiplied colors:
-// each texel multiplied by the color of its corner.
+// Draw is a run of triangles of one texture drawn source over a target, on premultiplied colors:
+// each texel multiplied by the color of its corner. A draw sampling its own target is undefined.
 type Draw struct {
+	// Target is the texture drawn into, the screen for the zero ID; a draw into a texture never
+	// created as a target is skipped.
+	Target TextureID
 	// Texture is the texture the triangles sample.
 	Texture TextureID
 	// Vertices is the run of Frame.Vertices the triangles index, at most 65 536 of them.
