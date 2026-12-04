@@ -3,11 +3,10 @@
 A title fading into the play of a box crossing the screen, a pause over the play, and a minimap in
 its corner.
 
-New since [motion](../09-motion): a game is a stack of scenes, where [snake](../08-snake) waits,
-plays and stands frozen in one scene by state of its own. A tick changes the stack through
-`context.Scenes`; the change lands after the tick. `Push` puts a scene on top, `Pop` takes it off
-again, and `Replace` swaps the top for another. What a pushed scene keeps of the one below is in
-its flags:
+New: a game is a stack of scenes, where [snake](../08-snake) waits, plays and stands frozen in one
+scene by state of its own. A tick changes the stack through `context.Scenes`; the change lands after
+the tick. `Push` puts a scene on top, `Pop` takes it off again, and `Replace` swaps the top for
+another. What a pushed scene keeps of the one below is in its flags:
 
 - The title fades into the play through a `scene.Fade`, a transition that is a scene itself,
   pushed with `KeepBelowDrawn`: it covers the title in black over its ticks, puts the play in the

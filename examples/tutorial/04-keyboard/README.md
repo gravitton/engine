@@ -2,12 +2,12 @@
 
 A box steered by the arrow keys, its color switched by Space, on a screen lit while any key is held.
 
-New since [picture](../03-picture): the scene keeps state, here where the box is, and changes it in
-`Tick`, which runs sixty times a second whatever the display; `Draw` draws it where the last tick
-left it. A tick reads the keys in `context.Input.Keys`. `Held` are the keys down at the tick, which
-steer the box for as long as they are held, made one way by the set's `Direction`, opposite keys
-cancelling; `Pressed` are those that went down since the tick before, so Space switches the color
-once however long it is held. Both are sets, and `IsEmpty` tells whether any key at all is in one.
+New: the scene keeps state, here where the box is, and changes it in `Tick`, which runs sixty times
+a second whatever the display; `Draw` draws it where the last tick left it. A tick reads the keys in
+`context.Input.Keys`. `Held` are the keys down at the tick, which steer the box for as long as they
+are held, made one way by the set's `Direction`, opposite keys cancelling; `Pressed` are those that
+went down since the tick before, so Space switches the color once however long it is held. Both are
+sets, and `IsEmpty` tells whether any key at all is in one.
 
 ![Keyboard](screenshot.png)
 

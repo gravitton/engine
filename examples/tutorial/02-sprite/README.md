@@ -2,10 +2,10 @@
 
 One box in the middle of the screen, turned an eighth of a turn.
 
-New since [hello](../01-hello): `Screen.Sprite` records a draw of a sprite under a transform.
-`draw.SolidSprite` is a sprite of plain white of a size, which the `Tint` of its style colors, a
-`draw.Color` as the one the screen is cleared to; the transform moves it to the middle of the
-screen, the center of `Screen.Bounds`, and turns it about its own center.
+New: `Screen.Sprite` records a draw of a sprite under a transform. `draw.SolidSprite` is a sprite of
+plain white of a size, which the `Tint` of its style colors, a `draw.Color` as the one the screen is
+cleared to; the transform moves it to the middle of the screen, the center of `Screen.Bounds`, and
+turns it about its own center.
 
 ![Sprite](screenshot.png)
 

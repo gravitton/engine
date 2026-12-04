@@ -5,12 +5,11 @@ left speaker or the right as the click is on the left or the right of the screen
 lower it is, with a mark left at each click; the arrows turn it all louder and quieter, and M stops
 the tune and starts it again.
 
-New since [collide](../11-collide): the knock is a WAV file and the tune a QOA file, both embedded
-in the program. WAV holds its samples as they are; QOA, the Quite OK Audio format, holds them
-compressed to a fifth of the size, which is what a tune of any length wants. `audio.DecodeWAV` and
-`audio.DecodeQOA` decode each into an `audio.Buffer`, samples of one channel at the rate it was
-recorded in, and `services.Audio.Load` makes it a clip once in the setup, resampled to the rate of
-the driver's stream.
+New: the knock is a WAV file and the tune a QOA file, both embedded in the program. WAV holds its
+samples as they are; QOA, the Quite OK Audio format, holds them compressed to a fifth of the size,
+which is what a tune of any length wants. `audio.DecodeWAV` and `audio.DecodeQOA` decode each into
+an `audio.Buffer`, samples of one channel at the rate it was recorded in, and `services.Audio.Load`
+makes it a clip once in the setup, resampled to the rate of the driver's stream.
 
 `Play` starts a clip with an `audio.Playback`: its `Volume`, the change of loudness in decibels,
 its `Pan` from -1, the left speaker alone, to 1, the right alone, and `Loop`, which starts it again

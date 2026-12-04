@@ -15,14 +15,13 @@ dim part past the marker is what lies ahead of it. The game has two ways back in
 - **Three slots**, kept by the game for as long as it runs. 1, 2 or 3 keeps the moment in that
   slot, its marker in the corner lit, and Shift with the number returns to it, however long ago.
 
-New since [replay](../16-replay): `Config.Rewind` keeps the history, a capture of each tick, and
-`context.Timeline` moves along it. While the field stands in its history, the scene asks for
-`Timeline.Step` in every tick, by the axis of R and F: a tick back, a tick forward, or none. A tick
-that asks for a step changes nothing of its own: the engine restores the tick the cursor moved to,
-draws the boxes there with nothing interpolated, and keeps the ticks ahead until a tick asks for no
-step. The bar reads `Timeline.Len`, the ticks kept, and `Timeline.Cursor`, the one the field
-stands at, and the clock the ticks the scene played, a value of its snapshot, over
-`engine.TickRate`.
+New: `Config.Rewind` keeps the history, a capture of each tick, and `context.Timeline` moves along
+it. While the field stands in its history, the scene asks for `Timeline.Step` in every tick, by the
+axis of R and F: a tick back, a tick forward, or none. A tick that asks for a step changes nothing
+of its own: the engine restores the tick the cursor moved to, draws the boxes there with nothing
+interpolated, and keeps the ticks ahead until a tick asks for no step. The bar reads `Timeline.Len`,
+the ticks kept, and `Timeline.Cursor`, the one the field stands at, and the clock the ticks the
+scene played, a value of its snapshot, over `engine.TickRate`.
 
 The slots are `engine.Capture` values the scene keeps: a number asks `Timeline.Capture` to fill one
 with the state the tick leaves, and Shift with it asks `Timeline.Restore` to put it back. Each is an

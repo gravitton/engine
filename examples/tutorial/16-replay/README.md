@@ -3,12 +3,12 @@
 A field of boxes drifting from one seed, and a box steered among them that knocks each it touches
 away. A run is written to a file when the window closes, and played back from one.
 
-New since [actions](../15-actions): a run is its seed and its input, so it is recorded as them and
-played back. The randomness is the `context.Random` of the engine, seeded by the `Seed` of the
-config, from which the scene scatters the drifters as it enters and every knock draws its speed. With
-`Config.RecordTo` set, the engine records the input and the screen of every tick, and with
-`Config.PlayFrom` it plays a recording back from its seed, each tick given the input it was recorded
-with whatever the keys held, and ends the game after the last.
+New: a run is its seed and its input, so it is recorded as them and played back. The randomness is
+the `context.Random` of the engine, seeded by the `Seed` of the config, from which the scene
+scatters the drifters as it enters and every knock draws its speed. With `Config.RecordTo` set, the
+engine records the input and the screen of every tick, and with `Config.PlayFrom` it plays a
+recording back from its seed, each tick given the input it was recorded with whatever the keys held,
+and ends the game after the last.
 
 The scene is a `Snapshotter`: `Snapshot` passes its state to a `snapshot.Stream` value by value,
 the player and the array of drifters, plain data with no pointer,
