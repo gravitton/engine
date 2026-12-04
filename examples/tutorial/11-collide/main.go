@@ -16,7 +16,7 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-//go:embed ball.png
+//go:embed assets/ball.png
 var ballPNG []byte
 
 const (

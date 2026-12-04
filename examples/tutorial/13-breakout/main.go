@@ -21,25 +21,25 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-//go:embed sprites.png
+//go:embed assets/sprites.png
 var spritesPNG []byte
 
-//go:embed go-regular.ttf
+//go:embed assets/go-regular.ttf
 var goRegular []byte
 
-//go:embed paddle.wav
+//go:embed assets/paddle.wav
 var paddleWAV []byte
 
-//go:embed brick.wav
+//go:embed assets/brick.wav
 var brickWAV []byte
 
-//go:embed wall.wav
+//go:embed assets/wall.wav
 var wallWAV []byte
 
-//go:embed lose.wav
+//go:embed assets/lose.wav
 var loseWAV []byte
 
-//go:embed music.qoa
+//go:embed assets/music.qoa
 var musicQOA []byte
 
 const (

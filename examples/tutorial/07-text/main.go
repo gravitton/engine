@@ -19,7 +19,7 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-//go:embed go-regular.ttf
+//go:embed assets/go-regular.ttf
 var goRegular []byte
 
 const (

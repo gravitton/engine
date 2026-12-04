@@ -16,7 +16,7 @@ The help is drawn in `text.BasicFont`, a fixed face of seven by thirteen pixels 
 same runes of ASCII, which needs no file.
 
 The font is Go Regular by Bigelow & Holmes, under the license in
-[go-regular-license.txt](go-regular-license.txt).
+[assets/go-regular-license.txt](assets/go-regular-license.txt).
 
 ![Text](screenshot.png)
 

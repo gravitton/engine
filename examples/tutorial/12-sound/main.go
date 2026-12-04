@@ -18,10 +18,10 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-//go:embed knock.wav
+//go:embed assets/knock.wav
 var knockWAV []byte
 
-//go:embed music.qoa
+//go:embed assets/music.qoa
 var musicQOA []byte
 
 const (

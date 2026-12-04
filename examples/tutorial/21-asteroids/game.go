@@ -22,7 +22,7 @@ const (
 	thrustVolume  = -20
 )
 
-//go:embed *.wav
+//go:embed assets/*.wav
 var wavs embed.FS
 
 // game is what every scene shares, loaded once: the font and the sounds, and the audio they play
@@ -74,7 +74,7 @@ func newGame(services engine.Services, path string) (*game, error) {
 		{"thrust-end.wav", &g.sounds.thrustEnd, thrustVolume},
 	}
 	for _, file := range files {
-		wav, err := wavs.ReadFile(file.name)
+		wav, err := wavs.ReadFile("assets/" + file.name)
 		if err != nil {
 			return nil, err
 		}

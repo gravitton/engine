@@ -18,10 +18,10 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-//go:embed sprites.png
+//go:embed assets/sprites.png
 var spritesPNG []byte
 
-//go:embed go-regular.ttf
+//go:embed assets/go-regular.ttf
 var goRegular []byte
 
 const (

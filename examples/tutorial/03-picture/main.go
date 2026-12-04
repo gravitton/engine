@@ -15,7 +15,7 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-//go:embed crate.png
+//go:embed assets/crate.png
 var crate []byte
 
 var background = draw.RGB(24, 24, 40)
