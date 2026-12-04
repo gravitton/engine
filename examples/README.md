@@ -65,9 +65,6 @@ hundred lines in files split by subject, its README showing which steps it uses 
 20. [asteroids](tutorial/20-asteroids) · game – a ship among rocks drifting in a world larger than
     the screen, shooting them apart and collecting the crystals they leave: a world wrapped at its
     edges, seen through a camera that follows the ship across them.
-21. [hexmap](tutorial/21-hexmap) – a unit on a map of hexagons of terrain, the cells it reaches
-    shaded and the cheapest route to the cursor drawn: a hex `grid` in the world, picked through
-    the camera, searched by the cost of each terrain.
 
 ## Showcase
 
