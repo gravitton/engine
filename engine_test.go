@@ -356,7 +356,7 @@ func TestEngine_Frame(t *testing.T) {
 		g := start(t, a)
 
 		g.step(1)
-		assert.Equal(t, g.recording.Clears, []draw.Color{dark, dark})
+		assert.Equal(t, g.recording.Clears, []draw.Clear{{Color: dark}, {Color: dark}})
 		assert.Equal(t, g.recording.Commands, []draw.Command{
 			{Sprite: unit, Transform: drawnAt(0), Style: draw.Style{}},
 			{Sprite: unit, Transform: drawnAt(2), Style: draw.Style{Order: 2}, Layer: 1},
@@ -405,7 +405,7 @@ func ExampleNew() {
 
 	err = d.Step(e, 1)
 	fmt.Println(err, recording.Clears, d.Frame.Clears)
-	// Output: <nil> [#181828ff] [{0 {24 24 40 255}}]
+	// Output: <nil> [{0 #181828ff}] [{0 {24 24 40 255}}]
 }
 
 // action is what a scripted scene does in a tick.
@@ -636,6 +636,7 @@ var (
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
 	faint             = draw.NRGBA(128, 0, 0, 64)
 	unit              = draw.SolidSprite(geom.Sz(1, 1))
+	target            = draw.Texture{ID: 9, Size: geom.Sz(16, 8), Target: true}
 	box               = func() draw.Path {
 		var path draw.Path
 		path.Box(geom.BoxFromSize(geom.Sz(2.0, 2.0)))

@@ -17,8 +17,8 @@ type FrameRecorder interface {
 // FrameRecord is what the scenes drew and played in one frame, as plain data. The zero value is a
 // frame that drew and played nothing.
 type FrameRecord struct {
-	// Clears are the colors of the clears, in the order recorded.
-	Clears []draw.Color
+	// Clears are the clears of the screen and of its canvases, in the order recorded.
+	Clears []draw.Clear
 	// Commands are the sprites and paths, in the order recorded, as Drawing.Commands returns them.
 	Commands []draw.Command
 	// Plays are the clips played, in the order asked.

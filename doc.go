@@ -53,8 +53,9 @@
 // besides. A run that rewinds replays as it ran. A restore into scenes that visit other
 // values than they captured ends the frame with snapshot.ErrMismatch.
 //
-// A game creates its textures from images through the [Textures] of its [Services], in its setup or
-// later; what it creates reaches the driver with the next display frame.
+// A game creates its textures from images, and the targets it draws into, through the [Textures] of
+// its [Services], in its setup or later; what it creates reaches the driver with the next display
+// frame.
 //
 // The screen is measured in points, the device-independent pixels the size of the window is given
 // in: the size of the screen, the cursor and what the scenes draw are in points, which the engine
@@ -62,7 +63,10 @@
 // a display of any density, and a replay plays the same on every one.
 //
 // A scene draws by recording onto the [Screen]: clears, sprites and paths it fills and strokes,
-// placed on the screen by a transform or, through the [View] of a camera, in the world. Nothing is
+// placed on the screen by a transform or, through the [View] of a camera, in the world, and onto
+// the [Canvas] of a target, measured in its texels, which keeps what it was drawn into from frame to
+// frame and is drawn as a sprite of its texture. Everything drawn into the canvases of a frame lands
+// before what is drawn on the screen, each canvas in the order it was first drawn into. Nothing is
 // drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses its own at
 // once. A curve of a path is flattened within a quarter of a pixel of the display, however its
 // transform stretches it, and its edges fade out over a pixel, so a shape is drawn smooth the same
@@ -76,8 +80,11 @@
 // with audio as the driver pulls it. On a driver without audio a game plays silent.
 //
 // Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene,
-// View.Sprite, View.Fill and View.Stroke with [ErrNoScreen] for the zero view, Screen.Stroke and
-// View.Stroke with [ErrJoin] and [ErrCap] for a stroke of no join or no cap, Audio.Load with
+// the methods of the zero View and Canvas with [ErrNoScreen], Screen.Stroke, Canvas.Stroke and
+// View.Stroke with [ErrJoin] and [ErrCap] for a stroke of no join or no cap, Screen.Canvas with
+// [ErrNotTarget] for a texture that is not a target, Canvas.Sprite and View.Sprite of a canvas
+// with [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
+// [ErrEmptyTarget] for a size of no area, Audio.Load with
 // [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with [ErrNoClip] for a clip it
 // did not load.
 //
@@ -85,7 +92,7 @@
 // of the [Config], so a test asserts what was asked to be drawn and played rather than the
 // triangles and samples it became.
 //
-// Once the stack, its queue, the screen, its views and its copies of paths, the clips played and the history have held
+// Once the stack, its queue, the screen, its views and canvases and its copies of paths, the clips played and the history have held
 // the most a frame needs, a frame allocates nothing, and mixing never does. A recording grows by
 // the hash of every tick it records and by a run of input where the input changes; playing it back
 // allocates nothing.

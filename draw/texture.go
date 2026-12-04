@@ -12,6 +12,8 @@ type Texture struct {
 	ID driver.TextureID
 	// Size is the size of the texture in texels.
 	Size geom.Size[int]
+	// Target is whether the texture was created to be drawn into.
+	Target bool
 }
 
 // Sprite returns the sprite of the whole texture.

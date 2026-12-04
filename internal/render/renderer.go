@@ -16,13 +16,14 @@ import (
 // maxVertices is the most vertices one draw spans, the most its 16-bit indices reach.
 const maxVertices = 1 << 16
 
-// tolerance is how far, in pixels of the screen, the points of a path may lie from its curves.
+// tolerance is how far, in pixels of its target, the points of a path may lie from its curves.
 const tolerance = 0.25
 
 // Renderer moves the clears and draws of a display frame into the frame of a driver. The zero
 // value is ready to use.
 type Renderer struct {
 	keys      []sortKey
+	passes    []driver.TextureID
 	points    []geom.Point[float64]
 	triangles []int
 	mesh      mesh
@@ -34,24 +35,28 @@ type Renderer struct {
 }
 
 // Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
-// what it holds. The commands map onto a screen of points, each scale pixels of the frame wide.
+// what it holds. The commands map onto their targets: the screen of points, each scale pixels of
+// the frame wide, or a target in its texels.
 //
-// The clears keep the order given. The commands follow their layer, then their order, then the
-// order given, and run in as few draws as they fit: a draw ends where the texture changes or its
-// vertices are full. A command of a path fills or strokes it, with the zero texture, and any other
-// draws its sprite. A fill triangulates every contour on its own, so contours that overlap blend
-// twice and one that crosses itself is filled in part, and a stroke overlaps itself on the inner
-// side of a corner. The edges of a fill and the outside of a stroke fade out over a pixel of the
-// screen, half inside them and half outside, measured by the most the transform stretches a
-// length, and a contour or a stroke thinner than a pixel is spread over a pixel, as faint as it is
-// thinner. A transform that collapses the path draws nothing of it. A contour too large for one draw goes on
+// The clears keep the order given. The commands into targets come first, those of a target
+// together, the targets in the order their first command was given, and the screen's last; within
+// a target the commands follow their layer, then their order, then the order given, and run in as
+// few draws as they fit: a draw ends where the target or the texture changes or its vertices are
+// full. A command of a path fills or strokes it, with the zero texture, and any other draws its
+// sprite. A fill triangulates every contour on its own, so contours that overlap blend twice and
+// one that crosses itself is filled in part, and a stroke overlaps itself on the inner side of a
+// corner. The edges of a fill and the outside of a stroke fade out over a pixel of the target,
+// half inside them and half outside, measured by the most the transform stretches a length, and a
+// contour or a stroke thinner than a pixel is spread over a pixel, as faint as it is thinner. A
+// transform that collapses the path draws nothing of it. A contour too large for one draw goes on
 // into the next, each copying the vertices its triangles use.
-func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, scale float64, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, scale float64, frame *driver.Frame) {
 	r.screen = geom.ScaleMatrix(float32(scale), float32(scale))
 	for _, c := range clears {
-		frame.Clears = append(frame.Clears, driver.Clear{Color: r.premultiplied(c)})
+		frame.Clears = append(frame.Clears, driver.Clear{Target: c.Target, Color: r.premultiplied(c.Color)})
 	}
 
+	r.passes = r.passes[:0]
 	r.keys = slices.Grow(r.keys[:0], len(commands))[:len(commands)]
 	for i := range r.keys {
 		r.keys[i] = r.key(&commands[i], i)
@@ -65,9 +70,26 @@ func (r *Renderer) Flush(clears []draw.Color, commands []draw.Command, scale flo
 // key returns where the command lands in the frame, from the index it was given at.
 func (r *Renderer) key(command *draw.Command, index int) sortKey {
 	return sortKey{
-		high: uint64(command.Layer)<<32 | uint64(uint32(command.Style.Order)^(1<<31)),
-		low:  uint64(index),
+		high: uint64(r.pass(command.Target))<<32 | uint64(command.Layer),
+		low:  uint64(uint32(command.Style.Order)^(1<<31))<<32 | uint64(uint32(index)),
 	}
+}
+
+// pass returns the place of the target among the passes of the frame: the targets in the order
+// they are first asked for, and the screen after every one of them.
+func (r *Renderer) pass(target driver.TextureID) uint32 {
+	if target == 0 {
+		return math.MaxUint32
+	}
+
+	for i, pass := range r.passes {
+		if pass == target {
+			return uint32(i)
+		}
+	}
+	r.passes = append(r.passes, target)
+
+	return uint32(len(r.passes) - 1)
 }
 
 // batch appends the triangles of the command to the frame.
@@ -179,12 +201,12 @@ func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driv
 	}
 
 	if len(r.vertices) > maxVertices {
-		r.batchSplit(r.mesh.triangles, frame)
+		r.batchSplit(command.Target, r.mesh.triangles, frame)
 
 		return
 	}
 
-	run := r.run(frame, 0, len(r.vertices))
+	run := r.run(frame, command.Target, 0, len(r.vertices))
 	base := uint16(run.Vertices.Count)
 	frame.Vertices = append(frame.Vertices, r.vertices...)
 	for _, index := range r.mesh.triangles {
@@ -194,17 +216,17 @@ func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driv
 	run.Indices.Count += uint32(len(r.mesh.triangles))
 }
 
-// batchSplit appends the triangles, of indices into the vertices, to as many draws as they fill,
-// each copying the vertices its triangles use. The slots hold where a vertex is in the current
-// draw, -1 where it is not yet, and used the vertices that are.
-func (r *Renderer) batchSplit(triangles []int, frame *driver.Frame) {
+// batchSplit appends the triangles, of indices into the vertices, to as many draws into the target
+// as they fill, each copying the vertices its triangles use. The slots hold where a vertex is in
+// the current draw, -1 where it is not yet, and used the vertices that are.
+func (r *Renderer) batchSplit(target driver.TextureID, triangles []int, frame *driver.Frame) {
 	r.slots = slices.Grow(r.slots[:0], len(r.vertices))[:len(r.vertices)]
 	for i := range r.slots {
 		r.slots[i] = -1
 	}
 
 	r.used = r.used[:0]
-	run := r.run(frame, 0, 3)
+	run := r.run(frame, target, 0, 3)
 	for i := 0; i < len(triangles); i += 3 {
 		triangle := triangles[i : i+3]
 		if int(run.Vertices.Count)+r.missing(triangle) > maxVertices {
@@ -212,7 +234,7 @@ func (r *Renderer) batchSplit(triangles []int, frame *driver.Frame) {
 				r.slots[vertex] = -1
 			}
 			r.used = r.used[:0]
-			run = r.run(frame, 0, maxVertices)
+			run = r.run(frame, target, 0, maxVertices)
 		}
 
 		for _, vertex := range triangle {
@@ -241,9 +263,9 @@ func (r *Renderer) missing(triangle []int) int {
 }
 
 // batchSprite appends the quad of the sprite of the command to the last draw of the frame, or to a
-// new one where the last is of another texture or full.
+// new one where the last is of another target or texture or full.
 func (r *Renderer) batchSprite(command *draw.Command, frame *driver.Frame) {
-	run := r.run(frame, command.Sprite.Texture.ID, 4)
+	run := r.run(frame, command.Target, command.Sprite.Texture.ID, 4)
 	base := uint16(run.Vertices.Count)
 	frame.Vertices = r.appendQuad(frame.Vertices, command)
 	frame.Indices = append(frame.Indices, base, base+1, base+2, base, base+2, base+3)
@@ -251,12 +273,13 @@ func (r *Renderer) batchSprite(command *draw.Command, frame *driver.Frame) {
 	run.Indices.Count += 6
 }
 
-// run returns the last draw of the frame, or a new one where the last is of another texture or has
-// no room for the count of vertices.
-func (r *Renderer) run(frame *driver.Frame, texture driver.TextureID, count int) *driver.Draw {
+// run returns the last draw of the frame, or a new one into the target from the texture where the
+// last is into another target or from another texture, or has no room for the count of vertices.
+func (r *Renderer) run(frame *driver.Frame, target, texture driver.TextureID, count int) *driver.Draw {
 	last := len(frame.Draws) - 1
-	if last < 0 || frame.Draws[last].Texture != texture || int(frame.Draws[last].Vertices.Count)+count > maxVertices {
+	if last < 0 || frame.Draws[last].Target != target || frame.Draws[last].Texture != texture || int(frame.Draws[last].Vertices.Count)+count > maxVertices {
 		frame.Draws = append(frame.Draws, driver.Draw{
+			Target:   target,
 			Texture:  texture,
 			Vertices: driver.Span{First: uint32(len(frame.Vertices))},
 			Indices:  driver.Span{First: uint32(len(frame.Indices))},
@@ -284,8 +307,13 @@ func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) [
 	)
 }
 
-// transform returns the transform of the command onto the pixels of the frame.
+// transform returns the transform of the command onto the pixels of its target: through the scale
+// of the screen, and as it is into a target, whose texels are its pixels.
 func (r *Renderer) transform(command *draw.Command) geom.Matrix[float32] {
+	if command.Target != 0 {
+		return command.Transform
+	}
+
 	return r.screen.Multiply(command.Transform)
 }
 
@@ -298,8 +326,9 @@ func (r *Renderer) premultiplied(c draw.Color) color.RGBA {
 }
 
 // sortKey is where a command lands in the frame, packed so that two comparisons order it: high
-// holds its layer in the upper half and its order in the lower, biased so the unsigned half sorts
-// as the signed order does; low holds the index it was given at.
+// holds its pass in the upper half and its layer in the lower; low holds its order in the upper
+// half, biased so the unsigned half sorts as the signed order does, and the index it was given at
+// in the lower.
 type sortKey struct {
 	high uint64
 	low  uint64
@@ -307,7 +336,7 @@ type sortKey struct {
 
 // index returns the index the command of the key was given at.
 func (k sortKey) index() int {
-	return int(k.low)
+	return int(uint32(k.low))
 }
 
 // compare orders the keys by high, then by low.

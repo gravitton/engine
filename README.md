@@ -32,7 +32,7 @@ A 2D game engine above a replaceable driver
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Saves** – a game kept for years, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
-- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen or in a world seen through a camera.
+- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -242,6 +242,27 @@ for cell := range level.All() {
 	screen.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 }
 ```
+
+### Targets
+
+A target is a texture a scene draws into rather than the screen: pixel art drawn at its own size
+and then onto the screen at a whole zoom, every texel a square. The screen hands out a canvas of it
+each frame, recorded onto as the screen is, in its texels, and the target is then drawn as any
+texture's sprite:
+
+```go
+pixels := services.Textures.CreateTarget(geom.Sz(320, 180))
+
+canvas := screen.Canvas(pixels)
+canvas.Clear(draw.RGB(24, 24, 40))
+canvas.Sprite(hero, geom.TranslationMatrix[float64](160, 90), draw.Style{})
+
+screen.Sprite(pixels.Sprite(), geom.TranslationMatrix[float64](640, 360).Scale(4, 4), draw.Style{})
+```
+
+What a frame draws into its canvases lands before what it draws on the screen, so the screen shows
+the picture of the same frame. A target keeps what it was drawn into until it is cleared, and a
+canvas is seen through a camera as the screen is.
 
 ### Camera
 

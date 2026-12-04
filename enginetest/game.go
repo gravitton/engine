@@ -143,8 +143,9 @@ func (g *Game) release(button input.MouseButton) {
 	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
 }
 
-// Clears returns a copy of the colors the last frame cleared to, in the order recorded.
-func (g *Game) Clears() []draw.Color {
+// Clears returns a copy of the clears of the screen and of its canvases in the last frame, in the
+// order recorded.
+func (g *Game) Clears() []draw.Clear {
 	return slices.Clone(g.recording.Clears)
 }
 

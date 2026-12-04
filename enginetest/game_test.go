@@ -166,7 +166,7 @@ func TestGame_Clears(t *testing.T) {
 	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
 
 	g.Step(1)
-	assert.Equal(t, g.Clears(), []draw.Color{draw.RGB(1, 2, 3)})
+	assert.Equal(t, g.Clears(), []draw.Clear{{Color: draw.RGB(1, 2, 3)}})
 }
 
 func TestGame_Commands(t *testing.T) {

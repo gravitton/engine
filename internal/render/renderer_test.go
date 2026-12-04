@@ -16,12 +16,12 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("appends to what the frame holds", func(t *testing.T) {
 		var renderer render.Renderer
 		frame := driver.Frame{Clears: []driver.Clear{{Color: darkPremultiplied}}}
-		renderer.Flush([]draw.Color{faint}, nil, 1, &frame)
+		renderer.Flush([]draw.Clear{{Color: faint}}, nil, 1, &frame)
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
 	t.Run("keeps the clears in order, premultiplied", func(t *testing.T) {
-		frame := flushed([]draw.Color{dark, faint})
+		frame := flushed([]draw.Clear{{Color: dark}, {Color: faint}})
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
@@ -30,7 +30,7 @@ func TestRenderer_Flush(t *testing.T) {
 			for v := 0; v < 256; v += 15 {
 				c := draw.NRGBA(uint8(v), uint8(255-v), uint8(v/2), uint8(a))
 
-				assert.Equal(t, flushed([]draw.Color{c}).Clears[0].Color, color.RGBAModel.Convert(c.NRGBA()).(color.RGBA))
+				assert.Equal(t, flushed([]draw.Clear{{Color: c}}).Clears[0].Color, color.RGBAModel.Convert(c.NRGBA()).(color.RGBA))
 			}
 		}
 	})
@@ -58,6 +58,26 @@ func TestRenderer_Flush(t *testing.T) {
 		}
 
 		assert.Equal(t, origins(flushed(nil, commands...)), []float32{0, 1, 2, 3, 4})
+	})
+	t.Run("draws into the targets first, in the order each was first drawn into, and the screen last", func(t *testing.T) {
+		frame := flushed(nil,
+			draw.Command{Sprite: unit, Transform: at(0)},
+			draw.Command{Target: 7, Sprite: unit, Transform: at(1), Layer: 1},
+			draw.Command{Target: 3, Sprite: unit, Transform: at(2)},
+			draw.Command{Target: 7, Sprite: unit, Transform: at(3)},
+		)
+
+		assert.Equal(t, origins(frame), []float32{3, 1, 2, 0})
+		assert.Equal(t, targets(frame), []driver.TextureID{7, 3, 0})
+	})
+	t.Run("starts a draw where the target changes", func(t *testing.T) {
+		frame := flushed(nil,
+			draw.Command{Target: 7, Sprite: unit, Transform: at(0)},
+			draw.Command{Target: 7, Path: square, Transform: at(1)},
+			draw.Command{Sprite: unit, Transform: at(2)},
+		)
+
+		assert.Equal(t, targets(frame), []driver.TextureID{7, 0})
 	})
 	t.Run("centers the corners on the origin, clockwise from the top-left", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20).Scale(2, 3)
@@ -377,6 +397,19 @@ func TestRenderer_Flush(t *testing.T) {
 
 		assert.Equal(t, flushed(nil, draw.Command{Path: dot, Stroke: draw.Stroke{Width: 2, Cap: draw.CapSquare}, Transform: at(0)}), driver.Frame{})
 	})
+	t.Run("maps the corners of a target onto its texels, whatever the scale", func(t *testing.T) {
+		transform := geom.IdentityMatrix[float32]().Translate(10, 20)
+		frame := flushedAt(2, nil, draw.Command{Target: 7, Sprite: draw.SolidSprite(geom.Sz(4, 5)), Transform: transform})
+
+		assert.Equal(t, positions(frame), []geom.Point[float32]{
+			geom.Pt[float32](8, 17.5), geom.Pt[float32](12, 17.5), geom.Pt[float32](12, 22.5), geom.Pt[float32](8, 22.5),
+		})
+	})
+	t.Run("keeps the target of every clear", func(t *testing.T) {
+		frame := flushed([]draw.Clear{{Color: dark}, {Target: 7, Color: faint}})
+
+		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Target: 7, Color: faintPremultiplied}})
+	})
 	t.Run("goes on into the next draw with a contour too large for one", func(t *testing.T) {
 		disc := geom.RegPol(geom.Pt(0.0, 0.0), geom.Sz(2e4, 2e4), 70000, 0, 0)
 		frame := flushed(nil, draw.Command{Path: pathOf(func(path *draw.Path) {
@@ -396,10 +429,12 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("allocates nothing once the frame has room", func(t *testing.T) {
 		var renderer render.Renderer
 		var frame driver.Frame
-		clears := []draw.Color{dark}
+		clears := []draw.Clear{{Color: dark}}
 		commands := []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}},
 			{Sprite: unit, Transform: at(1)},
+			{Target: 7, Sprite: unit, Transform: at(1)},
+			{Target: 3, Path: square, Transform: at(1)},
 			{Path: square, Transform: at(2)},
 			stroked(corner, draw.Stroke{Width: 2, Cap: draw.CapSquare}),
 			stroked(corner, draw.Stroke{Width: 2, Join: draw.JoinRound, Cap: draw.CapRound}),
@@ -449,12 +484,12 @@ func stroked(path draw.Path, stroke draw.Stroke) draw.Command {
 }
 
 // flushed returns the frame a renderer flushes the clears and commands into, a pixel to a point.
-func flushed(clears []draw.Color, commands ...draw.Command) driver.Frame {
+func flushed(clears []draw.Clear, commands ...draw.Command) driver.Frame {
 	return flushedAt(1, clears, commands...)
 }
 
 // flushedAt returns the frame a renderer flushes the clears and commands into at the scale.
-func flushedAt(scale float64, clears []draw.Color, commands ...draw.Command) driver.Frame {
+func flushedAt(scale float64, clears []draw.Clear, commands ...draw.Command) driver.Frame {
 	var renderer render.Renderer
 	var frame driver.Frame
 	renderer.Flush(clears, commands, scale, &frame)
@@ -464,6 +499,15 @@ func flushedAt(scale float64, clears []draw.Color, commands ...draw.Command) dri
 
 func at(x float32) geom.Matrix[float32] {
 	return geom.TranslationMatrix[float32](x, 0)
+}
+
+func targets(frame driver.Frame) []driver.TextureID {
+	var ids []driver.TextureID
+	for _, run := range frame.Draws {
+		ids = append(ids, run.Target)
+	}
+
+	return ids
 }
 
 func origins(frame driver.Frame) []float32 {

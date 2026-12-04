@@ -6,13 +6,19 @@ var (
 	// ErrNoScene is returned by New and Run when the setup returns no scene and no error, and is
 	// the panic of Scenes.Push, Scenes.Replace and Scenes.Reset given no scene.
 	ErrNoScene = errors.Sentinel("engine: no scene")
-	// ErrNoScreen is the panic of View.Sprite, View.Fill and View.Stroke on a view Screen.View did
-	// not make.
+	// ErrNoScreen is the panic of the methods of a view or a canvas the screen did not make.
 	ErrNoScreen = errors.Sentinel("engine: view with no screen")
-	// ErrJoin is the panic of Screen.Stroke and View.Stroke given a stroke whose join is
+	// ErrNotTarget is the panic of Screen.Canvas given a texture that is not a target.
+	ErrNotTarget = errors.Sentinel("engine: texture not a target")
+	// ErrOwnTexture is the panic of Canvas.Sprite, and of View.Sprite of a canvas, given a sprite of
+	// the texture of the canvas.
+	ErrOwnTexture = errors.Sentinel("engine: canvas drawn from its own texture")
+	// ErrEmptyTarget is the panic of Textures.CreateTarget given a size of no area.
+	ErrEmptyTarget = errors.Sentinel("engine: target of no area")
+	// ErrJoin is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke whose join is
 	// draw.JoinNone or no join at all.
 	ErrJoin = errors.Sentinel("engine: unknown join")
-	// ErrCap is the panic of Screen.Stroke and View.Stroke given a stroke whose cap is draw.CapNone
+	// ErrCap is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke whose cap is draw.CapNone
 	// or no cap at all.
 	ErrCap = errors.Sentinel("engine: unknown cap")
 	// ErrNoFormat is the panic of Audio.Load given a buffer of other than one or two channels or of

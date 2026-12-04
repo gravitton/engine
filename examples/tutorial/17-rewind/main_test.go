@@ -75,13 +75,13 @@ func TestRewind(t *testing.T) {
 	t.Run("tints the field while it stands in its history", func(t *testing.T) {
 		g := enginetest.Start(t, config, setup)
 		g.Step(1)
-		assert.Equal(t, g.Clears(), []draw.Color{background})
+		assert.Equal(t, g.Clears(), []draw.Clear{{Color: background}})
 		held(g, 1, input.KeyR)
-		assert.Equal(t, g.Clears(), []draw.Color{rewinding})
+		assert.Equal(t, g.Clears(), []draw.Clear{{Color: rewinding}})
 		g.Step(1)
-		assert.Equal(t, g.Clears(), []draw.Color{rewinding})
+		assert.Equal(t, g.Clears(), []draw.Clear{{Color: rewinding}})
 		held(g, 1, input.KeyArrowRight)
-		assert.Equal(t, g.Clears(), []draw.Color{background})
+		assert.Equal(t, g.Clears(), []draw.Clear{{Color: background}})
 	})
 	t.Run("keeps the moment it stands at in a slot", func(t *testing.T) {
 		g := enginetest.Start(t, config, setup)

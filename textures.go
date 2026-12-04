@@ -6,6 +6,7 @@ import (
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -33,6 +34,21 @@ func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
 	texture := draw.Texture{ID: t.last, Size: geom.SizeFromImage[int](bounds)}
 	t.creates = append(t.creates, driver.Create{Texture: texture.ID, Size: texture.Size})
 	t.uploads = append(t.uploads, driver.Upload{Texture: texture.ID, Pixels: rgba.Pix})
+
+	return texture
+}
+
+// CreateTarget returns a texture of the size a canvas draws into, transparent black until it is
+// drawn into, and keeping its pixels from frame to frame.
+// It panics with ErrEmptyTarget for a size of no area.
+func (t *Textures) CreateTarget(size geom.Size[int]) draw.Texture {
+	if !size.IsPositive() {
+		panic(errors.Newf("%w: %v", ErrEmptyTarget, size))
+	}
+
+	t.last++
+	texture := draw.Texture{ID: t.last, Size: size, Target: true}
+	t.creates = append(t.creates, driver.Create{Texture: texture.ID, Size: size, Target: true})
 
 	return texture
 }

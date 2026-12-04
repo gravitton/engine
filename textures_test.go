@@ -81,6 +81,41 @@ func TestTextures_CreateFromImage(t *testing.T) {
 	})
 }
 
+func TestTextures_CreateTarget(t *testing.T) {
+	t.Run("returns targets of the size, numbered with the other textures", func(t *testing.T) {
+		var textures []draw.Texture
+		created(t, func(services engine.Services) {
+			textures = append(textures, services.Textures.CreateFromImage(picture(2, 1)))
+			textures = append(textures, services.Textures.CreateTarget(geom.Sz(16, 8)))
+		})
+
+		assert.Equal(t, textures, []draw.Texture{{ID: 1, Size: geom.Sz(2, 1)}, {ID: 2, Size: geom.Sz(16, 8), Target: true}})
+	})
+	t.Run("creates the target in the first frame, uploading nothing", func(t *testing.T) {
+		d := created(t, func(services engine.Services) {
+			services.Textures.CreateTarget(geom.Sz(16, 8))
+		})
+
+		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(16, 8), Target: true}})
+		assert.Empty(t, d.Frame.Uploads)
+	})
+	for _, row := range []struct {
+		name string
+		size geom.Size[int]
+	}{
+		{"panics for no width", geom.Sz(0, 8)},
+		{"panics for no height", geom.Sz(16, 0)},
+		{"panics for a negative width", geom.Sz(-16, 8)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			assert.PanicsWith(t, func() {
+				var textures engine.Textures
+				textures.CreateTarget(row.size)
+			}, engine.ErrEmptyTarget)
+		})
+	}
+}
+
 // creating is a headless driver that has run the first frame of an engine.
 type creating struct {
 	*headless.Driver
