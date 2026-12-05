@@ -5,36 +5,98 @@ import (
 	"image/color"
 	"slices"
 
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
+// shaderSource is the Kage shader of a draw Ebitengine's own cannot make: one sampled linearly,
+// which Ebitengine leaves undefined past the edge of a texture, or changed by an effect. It samples
+// the texel nearest to a point, or the four whose centers surround it, clamped to the texture,
+// multiplies it by the color of its corner and desaturates it toward its luma.
+//
+//ebitengine:shadersource
+const shaderSource = `//kage:unit pixels
+
+package main
+
+var Linear float
+var Desaturation float
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	clr := sample(src) * color
+	gray := dot(clr.rgb, vec3(0.2126, 0.7152, 0.0722))
+
+	return vec4(mix(clr.rgb, vec3(gray), Desaturation), clr.a)
+}
+
+func sample(src vec2) vec4 {
+	low := imageSrc0Origin() + 0.5
+	high := imageSrc0Origin() + imageSrc0Size() - 0.5
+	if Linear == 0 {
+		return imageSrc0At(clamp(src, low, high))
+	}
+
+	first := clamp(src-0.5, low, high)
+	last := clamp(src+0.5, low, high)
+	rate := fract(src + 0.5)
+	above := mix(imageSrc0At(first), imageSrc0At(vec2(last.x, first.y)), rate.x)
+	below := mix(imageSrc0At(vec2(first.x, last.y)), imageSrc0At(last), rate.x)
+
+	return mix(above, below, rate.y)
+}
+`
+
+// blendMultiply is draw.BlendMultiply as Ebitengine takes it.
+var blendMultiply = ebiten.Blend{
+	BlendFactorSourceRGB:        ebiten.BlendFactorDestinationColor,
+	BlendFactorSourceAlpha:      ebiten.BlendFactorDestinationAlpha,
+	BlendFactorDestinationRGB:   ebiten.BlendFactorOneMinusSourceAlpha,
+	BlendFactorDestinationAlpha: ebiten.BlendFactorOneMinusSourceAlpha,
+	BlendOperationRGB:           ebiten.BlendOperationAdd,
+	BlendOperationAlpha:         ebiten.BlendOperationAdd,
+}
+
 // renderer keeps the textures of the engine as Ebitengine images, draws frames with them and
-// keeps the capture of the last, its pixels in a buffer it reuses.
+// keeps the capture of the last, its pixels in a buffer it reuses. The uniforms of its shader are
+// slices of one value, kept in the map of its options from the start, so setting one allocates
+// nothing.
 type renderer struct {
-	textures map[driver.TextureID]*ebiten.Image
-	targets  map[driver.TextureID]bool
-	fill     color.RGBA
-	vertices []ebiten.Vertex
-	options  ebiten.DrawTrianglesOptions
-	capture  driver.Capture
+	textures      map[draw.TextureID]*ebiten.Image
+	targets       map[draw.TextureID]bool
+	fill          color.RGBA
+	vertices      []ebiten.Vertex
+	options       ebiten.DrawTrianglesOptions
+	shader        *ebiten.Shader
+	shaderOptions ebiten.DrawTrianglesShaderOptions
+	linear        []float32
+	desaturation  []float32
+	capture       driver.Capture
 }
 
 func newRenderer() renderer {
-	return renderer{options: ebiten.DrawTrianglesOptions{ColorScaleMode: ebiten.ColorScaleModePremultipliedAlpha}}
+	r := renderer{
+		options:      ebiten.DrawTrianglesOptions{ColorScaleMode: ebiten.ColorScaleModePremultipliedAlpha},
+		linear:       make([]float32, 1),
+		desaturation: make([]float32, 1),
+	}
+	r.shaderOptions.Uniforms = map[string]any{"Linear": r.linear, "Desaturation": r.desaturation}
+
+	return r
 }
 
 // apply creates the textures of the frame and writes their uploads, but for those of a texture
-// never created. On its first call, once the
-// graphics are ready, it makes the white image of the zero texture, whose texels are sampled at
-// its middle, away from the edges a filter would blend.
+// never created. On its first call, once the graphics are ready, it makes the white image of the
+// zero texture, whose texels are sampled at its middle, away from the edges a filter would blend,
+// and compiles its shader, whose source never fails.
 func (r *renderer) apply(frame *driver.Frame) {
 	if r.textures == nil {
 		white := r.newImage(image.Rect(0, 0, 3, 3))
 		white.Fill(image.White)
-		r.textures = map[driver.TextureID]*ebiten.Image{0: white}
-		r.targets = map[driver.TextureID]bool{}
+		r.textures = map[draw.TextureID]*ebiten.Image{0: white}
+		r.targets = map[draw.TextureID]bool{}
+		r.shader, _ = ebiten.NewShader([]byte(shaderSource))
 	}
 	for _, create := range frame.Creates {
 		r.textures[create.Texture] = r.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
@@ -71,11 +133,67 @@ func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
 			continue
 		}
 
+		into, drawn = r.clip(into, run.Clip)
+		if !drawn {
+			continue
+		}
+
 		r.vertices = r.appendVertices(r.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
-		into.DrawTriangles(r.vertices, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, &r.options)
+		r.drawTriangles(into, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, run)
 	}
 
 	r.captureScreen(screen, frame.Capture)
+}
+
+// drawTriangles draws the vertices, as indexed, from the texture into the image by the blend, the
+// filter and the effect of the draw: through Ebitengine's own shader where it samples the nearest
+// texel unchanged, and through the renderer's otherwise.
+func (r *renderer) drawTriangles(into *ebiten.Image, indices []uint16, texture *ebiten.Image, run driver.Draw) {
+	if run.Filter == draw.FilterLinear || run.Effect != (draw.Effect{}) {
+		r.linear[0] = 0
+		if run.Filter == draw.FilterLinear {
+			r.linear[0] = 1
+		}
+		r.desaturation[0] = float32(run.Effect.Desaturation)
+		r.shaderOptions.Blend = r.blend(run.Blend)
+		r.shaderOptions.Images[0] = texture
+		into.DrawTrianglesShader(r.vertices, indices, r.shader, &r.shaderOptions)
+
+		return
+	}
+
+	r.options.Blend = r.blend(run.Blend)
+	into.DrawTriangles(r.vertices, indices, texture, &r.options)
+}
+
+// clip returns the part of the image within the clip, the whole image for the zero clip, and false
+// where the clip leaves none of it.
+func (r *renderer) clip(into *ebiten.Image, clip geom.Box[int]) (*ebiten.Image, bool) {
+	if clip.IsZero() {
+		return into, true
+	}
+
+	within := image.Rectangle{Min: image.Pt(clip.Min.XY()), Max: image.Pt(clip.Max.XY())}.Intersect(into.Bounds())
+	if within.Empty() {
+		return nil, false
+	}
+
+	return into.SubImage(within).(*ebiten.Image), true
+}
+
+// blend returns the blend as Ebitengine takes it, and its zero blend, the source over the
+// destination, for one the contract does not name.
+func (r *renderer) blend(blend draw.Blend) ebiten.Blend {
+	switch blend {
+	case draw.BlendOver:
+		return ebiten.BlendSourceOver
+	case draw.BlendAdd:
+		return ebiten.BlendLighter
+	case draw.BlendMultiply:
+		return blendMultiply
+	default:
+		return ebiten.Blend{}
+	}
 }
 
 // isScreenCleared reports whether a clear of the frame fills the screen.
@@ -91,7 +209,7 @@ func (r *renderer) isScreenCleared(frame *driver.Frame) bool {
 
 // target returns the image drawn into for the target, the screen for the zero ID, and false for a
 // texture never created as a target.
-func (r *renderer) target(screen *ebiten.Image, target driver.TextureID) (*ebiten.Image, bool) {
+func (r *renderer) target(screen *ebiten.Image, target draw.TextureID) (*ebiten.Image, bool) {
 	if target == 0 {
 		return screen, true
 	}

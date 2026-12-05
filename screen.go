@@ -49,6 +49,7 @@ func (s *Screen) Clear(fill draw.Color) {
 
 // Sprite records a draw of the sprite, mapped onto the screen by the transform, which is rounded
 // to the float32 a sprite is drawn in.
+// It panics with ErrBlend and ErrFilter for a style whose blend or filter IsNone.
 func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	s.sprite(0, sprite, transform, style)
 }
@@ -62,6 +63,7 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], styl
 // display stretch a length; a contour thinner than a pixel is spread over one, as faint as it is
 // thinner, and a transform that collapses the path draws nothing of it. An empty path records
 // nothing.
+// It panics with ErrBlend and ErrFilter for a style whose blend or filter IsNone.
 func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	s.fill(0, path, transform, style)
 }
@@ -73,7 +75,8 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // outside fades as the edges of a fill do, and a stroke thinner than a pixel of the display is
 // drawn a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records
 // nothing.
-// It panics with ErrJoin and ErrCap for a join or a cap that IsNone.
+// It panics with ErrJoin and ErrCap for a join or a cap that IsNone, and with ErrBlend and ErrFilter
+// for a style whose blend or filter IsNone.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	s.stroke(0, path, stroke, transform, style)
 }
@@ -97,32 +100,32 @@ func (s *Screen) View(camera draw.Camera) View {
 }
 
 // clear records a fill of the target with the color.
-func (s *Screen) clear(target driver.TextureID, fill draw.Color) {
+func (s *Screen) clear(target draw.TextureID, fill draw.Color) {
 	s.drawing.clears = append(s.drawing.clears, draw.Clear{Target: target, Color: fill})
 }
 
 // sprite records a draw of the sprite into the target. It panics with ErrOwnTexture for a sprite of
 // the texture of a canvas drawn into.
-func (s *Screen) sprite(target driver.TextureID, sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+func (s *Screen) sprite(target draw.TextureID, sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	if target != 0 && sprite.Texture.ID == target {
 		panic(errors.Wrap(ErrOwnTexture).WithField("texture", target))
 	}
 
-	s.drawing.commands = append(s.drawing.commands, draw.Command{Target: target, Sprite: sprite, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
+	s.record(draw.Command{Target: target, Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
 }
 
 // fill records a fill of a copy of the path into the target, and nothing for an empty path.
-func (s *Screen) fill(target driver.TextureID, path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+func (s *Screen) fill(target draw.TextureID, path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	if path.IsEmpty() {
 		return
 	}
 
-	s.drawing.commands = append(s.drawing.commands, draw.Command{Target: target, Path: s.paths.Copy(path), Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
+	s.record(draw.Command{Target: target, Path: s.paths.Copy(path), Transform: transform.Cast[float32](), Style: style})
 }
 
 // stroke records a stroke of a copy of the path into the target, and nothing for a stroke of no
 // width or an empty path.
-func (s *Screen) stroke(target driver.TextureID, path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+func (s *Screen) stroke(target draw.TextureID, path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	if stroke.Join.IsNone() {
 		panic(errors.Wrap(ErrJoin).WithField("join", int(stroke.Join)))
 	}
@@ -133,7 +136,21 @@ func (s *Screen) stroke(target driver.TextureID, path *draw.Path, stroke draw.St
 		return
 	}
 
-	s.drawing.commands = append(s.drawing.commands, draw.Command{Target: target, Path: s.paths.Copy(path), Stroke: stroke, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
+	s.record(draw.Command{Target: target, Path: s.paths.Copy(path), Stroke: stroke, Transform: transform.Cast[float32](), Style: style})
+}
+
+// record records the command on the current layer. It panics with ErrBlend and ErrFilter for a
+// style whose blend or filter IsNone.
+func (s *Screen) record(command draw.Command) {
+	if command.Style.Blend.IsNone() {
+		panic(errors.Wrap(ErrBlend).WithField("blend", int(command.Style.Blend)))
+	}
+	if command.Style.Filter.IsNone() {
+		panic(errors.Wrap(ErrFilter).WithField("filter", int(command.Style.Filter)))
+	}
+
+	command.Layer = s.layer
+	s.drawing.commands = append(s.drawing.commands, command)
 }
 
 // project returns the projection of the target, the screen for the zero texture, through the
@@ -195,15 +212,16 @@ func (c Canvas) Clear(fill draw.Color) {
 }
 
 // Sprite records a draw of the sprite, mapped into the canvas by the transform, as Screen.Sprite
-// does. It panics with ErrNoScreen for the zero canvas, and with ErrOwnTexture for a sprite of the
-// texture of the canvas.
+// does. It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the
+// texture of the canvas, and with ErrBlend and ErrFilter as Screen.Sprite does.
 func (c Canvas) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	p := c.recorded()
 	p.screen.sprite(p.target.ID, sprite, transform, style)
 }
 
 // Fill records a fill of the path, mapped into the canvas by the transform, as Screen.Fill does, a
-// pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas.
+// pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and with
+// ErrBlend and ErrFilter as Screen.Fill does.
 func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	p := c.recorded()
 	p.screen.fill(p.target.ID, path, transform, style)
@@ -211,7 +229,7 @@ func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw
 
 // Stroke records a stroke of the path, mapped into the canvas by the transform, as Screen.Stroke
 // does, a pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and
-// with ErrJoin and ErrCap as Screen.Stroke does.
+// with ErrJoin, ErrCap, ErrBlend and ErrFilter as Screen.Stroke does.
 func (c Canvas) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	p := c.recorded()
 	p.screen.stroke(p.target.ID, path, stroke, transform, style)
@@ -244,23 +262,26 @@ type View struct {
 }
 
 // Sprite records a draw of the sprite, placed in the world by the transform and mapped onto the
-// target by the camera. It panics with ErrNoScreen for the zero view, and with ErrOwnTexture for a
-// sprite of the texture of the canvas it sees.
+// target by the camera, the clip of its style staying in the space of the target. It panics with
+// ErrNoScreen for the zero view, with ErrOwnTexture for a sprite of the texture of the canvas it
+// sees, and with ErrBlend and ErrFilter as Screen.Sprite does.
 func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	p := v.recorded()
 	p.screen.sprite(p.target.ID, sprite, p.matrix.Multiply(transform), style)
 }
 
 // Fill records a fill of the path, placed in the world by the transform and mapped onto the target
-// by the camera, as Screen.Fill does. It panics with ErrNoScreen for the zero view.
+// by the camera, as Screen.Fill does, the clip of its style staying in the space of the target. It
+// panics with ErrNoScreen for the zero view, and with ErrBlend and ErrFilter as Screen.Fill does.
 func (v View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	p := v.recorded()
 	p.screen.fill(p.target.ID, path, p.matrix.Multiply(transform), style)
 }
 
 // Stroke records a stroke of the path, placed in the world by the transform and mapped onto the
-// target by the camera, as Screen.Stroke does, so the camera's zoom scales its width. It panics
-// with ErrNoScreen for the zero view, and with ErrJoin and ErrCap as Screen.Stroke does.
+// target by the camera, as Screen.Stroke does, so the camera's zoom scales its width, the clip of
+// its style staying in the space of the target. It panics with ErrNoScreen for the zero view, and
+// with ErrJoin, ErrCap, ErrBlend and ErrFilter as Screen.Stroke does.
 func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	p := v.recorded()
 	p.screen.stroke(p.target.ID, path, stroke, p.matrix.Multiply(transform), style)

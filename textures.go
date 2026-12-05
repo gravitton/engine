@@ -14,7 +14,7 @@ import (
 // reaches no driver. What it is asked reaches the driver with the next display frame, so a game
 // may create its textures in its setup, before the first one.
 type Textures struct {
-	last    driver.TextureID
+	last    draw.TextureID
 	creates []driver.Create
 	uploads []driver.Upload
 }

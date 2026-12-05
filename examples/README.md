@@ -70,6 +70,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
     edges, seen through a camera that follows the ship across them.
 22. [targets](tutorial/22-targets) – a tile painted by dragging the mouse and its copies tinted,
     scaled and turning: a texture drawn into that keeps its pixels, drawn as sprites.
+23. [effects](tutorial/23-effects) – three lights mixing over a stage, toward white added and toward
+    black multiplied, cut at its edges and faded to gray: blends, filters, clips and effects.
 
 ## Showcase
 

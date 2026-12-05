@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync/atomic"
 
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 )
 
@@ -21,7 +22,7 @@ type suite struct {
 	results []result
 	step    int
 	late    int
-	next    driver.TextureID
+	next    draw.TextureID
 	mixes   atomic.Int64
 	uneven  atomic.Int64
 }

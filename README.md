@@ -32,7 +32,7 @@ A 2D game engine above a replaceable driver
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Saves** – a game kept for years, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
-- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera.
+- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -241,6 +241,21 @@ the box of the cell, so a tile drawn under it fills the cell on every layout:
 for cell := range level.All() {
 	screen.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 }
+```
+
+The style also says how a sprite or a path lands on what is beneath it: its filter reads the
+texels of a sprite drawn larger than its texture by the nearest or blended between them; its effect
+changes its colors as they land; its blend draws it over, adds it, as light, or multiplies, as a
+shadow; and its clip is a box of the target, in points, it is drawn within, whatever its transform:
+
+```go
+screen.Sprite(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 10), draw.Style{
+	Tint:   draw.RGB(255, 0, 0),
+	Filter: draw.FilterLinear,
+	Effect: draw.Effect{Desaturation: 0.5},
+	Blend:  draw.BlendAdd,
+	Clip:   geom.Bx(geom.Pt(100, 50), geom.Pt(300, 150)),
+})
 ```
 
 ### Targets

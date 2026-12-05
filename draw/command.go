@@ -1,7 +1,6 @@
 package draw
 
 import (
-	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -11,7 +10,7 @@ import (
 // its texels, and a path plain.
 type Command struct {
 	// Target is the texture drawn into, the screen for the zero ID.
-	Target driver.TextureID
+	Target TextureID
 	// Sprite is the rectangle of texels drawn, centered on the origin of the transform, where the
 	// path is empty.
 	Sprite Sprite

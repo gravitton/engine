@@ -23,7 +23,7 @@ const tolerance = 0.25
 // value is ready to use.
 type Renderer struct {
 	keys      []sortKey
-	passes    []driver.TextureID
+	passes    []draw.TextureID
 	points    []geom.Point[float64]
 	triangles []int
 	mesh      mesh
@@ -31,18 +31,21 @@ type Renderer struct {
 	slots     []int32
 	used      []int
 	stroker   stroker
+	scale     float64
 	screen    geom.Matrix[float32]
 }
 
 // Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
 // what it holds. The commands map onto their targets: the screen of points, each scale pixels of
-// the frame wide, or a target in its texels.
+// the frame wide, or a target in its texels. The clip of a command is mapped alike, onto the pixels
+// of the screen whose centers lie in it, and a command whose clip holds no pixel draws nothing; its
+// desaturation is clamped to one and below to zero, NaN read as zero.
 //
 // The clears keep the order given. The commands into targets come first, those of a target
 // together, the targets in the order their first command was given, and the screen's last; within
 // a target the commands follow their layer, then their order, then the order given, and run in as
-// few draws as they fit: a draw ends where the target or the texture changes or its vertices are
-// full. A command of a path fills or strokes it, with the zero texture, and any other draws its
+// few draws as they fit: a draw ends where the target, the texture or anything of the style but
+// the order and the tint changes, or its vertices are full. A command of a path fills or strokes it, with the zero texture, and any other draws its
 // sprite. A fill triangulates every contour on its own, so contours that overlap blend twice and
 // one that crosses itself is filled in part, and a stroke overlaps itself on the inner side of a
 // corner. The edges of a fill and the outside of a stroke fade out over a pixel of the target,
@@ -51,7 +54,7 @@ type Renderer struct {
 // transform that collapses the path draws nothing of it. A contour too large for one draw goes on
 // into the next, each copying the vertices its triangles use.
 func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, scale float64, frame *driver.Frame) {
-	r.screen = geom.ScaleMatrix(float32(scale), float32(scale))
+	r.scale, r.screen = scale, geom.ScaleMatrix(float32(scale), float32(scale))
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Target: c.Target, Color: r.premultiplied(c.Color)})
 	}
@@ -77,7 +80,7 @@ func (r *Renderer) key(command *draw.Command, index int) sortKey {
 
 // pass returns the place of the target among the passes of the frame: the targets in the order
 // they are first asked for, and the screen after every one of them.
-func (r *Renderer) pass(target driver.TextureID) uint32 {
+func (r *Renderer) pass(target draw.TextureID) uint32 {
 	if target == 0 {
 		return math.MaxUint32
 	}
@@ -92,46 +95,100 @@ func (r *Renderer) pass(target driver.TextureID) uint32 {
 	return uint32(len(r.passes) - 1)
 }
 
-// batch appends the triangles of the command to the frame.
+// batch appends the triangles of the command to the frame, and none where its clip holds no pixel.
 func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
+	state, drawn := r.state(command)
+	if !drawn {
+		return
+	}
+
 	if !command.Path.IsEmpty() {
-		r.batchPath(command, frame)
+		r.batchPath(command, state, frame)
 
 		return
 	}
 
-	r.batchSprite(command, frame)
+	r.batchSprite(command, state, frame)
+}
+
+// state returns the draw the command runs in, of no vertices yet: its target, its texture, the
+// zero one for a path, and its style. It returns false where its clip holds no pixel.
+func (r *Renderer) state(command *draw.Command) (driver.Draw, bool) {
+	clip, drawn := r.clip(command)
+	state := driver.Draw{
+		Target: command.Target,
+		Filter: command.Style.Filter,
+		Effect: draw.Effect{Desaturation: r.unit(command.Style.Effect.Desaturation)},
+		Blend:  command.Style.Blend,
+		Clip:   clip,
+	}
+	if command.Path.IsEmpty() {
+		state.Texture = command.Sprite.Texture.ID
+	}
+
+	return state, drawn
+}
+
+// clip returns the clip of the command in the pixels of its target: as it is in the texels of a
+// target, and the pixels whose centers lie in it on the screen, and false where it holds none. The
+// zero clip, the whole target, is kept.
+func (r *Renderer) clip(command *draw.Command) (geom.Box[int], bool) {
+	clip := command.Style.Clip
+	if clip.IsZero() {
+		return clip, true
+	}
+
+	if command.Target == 0 {
+		clip = geom.Box[int]{Min: r.pixel(clip.Min), Max: r.pixel(clip.Max)}
+	}
+
+	return clip, clip.Size().IsPositive()
+}
+
+// pixel returns the first pixel of the screen, on each axis, whose center lies at or past the
+// point of the screen.
+func (r *Renderer) pixel(point geom.Point[int]) geom.Point[int] {
+	return geom.Pt(int(math.Ceil(float64(float64(point.X)*r.scale)-0.5)), int(math.Ceil(float64(float64(point.Y)*r.scale)-0.5)))
+}
+
+// unit returns the value clamped to zero and one, NaN as zero.
+func (r *Renderer) unit(value float64) float64 {
+	if !(value > 0) {
+		return 0
+	}
+
+	return min(value, 1)
 }
 
 // batchPath appends the triangles that fill or stroke the path of the command, measured by a pixel
 // of the screen in the space of the path: one over the most its transform stretches a length, so a
 // curve stays as smooth and an edge fades as far however it is zoomed. A transform that collapses
 // the path draws nothing of it.
-func (r *Renderer) batchPath(command *draw.Command, frame *driver.Frame) {
+func (r *Renderer) batchPath(command *draw.Command, state driver.Draw, frame *driver.Frame) {
 	pixel := 1 / r.transform(command).MaxScale()
 	if math.IsInf(pixel, 1) {
 		return
 	}
 
 	if command.Stroke.Width > 0 {
-		r.batchStroke(command, pixel, frame)
+		r.batchStroke(command, state, pixel, frame)
 
 		return
 	}
 
-	r.batchFill(command, pixel, frame)
+	r.batchFill(command, state, pixel, frame)
 }
 
 // batchFill appends the triangles that fill every contour of the path of the command, their edges
 // faded over the pixel, a contour thinner than a pixel as faint as it is thinner.
-func (r *Renderer) batchFill(command *draw.Command, pixel float64, frame *driver.Frame) {
+func (r *Renderer) batchFill(command *draw.Command, state driver.Draw, pixel float64, frame *driver.Frame) {
 	tint := r.premultiplied(command.Style.Tint)
 	for contour := range command.Path.Contours() {
 		r.points = contour.AppendPolygon(r.points[:0], tolerance*pixel)
 		r.triangulate()
 		r.mesh.reset()
 		strength := r.mesh.polygon(r.points, r.triangles, pixel)
-		r.batchMesh(r.faded(tint, strength), command, frame)
+		r.batchMesh(r.faded(tint, strength), command, state, frame)
 	}
 }
 
@@ -157,7 +214,7 @@ func (r *Renderer) triangulate() {
 
 // batchStroke appends the triangles that stroke every contour of the path of the command, its
 // outside faded; a stroke thinner than a pixel is a pixel wide and as faint as it is thinner.
-func (r *Renderer) batchStroke(command *draw.Command, pixel float64, frame *driver.Frame) {
+func (r *Renderer) batchStroke(command *draw.Command, state driver.Draw, pixel float64, frame *driver.Frame) {
 	stroke, tint := command.Stroke, r.premultiplied(command.Style.Tint)
 	if stroke.Width < pixel {
 		tint = r.faded(tint, stroke.Width/pixel)
@@ -168,7 +225,7 @@ func (r *Renderer) batchStroke(command *draw.Command, pixel float64, frame *driv
 		r.points = contour.AppendPolyline(r.points[:0], tolerance*pixel)
 		r.mesh.reset()
 		r.stroker.stroke(&r.mesh, r.points, contour.IsClosed(), stroke, pixel)
-		r.batchMesh(tint, command, frame)
+		r.batchMesh(tint, command, state, frame)
 	}
 }
 
@@ -184,8 +241,8 @@ func (r *Renderer) faded(c color.RGBA, factor float64) color.RGBA {
 
 // batchMesh appends the triangles of the mesh, mapped by the transform of the command, a covered
 // point colored with the tint and any other transparent, to the last draw of the frame where they
-// fit, or to new draws of the zero texture.
-func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driver.Frame) {
+// fit, or to new draws of the state.
+func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, state driver.Draw, frame *driver.Frame) {
 	if len(r.mesh.triangles) == 0 {
 		return
 	}
@@ -201,12 +258,12 @@ func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driv
 	}
 
 	if len(r.vertices) > maxVertices {
-		r.batchSplit(command.Target, r.mesh.triangles, frame)
+		r.batchSplit(state, r.mesh.triangles, frame)
 
 		return
 	}
 
-	run := r.run(frame, command.Target, 0, len(r.vertices))
+	run := r.run(frame, state, len(r.vertices))
 	base := uint16(run.Vertices.Count)
 	frame.Vertices = append(frame.Vertices, r.vertices...)
 	for _, index := range r.mesh.triangles {
@@ -216,17 +273,17 @@ func (r *Renderer) batchMesh(tint color.RGBA, command *draw.Command, frame *driv
 	run.Indices.Count += uint32(len(r.mesh.triangles))
 }
 
-// batchSplit appends the triangles, of indices into the vertices, to as many draws into the target
-// as they fill, each copying the vertices its triangles use. The slots hold where a vertex is in
-// the current draw, -1 where it is not yet, and used the vertices that are.
-func (r *Renderer) batchSplit(target driver.TextureID, triangles []int, frame *driver.Frame) {
+// batchSplit appends the triangles, of indices into the vertices, to as many draws of the state as
+// they fill, each copying the vertices its triangles use. The slots hold where a vertex is in the
+// current draw, -1 where it is not yet, and used the vertices that are.
+func (r *Renderer) batchSplit(state driver.Draw, triangles []int, frame *driver.Frame) {
 	r.slots = slices.Grow(r.slots[:0], len(r.vertices))[:len(r.vertices)]
 	for i := range r.slots {
 		r.slots[i] = -1
 	}
 
 	r.used = r.used[:0]
-	run := r.run(frame, target, 0, 3)
+	run := r.run(frame, state, 3)
 	for i := 0; i < len(triangles); i += 3 {
 		triangle := triangles[i : i+3]
 		if int(run.Vertices.Count)+r.missing(triangle) > maxVertices {
@@ -234,7 +291,7 @@ func (r *Renderer) batchSplit(target driver.TextureID, triangles []int, frame *d
 				r.slots[vertex] = -1
 			}
 			r.used = r.used[:0]
-			run = r.run(frame, target, 0, maxVertices)
+			run = r.run(frame, state, maxVertices)
 		}
 
 		for _, vertex := range triangle {
@@ -263,9 +320,9 @@ func (r *Renderer) missing(triangle []int) int {
 }
 
 // batchSprite appends the quad of the sprite of the command to the last draw of the frame, or to a
-// new one where the last is of another target or texture or full.
-func (r *Renderer) batchSprite(command *draw.Command, frame *driver.Frame) {
-	run := r.run(frame, command.Target, command.Sprite.Texture.ID, 4)
+// new one of the state where the last is of another or full.
+func (r *Renderer) batchSprite(command *draw.Command, state driver.Draw, frame *driver.Frame) {
+	run := r.run(frame, state, 4)
 	base := uint16(run.Vertices.Count)
 	frame.Vertices = r.appendQuad(frame.Vertices, command)
 	frame.Indices = append(frame.Indices, base, base+1, base+2, base, base+2, base+3)
@@ -273,21 +330,25 @@ func (r *Renderer) batchSprite(command *draw.Command, frame *driver.Frame) {
 	run.Indices.Count += 6
 }
 
-// run returns the last draw of the frame, or a new one into the target from the texture where the
-// last is into another target or from another texture, or has no room for the count of vertices.
-func (r *Renderer) run(frame *driver.Frame, target, texture driver.TextureID, count int) *driver.Draw {
+// run returns the last draw of the frame, or a new one of the state where the last is of another
+// state or has no room for the count of vertices.
+func (r *Renderer) run(frame *driver.Frame, state driver.Draw, count int) *driver.Draw {
 	last := len(frame.Draws) - 1
-	if last < 0 || frame.Draws[last].Target != target || frame.Draws[last].Texture != texture || int(frame.Draws[last].Vertices.Count)+count > maxVertices {
-		frame.Draws = append(frame.Draws, driver.Draw{
-			Target:   target,
-			Texture:  texture,
-			Vertices: driver.Span{First: uint32(len(frame.Vertices))},
-			Indices:  driver.Span{First: uint32(len(frame.Indices))},
-		})
+	if last < 0 || !r.continues(frame.Draws[last], state) || int(frame.Draws[last].Vertices.Count)+count > maxVertices {
+		state.Vertices = driver.Span{First: uint32(len(frame.Vertices))}
+		state.Indices = driver.Span{First: uint32(len(frame.Indices))}
+		frame.Draws = append(frame.Draws, state)
 		last++
 	}
 
 	return &frame.Draws[last]
+}
+
+// continues reports whether the draw is of the state, whatever it spans.
+func (r *Renderer) continues(run, state driver.Draw) bool {
+	run.Vertices, run.Indices = driver.Span{}, driver.Span{}
+
+	return run == state
 }
 
 // appendQuad appends the corners of the sprite of the command, centered on the origin of its

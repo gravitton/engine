@@ -3,6 +3,7 @@ package drivertest
 import (
 	"image/color"
 
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 )
@@ -12,11 +13,11 @@ import (
 type canvas struct {
 	frame  *driver.Frame
 	screen geom.Size[int]
-	next   *driver.TextureID
+	next   *draw.TextureID
 }
 
 // create asks for a texture of the size and returns its ID.
-func (c *canvas) create(size geom.Size[int]) driver.TextureID {
+func (c *canvas) create(size geom.Size[int]) draw.TextureID {
 	*c.next++
 	c.frame.Creates = append(c.frame.Creates, driver.Create{Texture: *c.next, Size: size})
 
@@ -24,7 +25,7 @@ func (c *canvas) create(size geom.Size[int]) driver.TextureID {
 }
 
 // createTarget asks for a target of the size and returns its ID.
-func (c *canvas) createTarget(size geom.Size[int]) driver.TextureID {
+func (c *canvas) createTarget(size geom.Size[int]) draw.TextureID {
 	*c.next++
 	c.frame.Creates = append(c.frame.Creates, driver.Create{Texture: *c.next, Size: size, Target: true})
 
@@ -32,12 +33,12 @@ func (c *canvas) createTarget(size geom.Size[int]) driver.TextureID {
 }
 
 // created returns the ID of the texture created last, by this case or an earlier frame of it.
-func (c *canvas) created() driver.TextureID {
+func (c *canvas) created() draw.TextureID {
 	return *c.next
 }
 
 // upload fills the texture with the colors, row by row.
-func (c *canvas) upload(texture driver.TextureID, colors ...color.RGBA) {
+func (c *canvas) upload(texture draw.TextureID, colors ...color.RGBA) {
 	pixels := make([]byte, 0, 4*len(colors))
 	for _, texel := range colors {
 		pixels = append(pixels, texel.R, texel.G, texel.B, texel.A)
@@ -51,22 +52,27 @@ func (c *canvas) clear(fill color.RGBA) {
 }
 
 // clearTarget fills the target with the color.
-func (c *canvas) clearTarget(target driver.TextureID, fill color.RGBA) {
+func (c *canvas) clearTarget(target draw.TextureID, fill color.RGBA) {
 	c.frame.Clears = append(c.frame.Clears, driver.Clear{Target: target, Color: fill})
 }
 
 // quad is a box of a target, the screen where it is zero, drawn from a box of a texture in one
 // color, or fading from it on the left to transparent on the right, as two triangles, after a
-// number of vertices its draw spans and none of its indices name.
+// number of vertices its draw spans and none of its indices name, sampled, changed, blended and
+// clipped as given.
 type quad struct {
-	target  driver.TextureID
+	target  draw.TextureID
 	box     geom.Box[float32]
-	texture driver.TextureID
+	texture draw.TextureID
 	texels  geom.Box[float32]
 	color   color.RGBA
 	fading  bool
 	reverse bool
 	after   int
+	filter  draw.Filter
+	effect  draw.Effect
+	blend   draw.Blend
+	clip    geom.Box[int]
 }
 
 // quad draws the quad, its triangles clockwise on screen, or counter-clockwise when reversed.
@@ -97,6 +103,10 @@ func (c *canvas) quad(q quad) {
 	c.frame.Draws = append(c.frame.Draws, driver.Draw{
 		Target:   q.target,
 		Texture:  q.texture,
+		Filter:   q.filter,
+		Effect:   q.effect,
+		Blend:    q.blend,
+		Clip:     q.clip,
 		Vertices: driver.Span{First: first, Count: uint32(q.after) + 4},
 		Indices:  driver.Span{First: uint32(len(c.frame.Indices)), Count: 6},
 	})

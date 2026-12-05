@@ -73,18 +73,21 @@
 // on every driver. What a frame draws is sorted by the scene that drew it, a scene above
 // every scene below it, then by the order of its style, lowest first, then by the order it was
 // recorded in. A draw of the driver spans at most 65 536 vertices, and a path too large for one
-// goes on into the next.
+// goes on into the next. The style of a sprite or a path also says how it lands on its target:
+// drawn over it, added to it or multiplying it, a sprite reading its texels by the nearest or blended
+// between them, within a box of the target, and its colors desaturated.
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
 // with audio as the driver pulls it. On a driver without audio a game plays silent.
 //
-// Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene,
-// the methods of the zero View and Canvas with [ErrNoScreen], Screen.Stroke, Canvas.Stroke and
-// View.Stroke with [ErrJoin] and [ErrCap] for a stroke of no join or no cap, Screen.Canvas with
-// [ErrNotTarget] for a texture that is not a target, Canvas.Sprite and View.Sprite of a canvas
-// with [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
-// [ErrEmptyTarget] for a size of no area, Audio.Load with
+// Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene, the
+// methods of the zero View and Canvas with [ErrNoScreen], Screen.Stroke, Canvas.Stroke and
+// View.Stroke with [ErrJoin] and [ErrCap] for a stroke of no join or no cap, the methods of Screen,
+// Canvas and View that record a sprite or a path with [ErrBlend] and [ErrFilter] for a style of no
+// blend or no filter, Screen.Canvas with [ErrNotTarget] for a texture that is not a target,
+// Canvas.Sprite and View.Sprite of a canvas with [ErrOwnTexture] for a sprite of the texture of the
+// canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no area, Audio.Load with
 // [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with [ErrNoClip] for a clip it
 // did not load.
 //

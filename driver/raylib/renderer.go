@@ -6,6 +6,7 @@ import (
 	"unsafe"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 )
@@ -15,6 +16,8 @@ const (
 	glFloat            = 0x1406
 	glOne              = 1
 	glOneMinusSrcAlpha = 0x0303
+	glDstAlpha         = 0x0304
+	glDstColor         = 0x0306
 	glFuncAdd          = 0x8006
 )
 
@@ -54,11 +57,14 @@ in vec2 uv;
 in vec4 tint;
 
 uniform sampler2D texture0;
+uniform float desaturation;
 
 out vec4 color;
 
 void main() {
-	color = texture(texture0, uv) * tint;
+	vec4 drawn = texture(texture0, uv) * tint;
+	float gray = dot(drawn.rgb, vec3(0.2126, 0.7152, 0.0722));
+	color = vec4(mix(drawn.rgb, vec3(gray), desaturation), drawn.a);
 }
 `
 
@@ -67,15 +73,16 @@ void main() {
 // of the last, its pixels in a buffer it reuses. A target is drawn into upside down, so its first
 // row is at the bottom of its framebuffer and at the top of its texture, as an upload's is.
 type renderer struct {
-	textures map[driver.TextureID]rl.Texture2D
-	targets  map[driver.TextureID]rl.RenderTexture2D
-	shader   rl.Shader
-	screen   int32
-	size     int32
-	flip     int32
-	uniform  []float32
-	buffers  buffers
-	capture  driver.Capture
+	textures     map[draw.TextureID]rl.Texture2D
+	targets      map[draw.TextureID]rl.RenderTexture2D
+	shader       rl.Shader
+	screen       int32
+	size         int32
+	flip         int32
+	desaturation int32
+	uniform      []float32
+	buffers      buffers
+	capture      driver.Capture
 }
 
 // buffers is the vertex array of the frame and its two buffers, which hold as many vertices and
@@ -88,11 +95,12 @@ type buffers struct {
 }
 
 func newRenderer() *renderer {
-	r := &renderer{textures: map[driver.TextureID]rl.Texture2D{}, targets: map[driver.TextureID]rl.RenderTexture2D{}, uniform: make([]float32, 2)}
+	r := &renderer{textures: map[draw.TextureID]rl.Texture2D{}, targets: map[draw.TextureID]rl.RenderTexture2D{}, uniform: make([]float32, 2)}
 	r.shader = rl.LoadShaderFromMemory(vertexShader, fragmentShader)
 	r.screen = rl.GetShaderLocation(r.shader, "screenSize")
 	r.size = rl.GetShaderLocation(r.shader, "textureSize")
 	r.flip = rl.GetShaderLocation(r.shader, "flip")
+	r.desaturation = rl.GetShaderLocation(r.shader, "desaturation")
 	r.allocate(1<<12, 3<<11)
 
 	return r
@@ -165,20 +173,16 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 }
 
 // drawTriangles uploads the vertices and indices of the frame once and draws every run of them
-// from its texture into its target, but for those of a texture never created or a target never
-// created as one, then gives raylib back its own state, drawing into the screen.
+// from its texture into its target by its blend, filter, clip and effect, but for those of a
+// texture never created, a target never created as one or a clip that leaves none of the target,
+// then gives raylib back its own state, drawing into the screen.
 func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 	rl.DrawRenderBatchActive()
 	r.upload(frame)
-	rl.SetBlendFactors(glOne, glOneMinusSrcAlpha, glFuncAdd)
-	rl.SetBlendMode(rl.BlendCustom)
 	rl.DisableBackfaceCulling()
 
-	rl.EnableShader(r.shader.ID)
-	rl.EnableVertexArray(r.buffers.array)
-	rl.EnableVertexBuffer(r.buffers.vertices)
 	r.into(0, screen)
-	bound := driver.TextureID(0)
+	bound := draw.TextureID(0)
 	for _, run := range frame.Draws {
 		if run.Target != bound && !r.into(run.Target, screen) {
 			continue
@@ -186,25 +190,79 @@ func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 		bound = run.Target
 
 		texture, created := r.texture(run.Texture)
-		if !created {
+		if !created || !r.clip(run.Clip, run.Target, screen) {
 			continue
 		}
 
-		r.bind(texture)
+		r.blend(run.Blend)
+		r.uniform[0] = float32(run.Effect.Desaturation)
+		rl.SetShaderValue(r.shader, r.desaturation, r.uniform[:1], rl.ShaderUniformFloat)
+		r.bind(texture, run.Filter)
 		r.point(run.Vertices.First)
 		rl.DrawVertexArrayElements(int32(run.Indices.First), int32(run.Indices.Count), nil)
 	}
 
+	rl.DisableScissorTest()
 	r.into(0, screen)
 	rl.DisableVertexArray()
 	rl.DisableShader()
 	rl.SetBlendMode(rl.BlendAlpha)
 }
 
+// blend makes the draws that follow blend by the blend, then binds the shader and the vertex
+// buffers again: a change of raylib's mode draws raylib's own batch, which unbinds them.
+func (r *renderer) blend(blend draw.Blend) {
+	switch blend {
+	case draw.BlendOver:
+		rl.SetBlendFactors(glOne, glOneMinusSrcAlpha, glFuncAdd)
+		rl.SetBlendMode(rl.BlendCustom)
+	case draw.BlendAdd:
+		rl.SetBlendFactors(glOne, glOne, glFuncAdd)
+		rl.SetBlendMode(rl.BlendCustom)
+	case draw.BlendMultiply:
+		rl.SetBlendFactorsSeparate(glDstColor, glOneMinusSrcAlpha, glDstAlpha, glOneMinusSrcAlpha, glFuncAdd, glFuncAdd)
+		rl.SetBlendMode(rl.BlendCustomSeparate)
+	}
+
+	rl.EnableShader(r.shader.ID)
+	rl.EnableVertexArray(r.buffers.array)
+	rl.EnableVertexBuffer(r.buffers.vertices)
+}
+
+// clip limits the draws that follow to the pixels of the target within the clip, the screen of the
+// size for the zero ID, its whole for the zero clip, and reports false where the clip leaves none
+// of it. The rows of the screen's framebuffer count from its bottom, and a target's from its top,
+// since it is drawn into upside down.
+func (r *renderer) clip(clip geom.Box[int], target draw.TextureID, screen geom.Size[int]) bool {
+	if clip.IsZero() {
+		rl.DisableScissorTest()
+
+		return true
+	}
+
+	size, _ := r.extent(target, screen)
+	within := geom.Box[int]{
+		Min: geom.Pt(max(clip.Min.X, 0), max(clip.Min.Y, 0)),
+		Max: geom.Pt(min(clip.Max.X, size.Width), min(clip.Max.Y, size.Height)),
+	}
+	if !within.Size().IsPositive() {
+		return false
+	}
+
+	row := size.Height - within.Max.Y
+	if target != 0 {
+		row = within.Min.Y
+	}
+	rl.EnableScissorTest()
+	rl.Scissor(int32(within.Min.X), int32(row), int32(within.Width()), int32(within.Height()))
+
+	return true
+}
+
 // into draws into the target, the screen of the size for the zero ID, through the shader, and
 // reports whether it is one; a texture never created as a target leaves what is drawn into as it
 // was.
-func (r *renderer) into(target driver.TextureID, screen geom.Size[int]) bool {
+func (r *renderer) into(target draw.TextureID, screen geom.Size[int]) bool {
 	if !r.bindTarget(target, screen) {
 		return false
 	}
@@ -219,7 +277,7 @@ func (r *renderer) into(target driver.TextureID, screen geom.Size[int]) bool {
 
 // extent returns the size of the target, the screen of the size for the zero ID, and the sign its
 // rows are drawn in: down the screen, and up a target.
-func (r *renderer) extent(target driver.TextureID, screen geom.Size[int]) (geom.Size[int], float32) {
+func (r *renderer) extent(target draw.TextureID, screen geom.Size[int]) (geom.Size[int], float32) {
 	if target != 0 {
 		texture := r.targets[target].Texture
 
@@ -232,7 +290,7 @@ func (r *renderer) extent(target driver.TextureID, screen geom.Size[int]) (geom.
 // bindTarget makes the target, the screen of the size for the zero ID, the framebuffer drawn and
 // cleared into, and reports whether it is one; a texture never created as a target leaves the
 // framebuffer as it was.
-func (r *renderer) bindTarget(target driver.TextureID, screen geom.Size[int]) bool {
+func (r *renderer) bindTarget(target draw.TextureID, screen geom.Size[int]) bool {
 	if target == 0 {
 		rl.DisableFramebuffer()
 		rl.Viewport(0, 0, int32(screen.Width), int32(screen.Height))
@@ -285,7 +343,7 @@ func (r *renderer) free() {
 
 // texture returns the texture of the ID, raylib's white one of a single texel for the zero ID, the
 // texture of a target for a target, and false for one never created.
-func (r *renderer) texture(id driver.TextureID) (rl.Texture2D, bool) {
+func (r *renderer) texture(id draw.TextureID) (rl.Texture2D, bool) {
 	if id == 0 {
 		return rl.Texture2D{ID: rl.GetTextureIdDefault(), Width: 1, Height: 1}, true
 	}
@@ -298,11 +356,22 @@ func (r *renderer) texture(id driver.TextureID) (rl.Texture2D, bool) {
 	return texture, created
 }
 
-// bind samples the texture, in texels.
-func (r *renderer) bind(texture rl.Texture2D) {
+// bind samples the texture by the filter, in texels.
+func (r *renderer) bind(texture rl.Texture2D, filter draw.Filter) {
+	rl.SetTextureFilter(texture, r.filter(filter))
 	rl.ActiveTextureSlot(0)
 	rl.EnableTexture(texture.ID)
 	r.set(r.size, float32(texture.Width), float32(texture.Height))
+}
+
+// filter returns the filter as raylib takes it, the nearest texel for one the contract does not
+// name.
+func (r *renderer) filter(filter draw.Filter) rl.TextureFilterMode {
+	if filter == draw.FilterLinear {
+		return rl.FilterBilinear
+	}
+
+	return rl.FilterPoint
 }
 
 // set sets the vector uniform at the location of the shader.

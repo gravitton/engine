@@ -2,6 +2,7 @@ package render_test
 
 import (
 	"image/color"
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -68,7 +69,7 @@ func TestRenderer_Flush(t *testing.T) {
 		)
 
 		assert.Equal(t, origins(frame), []float32{3, 1, 2, 0})
-		assert.Equal(t, targets(frame), []driver.TextureID{7, 3, 0})
+		assert.Equal(t, targets(frame), []draw.TextureID{7, 3, 0})
 	})
 	t.Run("starts a draw where the target changes", func(t *testing.T) {
 		frame := flushed(nil,
@@ -77,7 +78,7 @@ func TestRenderer_Flush(t *testing.T) {
 			draw.Command{Sprite: unit, Transform: at(2)},
 		)
 
-		assert.Equal(t, targets(frame), []driver.TextureID{7, 0})
+		assert.Equal(t, targets(frame), []draw.TextureID{7, 0})
 	})
 	t.Run("centers the corners on the origin, clockwise from the top-left", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20).Scale(2, 3)
@@ -155,6 +156,63 @@ func TestRenderer_Flush(t *testing.T) {
 			{Vertices: driver.Span{First: 1 << 16, Count: 4}, Indices: driver.Span{First: 6 << 14, Count: 6}},
 		})
 		assert.Equal(t, frame.Indices[len(frame.Indices)-6:], []uint16{0, 1, 2, 0, 2, 3})
+	})
+	t.Run("gives a draw the filter, the effect and the blend of its style", func(t *testing.T) {
+		style := draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 0.25}, Blend: draw.BlendMultiply}
+		frame := flushed(nil, draw.Command{Sprite: sheet.Sprite(), Transform: at(0), Style: style})
+
+		assert.Equal(t, frame.Draws, []driver.Draw{{
+			Texture:  1,
+			Filter:   draw.FilterLinear,
+			Effect:   draw.Effect{Desaturation: 0.25},
+			Blend:    draw.BlendMultiply,
+			Vertices: driver.Span{Count: 4},
+			Indices:  driver.Span{Count: 6},
+		}})
+	})
+	t.Run("clamps the desaturation to zero and one, NaN read as zero", func(t *testing.T) {
+		for desaturation, expected := range map[float64]float64{-1: 0, 2: 1, math.NaN(): 0, 0.5: 0.5} {
+			style := draw.Style{Effect: draw.Effect{Desaturation: desaturation}}
+
+			assert.Equal(t, flushed(nil, draw.Command{Sprite: unit, Style: style}).Draws[0].Effect.Desaturation, expected)
+		}
+	})
+	t.Run("starts a draw where the style changes but for the order and the tint", func(t *testing.T) {
+		frame := flushed(nil,
+			draw.Command{Sprite: unit, Transform: at(0)},
+			draw.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Order: 1, Tint: dark}},
+			draw.Command{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 1, Blend: draw.BlendAdd}},
+			draw.Command{Path: square, Transform: at(3), Style: draw.Style{Order: 1, Blend: draw.BlendAdd}},
+			draw.Command{Sprite: unit, Transform: at(4), Style: draw.Style{Order: 1, Filter: draw.FilterLinear}},
+			draw.Command{Sprite: unit, Transform: at(5), Style: draw.Style{Order: 1, Clip: geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8))}},
+			draw.Command{Sprite: unit, Transform: at(6), Style: draw.Style{Order: 1, Effect: draw.Effect{Desaturation: 1}}},
+		)
+
+		assert.Equal(t, firsts(frame), []uint32{0, 8, 20, 24, 28})
+	})
+	t.Run("keeps the clip of a target in its texels, whatever the scale", func(t *testing.T) {
+		clip := geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))
+		frame := flushedAt(1.5, nil, draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: clip}})
+
+		assert.Equal(t, frame.Draws[0].Clip, clip)
+	})
+	t.Run("maps the clip of the screen onto the pixels whose centers lie in it", func(t *testing.T) {
+		clip := geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))
+
+		assert.Equal(t, flushedAt(2, nil, draw.Command{Sprite: unit, Style: draw.Style{Clip: clip}}).Draws[0].Clip, geom.Bx(geom.Pt(2, 4), geom.Pt(6, 8)))
+		assert.Equal(t, flushedAt(1.5, nil, draw.Command{Sprite: unit, Style: draw.Style{Clip: clip}}).Draws[0].Clip, geom.Bx(geom.Pt(1, 3), geom.Pt(4, 6)))
+	})
+	t.Run("keeps the zero clip, the whole target", func(t *testing.T) {
+		assert.Equal(t, flushedAt(1.5, nil, draw.Command{Sprite: unit}).Draws[0].Clip, geom.Box[int]{})
+	})
+	t.Run("draws nothing of a command whose clip holds no pixel", func(t *testing.T) {
+		frame := flushedAt(0.25, nil,
+			draw.Command{Sprite: unit, Style: draw.Style{Clip: geom.Bx(geom.Pt(4, 4), geom.Pt(5, 5))}},
+			draw.Command{Path: square, Style: draw.Style{Clip: geom.Box[int]{Min: geom.Pt(4, 0), Max: geom.Pt(4, 8)}}},
+			draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: geom.Box[int]{Min: geom.Pt(8, 8), Max: geom.Pt(0, 0)}}},
+		)
+
+		assert.Equal(t, frame, driver.Frame{})
 	})
 	t.Run("fills a convex contour as a fan from its first point, pulled in half a pixel", func(t *testing.T) {
 		frame := flushed(nil, draw.Command{Path: square, Transform: at(10)})
@@ -433,6 +491,7 @@ func TestRenderer_Flush(t *testing.T) {
 		commands := []draw.Command{
 			{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}},
 			{Sprite: unit, Transform: at(1)},
+			{Sprite: unit, Transform: at(1), Style: draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8))}},
 			{Target: 7, Sprite: unit, Transform: at(1)},
 			{Target: 3, Path: square, Transform: at(1)},
 			{Path: square, Transform: at(2)},
@@ -501,8 +560,18 @@ func at(x float32) geom.Matrix[float32] {
 	return geom.TranslationMatrix[float32](x, 0)
 }
 
-func targets(frame driver.Frame) []driver.TextureID {
-	var ids []driver.TextureID
+// firsts returns the first vertex of every draw of the frame.
+func firsts(frame driver.Frame) []uint32 {
+	var result []uint32
+	for _, run := range frame.Draws {
+		result = append(result, run.Vertices.First)
+	}
+
+	return result
+}
+
+func targets(frame driver.Frame) []draw.TextureID {
+	var ids []draw.TextureID
 	for _, run := range frame.Draws {
 		ids = append(ids, run.Target)
 	}

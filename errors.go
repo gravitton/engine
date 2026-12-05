@@ -21,6 +21,12 @@ var (
 	// ErrCap is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke whose cap is draw.CapNone
 	// or no cap at all.
 	ErrCap = errors.Sentinel("engine: unknown cap")
+	// ErrBlend is the panic of the methods of Screen, Canvas and View that record a sprite or a path,
+	// given a style whose blend is draw.BlendNone or no blend at all.
+	ErrBlend = errors.Sentinel("engine: unknown blend")
+	// ErrFilter is the panic of the methods of Screen, Canvas and View that record a sprite or a
+	// path, given a style whose filter is draw.FilterNone or no filter at all.
+	ErrFilter = errors.Sentinel("engine: unknown filter")
 	// ErrNoFormat is the panic of Audio.Load given a buffer of other than one or two channels or of
 	// no sample rate.
 	ErrNoFormat = errors.Sentinel("engine: buffer of no format")

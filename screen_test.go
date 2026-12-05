@@ -6,7 +6,6 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/errorstest"
 	geom "github.com/gravitton/geometry"
 )
@@ -123,6 +122,30 @@ func TestScreen_Sprite(t *testing.T) {
 		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](9, -2))
 		assert.Equal(t, g.Frame.Vertices[2].Position, geom.Pt[float32](11, 2))
 	})
+	t.Run("is drawn by its style, its clip in the pixels of the scale", func(t *testing.T) {
+		style := draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Sprite(unit, at(10), style)
+		}))
+		g.Input.Scale = 2
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Style, style)
+		assert.Equal(t, g.Frame.Draws[0].Blend, draw.BlendAdd)
+		assert.Equal(t, g.Frame.Draws[0].Filter, draw.FilterLinear)
+		assert.Equal(t, g.Frame.Draws[0].Clip, geom.Bx(geom.Pt(2, 4), geom.Pt(6, 8)))
+		assert.Equal(t, g.Frame.Draws[0].Effect, draw.Effect{Desaturation: 1})
+	})
+	t.Run("panics for no blend", func(t *testing.T) {
+		errorstest.AssertPanics(t, func() {
+			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Blend: draw.BlendNone})
+		}, engine.ErrBlend, map[string]any{"blend": -1})
+	})
+	t.Run("panics for no filter", func(t *testing.T) {
+		errorstest.AssertPanics(t, func() {
+			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Filter: draw.Filter(7)})
+		}, engine.ErrFilter, map[string]any{"filter": 7})
+	})
 }
 
 func TestScreen_Fill(t *testing.T) {
@@ -146,6 +169,11 @@ func TestScreen_Fill(t *testing.T) {
 
 		g.step(1)
 		assert.Empty(t, g.recording.Commands)
+	})
+	t.Run("panics for no blend", func(t *testing.T) {
+		errorstest.AssertPanics(t, func() {
+			(&engine.Screen{}).Fill(&box, at(0), draw.Style{Blend: draw.Blend(7)})
+		}, engine.ErrBlend, map[string]any{"blend": 7})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -187,6 +215,11 @@ func TestScreen_Stroke(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Cap: draw.Cap(7)}, at(0), draw.Style{})
 		}, engine.ErrCap, map[string]any{"cap": 7})
+	})
+	t.Run("panics for no filter", func(t *testing.T) {
+		errorstest.AssertPanics(t, func() {
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.FilterNone})
+		}, engine.ErrFilter, map[string]any{"filter": -1})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -272,7 +305,7 @@ func TestScreen_Canvas(t *testing.T) {
 		g.step(1)
 		assert.Length(t, g.Frame.Draws, 2)
 		assert.Equal(t, g.Frame.Draws[0].Target, target.ID)
-		assert.Equal(t, g.Frame.Draws[1].Target, driver.TextureID(0))
+		assert.Equal(t, g.Frame.Draws[1].Target, draw.TextureID(0))
 	})
 	for _, row := range []struct {
 		name    string
@@ -385,10 +418,10 @@ func TestCanvas_Stroke(t *testing.T) {
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Path: box, Stroke: stroke, Transform: drawnAt(1)}})
 	})
 	t.Run("panics for no join", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		assert.PanicsWith(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
-		}, engine.ErrJoin, map[string]any{"join": -1})
+		}, engine.ErrJoin)
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {

@@ -3,6 +3,7 @@ package driver
 import (
 	"image/color"
 
+	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -41,14 +42,10 @@ func (f *Frame) Reset() {
 	f.Capture = false
 }
 
-// TextureID names a texture. The handler assigns the IDs, counting from one; the zero ID is plain
-// opaque white, so a draw of solid colors needs no texture of its own.
-type TextureID uint32
-
 // Create is the request for a texture, transparent black until uploaded or drawn into.
 type Create struct {
 	// Texture is the name the draws and uploads give the texture.
-	Texture TextureID
+	Texture draw.TextureID
 	// Size is the size of the texture in texels.
 	Size geom.Size[int]
 	// Target is whether draws may draw into the texture.
@@ -58,7 +55,7 @@ type Create struct {
 // Upload is the pixels of a whole texture, which replace what it held.
 type Upload struct {
 	// Texture is the texture written.
-	Texture TextureID
+	Texture draw.TextureID
 	// Pixels are premultiplied RGBA, four bytes per texel, rows tightly packed, so their length is
 	// four times the area of the texture.
 	Pixels []byte
@@ -68,7 +65,7 @@ type Upload struct {
 type Clear struct {
 	// Target is the texture filled, the screen for the zero ID; a clear of a texture never created as
 	// a target is skipped.
-	Target TextureID
+	Target draw.TextureID
 	// Color is the premultiplied color of every pixel.
 	Color color.RGBA
 }
@@ -85,14 +82,26 @@ type Vertex struct {
 	Color color.RGBA
 }
 
-// Draw is a run of triangles of one texture drawn source over a target, on premultiplied colors:
-// each texel multiplied by the color of its corner. A draw sampling its own target is undefined.
+// Draw is a run of triangles of one texture drawn into a target, on premultiplied colors: each
+// texel sampled by the filter, multiplied by the color of its corner, changed by the effect, and
+// blended with the target within the clip. A draw sampling its own target is undefined.
 type Draw struct {
 	// Target is the texture drawn into, the screen for the zero ID; a draw into a texture never
 	// created as a target is skipped.
-	Target TextureID
+	Target draw.TextureID
 	// Texture is the texture the triangles sample.
-	Texture TextureID
+	Texture draw.TextureID
+	// Filter is how the texture is sampled between the centers of its texels, never FilterNone.
+	Filter draw.Filter
+	// Effect is the change made to every color drawn before it is blended, each field within its
+	// range.
+	Effect draw.Effect
+	// Blend is how the colors drawn combine with the pixels of the target, never BlendNone.
+	Blend draw.Blend
+	// Clip is the box of pixels of the target the draw is limited to, Min inclusive and Max
+	// exclusive, the whole target for the zero box; the part of it past the target is cut off, and
+	// a clip of no area draws nothing.
+	Clip geom.Box[int]
 	// Vertices is the run of Frame.Vertices the triangles index, at most 65 536 of them.
 	Vertices Span
 	// Indices is the run of Frame.Indices of the triangles, three per triangle, each relative to

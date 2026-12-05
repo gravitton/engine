@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"image/color"
 
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 )
 
 // missing names a texture no case creates.
-const missing driver.TextureID = 1 << 31
+const missing draw.TextureID = 1 << 31
 
 var (
 	black = color.RGBA{A: 255}
@@ -338,6 +339,105 @@ func cases() []testCase {
 			check: func(p *pixels) {
 				p.expect("the source plus the screen times one minus its alpha", 8, 8, color.RGBA{R: 128, G: 128, B: 255, A: 255})
 				p.expect("the screen beside it", 48, 8, blue)
+			},
+		},
+		{
+			name: "a draw added adds its colors to the target, each channel at most full",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(color.RGBA{R: 100, G: 200, A: 255})
+				c.quad(quad{box: box(0, 0, 32, 16), color: color.RGBA{R: 100, G: 100, B: 40, A: 255}, blend: draw.BlendAdd})
+			}},
+			check: func(p *pixels) {
+				p.expect("the sum of both", 8, 8, color.RGBA{R: 200, G: 255, B: 40, A: 255})
+				p.expect("the target beside it", 48, 8, color.RGBA{R: 100, G: 200, A: 255})
+			},
+		},
+		{
+			name: "a draw multiplied multiplies the target by its colors where they are opaque",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(color.RGBA{R: 200, G: 100, B: 255, A: 255})
+				c.quad(quad{box: box(0, 0, 16, 16), color: color.RGBA{R: 128, G: 255, A: 255}, blend: draw.BlendMultiply})
+				c.quad(quad{box: box(32, 0, 48, 16), color: color.RGBA{R: 64, G: 64, B: 64, A: 128}, blend: draw.BlendMultiply})
+			}},
+			check: func(p *pixels) {
+				p.expect("opaque, the product", 8, 8, color.RGBA{R: 100, G: 100, A: 255})
+				p.expect("translucent, the product plus the target times one minus its alpha", 40, 8, color.RGBA{R: 150, G: 75, B: 191, A: 255})
+				p.expect("the target beside them", 56, 8, color.RGBA{R: 200, G: 100, B: 255, A: 255})
+			},
+		},
+		{
+			name: "a draw is limited to its clip, the part of it past the target cut off",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.quad(quad{box: box(0, 0, 64, 16), color: red, clip: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))})
+				c.quad(quad{box: box(0, 32, 64, 48), color: green, clip: geom.Bx(geom.Pt(-16, 24), geom.Pt(8, 40))})
+			}},
+			check: func(p *pixels) {
+				p.expect("before the clip", 8, 8, black)
+				p.expect("within the clip", 24, 8, red)
+				p.expect("after the clip", 40, 8, black)
+				p.expect("within a clip reaching past the screen", 4, 36, green)
+				p.expect("beside a clip reaching past the screen", 12, 36, black)
+				p.expect("below a clip reaching past the screen", 4, 44, black)
+			},
+		},
+		{
+			name: "a clip of no area draws nothing",
+			frames: []func(c *canvas){func(c *canvas) {
+				c.clear(blue)
+				c.quad(quad{box: box(0, 0, 32, 16), color: red, clip: geom.Box[int]{Min: geom.Pt(16, 0), Max: geom.Pt(16, 16)}})
+				c.quad(quad{box: box(32, 0, 64, 16), color: red, clip: geom.Box[int]{Min: geom.Pt(56, 16), Max: geom.Pt(40, 0)}})
+			}},
+			check: func(p *pixels) {
+				p.expect("a clip of no width", 15, 8, blue)
+				p.expect("a clip of no width, after it", 16, 8, blue)
+				p.expect("a clip of its corners swapped", 48, 8, blue)
+			},
+		},
+		{
+			name: "a clip of a draw into a target is in the pixels of the target, from its top-left",
+			frames: []func(c *canvas){func(c *canvas) {
+				target := c.createTarget(geom.Sz(4, 4))
+				c.quad(quad{target: target, box: box(0, 0, 4, 4), color: red, clip: geom.Bx(geom.Pt(0, 0), geom.Pt(2, 1))})
+				c.quad(quad{texture: target, box: box(0, 0, 32, 32), texels: box(0, 0, 4, 4), color: white})
+			}},
+			check: func(p *pixels) {
+				p.expect("its first texel", 4, 4, red)
+				p.expect("its second texel", 12, 4, red)
+				p.expect("its third texel, past the clip", 20, 4, black)
+				p.expect("the texel below the first, past the clip", 4, 12, black)
+			},
+		},
+		{
+			name: "the linear filter blends the texels whose centers surround a point, the edge standing for what lies past it",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(2, 1))
+				c.upload(texture, red, green)
+				c.clear(blue)
+				c.quad(quad{texture: texture, box: box(0, 0, 64, 16), texels: box(0, 0, 2, 1), color: white, filter: draw.FilterLinear})
+			}},
+			check: func(p *pixels) {
+				p.expect("before the center of the first texel", 0, 8, red)
+				p.expect("a quarter of the way to the second", 24, 8, color.RGBA{R: 187, G: 68, A: 255})
+				p.expect("three quarters of the way to the second", 40, 8, color.RGBA{R: 60, G: 195, A: 255})
+				p.expect("past the center of the last texel", 63, 8, green)
+			},
+		},
+		{
+			name: "an effect desaturates the colors drawn toward the gray of their luma, keeping the texels and their filter",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(2, 1))
+				c.upload(texture, red, green)
+				c.quad(quad{box: box(0, 0, 16, 16), color: red, effect: draw.Effect{Desaturation: 1}})
+				c.quad(quad{box: box(32, 0, 48, 16), color: green, effect: draw.Effect{Desaturation: 0.5}})
+				c.quad(quad{texture: texture, box: box(0, 16, 64, 32), texels: box(0, 0, 2, 1), color: white, effect: draw.Effect{Desaturation: 1}})
+				c.quad(quad{texture: texture, box: box(0, 32, 64, 48), texels: box(0, 0, 2, 1), color: white, filter: draw.FilterLinear, effect: draw.Effect{Desaturation: 1}})
+			}},
+			check: func(p *pixels) {
+				p.expect("red, gray", 8, 8, color.RGBA{R: 54, G: 54, B: 54, A: 255})
+				p.expect("green, halfway to gray", 40, 8, color.RGBA{R: 91, G: 219, B: 91, A: 255})
+				p.expect("the first texel, gray", 8, 24, color.RGBA{R: 54, G: 54, B: 54, A: 255})
+				p.expect("the second texel, gray", 40, 24, color.RGBA{R: 182, G: 182, B: 182, A: 255})
+				p.expect("the texels blended, gray", 24, 40, color.RGBA{R: 88, G: 88, B: 88, A: 255})
 			},
 		},
 	}

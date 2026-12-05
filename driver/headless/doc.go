@@ -6,6 +6,7 @@
 // for as long as the frame lasted, into Driver.Samples.
 //
 // A frame is drawn only when it asks for a capture, in software, on a screen of the size of
-// Input.Screen: each pixel covered at its center, a texel taken from the nearest, and the colors
-// blended in floating point and rounded to bytes once.
+// Input.Screen: each pixel within the clip covered at its center, the texture sampled by the
+// filter, and the colors changed by the effect and blended in floating point and rounded to bytes
+// once.
 package headless

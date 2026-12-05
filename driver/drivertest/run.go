@@ -4,11 +4,11 @@
 // The suite runs the driver through frames that draw at the top-left of its screen, captures the
 // screen after each case, and checks the pixels the contract fixes: clears, the origin and the
 // centers of pixels, both windings, the white zero texture, texels, uploads, a texture never
-// created, tints and premultiplied blending. It compares the colors alone, the alpha of a screen
-// being the driver's own, within a tolerance of two in every channel. It needs a driver with
-// Features.Capture and a screen of at least 64 by 64 pixels. Of a driver with Features.Audio, it
-// checks too that the handler is mixed while the cases run, in whole sample frames. A driver
-// that runs a frame after the handler quit fails.
+// created, tints, premultiplied blending, every blend, clips, the linear filter and the effect. It
+// compares the colors alone, the alpha of a screen being the driver's own, within a tolerance of
+// two in every channel. It needs a driver with Features.Capture and a screen of at least 64 by 64
+// pixels. Of a driver with Features.Audio, it checks too that the handler is mixed while the cases
+// run, in whole sample frames. A driver that runs a frame after the handler quit fails.
 //
 // A driver runs on the main goroutine, where tests do not, so a driver runs the suite from its
 // TestMain and reports from a test:
