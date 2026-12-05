@@ -72,6 +72,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
     scaled and turning: a texture drawn into that keeps its pixels, drawn as sprites.
 23. [effects](tutorial/23-effects) – three lights mixing over a stage, toward white added and toward
     black multiplied, cut at its edges and faded to gray: blends, filters, clips and effects.
+24. [animation](tutorial/24-animation) – a walker standing, walking and waving: the frames of a
+    sheet played in ticks, the animation switched by what the walker does.
 
 ## Showcase
 

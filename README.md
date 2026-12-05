@@ -32,7 +32,7 @@ A 2D game engine above a replaceable driver
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
 - **Saves** – a game kept for years, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
-- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
+- **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched and played from the frames of a sheet, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
@@ -320,6 +320,23 @@ drew among the sprites of a frame, so a test asserts the words rather than the g
 ```go
 assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Score: 3"})
 ```
+
+### Animation
+
+An animation is a strip of frames, sprites of regions of one sheet shown one after another for a
+number of ticks each, added in the setup to the table of the game. A scene keeps a player, plain
+data counted in ticks, ticks it every tick and asks it to play the animation of what its sprite
+does, which starts it over only when it changes:
+
+```go
+walk := animations.Add(anim.Strip{Frames: steps, Loop: true})
+
+hero = hero.Tick().Play(walk)
+
+screen.Sprite(animations.Sprite(hero), transform, draw.Style{})
+```
+
+A strip that does not loop stays on its last frame, and `Done` reports when it has shown it whole.
 
 ### Sound
 

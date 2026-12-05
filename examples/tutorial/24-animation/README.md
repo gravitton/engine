@@ -1,0 +1,27 @@
+# Animation
+
+A little walker on a floor: standing and breathing, walking while an arrow is held, turned the way
+it walks, and waving once on Space before it walks or stands again.
+
+New: an `anim.Strip` is the frames of an animation, sprites of regions of one sheet shown one after
+another, each for a number of ticks of its own, looping or stopping on the last. The setup adds each strip to
+`anim.Animations`, the table of the game, which names it by an `anim.Animation`. The scene keeps an
+`anim.Player`, where the walker is in its animation, counted in ticks: it ticks the player every
+tick and asks it to `Play` the animation of what the walker does, which starts it over only when it
+changes, and `Done` tells it the wave has ended. `Sprite` is the sprite to draw.
+
+![Animation](screenshot.png)
+
+## Run
+
+```shell
+go -C examples run ./tutorial/24-animation
+```
+
+## Input
+
+| Input              | Action                     |
+|--------------------|----------------------------|
+| Left and right     | Walks that way             |
+| Space              | Waves once, standing still |
+| Closing the window | Quits                      |
