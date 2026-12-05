@@ -1,5 +1,5 @@
-// Package errorstest asserts the fields of the errors the engine returns, for the tests of its
-// packages.
+// Package errorstest asserts the fields of the errors the engine returns and panics with, for the
+// tests of its packages.
 package errorstest
 
 import (
@@ -21,4 +21,26 @@ func AssertFields(t assert.Testing, err error, expected map[string]any) bool {
 	}
 
 	return assert.Equal(t, maps.Collect(found.Fields()), expected)
+}
+
+// AssertPanics asserts that fn panics with an error expected matches under errors.Is, holding an
+// Error whose fields are expected as AssertFields compares them. A panic with no error, or none at
+// all, fails.
+func AssertPanics(t assert.Testing, fn func(), expected error, fields map[string]any) bool {
+	t.Helper()
+
+	var value any
+	func() {
+		defer func() {
+			value = recover()
+		}()
+		fn()
+	}()
+
+	err, _ := value.(error)
+	if !assert.ErrorIs(t, err, expected) {
+		return false
+	}
+
+	return AssertFields(t, err, fields)
 }

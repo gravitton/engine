@@ -43,7 +43,7 @@ func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
 // It panics with ErrEmptyTarget for a size of no area.
 func (t *Textures) CreateTarget(size geom.Size[int]) draw.Texture {
 	if !size.IsPositive() {
-		panic(errors.Newf("%w: %v", ErrEmptyTarget, size))
+		panic(errors.Wrap(ErrEmptyTarget).WithField("size", size))
 	}
 
 	t.last++

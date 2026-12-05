@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/snapshot"
 )
 
@@ -116,29 +117,27 @@ func TestStream_Value(t *testing.T) {
 	})
 	t.Run("panics for a type that is not plain data, naming the field", func(t *testing.T) {
 		cases := []struct {
-			name    string
-			visit   func(stream *snapshot.Stream)
-			message string
+			name  string
+			visit func(stream *snapshot.Stream)
+			path  string
+			kind  string
 		}{
-			{"a pointer", visitOf[withPointer], "snapshot_test.withPointer.P is a ptr"},
-			{"a slice", visitOf[withSlice], "snapshot_test.withSlice.S is a slice"},
-			{"a string", visitOf[withString], "snapshot_test.withString.S is a string"},
-			{"a map", visitOf[withMap], "snapshot_test.withMap.M is a map"},
-			{"an interface", visitOf[withInterface], "snapshot_test.withInterface.I is a interface"},
-			{"a channel", visitOf[withChannel], "snapshot_test.withChannel.C is a chan"},
-			{"a function", visitOf[withFunction], "snapshot_test.withFunction.F is a func"},
-			{"an address", visitOf[withAddress], "snapshot_test.withAddress.U is a uintptr"},
-			{"one within an array", visitOf[[2]withString], "[2]snapshot_test.withString[].S is a string"},
+			{"a pointer", visitOf[withPointer], "snapshot_test.withPointer.P", "ptr"},
+			{"a slice", visitOf[withSlice], "snapshot_test.withSlice.S", "slice"},
+			{"a string", visitOf[withString], "snapshot_test.withString.S", "string"},
+			{"a map", visitOf[withMap], "snapshot_test.withMap.M", "map"},
+			{"an interface", visitOf[withInterface], "snapshot_test.withInterface.I", "interface"},
+			{"a channel", visitOf[withChannel], "snapshot_test.withChannel.C", "chan"},
+			{"a function", visitOf[withFunction], "snapshot_test.withFunction.F", "func"},
+			{"an address", visitOf[withAddress], "snapshot_test.withAddress.U", "uintptr"},
+			{"one within an array", visitOf[[2]withString], "[2]snapshot_test.withString[].S", "string"},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				var stream snapshot.Stream
-				assert.PanicsWith(t, func() {
+				errorstest.AssertPanics(t, func() {
 					c.visit(&stream)
-				}, snapshot.ErrNotPlain)
-				assert.PanicsWith(t, func() {
-					c.visit(&stream)
-				}, "snapshot: not plain data: "+c.message)
+				}, snapshot.ErrNotPlain, map[string]any{"path": c.path, "kind": c.kind})
 			})
 		}
 	})

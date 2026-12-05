@@ -10,6 +10,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
+	"github.com/gravitton/engine/internal/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -108,10 +109,10 @@ func TestTextures_CreateTarget(t *testing.T) {
 		{"panics for a negative width", geom.Sz(-16, 8)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			assert.PanicsWith(t, func() {
+			errorstest.AssertPanics(t, func() {
 				var textures engine.Textures
 				textures.CreateTarget(row.size)
-			}, engine.ErrEmptyTarget)
+			}, engine.ErrEmptyTarget, map[string]any{"size": row.size})
 		})
 	}
 }

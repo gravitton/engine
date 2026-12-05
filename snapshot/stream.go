@@ -208,7 +208,7 @@ func appendLeaves(dst []leaf, t reflect.Type, offset uintptr, path string) []lea
 		}
 		return dst
 	default:
-		panic(errors.Newf("%w: %s is a %s", ErrNotPlain, path, t.Kind()))
+		panic(errors.Wrap(ErrNotPlain).WithField("path", path).WithField("kind", t.Kind().String()))
 	}
 }
 

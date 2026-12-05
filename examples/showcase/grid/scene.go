@@ -59,7 +59,6 @@ var (
 	yellow     = draw.RGB(250, 200, 80)
 	blue       = draw.RGB(90, 170, 250)
 	orange     = draw.RGB(250, 130, 60)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 // scene is the map on one grid of each layout, seen through a camera: a scout walking the cheapest
@@ -77,6 +76,7 @@ type scene struct {
 	walk     walk
 	seen     grid.Region
 	view     view
+	line     draw.Path
 }
 
 // newScene returns the map with the scout setting out for the goal, on square cells of four
@@ -163,17 +163,28 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	}
 
 	scout := s.walk.position(g, alpha)
-	from := scout
-	for _, index := range s.walk.ahead(alpha) {
-		to := g.Cell(index).Center()
-		world.Sprite(unit, lineMatrix(geom.Seg(from, to)), draw.Style{Order: orderPath, Tint: yellow})
-		from = to
-	}
+	s.drawPath(world, g, scout, alpha)
 
 	marker := draw.Sprite{Texture: s.marker, Region: geom.BoxFromSize(s.marker.Size)}
 	world.Sprite(marker, s.markerMatrix(g, g.Cell(s.goal).Center()), draw.Style{Order: orderGoal, Tint: blue})
 	world.Sprite(marker, s.markerMatrix(g, scout), draw.Style{Order: orderScout, Tint: orange})
 	s.drawLegend(screen)
+}
+
+// drawPath draws the line of the path from the scout at the point through the centers of the cells
+// it has yet to reach, its corners rounded, and nothing once the scout stands on the goal.
+func (s *scene) drawPath(world engine.View, g *grid.Grid[terrain], scout geom.Point[float64], alpha float64) {
+	ahead := s.walk.ahead(alpha)
+	if len(ahead) == 0 {
+		return
+	}
+
+	s.line.Reset()
+	s.line.Point(scout)
+	for _, index := range ahead {
+		s.line.Point(g.Cell(index).Center())
+	}
+	world.Stroke(&s.line, draw.Stroke{Width: pathWidth, Join: draw.JoinRound}, geom.IdentityMatrix[float64](), draw.Style{Order: orderPath, Tint: yellow})
 }
 
 // drawLegend draws the legend in the bottom-left corner of the screen, below the map.
@@ -272,9 +283,4 @@ func switched(movement grid.Movement) grid.Movement {
 	}
 
 	return grid.MovementDiagonal
-}
-
-// lineMatrix returns the transform of a solid pixel onto the line of the path along the segment.
-func lineMatrix(segment geom.Segment[float64]) geom.Matrix[float64] {
-	return geom.Rect(segment.Midpoint(), geom.Sz(segment.Length(), pathWidth), segment.Angle()).Matrix()
 }

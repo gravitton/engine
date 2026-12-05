@@ -7,6 +7,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/internal/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -178,14 +179,14 @@ func TestScreen_Stroke(t *testing.T) {
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("panics for no join", func(t *testing.T) {
-		assert.PanicsWith(t, func() {
+		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
-		}, engine.ErrJoin)
+		}, engine.ErrJoin, map[string]any{"join": -1})
 	})
 	t.Run("panics for no cap", func(t *testing.T) {
-		assert.PanicsWith(t, func() {
+		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Cap: draw.Cap(7)}, at(0), draw.Style{})
-		}, engine.ErrCap)
+		}, engine.ErrCap, map[string]any{"cap": 7})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -281,10 +282,10 @@ func TestScreen_Canvas(t *testing.T) {
 		{"panics for the zero texture", draw.Texture{}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			assert.PanicsWith(t, func() {
+			errorstest.AssertPanics(t, func() {
 				var screen engine.Screen
 				screen.Canvas(row.texture)
-			}, engine.ErrNotTarget)
+			}, engine.ErrNotTarget, map[string]any{"texture": row.texture.ID})
 		})
 	}
 }
@@ -337,10 +338,10 @@ func TestCanvas_Sprite(t *testing.T) {
 		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](0.5, -0.5))
 	})
 	t.Run("panics for a sprite of its own texture", func(t *testing.T) {
-		assert.PanicsWith(t, func() {
+		errorstest.AssertPanics(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).Sprite(target.Sprite(), at(0), draw.Style{})
-		}, engine.ErrOwnTexture)
+		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
@@ -384,10 +385,10 @@ func TestCanvas_Stroke(t *testing.T) {
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Path: box, Stroke: stroke, Transform: drawnAt(1)}})
 	})
 	t.Run("panics for no join", func(t *testing.T) {
-		assert.PanicsWith(t, func() {
+		errorstest.AssertPanics(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
-		}, engine.ErrJoin)
+		}, engine.ErrJoin, map[string]any{"join": -1})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
@@ -407,10 +408,10 @@ func TestCanvas_View(t *testing.T) {
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Sprite: unit, Transform: geom.TranslationMatrix[float32](8, 4)}})
 	})
 	t.Run("panics for a sprite of the texture of the canvas", func(t *testing.T) {
-		assert.PanicsWith(t, func() {
+		errorstest.AssertPanics(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).View(draw.Camera{}).Sprite(target.Sprite(), at(0), draw.Style{})
-		}, engine.ErrOwnTexture)
+		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {

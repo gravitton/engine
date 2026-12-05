@@ -24,7 +24,7 @@ func (r *Rand) Seed(seed uint64) {
 // one.
 func (r *Rand) IntN(n int) int {
 	if n < 1 {
-		panic(errors.Newf("%w: %d", ErrBound, n))
+		panic(errors.Wrap(ErrBound).WithField("bound", n))
 	}
 
 	bound := uint64(n)

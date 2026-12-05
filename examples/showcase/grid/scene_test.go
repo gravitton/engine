@@ -323,10 +323,11 @@ func TestScene_Draw(t *testing.T) {
 
 		g.Step(1)
 		path := g.CommandsOfOrder(orderPath)
-		from, _ := ends(path[0])
-		_, to := ends(path[len(path)-1])
-		geomtest.AssertPoint(t, from, enginetest.Center(g.scout()))
-		geomtest.AssertPoint(t, to, enginetest.Center(g.goal()))
+		assert.Length(t, path, 1)
+		assert.Equal(t, path[0].Stroke, draw.Stroke{Width: pathWidth, Join: draw.JoinRound})
+		points := screenPoints(path[0])
+		geomtest.AssertPoint(t, points[0], enginetest.Center(g.scout()))
+		geomtest.AssertPoint(t, points[len(points)-1], enginetest.Center(g.goal()))
 	})
 	reference := playFor(t, tick, 3*stepTicks)
 	for _, frame := range []time.Duration{tick / 2, 2 * tick, 3 * tick} {
@@ -406,12 +407,12 @@ func (g *game) isCenter(point geom.Point[float32]) bool {
 	return false
 }
 
-// hasDiagonalStep reports whether a line of the path of the last frame crosses the corner of a
+// hasDiagonalStep reports whether a step of the path of the last frame crosses the corner of a
 // square rather than its side, on an unturned camera.
 func (g *game) hasDiagonalStep() bool {
-	for _, line := range g.CommandsOfOrder(orderPath) {
-		from, to := ends(line)
-		step := to.Subtract(from)
+	points := screenPoints(g.CommandsOfOrder(orderPath)[0])
+	for i := 1; i < len(points); i++ {
+		step := points[i].Subtract(points[i-1])
 		if math.Abs(float64(step.X)) > 1e-2 && math.Abs(float64(step.Y)) > 1e-2 {
 			return true
 		}
@@ -431,11 +432,16 @@ func bottom(command draw.Command) float32 {
 	return enginetest.Center(command).Y + command.Transform.E*float32(command.Sprite.Region.Height())/2
 }
 
-// ends returns the ends of the line of the path the command draws.
-func ends(command draw.Command) (from, to geom.Point[float32]) {
-	half := geom.Vec(command.Transform.A, command.Transform.D).Divide(2)
+// screenPoints returns the points of the line of the path the command draws, on the screen.
+func screenPoints(command draw.Command) []geom.Point[float32] {
+	var points []geom.Point[float32]
+	for contour := range command.Path.Contours() {
+		for _, point := range contour.AppendPolyline(nil, 0) {
+			points = append(points, point.Transform(command.Transform).Cast[float32]())
+		}
+	}
 
-	return enginetest.Center(command).Add(half.Negate()), enginetest.Center(command).Add(half)
+	return points
 }
 
 // start returns the game of a map of the sheets, its frames a tick long.

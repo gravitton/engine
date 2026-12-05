@@ -85,7 +85,7 @@ func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matr
 // It panics with ErrNotTarget for a texture that is not a target.
 func (s *Screen) Canvas(texture draw.Texture) Canvas {
 	if !texture.Target {
-		panic(errors.Newf("%w: %d", ErrNotTarget, texture.ID))
+		panic(errors.Wrap(ErrNotTarget).WithField("texture", texture.ID))
 	}
 
 	return Canvas{projection: s.project(texture, geom.IdentityMatrix[float64]())}
@@ -105,7 +105,7 @@ func (s *Screen) clear(target driver.TextureID, fill draw.Color) {
 // the texture of a canvas drawn into.
 func (s *Screen) sprite(target driver.TextureID, sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	if target != 0 && sprite.Texture.ID == target {
-		panic(errors.Newf("%w: %d", ErrOwnTexture, target))
+		panic(errors.Wrap(ErrOwnTexture).WithField("texture", target))
 	}
 
 	s.drawing.commands = append(s.drawing.commands, draw.Command{Target: target, Sprite: sprite, Transform: transform.Cast[float32](), Style: style, Layer: s.layer})
@@ -124,10 +124,10 @@ func (s *Screen) fill(target driver.TextureID, path *draw.Path, transform geom.M
 // width or an empty path.
 func (s *Screen) stroke(target driver.TextureID, path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	if stroke.Join.IsNone() {
-		panic(errors.Newf("%w: %d", ErrJoin, stroke.Join))
+		panic(errors.Wrap(ErrJoin).WithField("join", int(stroke.Join)))
 	}
 	if stroke.Cap.IsNone() {
-		panic(errors.Newf("%w: %d", ErrCap, stroke.Cap))
+		panic(errors.Wrap(ErrCap).WithField("cap", int(stroke.Cap)))
 	}
 	if !(stroke.Width > 0) || path.IsEmpty() {
 		return
