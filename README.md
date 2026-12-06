@@ -35,6 +35,7 @@ A 2D game engine above a replaceable driver
 - **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched and played from the frames of a sheet, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
+- **Assets** – pictures, sounds and any file of the game's own loaded by path from an `fs.FS`, atlases of sprite packers and Aseprite read into sprites and animations, and a file saved while the game runs loaded again between two ticks.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
 
 The rules behind them are in the [package documentation][link-go-dev-reference].
@@ -359,6 +360,27 @@ knock. `SetVolume` turns the whole mix louder or quieter, the clips playing and 
 The engine mixes every clip playing into the stereo stream of the driver, which pulls it on a thread
 of its own; the audio is the one part of the engine safe for concurrent use. On a driver without
 audio the game plays silent.
+
+### Assets
+
+The files of a game are an `fs.FS` in its config, embedded in the program or a directory on disk,
+loaded by path through the assets of the services: a picture into a texture, a sound into a clip,
+and any other file through a decoder of the game's own into a value its handle gives:
+
+```go
+crate, err := services.Assets.Texture("crate.png")
+knock, err := services.Assets.Clip("knock.wav")
+level, err := engine.Load(services.Assets, "level.txt", parseLevel)
+
+rows := p.level.Get(p.assets)
+```
+
+`atlas.Parse` reads the JSON a packer of sprites writes beside its picture, or Aseprite beside a
+sheet: a sprite by the name of its frame, and the strip of an animation by its tag, each frame shown
+for the time the editor gave it. With `HotReload` in the config, a file saved while the game runs is
+loaded again between two ticks: a texture takes the new pixels, a clip the new sound, and a handle
+the new value from the next tick, which ends the recording of a replay, since the run that follows
+is no longer the one recorded. A file that fails to load again keeps what it had.
 
 ### Scenes
 

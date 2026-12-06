@@ -4,11 +4,13 @@ import (
 	"time"
 
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/internal/render"
 	"github.com/gravitton/engine/internal/tracker"
+	"github.com/gravitton/engine/internal/watch"
 	"github.com/gravitton/engine/random"
 	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/errors"
@@ -41,6 +43,7 @@ type Engine struct {
 
 	textures Textures
 	audio    Audio
+	assets   Assets
 	plays    []audio.Play
 
 	screen   Screen
@@ -59,12 +62,22 @@ func New(config Config, setup Setup) (*Engine, error) {
 		playFrom: config.PlayFrom,
 		recorder: config.FrameRecorder,
 	}
+	e.assets = Assets{
+		files:     config.Files,
+		hotReload: config.HotReload,
+		watch:     watch.Every(reloadInterval, config.Files),
+		textures:  &e.textures,
+		audio:     &e.audio,
+
+		loadedTextures: map[string]draw.Texture{},
+		loadedClips:    map[string]audio.Clip{},
+	}
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline
 	e.context.Random = &e.random
 	e.random.Seed(e.openReplays(config.Seed))
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets})
 	if err != nil {
 		return nil, err
 	}
@@ -76,16 +89,17 @@ func New(config Config, setup Setup) (*Engine, error) {
 	return e, nil
 }
 
-// Frame runs one display frame: it runs the ticks the elapsed time owes, each ticking the scenes
-// with the screen, the input and the actions of the tick and applying the changes of the stack
-// they queued, and fills the frame with the textures created since the last frame and what the
-// scenes draw between the last two ticks, which the recorder of the config is given first with the
-// clips the ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to
-// close the window, the stack is empty or the replay of the config has played, the error of a
-// scene that fails to enter, an error matching ErrDiverged when a tick of the replay leaves
-// another state than it left when recorded, and snapshot.ErrMismatch when a restore of the
-// Timeline meets scenes that visit other values than they captured. Any error ends the game, every
-// scene on the stack exiting, top first.
+// Frame runs one display frame: it loads again the files of the assets that changed, with hot
+// reload on, and then runs the ticks the elapsed time owes, each ticking the scenes with the
+// screen, the input and the actions of the tick and applying the changes of the stack they queued,
+// and fills the frame with the textures created since the last frame and what the scenes draw
+// between the last two ticks, which the recorder of the config is given first with the clips the
+// ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
+// window, the stack is empty or the replay of the config has played, the error of a scene that
+// fails to enter, an error matching ErrDiverged when a tick of the replay leaves another state than
+// it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
+// visit other values than they captured. Any error ends the game, every scene on the stack exiting,
+// top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 
@@ -129,6 +143,10 @@ func (e *Engine) openReplays(seed uint64) uint64 {
 func (e *Engine) simulate(input *driver.Input) error {
 	if input.Close || e.isEnded() {
 		return driver.ErrQuit
+	}
+
+	if e.assets.reload(input.Elapsed) {
+		e.recordTo = nil
 	}
 
 	e.tracker.Sample(input, e.scale(input))

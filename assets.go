@@ -1,0 +1,281 @@
+package engine
+
+import (
+	"bytes"
+	"image/png"
+	"io/fs"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/internal/watch"
+	"github.com/gravitton/errors"
+)
+
+// reloadInterval is how often the files of a game are looked at for a change.
+const reloadInterval = time.Second / 2
+
+// Assets loads the files of a game, which gets it from its Services: a picture into a texture, a
+// sound into a clip, and any other file into a value through a decoder the game gives, each named
+// by its path in Config.Files. With Config.HotReload, a file that changes while the game runs is
+// loaded again between two ticks, and what was loaded from it shows the change from the next tick:
+// a texture keeps its name and takes the new pixels, a clip takes the new sound for every play
+// after, and the handle of a value gives the new value. A picture of another size becomes a texture
+// of its own, which every value whose decoder loaded it is made again with; a texture the game
+// holds keeps the picture it had. A file that fails to load again keeps what it had and is logged
+// as a warning through slog.
+type Assets struct {
+	files     fs.FS
+	hotReload bool
+	watch     watch.Watch
+	textures  *Textures
+	audio     *Audio
+
+	loadedTextures map[string]draw.Texture
+	loadedClips    map[string]audio.Clip
+	values         []value
+	using          *[]string
+}
+
+// Texture returns the texture of the PNG picture at the path, created by the textures of the
+// services the first time it is asked for and the same after, and an error matching ErrLoad for a
+// file that cannot be read or is no PNG picture.
+func (a *Assets) Texture(path string) (draw.Texture, error) {
+	a.use(path)
+	if texture, ok := a.loadedTextures[path]; ok {
+		return texture, nil
+	}
+
+	data, err := a.read(path)
+	if err != nil {
+		return draw.Texture{}, a.fail(path, err)
+	}
+	picture, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return draw.Texture{}, a.fail(path, err)
+	}
+
+	texture := a.textures.CreateFromImage(picture)
+	a.loadedTextures[path] = texture
+	a.watch.Add(path)
+
+	return texture, nil
+}
+
+// Clip returns the clip of the sound at the path, a WAV or a QOA file, loaded by the audio of the
+// services the first time it is asked for and the same after, and an error matching ErrLoad for a
+// file that cannot be read or decoded.
+func (a *Assets) Clip(path string) (audio.Clip, error) {
+	if clip, ok := a.loadedClips[path]; ok {
+		return clip, nil
+	}
+
+	buffer, err := a.buffer(path)
+	if err != nil {
+		return 0, a.fail(path, err)
+	}
+
+	clip := a.audio.Load(buffer)
+	a.loadedClips[path] = clip
+	a.watch.Add(path)
+
+	return clip, nil
+}
+
+// reload loads again the files changed since it last looked, with hot reload on, once the elapsed
+// time of the frames adds up to the interval, and reports whether a value of Load changed. The
+// pictures and sounds go first, so a value made again loads the textures they left.
+func (a *Assets) reload(elapsed time.Duration) bool {
+	if !a.hotReload {
+		return false
+	}
+
+	changed := a.watch.Advance(elapsed)
+	var resized []string
+	for _, path := range changed {
+		if texture, ok := a.loadedTextures[path]; ok {
+			recreated, err := a.reloadTexture(texture, path)
+			a.warn(err)
+			if recreated {
+				resized = append(resized, path)
+			}
+		}
+		if clip, ok := a.loadedClips[path]; ok {
+			a.warn(a.reloadClip(clip, path))
+		}
+	}
+
+	reloaded := false
+	for i := range a.values {
+		if !a.values[i].isStale(changed, resized) {
+			continue
+		}
+		err := a.values[i].reload(a)
+		a.warn(err)
+		reloaded = reloaded || err == nil
+	}
+
+	return reloaded
+}
+
+// reloadTexture uploads the picture at the path into the texture, or creates a texture of its own
+// for a picture of another size, and reports whether it created one. It returns the error of a
+// file that cannot be read or is no PNG picture.
+func (a *Assets) reloadTexture(texture draw.Texture, path string) (bool, error) {
+	data, err := a.read(path)
+	if err != nil {
+		return false, a.fail(path, err)
+	}
+	picture, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return false, a.fail(path, err)
+	}
+
+	if size := picture.Bounds().Size(); size.X != texture.Size.Width || size.Y != texture.Size.Height {
+		a.loadedTextures[path] = a.textures.CreateFromImage(picture)
+		return true, nil
+	}
+	a.textures.upload(texture, picture)
+
+	return false, nil
+}
+
+// reloadClip loads the sound at the path into the clip, and returns the error of a file that cannot
+// be read or decoded.
+func (a *Assets) reloadClip(clip audio.Clip, path string) error {
+	buffer, err := a.buffer(path)
+	if err != nil {
+		return a.fail(path, err)
+	}
+
+	a.audio.replace(clip, buffer)
+
+	return nil
+}
+
+// buffer returns the sound of the file at the path, decoded as QOA where it opens as a QOA file
+// and as WAV otherwise.
+func (a *Assets) buffer(path string) (audio.Buffer, error) {
+	data, err := a.read(path)
+	if err != nil {
+		return audio.Buffer{}, err
+	}
+	if bytes.HasPrefix(data, []byte("qoaf")) {
+		return audio.DecodeQOA(bytes.NewReader(data))
+	}
+
+	return audio.DecodeWAV(bytes.NewReader(data))
+}
+
+// read returns the bytes of the file at the path, and fs.ErrNotExist for a game of no files.
+func (a *Assets) read(path string) ([]byte, error) {
+	if a.files == nil {
+		return nil, &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
+	}
+
+	return fs.ReadFile(a.files, path)
+}
+
+// use notes the path among the files the decoder that runs loads, if one runs.
+func (a *Assets) use(path string) {
+	if a.using != nil {
+		*a.using = append(*a.using, path)
+	}
+}
+
+// fail returns ErrLoad of the path, caused by the error.
+func (a *Assets) fail(path string, err error) error {
+	return errors.Wrap(ErrLoad).WithField("path", path).WithCause(err)
+}
+
+// warn logs the error of a reload, if any, as a warning.
+func (a *Assets) warn(err error) {
+	if err != nil {
+		slog.Warn("engine: reload", "err", err)
+	}
+}
+
+// Load returns the handle of the value the decoder makes of the file at the path, given the assets
+// to load what the file names and its path to name it from, and an error matching ErrLoad for a
+// file that cannot be read or that the decoder fails on, the decoder's error its cause. Every call
+// loads the file again into a value of its own.
+func Load[T any](assets *Assets, path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
+	loaded := value{path: path, decode: func(assets *Assets, path string, data []byte) (any, error) {
+		return decode(assets, path, data)
+	}}
+	if err := loaded.reload(assets); err != nil {
+		return Asset[T]{}, err
+	}
+
+	assets.values = append(assets.values, loaded)
+	assets.watch.Add(path)
+
+	return Asset[T]{index: uint32(len(assets.values))}, nil
+}
+
+// Asset is the handle of a value Load made of a file, plain data, kept in the state of a scene in
+// place of the value so the scene reads the value loaded last. The zero value is no asset.
+type Asset[T any] struct {
+	index uint32
+}
+
+// Get returns the value of the asset in the assets, as the file was when last loaded, and the zero
+// value of T for no asset. It panics with ErrNoAsset for an asset the assets did not load.
+func (a Asset[T]) Get(assets *Assets) T {
+	if a.index == 0 {
+		var zero T
+		return zero
+	}
+
+	if int(a.index) <= len(assets.values) {
+		if current, ok := assets.values[a.index-1].current.(T); ok {
+			return current
+		}
+	}
+
+	panic(errors.Wrap(ErrNoAsset).WithField("asset", int(a.index)))
+}
+
+// value is a value Load made of a file, the decoder that makes it again, and the pictures it
+// loaded.
+type value struct {
+	path    string
+	decode  func(assets *Assets, path string, data []byte) (any, error)
+	current any
+	uses    []string
+}
+
+// reload makes the value again of the file, and returns ErrLoad of a file that cannot be read or
+// that the decoder fails on, keeping the value it had.
+func (v *value) reload(assets *Assets) error {
+	data, err := assets.read(v.path)
+	if err != nil {
+		return assets.fail(v.path, err)
+	}
+
+	var uses []string
+	outer := assets.using
+	assets.using = &uses
+	current, err := v.decode(assets, v.path, data)
+	assets.using = outer
+	if err != nil {
+		return assets.fail(v.path, err)
+	}
+	v.current, v.uses = current, uses
+
+	return nil
+}
+
+// isStale reports whether the value is to be made again: its file changed, or a picture it loaded
+// was resized into a texture of its own.
+func (v *value) isStale(changed, resized []string) bool {
+	if slices.Contains(changed, v.path) {
+		return true
+	}
+
+	return slices.ContainsFunc(v.uses, func(path string) bool {
+		return slices.Contains(resized, path)
+	})
+}

@@ -38,4 +38,9 @@ var (
 	// ErrNotReplay is returned by Replay.UnmarshalBinary for bytes Replay.MarshalBinary did not
 	// write.
 	ErrNotReplay = errors.Sentinel("engine: not a replay")
+	// ErrLoad is returned by Assets.Texture, Assets.Clip and Load for a file that cannot be read or
+	// decoded, with the path as a field and the error of the read or the decoder as its cause.
+	ErrLoad = errors.Sentinel("engine: asset not loaded")
+	// ErrNoAsset is the panic of Asset.Get given an asset the assets did not load.
+	ErrNoAsset = errors.Sentinel("engine: asset not loaded by the assets")
 )

@@ -80,6 +80,17 @@ func (a *Audio) SetVolume(volume float32) {
 	a.mixer.SetVolume(volume)
 }
 
+// replace loads the buffer into the clip in place of its samples, resampled as Load resamples it,
+// for every play after; a voice playing the clip goes on with the samples it had.
+func (a *Audio) replace(clip audio.Clip, buffer audio.Buffer) {
+	samples := mixer.Resample(buffer, driver.SampleRate)
+
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.clips[clip-1] = samples
+}
+
 // played moves the plays asked since the last call into the plays, emptied first, and returns them.
 func (a *Audio) played(plays []audio.Play) []audio.Play {
 	a.mutex.Lock()

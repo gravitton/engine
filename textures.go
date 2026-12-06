@@ -27,15 +27,22 @@ func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
 		return draw.Texture{}
 	}
 
-	rgba := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	imagedraw.Draw(rgba, rgba.Rect, picture, bounds.Min, imagedraw.Src)
-
 	t.last++
 	texture := draw.Texture{ID: t.last, Size: geom.SizeFromImage[int](bounds)}
 	t.creates = append(t.creates, driver.Create{Texture: texture.ID, Size: texture.Size})
-	t.uploads = append(t.uploads, driver.Upload{Texture: texture.ID, Pixels: rgba.Pix})
+	t.upload(texture, picture)
 
 	return texture
+}
+
+// upload asks for the pixels of the picture, of the size of the texture, to replace what the
+// texture holds, converted to premultiplied RGBA.
+func (t *Textures) upload(texture draw.Texture, picture image.Image) {
+	bounds := picture.Bounds()
+	rgba := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	imagedraw.Draw(rgba, rgba.Rect, picture, bounds.Min, imagedraw.Src)
+
+	t.uploads = append(t.uploads, driver.Upload{Texture: texture.ID, Pixels: rgba.Pix})
 }
 
 // CreateTarget returns a texture of the size a canvas draws into, transparent black until it is

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"io/fs"
 	"time"
 
 	"github.com/gravitton/engine/driver"
@@ -19,8 +20,8 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 }
 
 // Config is the configuration of a game. Its zero value is an untitled window of the default size,
-// its random source seeded by zero, no history kept, its run neither recorded nor played back,
-// and its frames recorded by nothing.
+// its random source seeded by zero, no history kept, its run neither recorded nor played back, no
+// files, and its frames recorded by nothing.
 type Config struct {
 	// Config is the window the driver opens.
 	driver.Config
@@ -39,6 +40,15 @@ type Config struct {
 	// less keeps none and costs nothing.
 	Rewind time.Duration
 
+	// Files are the files the Assets load from. They may be nil for a game of no files.
+	Files fs.FS
+	// HotReload looks at the files loaded twice a second while the game runs, and loads again those
+	// that changed before the next tick. A value of Load loaded again ends the recording of
+	// RecordTo, which keeps the ticks before it, since what follows is no longer the game it
+	// recorded; a picture or a sound loaded again changes nothing a tick reads, and the recording
+	// goes on.
+	HotReload bool
+
 	// FrameRecorder is given what the scenes drew and played in every frame. It may be nil.
 	FrameRecorder FrameRecorder
 }
@@ -53,4 +63,6 @@ type Services struct {
 	Textures *Textures
 	// Audio plays the clips the scenes sound.
 	Audio *Audio
+	// Assets loads the files of the game.
+	Assets *Assets
 }
