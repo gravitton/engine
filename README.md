@@ -589,6 +589,36 @@ is given.
 The [examples](examples) teach the engine a step at a time, each a program of its own with its
 test.
 
+### Packages
+
+Each arrow points from a group of packages to one it builds on:
+
+```mermaid
+flowchart TD
+    layers["<b>Layers</b><br/>text, scene, atlas"]
+    engine["<b>Engine</b><br/>the root and its internals"]
+    tools["<b>Tools</b><br/>snapshot, random, save"]
+    driver["<b>Driver</b><br/>the contract"]
+    drivers["<b>Drivers</b><br/>ebitengine, raylib, headless, …"]
+    io["<b>I/O</b><br/>draw, input, audio"]
+
+    layers --> engine
+    engine --> tools
+    engine --> driver
+    engine --> io
+    drivers --> driver
+    driver --> io
+    drivers --> io
+
+    classDef shared stroke-width: 3px
+    class io shared
+```
+
+The engine is the core a game builds on, and the layers add to it through its public API alone. The
+tools stand on their own, for the simulation of any game. The I/O packages hold what a game draws,
+reads and plays, and are the only ones the driver contract and the drivers import besides it, so a
+driver needs nothing of the engine; only `main` names one.
+
 Full reference: [pkg.go.dev][link-go-dev-reference].
 
 ## Credits
