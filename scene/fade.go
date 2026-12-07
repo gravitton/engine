@@ -10,9 +10,10 @@ import (
 // Fade is a transition through a color, pushed with engine.KeepBelowDrawn above the scene it
 // replaces: the screen fades to the color over its ticks, the next scene takes the place of the
 // scene below, and the screen fades back in over as many ticks, after which the fade pops itself.
-// Neither scene ticks while the screen fades. Each is paused as the fade goes above it and resumed
-// as the fade leaves it, the scene below before it exits. A fade of no ticks replaces the scene at
-// its first tick and draws nothing. A fade makes one transition, and is not pushed again.
+// Neither scene ticks while the screen fades. The scene below is paused as the fade goes above it
+// and exits as the next takes its place; the next enters, is paused and is resumed as the fade
+// leaves. A fade of no ticks replaces the scene at its first tick and draws nothing. A fade makes
+// one transition.
 type Fade struct {
 	// Next is the scene that takes the place of the scene below, keeping nothing below it.
 	Next engine.Scene
@@ -26,8 +27,7 @@ type Fade struct {
 }
 
 // Tick advances the fade by one tick; once the screen has faded out it queues the next scene in
-// place of the scene below and the fade above it again, and once it has faded back in it pops the
-// fade.
+// place of the scene below, and once it has faded back in it pops the fade.
 //
 //engine:simulation
 func (f *Fade) Tick(context *engine.Context) {
@@ -36,14 +36,13 @@ func (f *Fade) Tick(context *engine.Context) {
 		return
 	}
 
-	context.Scenes.Pop()
 	if f.fadingIn {
+		context.Scenes.Pop()
 		return
 	}
 
 	f.tick, f.fadingIn = 0, true
-	context.Scenes.Replace(f.Next, engine.KeepNone)
-	context.Scenes.Push(f, engine.KeepBelowDrawn)
+	context.Scenes.ReplaceBelow(f.Next, engine.KeepNone)
 }
 
 // Draw covers the screen with the color, its alpha scaled by how far the fade has come, alpha of a

@@ -24,7 +24,7 @@ func TestFade_Tick(t *testing.T) {
 		assert.Equal(t, events, []string{
 			"menu enter", "menu tick", "menu pause", "menu draw",
 			"menu draw",
-			"menu resume", "menu exit", "game enter", "game pause", "game draw",
+			"menu exit", "game enter", "game pause", "game draw",
 			"game draw",
 			"game resume", "game draw",
 			"game tick", "game draw",
@@ -37,7 +37,7 @@ func TestFade_Tick(t *testing.T) {
 		g.Step(4)
 		assert.Equal(t, events, []string{
 			"menu enter", "menu tick", "menu pause", "menu draw",
-			"menu resume", "menu exit", "game enter", "game pause", "game draw",
+			"menu exit", "game enter", "game pause", "game draw",
 			"game resume", "game draw",
 			"game tick", "game draw",
 		})

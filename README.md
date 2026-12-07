@@ -384,8 +384,9 @@ is no longer the one recorded. A file that fails to load again keeps what it had
 
 ### Scenes
 
-A scene changes the stack through `context.Scenes`; `Push`, `Pop`, `Replace` and `Reset`, every
-scene removed and one alone in their place, land after the tick that asks for them:
+A scene changes the stack through `context.Scenes`; `Push`, `Pop`, `Replace`, `ReplaceBelow`, the
+scene below the top replaced while the top stays, and `Reset`, every scene removed and one alone in
+their place, land after the tick that asks for them:
 
 ```go
 if context.Input.Keys.Pressed.Contains(input.KeyEscape) {
@@ -412,7 +413,7 @@ func (p *Play) Enter(context *engine.Context) error {
 ```
 
 A transition is a scene of its own. A `scene.Fade` pushed with `KeepBelowDrawn` fades the screen
-to a color, puts the next scene in place of the one below and fades back in:
+to a color, puts the next scene in place of the one below through `ReplaceBelow` and fades back in:
 
 ```go
 context.Scenes.Push(&scene.Fade{Next: newPlay(), Ticks: 20, Color: black}, engine.KeepBelowDrawn)

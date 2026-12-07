@@ -258,6 +258,72 @@ func TestScenes_Replace(t *testing.T) {
 	})
 }
 
+func TestScenes_ReplaceBelow(t *testing.T) {
+	t.Run("exits the scene below the top and enters the scene in its place, paused, the top staying", func(t *testing.T) {
+		var events []string
+		c := toldOf("c", &events)
+		b := toldOf("b", &events)
+		b.script = script{1: replaceBelow(c, engine.KeepNone), 2: pop}
+		a := toldOf("a", &events)
+		a.script = script{1: push(b, engine.KeepBelowDrawn)}
+		g := start(t, a)
+		g.step(1)
+		events = nil
+
+		g.step(1)
+		assert.Equal(t, events, []string{"b tick", "a exit", "c enter", "c pause", "c draw", "b draw"})
+		events = nil
+		g.step(1)
+		assert.Equal(t, events, []string{"b tick", "b exit", "c resume", "c draw"})
+	})
+	t.Run("puts the scene beneath the top alone on the stack", func(t *testing.T) {
+		var events []string
+		b := toldOf("b", &events)
+		a := toldOf("a", &events)
+		a.script = script{1: replaceBelow(b, engine.KeepNone), 2: pop}
+		g := start(t, a)
+		g.step(1)
+		events = nil
+
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "a exit", "b resume", "b draw", "b tick", "b draw"})
+	})
+	t.Run("pushes the scene onto an empty stack", func(t *testing.T) {
+		var events []string
+		b := &scripted{name: "b", events: &events}
+		a := &scripted{name: "a", events: &events, script: script{1: func(context *engine.Context) {
+			context.Scenes.Pop()
+			context.Scenes.ReplaceBelow(b, engine.KeepNone)
+		}}}
+		g := start(t, a)
+
+		g.step(2)
+		assert.Equal(t, events, []string{"a tick", "b draw", "b tick", "b draw"})
+	})
+	t.Run("ends the game with the error of a scene that fails to enter, the top put back and exiting", func(t *testing.T) {
+		var events []string
+		c := toldOf("c", &events)
+		c.failure = errSetup
+		b := toldOf("b", &events)
+		b.script = script{1: replaceBelow(c, engine.KeepNone)}
+		a := toldOf("a", &events)
+		a.script = script{1: push(b, engine.KeepBelowDrawn)}
+		g := start(t, a)
+		g.step(1)
+		events = nil
+
+		assert.ErrorIs(t, g.Step(g.engine, 1), errSetup)
+		assert.Equal(t, events, []string{"b tick", "a exit", "c enter", "b exit"})
+	})
+	t.Run("panics for a nil scene", func(t *testing.T) {
+		var scenes engine.Scenes
+
+		assert.PanicsWith(t, func() {
+			scenes.ReplaceBelow(nil, engine.KeepNone)
+		}, engine.ErrNoScene)
+	})
+}
+
 func TestScenes_Reset(t *testing.T) {
 	t.Run("exits every scene, top first, none resumed, and leaves the scene alone on the stack", func(t *testing.T) {
 		var events []string

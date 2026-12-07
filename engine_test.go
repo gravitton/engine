@@ -587,6 +587,12 @@ func replace(scene engine.Scene, flags engine.SceneFlags) action {
 	}
 }
 
+func replaceBelow(scene engine.Scene, flags engine.SceneFlags) action {
+	return func(context *engine.Context) {
+		context.Scenes.ReplaceBelow(scene, flags)
+	}
+}
+
 func pop(context *engine.Context) {
 	context.Scenes.Pop()
 }

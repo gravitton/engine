@@ -46,6 +46,19 @@ func (s *Scenes) Replace(scene Scene, flags SceneFlags) {
 	s.commands = append(s.commands, sceneCommand{operation: sceneReplace, scene: scene, flags: flags})
 }
 
+// ReplaceBelow queues the removal of the scene below the top and the scene in its place, the top
+// staying where it is: the scene below exits, paused already, and the scene enters and is paused,
+// since it enters covered, to be resumed as the top leaves. With the top alone on the stack the
+// scene goes beneath it, and on an empty stack it is a Push. It panics with ErrNoScene for a nil
+// scene.
+func (s *Scenes) ReplaceBelow(scene Scene, flags SceneFlags) {
+	if scene == nil {
+		panic(ErrNoScene)
+	}
+
+	s.commands = append(s.commands, sceneCommand{operation: sceneReplaceBelow, scene: scene, flags: flags})
+}
+
 // Reset queues the removal of every scene, top first, none of them resumed, and the scene alone on
 // the stack, keeping nothing below. It panics with ErrNoScene for a nil scene.
 func (s *Scenes) Reset(scene Scene) {
@@ -95,6 +108,8 @@ func (s *Scenes) apply(context *Context) error {
 		case sceneReplace:
 			s.exitTop(context)
 			err = s.enter(c.scene, c.flags, context)
+		case sceneReplaceBelow:
+			err = s.replaceBelow(c.scene, c.flags, context)
 		case sceneReset:
 			s.exitAll(context)
 			err = s.enter(c.scene, KeepNone, context)
@@ -128,6 +143,27 @@ func (s *Scenes) enter(scene Scene, flags SceneFlags, context *Context) error {
 	s.entries = append(s.entries, entry)
 
 	return nil
+}
+
+// replaceBelow exits the scene below the top, if any, and enters the scene in its place, paused,
+// the top taken off the stack meanwhile and put back, whether the scene entered or not.
+func (s *Scenes) replaceBelow(scene Scene, flags SceneFlags, context *Context) error {
+	if s.isEmpty() {
+		return s.enter(scene, flags, context)
+	}
+
+	last := len(s.entries) - 1
+	top := s.entries[last]
+	s.entries[last] = sceneEntry{}
+	s.entries = s.entries[:last]
+	s.exitTop(context)
+	err := s.enter(scene, flags, context)
+	if err == nil {
+		s.pauseTop(context)
+	}
+	s.entries = append(s.entries, top)
+
+	return err
 }
 
 // exitTop takes the top scene off the stack and tells it it exited; on an empty stack it does
@@ -279,6 +315,7 @@ const (
 	scenePush sceneOperation = iota
 	scenePop
 	sceneReplace
+	sceneReplaceBelow
 	sceneReset
 )
 
