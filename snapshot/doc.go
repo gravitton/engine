@@ -6,10 +6,11 @@
 // slice, string, map, interface, channel or function anywhere within. [Stream.Value] panics with
 // [ErrNotPlain] for any other, naming the field that is not.
 //
-// The hash reads every number in little-endian order, never the bytes between the fields of a
-// struct, so equal state hashes the same on every architecture. A [Capture] holds the numbers as
-// they lie in memory, to be restored by the same process alone, and the type of every value, so a
-// restore into other values than were captured fails with [ErrMismatch].
+// The hash reads every number in little-endian order, an int or a uint as 64 bits whatever its
+// size, never the bytes between the fields of a struct, so equal state hashes the same on every
+// architecture. A [Capture] holds the numbers as they lie in memory, to be restored by the same
+// process alone, and the type of every value, so a restore into other values than were captured
+// fails with [ErrMismatch].
 //
 // A stream allocates nothing as it hashes or restores, nor as it captures once its capture has
 // room.

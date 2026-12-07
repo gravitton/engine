@@ -170,7 +170,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 		return driver.ErrQuit
 	}
 
-	recorded := e.read(screen)
+	tick, recorded := e.read(screen)
 	if err := e.start(); err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 		return err
 	}
 
-	if err := e.follow(recorded); err != nil {
+	if err := e.follow(tick, recorded); err != nil {
 		return err
 	}
 	if e.isEnded() {
@@ -198,11 +198,11 @@ func (e *Engine) isReplayDone() bool {
 }
 
 // read gives the tick its screen and its input: those of the replay of the config while it plays,
-// and those of the driver otherwise. It returns the hash the replay recorded the tick with, and
-// zero with no replay.
+// and those of the driver otherwise. It returns them as read, before a scene can change them, and
+// the hash the replay recorded the tick with, zero with no replay.
 //
 //engine:simulation
-func (e *Engine) read(screen geom.Size[int]) uint64 {
+func (e *Engine) read(screen geom.Size[int]) (journal.Tick, uint64) {
 	tick, recorded := journal.Tick{Screen: screen, State: e.tracker.State()}, uint64(0)
 	if e.playFrom != nil {
 		tick, recorded = e.player.Next()
@@ -210,7 +210,7 @@ func (e *Engine) read(screen geom.Size[int]) uint64 {
 
 	e.context.Screen, e.context.Input = tick.Screen, tick.State
 
-	return recorded
+	return tick, recorded
 }
 
 // start enters the scene of setup at the start of the first tick, so it is given the screen and the
@@ -290,18 +290,18 @@ func (e *Engine) restore(capture *Capture) error {
 	return e.stream.Err()
 }
 
-// follow records the tick in the record of the config and checks it against the hash the replay of
-// the config recorded it with, with either set.
+// follow records the tick, as it was read, in the record of the config and checks the state it
+// left against the hash the replay of the config recorded it with, with either set.
 //
 //engine:simulation
-func (e *Engine) follow(recorded uint64) error {
+func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
 	if e.recordTo == nil && e.playFrom == nil {
 		return nil
 	}
 
 	hash := e.hash()
 	if e.recordTo != nil {
-		e.recordTo.journal.Append(journal.Tick{Screen: e.context.Screen, State: e.context.Input}, hash)
+		e.recordTo.journal.Append(tick, hash)
 	}
 
 	if e.playFrom != nil && hash != recorded {

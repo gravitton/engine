@@ -66,7 +66,7 @@ func (s *Stream) Value[T any](value *T) {
 	switch s.mode {
 	case modeHash:
 		for _, leaf := range layout.leaves {
-			s.mix(leaf.of(memory))
+			s.mix(leaf, memory)
 		}
 	case modeCapture:
 		s.capture.append(t, layout, memory)
@@ -92,22 +92,11 @@ func (s *Stream) Err() error {
 	return nil
 }
 
-// mix mixes the number held in memory into the hash, its bytes in little-endian order whatever
-// the order of the machine.
-func (s *Stream) mix(memory []byte) {
-	var bytes [8]byte
-	switch len(memory) {
-	case 1:
-		bytes[0] = memory[0]
-	case 2:
-		binary.LittleEndian.PutUint16(bytes[:], *(*uint16)(unsafe.Pointer(&memory[0])))
-	case 4:
-		binary.LittleEndian.PutUint32(bytes[:], *(*uint32)(unsafe.Pointer(&memory[0])))
-	case 8:
-		binary.LittleEndian.PutUint64(bytes[:], *(*uint64)(unsafe.Pointer(&memory[0])))
-	}
+// mix mixes the number of the leaf within memory into the hash, a byte at a time.
+func (s *Stream) mix(leaf leaf, memory []byte) {
+	bytes, size := leaf.littleEndian(memory)
 	hash := s.hash ^ hashOffset
-	for _, b := range bytes[:len(memory)] {
+	for _, b := range bytes[:size] {
 		hash ^= uint64(b)
 		hash *= hashPrime
 	}
@@ -173,15 +162,42 @@ func layoutOf(t reflect.Type) layout {
 }
 
 // leaf is a range of bytes within a value of plain data, a number or a run of them: where it
-// lies and how many bytes it takes.
+// lies, how many bytes it takes and, for a number, its kind.
 type leaf struct {
 	offset uintptr
 	size   uintptr
+	kind   reflect.Kind
 }
 
 // of returns the bytes of memory, a value of plain data, the leaf takes.
 func (l leaf) of(memory []byte) []byte {
 	return memory[l.offset : l.offset+l.size]
+}
+
+// littleEndian returns the bytes of the number of the leaf within memory, lowest first whatever
+// the order of the machine, and how many there are: an int or a uint widened to 64 bits whatever
+// its size on the machine.
+func (l leaf) littleEndian(memory []byte) ([8]byte, int) {
+	var bytes [8]byte
+	pointer := unsafe.Pointer(&memory[l.offset])
+	switch {
+	case l.kind == reflect.Int:
+		binary.LittleEndian.PutUint64(bytes[:], uint64(*(*int)(pointer)))
+		return bytes, 8
+	case l.kind == reflect.Uint:
+		binary.LittleEndian.PutUint64(bytes[:], uint64(*(*uint)(pointer)))
+		return bytes, 8
+	case l.size == 1:
+		bytes[0] = *(*uint8)(pointer)
+	case l.size == 2:
+		binary.LittleEndian.PutUint16(bytes[:], *(*uint16)(pointer))
+	case l.size == 4:
+		binary.LittleEndian.PutUint32(bytes[:], *(*uint32)(pointer))
+	case l.size == 8:
+		binary.LittleEndian.PutUint64(bytes[:], *(*uint64)(pointer))
+	}
+
+	return bytes, int(l.size)
 }
 
 // appendLeaves appends the numbers within a value of the type lying at the offset, and panics with
@@ -192,7 +208,7 @@ func appendLeaves(dst []leaf, t reflect.Type, offset uintptr, path string) []lea
 		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
 		reflect.Float32, reflect.Float64:
-		return append(dst, leaf{offset: offset, size: t.Size()})
+		return append(dst, leaf{offset: offset, size: t.Size(), kind: t.Kind()})
 	case reflect.Complex64, reflect.Complex128:
 		half := t.Size() / 2
 		return append(dst, leaf{offset: offset, size: half}, leaf{offset: offset + half, size: half})

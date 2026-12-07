@@ -4,7 +4,7 @@
 package journal
 
 import (
-	"math"
+	"bytes"
 
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -59,25 +59,15 @@ type Tick struct {
 	State input.State
 }
 
-// equal reports whether the ticks are given the same bit for bit, so that a run never takes a
-// negative zero for a zero.
+// equal reports whether the ticks are given the same: the screen, and the input by the bytes
+// input.State encodes it in, so a run never takes a negative zero for a zero and a device added to
+// the state needs nothing here. Both are encoded into arrays on the stack, of room for a state.
 func (t Tick) equal(other Tick) bool {
-	return t.Screen == other.Screen &&
-		t.State.Keys == other.State.Keys &&
-		t.State.Mouse.Buttons == other.State.Mouse.Buttons &&
-		t.bits() == other.bits()
-}
+	var these, those [256]byte
+	a, _ := t.State.AppendBinary(these[:0])
+	b, _ := other.State.AppendBinary(those[:0])
 
-// bits returns the bits of the numbers of the mouse.
-func (t Tick) bits() [8]uint64 {
-	m := t.State.Mouse
-	numbers := [8]float64{m.Cursor.X, m.Cursor.Y, m.PressedAt.X, m.PressedAt.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y}
-	var bits [8]uint64
-	for i, number := range numbers {
-		bits[i] = math.Float64bits(number)
-	}
-
-	return bits
+	return t.Screen == other.Screen && bytes.Equal(a, b)
 }
 
 // run is a run of ticks given the same.

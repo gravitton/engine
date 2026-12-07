@@ -74,6 +74,15 @@ func TestJournal_Append(t *testing.T) {
 		assert.True(t, math.Signbit(ticks[0].State.Mouse.Cursor.X))
 		assert.False(t, math.Signbit(ticks[1].State.Mouse.Cursor.X))
 	})
+	t.Run("keeps ticks of other input apart, of any device", func(t *testing.T) {
+		scrolled := journal.Tick{Screen: idle.Screen, State: input.State{Mouse: input.Mouse{Wheel: geom.Vec(0.0, 1)}}}
+		j := journalOf(idle, scrolled, scrolled, pressed)
+
+		assert.Equal(t, played(j), []journal.Tick{idle, scrolled, scrolled, pressed})
+		data, _ := j.AppendBinary(nil)
+		short, _ := journalOf(idle, scrolled, pressed).AppendBinary(nil)
+		assert.Length(t, data, len(short)+8)
+	})
 	t.Run("keeps ticks of other screens apart", func(t *testing.T) {
 		wide := journal.Tick{Screen: geom.Sz(200, 100)}
 		j := journalOf(idle, wide)

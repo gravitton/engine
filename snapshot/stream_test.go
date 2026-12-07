@@ -187,6 +187,10 @@ func TestStream_Sum(t *testing.T) {
 		assert.Equal(t, sum(uint16(0x0201)), sum([2]uint8{1, 2}))
 		assert.Equal(t, sum(uint64(0x0807060504030201)), sum([8]uint8{1, 2, 3, 4, 5, 6, 7, 8}))
 	})
+	t.Run("mixes an int and a uint as 64 bits whatever their size", func(t *testing.T) {
+		assert.Equal(t, sum(int(-5)), sum(int64(-5)))
+		assert.Equal(t, sum(uint(5)), sum(uint64(5)))
+	})
 	t.Run("is the FNV-1a hash of the bytes", func(t *testing.T) {
 		assert.Equal(t, sum([1]uint8{'a'}), uint64(0xaf63dc4c8601ec8c))
 		var empty snapshot.Stream

@@ -73,6 +73,18 @@ func TestReplay(t *testing.T) {
 		g.step(8)
 		assert.Equal(t, s.counts, recorded.counts)
 	})
+	t.Run("records the input as read, before a scene changes it", func(t *testing.T) {
+		var recorded *taped
+		replay := recordTaped(t, engine.Config{}, 3, func(g *game, s *taped, _ int) {
+			recorded, s.hides = s, true
+			g.Input.Keys = input.SetOf(input.KeySpace)
+		})
+		g, s := startTaped(t, engine.Config{PlayFrom: replay})
+
+		g.step(3)
+		assert.Equal(t, s.inputs, recorded.inputs)
+		assert.True(t, s.inputs[2].Keys.Held.Contains(input.KeySpace))
+	})
 	t.Run("records a replay played back as it was recorded", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{Seed: 3}, 4, func(g *game, _ *taped, frame int) {
 			g.Input.Keys = input.Set[input.Key]{}
@@ -221,6 +233,7 @@ type taped struct {
 	wastes   int
 	pops     int
 	quiet    bool
+	hides    bool
 	ticks    int
 	counts   []int64
 	jumps    []bool
@@ -262,6 +275,9 @@ func (s *taped) Tick(context *engine.Context) {
 		s.jumps = append(s.jumps, jumped)
 		s.inputs = append(s.inputs, context.Input)
 		s.screens = append(s.screens, context.Screen)
+	}
+	if s.hides {
+		context.Input.Keys = input.Buttons[input.Key]{}
 	}
 }
 
