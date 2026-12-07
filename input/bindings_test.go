@@ -154,7 +154,7 @@ func TestBindings_BindModifiedKeys(t *testing.T) {
 
 		errorstest.AssertPanics(t, func() {
 			bindings.BindModifiedKeys(shifted, input.ModifierMeta<<1, input.KeyDigit1)
-		}, input.ErrModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
+		}, input.ErrUnknownModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
 	})
 }
 
@@ -215,7 +215,7 @@ func TestBindings_BindModifiedMouseButtons(t *testing.T) {
 
 		errorstest.AssertPanics(t, func() {
 			bindings.BindModifiedMouseButtons(controlled, input.ModifierMeta<<1, input.MouseButtonLeft)
-		}, input.ErrModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
+		}, input.ErrUnknownModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
 	})
 }
 

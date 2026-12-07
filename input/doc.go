@@ -15,6 +15,6 @@
 // as it was. The zero value of an enum, such as [KeyNone] or [ActionNone], is the absence of one,
 // which a [Set] never holds.
 //
-// [Bindings.BindModifiedKeys] and [Bindings.BindModifiedMouseButtons] panic with [ErrModifier]
-// for modifiers other than those of the Modifier constants.
+// [Bindings.BindModifiedKeys] and [Bindings.BindModifiedMouseButtons] panic with
+// [ErrUnknownModifier] for modifiers other than those of the Modifier constants.
 package input

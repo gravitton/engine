@@ -34,16 +34,17 @@ func (j *Journal) AppendBinary(dst []byte) ([]byte, error) {
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes AppendBinary appends. It
-// fails, with the offset as a field of the error, and leaves the journal as it was for other bytes:
+// fails with ErrNotJournal, what was wrong and the offset as fields, or with the error of a state
+// with the offset beside its fields, and leaves the journal as it was for other bytes:
 // no header, another version of the format, bytes cut short or left over, or a run of no tick, of
 // more ticks than the hashes left, or of a state input.State does not read.
 func (j *Journal) UnmarshalBinary(data []byte) error {
 	d := decoder{data: data}
 	if string(d.bytes(len(magic))) != magic {
-		return errors.New("no header").WithField("offset", 0)
+		return errors.Wrap(ErrNotJournal).WithField("reason", "no header").WithField("offset", 0)
 	}
 	if found := d.uint32(); d.err == nil && found != version {
-		return errors.New("another version").WithField("offset", len(magic)).WithField("version", found)
+		return errors.Wrap(ErrNotJournal).WithField("reason", "another version").WithField("offset", len(magic)).WithField("version", found)
 	}
 
 	decoded := Journal{seed: d.uint64()}
@@ -54,13 +55,13 @@ func (j *Journal) UnmarshalBinary(data []byte) error {
 		ticks += r.ticks
 	}
 	if d.err == nil && ticks > (len(data)-d.offset)/8 {
-		d.fail(errors.New("runs beyond the hashes left").WithField("ticks", ticks))
+		d.fail(errors.Wrap(ErrNotJournal).WithField("reason", "runs beyond the hashes left").WithField("ticks", ticks))
 	}
 	for len(decoded.hashes) < ticks && d.err == nil {
 		decoded.hashes = append(decoded.hashes, d.uint64())
 	}
 	if d.err == nil && d.offset < len(data) {
-		d.fail(errors.New("bytes left over").WithField("size", len(data)-d.offset))
+		d.fail(errors.Wrap(ErrNotJournal).WithField("reason", "bytes left over").WithField("size", len(data)-d.offset))
 	}
 	if d.err != nil {
 		return d.err
@@ -105,7 +106,7 @@ func (d *decoder) run() run {
 	}
 	if d.err == nil && (ticks == 0 || ticks > uint64(len(d.data)-d.offset)/8) {
 		d.offset = start
-		d.fail(errors.New("a run of no tick or beyond the hashes left").WithField("ticks", ticks))
+		d.fail(errors.Wrap(ErrNotJournal).WithField("reason", "a run of no tick or beyond the hashes left").WithField("ticks", ticks))
 	}
 
 	return run{tick: Tick{Screen: geom.Sz(int(width), int(height)), State: state}, ticks: int(ticks)}
@@ -114,7 +115,7 @@ func (d *decoder) run() run {
 // bytes reads the next n bytes.
 func (d *decoder) bytes(n int) []byte {
 	if d.err != nil || len(d.data)-d.offset < n {
-		d.fail(errors.New("cut short"))
+		d.fail(errors.Wrap(ErrNotJournal).WithField("reason", "cut short"))
 		return nil
 	}
 
@@ -162,7 +163,7 @@ func (d *decoder) varint() int64 {
 // cut short or too long.
 func (d *decoder) number(n int) {
 	if n <= 0 {
-		d.fail(errors.New("a number cut short or too long"))
+		d.fail(errors.Wrap(ErrNotJournal).WithField("reason", "a number cut short or too long"))
 		return
 	}
 

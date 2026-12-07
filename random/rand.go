@@ -20,11 +20,11 @@ func (r *Rand) Seed(seed uint64) {
 	r.pcg.Seed(0, seed)
 }
 
-// IntN returns a uniformly distributed integer in [0, n). It panics with ErrBound for n below
-// one.
+// IntN returns a uniformly distributed integer in [0, n). It panics with ErrInvalidBound for n
+// below one.
 func (r *Rand) IntN(n int) int {
 	if n < 1 {
-		panic(errors.Wrap(ErrBound).WithField("bound", n))
+		panic(errors.Wrap(ErrInvalidBound).WithField("bound", n))
 	}
 
 	bound := uint64(n)

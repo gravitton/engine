@@ -6,7 +6,7 @@
 // animation by a handle into [Animations], the table of the strips of a game, which holds the
 // frames and is built once, in the setup.
 //
-// Animations.Add panics with [ErrNoFrame] for a strip of no frame and with [ErrFrameTicks] for one
+// Animations.Add panics with [ErrNoFrame] for a strip of no frame and with [ErrShortFrame] for one
 // with a frame of less than a tick. Animations.Sprite and Animations.Done panic with
 // [ErrUnknownAnimation] for an animation the table does not hold.
 package anim

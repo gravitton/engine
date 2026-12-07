@@ -65,10 +65,10 @@ func TestRand_IntN(t *testing.T) {
 
 		errorstest.AssertPanics(t, func() {
 			s.IntN(0)
-		}, random.ErrBound, map[string]any{"bound": 0})
+		}, random.ErrInvalidBound, map[string]any{"bound": 0})
 		errorstest.AssertPanics(t, func() {
 			s.IntN(-1)
-		}, random.ErrBound, map[string]any{"bound": -1})
+		}, random.ErrInvalidBound, map[string]any{"bound": -1})
 	})
 }
 

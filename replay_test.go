@@ -198,15 +198,15 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 		assert.NoError(t, read.UnmarshalBinary(data))
 		assert.Equal(t, &read, replay)
 	})
-	t.Run("fails with ErrNotReplay for bytes it did not write, caused by an error with the offset", func(t *testing.T) {
+	t.Run("fails with ErrNotReplay for bytes it did not write, caused by an error with what was wrong and the offset", func(t *testing.T) {
 		var replay engine.Replay
 
 		err := replay.UnmarshalBinary([]byte("GRVR\x01"))
 		cause := err.(*errors.Error).Unwrap()[1]
 		assert.ErrorIs(t, err, engine.ErrNotReplay)
 		assert.Equal(t, err.Error(), "engine: not a replay")
-		assert.Equal(t, cause.Error(), "cut short")
-		errorstest.AssertFields(t, cause, map[string]any{"offset": 4})
+		assert.Equal(t, cause.Error(), "engine: not a journal")
+		errorstest.AssertFields(t, cause, map[string]any{"reason": "cut short", "offset": 4})
 	})
 }
 

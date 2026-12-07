@@ -15,7 +15,7 @@ type Animations struct {
 
 // Add adds the strip to the table and returns its animation; the table keeps the frames of the
 // strip, which are not changed after. It panics with ErrNoFrame for a strip of no frame and with
-// ErrFrameTicks for one with a frame of less than a tick.
+// ErrShortFrame for one with a frame of less than a tick.
 func (a *Animations) Add(strip Strip) Animation {
 	if len(strip.Frames) == 0 {
 		panic(ErrNoFrame)
@@ -25,7 +25,7 @@ func (a *Animations) Add(strip Strip) Animation {
 	length := 0
 	for i, frame := range strip.Frames {
 		if frame.Ticks < 1 {
-			panic(errors.Wrap(ErrFrameTicks).WithField("frame", i).WithField("ticks", frame.Ticks))
+			panic(errors.Wrap(ErrShortFrame).WithField("frame", i).WithField("ticks", frame.Ticks))
 		}
 		length += frame.Ticks
 		ends[i] = length

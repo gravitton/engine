@@ -30,7 +30,7 @@ type Atlas struct {
 func Parse(data []byte) (Atlas, error) {
 	var file atlasFile
 	if err := json.Unmarshal(data, &file); err != nil {
-		return Atlas{}, errors.Newf("%w: unreadable json", ErrNotAtlas).WithCause(err)
+		return Atlas{}, errors.Wrap(ErrNotAtlas).WithField("reason", "unreadable json").WithCause(err)
 	}
 
 	return file.atlas()
@@ -83,7 +83,7 @@ type atlasFile struct {
 // atlas returns the atlas of the file, and the error of what breaks the format.
 func (f *atlasFile) atlas() (Atlas, error) {
 	if len(f.Frames) == 0 {
-		return Atlas{}, errors.Newf("%w: no frame", ErrNotAtlas)
+		return Atlas{}, errors.Wrap(ErrNotAtlas).WithField("reason", "no frame")
 	}
 
 	a := Atlas{image: f.Meta.Image, regions: map[string]geom.Box[int]{}, tags: map[string]anim.Strip{}}
@@ -120,18 +120,18 @@ func (f *atlasFile) atlas() (Atlas, error) {
 // no area or past the image.
 func (f *atlasFile) region(frame frameFile) (geom.Box[int], error) {
 	if frame.Rotated {
-		return geom.Box[int]{}, errors.Newf("%w: rotated frame", ErrUnsupportedAtlas).WithField("name", frame.Filename)
+		return geom.Box[int]{}, errors.Wrap(ErrUnsupportedAtlas).WithField("reason", "rotated frame").WithField("name", frame.Filename)
 	}
 	if frame.Trimmed {
-		return geom.Box[int]{}, errors.Newf("%w: trimmed frame", ErrUnsupportedAtlas).WithField("name", frame.Filename)
+		return geom.Box[int]{}, errors.Wrap(ErrUnsupportedAtlas).WithField("reason", "trimmed frame").WithField("name", frame.Filename)
 	}
 
 	region := frame.Frame.box()
 	if region.Width() < 1 || region.Height() < 1 {
-		return geom.Box[int]{}, errors.Newf("%w: frame of no area", ErrInvalidAtlas).WithField("name", frame.Filename)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no area").WithField("name", frame.Filename)
 	}
 	if region.Min.X < 0 || region.Min.Y < 0 || !f.Meta.Size.contains(region) {
-		return geom.Box[int]{}, errors.Newf("%w: frame past the image", ErrInvalidAtlas).WithField("name", frame.Filename)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame past the image").WithField("name", frame.Filename)
 	}
 
 	return region, nil
@@ -144,7 +144,7 @@ func (f *atlasFile) name(regions map[string]geom.Box[int], name string, region g
 		return nil
 	}
 	if _, ok := regions[name]; ok {
-		return errors.Newf("%w: name given twice", ErrInvalidAtlas).WithField("name", name)
+		return errors.Wrap(ErrInvalidAtlas).WithField("reason", "name given twice").WithField("name", name)
 	}
 	regions[name] = region
 
@@ -155,7 +155,7 @@ func (f *atlasFile) name(regions map[string]geom.Box[int], name string, region g
 // error of a tag given twice or breaking the format.
 func (f *atlasFile) tag(strips map[string]anim.Strip, tag tagFile, regions []geom.Box[int]) error {
 	if _, ok := strips[tag.Name]; ok {
-		return errors.Newf("%w: tag given twice", ErrInvalidAtlas).WithField("name", tag.Name)
+		return errors.Wrap(ErrInvalidAtlas).WithField("reason", "tag given twice").WithField("name", tag.Name)
 	}
 
 	order, loop, err := tag.order(len(regions))
@@ -167,7 +167,7 @@ func (f *atlasFile) tag(strips map[string]anim.Strip, tag tagFile, regions []geo
 	for i, index := range order {
 		frame := f.Frames[index]
 		if frame.Duration < 1 {
-			return errors.Newf("%w: frame of no duration", ErrInvalidAtlas).WithField("name", tag.Name).WithField("frame", index)
+			return errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no duration").WithField("name", tag.Name).WithField("frame", index)
 		}
 		frames[i] = anim.Frame{Sprite: draw.Sprite{Region: regions[index]}, Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
 	}
@@ -190,7 +190,7 @@ func (l *frameList) UnmarshalJSON(data []byte) error {
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if token, _ := decoder.Token(); token != json.Delim('{') {
-		return errors.New("atlas: frames neither an object nor an array")
+		return errors.Wrap(ErrNotAtlas).WithField("reason", "frames neither an object nor an array")
 	}
 	for decoder.More() {
 		name, _ := decoder.Token()
@@ -228,7 +228,7 @@ type tagFile struct {
 // error of a tag past the count of the frames, of an unknown direction or of a repeat of no count.
 func (t tagFile) order(count int) ([]int, bool, error) {
 	if t.From < 0 || t.To >= count || t.From > t.To {
-		return nil, false, errors.Newf("%w: tag past the frames", ErrInvalidAtlas).WithField("name", t.Name).WithField("from", t.From).WithField("to", t.To)
+		return nil, false, errors.Wrap(ErrInvalidAtlas).WithField("reason", "tag past the frames").WithField("name", t.Name).WithField("from", t.From).WithField("to", t.To)
 	}
 	repeat, err := t.repeat()
 	if err != nil {
@@ -251,7 +251,7 @@ func (t tagFile) order(count int) ([]int, bool, error) {
 		bounce = true
 		slices.Reverse(pass)
 	default:
-		return nil, false, errors.Newf("%w: unknown direction", ErrInvalidAtlas).WithField("name", t.Name).WithField("direction", t.Direction)
+		return nil, false, errors.Wrap(ErrInvalidAtlas).WithField("reason", "unknown direction").WithField("name", t.Name).WithField("direction", t.Direction)
 	}
 
 	if repeat == 0 {
@@ -286,7 +286,7 @@ func (t tagFile) repeat() (int, error) {
 
 	repeat, err := t.Repeat.Int64()
 	if err != nil || repeat < 0 {
-		return 0, errors.Newf("%w: repeat of no count", ErrInvalidAtlas).WithField("name", t.Name).WithField("repeat", t.Repeat.String())
+		return 0, errors.Wrap(ErrInvalidAtlas).WithField("reason", "repeat of no count").WithField("name", t.Name).WithField("repeat", t.Repeat.String())
 	}
 
 	return int(repeat), nil
@@ -305,21 +305,21 @@ type sliceFile struct {
 // frames, and the error of a slice of no key, past the frames, of no area or past its frame.
 func (s sliceFile) region(frames []geom.Box[int]) (geom.Box[int], error) {
 	if len(s.Keys) == 0 {
-		return geom.Box[int]{}, errors.Newf("%w: slice of no key", ErrInvalidAtlas).WithField("name", s.Name)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice of no key").WithField("name", s.Name)
 	}
 
 	key := s.Keys[0]
 	if key.Frame < 0 || key.Frame >= len(frames) {
-		return geom.Box[int]{}, errors.Newf("%w: slice past the frames", ErrInvalidAtlas).WithField("name", s.Name).WithField("frame", key.Frame)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice past the frames").WithField("name", s.Name).WithField("frame", key.Frame)
 	}
 
 	bounds := key.Bounds.box()
 	if bounds.Width() < 1 || bounds.Height() < 1 {
-		return geom.Box[int]{}, errors.Newf("%w: slice of no area", ErrInvalidAtlas).WithField("name", s.Name)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice of no area").WithField("name", s.Name)
 	}
 	frame := frames[key.Frame]
 	if bounds.Min.X < 0 || bounds.Min.Y < 0 || !geom.BoxFromSize(frame.Size()).ContainsBox(bounds) {
-		return geom.Box[int]{}, errors.Newf("%w: slice past its frame", ErrInvalidAtlas).WithField("name", s.Name)
+		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice past its frame").WithField("name", s.Name)
 	}
 
 	return bounds.Translate(frame.Min.Vector()), nil

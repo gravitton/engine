@@ -18,13 +18,13 @@ type Decoder struct {
 }
 
 // NewDecoder returns the decoder of the fields of the save, and an error matching ErrNotSave, with
-// the offset as a field, for bytes with no header or of another checksum.
+// what was wrong and the offset as fields, for bytes with no header or of another checksum.
 func NewDecoder(data []byte) (*Decoder, error) {
 	if len(data) < headerSize || string(data[:len(magic)]) != magic {
-		return nil, errors.Newf("%w: no header", ErrNotSave).WithField("offset", 0)
+		return nil, errors.Wrap(ErrNotSave).WithField("reason", "no header").WithField("offset", 0)
 	}
 	if binary.LittleEndian.Uint32(data[len(magic):]) != crc32.ChecksumIEEE(data[len(magic)+4:]) {
-		return nil, errors.Newf("%w: another checksum", ErrNotSave).WithField("offset", len(magic))
+		return nil, errors.Wrap(ErrNotSave).WithField("reason", "another checksum").WithField("offset", len(magic))
 	}
 
 	return &Decoder{data: data, offset: headerSize, version: binary.LittleEndian.Uint32(data[len(magic)+4:])}, nil
@@ -100,11 +100,11 @@ func (d *Decoder) Text() string {
 }
 
 // Err returns nil once every field of the save is read, and otherwise an error matching ErrNotSave
-// with the offset as a field: the first read that failed, cut short or of a value its kind does
-// not take, or with no read failed, the fields left over, their size a field too.
+// with what was wrong and the offset as fields: the first read that failed, cut short or of a value
+// its kind does not take, or with no read failed, the fields left over, their size a field too.
 func (d *Decoder) Err() error {
 	if d.err == nil && d.offset < len(d.data) {
-		return errors.Newf("%w: fields left over", ErrNotSave).WithField("offset", d.offset).WithField("size", len(d.data)-d.offset)
+		return errors.Wrap(ErrNotSave).WithField("reason", "fields left over").WithField("offset", d.offset).WithField("size", len(d.data)-d.offset)
 	}
 
 	return d.err
@@ -143,9 +143,9 @@ func (d *Decoder) number(n int) bool {
 	return true
 }
 
-// fail fails the decoder at the offset, unless it failed already.
-func (d *Decoder) fail(offset int, what string) {
+// fail fails the decoder at the offset for the reason, unless it failed already.
+func (d *Decoder) fail(offset int, reason string) {
 	if d.err == nil {
-		d.err = errors.Newf("%w: %s", ErrNotSave, what).WithField("offset", offset)
+		d.err = errors.Wrap(ErrNotSave).WithField("reason", reason).WithField("offset", offset)
 	}
 }

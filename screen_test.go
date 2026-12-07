@@ -139,12 +139,12 @@ func TestScreen_Sprite(t *testing.T) {
 	t.Run("panics for no blend", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Blend: draw.BlendNone})
-		}, engine.ErrBlend, map[string]any{"blend": -1})
+		}, engine.ErrUnknownBlend, map[string]any{"blend": -1})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Filter: draw.Filter(7)})
-		}, engine.ErrFilter, map[string]any{"filter": 7})
+		}, engine.ErrUnknownFilter, map[string]any{"filter": 7})
 	})
 }
 
@@ -173,7 +173,7 @@ func TestScreen_Fill(t *testing.T) {
 	t.Run("panics for no blend", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Fill(&box, at(0), draw.Style{Blend: draw.Blend(7)})
-		}, engine.ErrBlend, map[string]any{"blend": 7})
+		}, engine.ErrUnknownBlend, map[string]any{"blend": 7})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -209,17 +209,17 @@ func TestScreen_Stroke(t *testing.T) {
 	t.Run("panics for no join", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
-		}, engine.ErrJoin, map[string]any{"join": -1})
+		}, engine.ErrUnknownJoin, map[string]any{"join": -1})
 	})
 	t.Run("panics for no cap", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Cap: draw.Cap(7)}, at(0), draw.Style{})
-		}, engine.ErrCap, map[string]any{"cap": 7})
+		}, engine.ErrUnknownCap, map[string]any{"cap": 7})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.FilterNone})
-		}, engine.ErrFilter, map[string]any{"filter": -1})
+		}, engine.ErrUnknownFilter, map[string]any{"filter": -1})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -421,7 +421,7 @@ func TestCanvas_Stroke(t *testing.T) {
 		assert.PanicsWith(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
-		}, engine.ErrJoin)
+		}, engine.ErrUnknownJoin)
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {

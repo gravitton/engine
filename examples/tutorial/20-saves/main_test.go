@@ -91,10 +91,10 @@ func TestScene(t *testing.T) {
 		}{
 			{"a version newer than the game", encoded(save.NewEncoder(version + 1)), "Not loaded: version 3 is not one this game reads"},
 			{"a version before the first", encoded(save.NewEncoder(0)), "Not loaded: version 0 is not one this game reads"},
-			{"bytes that are not a save", []byte("boxes"), "Not loaded: save: not a save: no header"},
+			{"bytes that are not a save", []byte("boxes"), "Not loaded: save: not a save"},
 			{"more boxes than the board holds", encoded(tooMany), "Not loaded: saves: more boxes than the board holds"},
 			{"a color the game does not know", encoded(unknownColor), "Not loaded: saves: a color the game does not know"},
-			{"boxes cut short", encoded(cutShort), "Not loaded: save: not a save: cut short"},
+			{"boxes cut short", encoded(cutShort), "Not loaded: save: not a save"},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {

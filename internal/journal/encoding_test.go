@@ -54,24 +54,24 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 			return make([]byte, count*8)
 		}
 		cases := []struct {
-			name    string
-			data    []byte
-			message string
-			fields  map[string]any
+			name   string
+			data   []byte
+			err    error
+			fields map[string]any
 		}{
-			{"no bytes", nil, "no header", map[string]any{"offset": 0}},
-			{"another header", []byte("GRVX\x01\x00\x00\x00"), "no header", map[string]any{"offset": 0}},
-			{"a version cut short", []byte("GRVR\x01"), "cut short", map[string]any{"offset": 4}},
-			{"another version", binary.LittleEndian.AppendUint32([]byte("GRVR"), 2), "another version", map[string]any{"offset": 4, "version": uint32(2)}},
-			{"a header cut short", header(0, 0)[:10], "cut short", map[string]any{"offset": 8}},
-			{"no count of runs", header(0, 0)[:16], "a number cut short or too long", map[string]any{"offset": 16}},
-			{"a count of runs too long", append(header(0, 0)[:16], 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01), "a number cut short or too long", map[string]any{"offset": 16}},
-			{"a run cut short", append(header(0, 1), run(1, state)[:20]...), "cut short", map[string]any{"offset": 21}},
-			{"a run of no tick", append(append(header(0, 1), run(0, state)...), hashes(1)...), "a run of no tick or beyond the hashes left", map[string]any{"offset": 17, "ticks": uint64(0)}},
-			{"a run beyond the hashes", append(append(header(0, 1), run(2, state)...), hashes(1)...), "a run of no tick or beyond the hashes left", map[string]any{"offset": 17, "ticks": uint64(2)}},
-			{"runs beyond the hashes", append(append(append(header(0, 2), run(1, state)...), run(1, state)...), hashes(1)...), "runs beyond the hashes left", map[string]any{"offset": 243, "ticks": 2}},
-			{"a state it does not read", append(append(header(0, 1), run(1, state[:90])...), hashes(1)...), "input: not a state of input: of another length", map[string]any{"offset": 17, "size": 90}},
-			{"bytes left over", append(append(append(header(0, 1), run(1, state)...), hashes(1)...), 0), "bytes left over", map[string]any{"offset": 138, "size": 1}},
+			{"no bytes", nil, journal.ErrNotJournal, map[string]any{"reason": "no header", "offset": 0}},
+			{"another header", []byte("GRVX\x01\x00\x00\x00"), journal.ErrNotJournal, map[string]any{"reason": "no header", "offset": 0}},
+			{"a version cut short", []byte("GRVR\x01"), journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 4}},
+			{"another version", binary.LittleEndian.AppendUint32([]byte("GRVR"), 2), journal.ErrNotJournal, map[string]any{"reason": "another version", "offset": 4, "version": uint32(2)}},
+			{"a header cut short", header(0, 0)[:10], journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 8}},
+			{"no count of runs", header(0, 0)[:16], journal.ErrNotJournal, map[string]any{"reason": "a number cut short or too long", "offset": 16}},
+			{"a count of runs too long", append(header(0, 0)[:16], 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01), journal.ErrNotJournal, map[string]any{"reason": "a number cut short or too long", "offset": 16}},
+			{"a run cut short", append(header(0, 1), run(1, state)[:20]...), journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 21}},
+			{"a run of no tick", append(append(header(0, 1), run(0, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "offset": 17, "ticks": uint64(0)}},
+			{"a run beyond the hashes", append(append(header(0, 1), run(2, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "offset": 17, "ticks": uint64(2)}},
+			{"runs beyond the hashes", append(append(append(header(0, 2), run(1, state)...), run(1, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "runs beyond the hashes left", "offset": 243, "ticks": 2}},
+			{"a state it does not read", append(append(header(0, 1), run(1, state[:90])...), hashes(1)...), input.ErrNotState, map[string]any{"reason": "of another length", "offset": 17, "size": 90}},
+			{"bytes left over", append(append(append(header(0, 1), run(1, state)...), hashes(1)...), 0), journal.ErrNotJournal, map[string]any{"reason": "bytes left over", "offset": 138, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -79,8 +79,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				before := *j
 
 				err := j.UnmarshalBinary(c.data)
-				assert.Error(t, err)
-				assert.Equal(t, err.Error(), c.message)
+				assert.ErrorIs(t, err, c.err)
 				errorstest.AssertFields(t, err, c.fields)
 				assert.Equal(t, *j, before)
 			})

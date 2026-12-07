@@ -6,6 +6,7 @@ import (
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/mixer"
+	"github.com/gravitton/errors"
 )
 
 // Audio plays the sounds of a game, which gets it from its Services; one made elsewhere reaches no
@@ -24,7 +25,7 @@ type Audio struct {
 // other than one or two channels or of no sample rate. It allocates the samples of the clip.
 func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 	if buffer.Channels < 1 || buffer.Channels > 2 || buffer.SampleRate < 1 {
-		panic(ErrNoFormat)
+		panic(errors.Wrap(ErrNoFormat).WithField("channels", buffer.Channels).WithField("rate", buffer.SampleRate))
 	}
 	samples := mixer.Resample(buffer, driver.SampleRate)
 
@@ -39,7 +40,7 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 // Play starts the clip with the playback and returns the voice it plays in, and asks nothing of
 // the zero clip, which plays in the zero voice. A clip asked to play while the most clips that play
 // at once, sixty-four, are playing is dropped, and plays in the zero voice too; a looping one keeps
-// its place until it is stopped. It panics with ErrNoClip for a clip the audio did not load.
+// its place until it is stopped. It panics with ErrUnknownClip for a clip the audio did not load.
 func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	if clip == 0 {
 		return 0
@@ -49,7 +50,7 @@ func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	defer a.mutex.Unlock()
 
 	if int(clip) > len(a.clips) {
-		panic(ErrNoClip)
+		panic(errors.Wrap(ErrUnknownClip).WithField("clip", int(clip)))
 	}
 	a.plays = append(a.plays, audio.Play{Clip: clip, Playback: playback})
 

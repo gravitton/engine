@@ -28,10 +28,10 @@ func TestAnimations_Add(t *testing.T) {
 	t.Run("panics for a frame of less than a tick", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			animations.Add(anim.Strip{Frames: frames(0)})
-		}, anim.ErrFrameTicks, map[string]any{"frame": 0, "ticks": 0})
+		}, anim.ErrShortFrame, map[string]any{"frame": 0, "ticks": 0})
 		errorstest.AssertPanics(t, func() {
 			animations.Add(anim.Strip{Frames: frames(3, 1, -2)})
-		}, anim.ErrFrameTicks, map[string]any{"frame": 2, "ticks": -2})
+		}, anim.ErrShortFrame, map[string]any{"frame": 2, "ticks": -2})
 	})
 }
 

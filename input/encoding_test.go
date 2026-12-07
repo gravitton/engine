@@ -58,29 +58,28 @@ func TestState_UnmarshalBinary(t *testing.T) {
 	})
 	t.Run("fails with ErrNotState for bytes it could not have appended, leaving the state as it was", func(t *testing.T) {
 		cases := []struct {
-			name    string
-			change  func(data []byte) []byte
-			message string
-			fields  map[string]any
+			name   string
+			change func(data []byte) []byte
+			fields map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
 				return data[:108]
-			}, "input: not a state of input: of another length", map[string]any{"size": 108}},
+			}, map[string]any{"reason": "of another length", "size": 108}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, "input: not a state of input: of another length", map[string]any{"size": 110}},
+			}, map[string]any{"reason": "of another length", "size": 110}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
-			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
+			}, map[string]any{"reason": "a key or a button that is none"}},
 			{"a key beyond the last", func(data []byte) []byte {
 				data[41] |= 0x80
 				return data
-			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
+			}, map[string]any{"reason": "a key or a button that is none"}},
 			{"a mouse button beyond the last", func(data []byte) []byte {
 				data[42] |= 0x40
 				return data
-			}, "input: not a state of input: a key or a button that is none", map[string]any{}},
+			}, map[string]any{"reason": "a key or a button that is none"}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -89,7 +88,7 @@ func TestState_UnmarshalBinary(t *testing.T) {
 
 				err := state.UnmarshalBinary(c.change(data))
 				assert.ErrorIs(t, err, input.ErrNotState)
-				assert.Equal(t, err.Error(), c.message)
+				assert.Equal(t, err.Error(), "input: not a state of input")
 				errorstest.AssertFields(t, err, c.fields)
 				assert.Equal(t, state.Keys, everything().Keys)
 			})

@@ -2,5 +2,5 @@
 // draws the same numbers on every run and on every architecture, and a hash of the generator
 // follows every number drawn from it.
 //
-// Rand.IntN panics with [ErrBound] for a bound below one.
+// Rand.IntN panics with [ErrInvalidBound] for a bound below one.
 package random

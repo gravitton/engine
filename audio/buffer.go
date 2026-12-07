@@ -118,12 +118,12 @@ func (s *source) skip(size int64) error {
 	return err
 }
 
-// fail returns the sentinel wrapped with what was wrong, and the offset read so far as a field.
-func (s *source) fail(sentinel error, what string) *errors.Error {
-	return errors.Newf("%w: %s", sentinel, what).WithField("offset", s.offset)
+// fail returns the sentinel wrapped, with what was wrong and the offset read so far as fields.
+func (s *source) fail(sentinel error, reason string) *errors.Error {
+	return errors.Wrap(sentinel).WithField("reason", reason).WithField("offset", s.offset)
 }
 
 // failWith returns the sentinel wrapped as fail wraps it, caused by the error.
-func (s *source) failWith(sentinel, cause error, what string) *errors.Error {
-	return s.fail(sentinel, what).WithCause(cause)
+func (s *source) failWith(sentinel, cause error, reason string) *errors.Error {
+	return s.fail(sentinel, reason).WithCause(cause)
 }

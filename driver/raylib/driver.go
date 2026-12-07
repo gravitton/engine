@@ -29,14 +29,14 @@ func (d *Driver) Features() driver.Features {
 
 // Run opens the window at the pixel density of the display, synced to it, and runs the handler
 // until it quits, playing a handler that is a driver.Mixer as long, silent on a machine with no
-// audio device. It returns ErrWindow when the window cannot be opened.
+// audio device. It returns ErrNoWindow when the window cannot be opened.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	size := config.WindowSize()
 	rl.SetTraceLogLevel(rl.LogWarning)
 	rl.SetConfigFlags(rl.FlagWindowHighdpi | rl.FlagVsyncHint)
 	rl.InitWindow(int32(size.Width), int32(size.Height), config.Title)
 	if !rl.IsWindowReady() {
-		return ErrWindow
+		return ErrNoWindow
 	}
 	defer rl.CloseWindow()
 	rl.SetExitKey(rl.KeyNull)

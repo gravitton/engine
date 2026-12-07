@@ -1,12 +1,14 @@
 package save_test
 
 import (
+	"maps"
 	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/save"
+	"github.com/gravitton/errors"
 )
 
 func TestNewDecoder(t *testing.T) {
@@ -23,18 +25,18 @@ func TestNewDecoder(t *testing.T) {
 			return data
 		}
 		cases := []struct {
-			name    string
-			data    []byte
-			message string
-			offset  int
+			name   string
+			data   []byte
+			reason string
+			offset int
 		}{
-			{"no bytes", nil, "save: not a save: no header", 0},
-			{"another header", changed(saveOf(1), 3), "save: not a save: no header", 0},
-			{"a header cut short", saveOf(1)[:11], "save: not a save: no header", 0},
-			{"another checksum", changed(saveOf(1), 4), "save: not a save: another checksum", 4},
-			{"another version", changed(saveOf(1), 8), "save: not a save: another checksum", 4},
-			{"a field changed", changed(saveOf(1, 1), 12), "save: not a save: another checksum", 4},
-			{"fields cut short", saveOf(1, 1, 2)[:13], "save: not a save: another checksum", 4},
+			{"no bytes", nil, "no header", 0},
+			{"another header", changed(saveOf(1), 3), "no header", 0},
+			{"a header cut short", saveOf(1)[:11], "no header", 0},
+			{"another checksum", changed(saveOf(1), 4), "another checksum", 4},
+			{"another version", changed(saveOf(1), 8), "another checksum", 4},
+			{"a field changed", changed(saveOf(1, 1), 12), "another checksum", 4},
+			{"fields cut short", saveOf(1, 1, 2)[:13], "another checksum", 4},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -42,8 +44,8 @@ func TestNewDecoder(t *testing.T) {
 
 				assert.Nil(t, d)
 				assert.ErrorIs(t, err, save.ErrNotSave)
-				assert.Equal(t, err.Error(), c.message)
-				errorstest.AssertFields(t, err, map[string]any{"offset": c.offset})
+				assert.Equal(t, err.Error(), "save: not a save")
+				errorstest.AssertFields(t, err, map[string]any{"reason": c.reason, "offset": c.offset})
 			})
 		}
 	})
@@ -86,13 +88,13 @@ func TestDecoder_Bool(t *testing.T) {
 
 		assert.False(t, d.Bool())
 		assert.False(t, d.Bool())
-		assertFailed(t, d, "save: not a save: a boolean of another value", 12)
+		assertFailed(t, d, "a boolean of another value", 12)
 	})
 	t.Run("fails past the end", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1))
 
 		assert.False(t, d.Bool())
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 }
 
@@ -114,13 +116,13 @@ func TestDecoder_Int(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Zero(t, d.Int())
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 	t.Run("fails for a number too long", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01))
 
 		assert.Zero(t, d.Int())
-		assertFailed(t, d, "save: not a save: a number too long", 12)
+		assertFailed(t, d, "a number too long", 12)
 	})
 }
 
@@ -142,13 +144,13 @@ func TestDecoder_Uint(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Zero(t, d.Uint())
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 	t.Run("fails for a number too long", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01))
 
 		assert.Zero(t, d.Uint())
-		assertFailed(t, d, "save: not a save: a number too long", 12)
+		assertFailed(t, d, "a number too long", 12)
 	})
 }
 
@@ -170,7 +172,7 @@ func TestDecoder_Float(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0, 0, 0, 0, 0, 0, 0))
 
 		assert.Zero(t, d.Float())
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 }
 
@@ -192,13 +194,13 @@ func TestDecoder_Text(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 3, 'o', 'k'))
 
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 	t.Run("fails for a length cut short", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "save: not a save: cut short", 12)
+		assertFailed(t, d, "cut short", 12)
 	})
 }
 
@@ -209,8 +211,8 @@ func TestDecoder_Err(t *testing.T) {
 
 		err := d.Err()
 		assert.ErrorIs(t, err, save.ErrNotSave)
-		assert.Equal(t, err.Error(), "save: not a save: fields left over")
-		errorstest.AssertFields(t, err, map[string]any{"offset": 13, "size": 2})
+		assert.Equal(t, err.Error(), "save: not a save")
+		errorstest.AssertFields(t, err, map[string]any{"reason": "fields left over", "offset": 13, "size": 2})
 	})
 	t.Run("keeps the first failure, every read after it zero", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0))
@@ -221,18 +223,18 @@ func TestDecoder_Err(t *testing.T) {
 		assert.Zero(t, d.Uint())
 		assert.Zero(t, d.Float())
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "save: not a save: a boolean of another value", 12)
+		assertFailed(t, d, "a boolean of another value", 12)
 	})
 }
 
-// assertFailed checks that the decoder failed with the message at the offset.
-func assertFailed(t *testing.T, d *save.Decoder, message string, offset int) {
+// assertFailed checks that the decoder failed for the reason at the offset.
+func assertFailed(t *testing.T, d *save.Decoder, reason string, offset int) {
 	t.Helper()
 
 	err := d.Err()
 	assert.ErrorIs(t, err, save.ErrNotSave)
-	assert.Equal(t, err.Error(), message)
-	errorstest.AssertFields(t, err, map[string]any{"offset": offset})
+	assert.Equal(t, err.Error(), "save: not a save")
+	errorstest.AssertFields(t, err, map[string]any{"reason": reason, "offset": offset})
 }
 
 // decoderOf returns the decoder of the save of the encoder.
@@ -264,7 +266,10 @@ func readOf(d *save.Decoder, kind byte) any {
 
 // isLeftOver reports whether the decoder has failed no read, only having fields left to read.
 func isLeftOver(d *save.Decoder) bool {
-	err := d.Err()
+	var failed *errors.Error
+	if !errors.As(d.Err(), &failed) {
+		return false
+	}
 
-	return err != nil && err.Error() == "save: not a save: fields left over"
+	return maps.Collect(failed.Fields())["reason"] == "fields left over"
 }

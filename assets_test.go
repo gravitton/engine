@@ -385,7 +385,7 @@ func TestAsset_Get(t *testing.T) {
 
 		errorstest.AssertPanics(t, func() {
 			level.Get(g.assets)
-		}, engine.ErrNoAsset, map[string]any{"asset": 1})
+		}, engine.ErrUnknownAsset, map[string]any{"asset": 1})
 	})
 	t.Run("panics for an asset of another value", func(t *testing.T) {
 		g := loading(t, files(), false)
@@ -397,7 +397,7 @@ func TestAsset_Get(t *testing.T) {
 
 		errorstest.AssertPanics(t, func() {
 			size.Get(g.assets)
-		}, engine.ErrNoAsset, map[string]any{"asset": 1})
+		}, engine.ErrUnknownAsset, map[string]any{"asset": 1})
 	})
 }
 

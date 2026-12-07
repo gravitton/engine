@@ -222,7 +222,7 @@ type Asset[T any] struct {
 }
 
 // Get returns the value of the asset in the assets, as the file was when last loaded, and the zero
-// value of T for no asset. It panics with ErrNoAsset for an asset the assets did not load.
+// value of T for no asset. It panics with ErrUnknownAsset for an asset the assets did not load.
 func (a Asset[T]) Get(assets *Assets) T {
 	if a.index == 0 {
 		var zero T
@@ -235,7 +235,7 @@ func (a Asset[T]) Get(assets *Assets) T {
 		}
 	}
 
-	panic(errors.Wrap(ErrNoAsset).WithField("asset", int(a.index)))
+	panic(errors.Wrap(ErrUnknownAsset).WithField("asset", int(a.index)))
 }
 
 // value is a value Load made of a file, the decoder that makes it again, and the pictures it
