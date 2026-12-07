@@ -15,17 +15,17 @@ var (
 	ErrOwnTexture = errors.Sentinel("engine: canvas drawn from its own texture")
 	// ErrEmptyTarget is the panic of Textures.CreateTarget given a size of no area.
 	ErrEmptyTarget = errors.Sentinel("engine: target of no area")
-	// ErrUnknownJoin is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke whose
-	// join is draw.JoinNone or no join at all.
+	// ErrUnknownJoin is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke
+	// whose join is none of the joins.
 	ErrUnknownJoin = errors.Sentinel("engine: unknown join")
-	// ErrUnknownCap is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke whose
-	// cap is draw.CapNone or no cap at all.
+	// ErrUnknownCap is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke
+	// whose cap is none of the caps.
 	ErrUnknownCap = errors.Sentinel("engine: unknown cap")
-	// ErrUnknownBlend is the panic of the methods of Screen, Canvas and View that record a sprite or a
-	// path, given a style whose blend is draw.BlendNone or no blend at all.
+	// ErrUnknownBlend is the panic of the methods of Screen, Canvas and View that record a sprite or
+	// a path, given a style whose blend is none of the blends.
 	ErrUnknownBlend = errors.Sentinel("engine: unknown blend")
-	// ErrUnknownFilter is the panic of the methods of Screen, Canvas and View that record a sprite or
-	// a path, given a style whose filter is draw.FilterNone or no filter at all.
+	// ErrUnknownFilter is the panic of the methods of Screen, Canvas and View that record a sprite
+	// or a path, given a style whose filter is none of the filters.
 	ErrUnknownFilter = errors.Sentinel("engine: unknown filter")
 	// ErrNoFormat is the panic of Audio.Load given a buffer of other than one or two channels or of
 	// no sample rate, with both as fields.

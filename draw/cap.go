@@ -1,6 +1,6 @@
 package draw
 
-import "github.com/gravitton/errors"
+import "strconv"
 
 // Cap is how a stroke ends at either end of an open contour.
 type Cap int
@@ -12,38 +12,22 @@ const (
 	CapSquare
 	// CapRound ends the stroke with a half circle of half its width about the end of its path.
 	CapRound
-
-	// CapNone is the absence of a cap.
-	CapNone Cap = -1
+	// capCount is the number of caps, kept after the last of them.
+	capCount
 )
 
-// Caps returns every cap but CapNone, in order.
-func Caps() [3]Cap {
-	return [3]Cap{CapButt, CapSquare, CapRound}
+// Caps returns every cap, in order.
+func Caps() [capCount]Cap {
+	return [capCount]Cap{CapButt, CapSquare, CapRound}
 }
 
-// ParseCap returns the cap with the name String prints, and an error for any other string.
-func ParseCap(name string) (Cap, error) {
-	if name == CapNone.String() {
-		return CapNone, nil
-	}
-
-	for _, c := range Caps() {
-		if c.String() == name {
-			return c, nil
-		}
-	}
-
-	return CapNone, errors.New("draw: unknown cap").WithField("name", name)
+// IsValid reports whether the cap is one of the constants.
+func (c Cap) IsValid() bool {
+	return c >= 0 && c < capCount
 }
 
-// IsNone reports whether the cap is none of CapButt, CapSquare and CapRound, so every other value
-// counts as CapNone.
-func (c Cap) IsNone() bool {
-	return c != CapButt && c != CapSquare && c != CapRound
-}
-
-// String returns the name of the cap without its Cap prefix, such as "Butt".
+// String returns the name of the cap without its Cap prefix, such as "Butt", and the type with
+// the number for a value that is none of the constants, such as "Cap(7)".
 func (c Cap) String() string {
 	switch c {
 	case CapButt:
@@ -53,23 +37,6 @@ func (c Cap) String() string {
 	case CapRound:
 		return "Round"
 	default:
-		return "None"
+		return "Cap(" + strconv.Itoa(int(c)) + ")"
 	}
-}
-
-// MarshalText implements encoding.TextMarshaler with the name String prints.
-func (c Cap) MarshalText() ([]byte, error) {
-	return []byte(c.String()), nil
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler through ParseCap.
-func (c *Cap) UnmarshalText(text []byte) error {
-	parsed, err := ParseCap(string(text))
-	if err != nil {
-		return err
-	}
-
-	*c = parsed
-
-	return nil
 }

@@ -1,6 +1,6 @@
 package draw
 
-import "github.com/gravitton/errors"
+import "strconv"
 
 // Blend is how what a sprite or a path draws, the source, combines with the target beneath it, the
 // destination, every channel of their premultiplied colors alpha included.
@@ -17,38 +17,22 @@ const (
 	// darkens what it covers, as a shadow or colored glass does, and white leaves it as it was: the
 	// source times the destination, plus the destination times one minus the alpha of the source.
 	BlendMultiply
-
-	// BlendNone is the absence of a blend.
-	BlendNone Blend = -1
+	// blendCount is the number of blends, kept after the last of them.
+	blendCount
 )
 
-// Blends returns every blend but BlendNone, in order.
-func Blends() [3]Blend {
-	return [3]Blend{BlendOver, BlendAdd, BlendMultiply}
+// Blends returns every blend, in order.
+func Blends() [blendCount]Blend {
+	return [blendCount]Blend{BlendOver, BlendAdd, BlendMultiply}
 }
 
-// ParseBlend returns the blend with the name String prints, and an error for any other string.
-func ParseBlend(name string) (Blend, error) {
-	if name == BlendNone.String() {
-		return BlendNone, nil
-	}
-
-	for _, blend := range Blends() {
-		if blend.String() == name {
-			return blend, nil
-		}
-	}
-
-	return BlendNone, errors.New("draw: unknown blend").WithField("name", name)
+// IsValid reports whether the blend is one of the constants.
+func (b Blend) IsValid() bool {
+	return b >= 0 && b < blendCount
 }
 
-// IsNone reports whether the blend is none of BlendOver, BlendAdd and BlendMultiply, so every other
-// value counts as BlendNone.
-func (b Blend) IsNone() bool {
-	return b != BlendOver && b != BlendAdd && b != BlendMultiply
-}
-
-// String returns the name of the blend without its Blend prefix, such as "Over".
+// String returns the name of the blend without its Blend prefix, such as "Over", and the type with
+// the number for a value that is none of the constants, such as "Blend(7)".
 func (b Blend) String() string {
 	switch b {
 	case BlendOver:
@@ -58,23 +42,6 @@ func (b Blend) String() string {
 	case BlendMultiply:
 		return "Multiply"
 	default:
-		return "None"
+		return "Blend(" + strconv.Itoa(int(b)) + ")"
 	}
-}
-
-// MarshalText implements encoding.TextMarshaler with the name String prints.
-func (b Blend) MarshalText() ([]byte, error) {
-	return []byte(b.String()), nil
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler through ParseBlend.
-func (b *Blend) UnmarshalText(text []byte) error {
-	blend, err := ParseBlend(string(text))
-	if err != nil {
-		return err
-	}
-
-	*b = blend
-
-	return nil
 }

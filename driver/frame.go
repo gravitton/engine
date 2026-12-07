@@ -91,12 +91,12 @@ type Draw struct {
 	Target draw.TextureID
 	// Texture is the texture the triangles sample.
 	Texture draw.TextureID
-	// Filter is how the texture is sampled between the centers of its texels, never FilterNone.
+	// Filter is how the texture is sampled between the centers of its texels, one of the filters.
 	Filter draw.Filter
 	// Effect is the change made to every color drawn before it is blended, each field within its
 	// range.
 	Effect draw.Effect
-	// Blend is how the colors drawn combine with the pixels of the target, never BlendNone.
+	// Blend is how the colors drawn combine with the pixels of the target, one of the blends.
 	Blend draw.Blend
 	// Clip is the box of pixels of the target the draw is limited to, Min inclusive and Max
 	// exclusive, the whole target for the zero box; the part of it past the target is cut off, and

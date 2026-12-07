@@ -49,7 +49,8 @@ func (s *Screen) Clear(fill draw.Color) {
 
 // Sprite records a draw of the sprite, mapped onto the screen by the transform, which is rounded
 // to the float32 a sprite is drawn in.
-// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter IsNone.
+// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not
+// valid.
 func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	s.sprite(0, sprite, transform, style)
 }
@@ -63,7 +64,8 @@ func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], styl
 // display stretch a length; a contour thinner than a pixel is spread over one, as faint as it is
 // thinner, and a transform that collapses the path draws nothing of it. An empty path records
 // nothing.
-// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter IsNone.
+// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not
+// valid.
 func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	s.fill(0, path, transform, style)
 }
@@ -75,8 +77,8 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // outside fades as the edges of a fill do, and a stroke thinner than a pixel of the display is
 // drawn a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records
 // nothing.
-// It panics with ErrUnknownJoin and ErrUnknownCap for a join or a cap that IsNone, and with
-// ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter IsNone.
+// It panics with ErrUnknownJoin and ErrUnknownCap for a join or a cap that is not valid, and with
+// ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not valid.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	s.stroke(0, path, stroke, transform, style)
 }
@@ -126,10 +128,10 @@ func (s *Screen) fill(target draw.TextureID, path *draw.Path, transform geom.Mat
 // stroke records a stroke of a copy of the path into the target, and nothing for a stroke of no
 // width or an empty path.
 func (s *Screen) stroke(target draw.TextureID, path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	if stroke.Join.IsNone() {
+	if !stroke.Join.IsValid() {
 		panic(errors.Wrap(ErrUnknownJoin).WithField("join", int(stroke.Join)))
 	}
-	if stroke.Cap.IsNone() {
+	if !stroke.Cap.IsValid() {
 		panic(errors.Wrap(ErrUnknownCap).WithField("cap", int(stroke.Cap)))
 	}
 	if !(stroke.Width > 0) || path.IsEmpty() {
@@ -140,12 +142,12 @@ func (s *Screen) stroke(target draw.TextureID, path *draw.Path, stroke draw.Stro
 }
 
 // record records the command on the current layer. It panics with ErrUnknownBlend and
-// ErrUnknownFilter for a style whose blend or filter IsNone.
+// ErrUnknownFilter for a style whose blend or filter is not valid.
 func (s *Screen) record(command draw.Command) {
-	if command.Style.Blend.IsNone() {
+	if !command.Style.Blend.IsValid() {
 		panic(errors.Wrap(ErrUnknownBlend).WithField("blend", int(command.Style.Blend)))
 	}
-	if command.Style.Filter.IsNone() {
+	if !command.Style.Filter.IsValid() {
 		panic(errors.Wrap(ErrUnknownFilter).WithField("filter", int(command.Style.Filter)))
 	}
 

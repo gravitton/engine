@@ -138,7 +138,7 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 	t.Run("panics for no blend", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
-			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Blend: draw.BlendNone})
+			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Blend: draw.Blend(-1)})
 		}, engine.ErrUnknownBlend, map[string]any{"blend": -1})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
@@ -208,7 +208,7 @@ func TestScreen_Stroke(t *testing.T) {
 	})
 	t.Run("panics for no join", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
-			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(-1)}, at(0), draw.Style{})
 		}, engine.ErrUnknownJoin, map[string]any{"join": -1})
 	})
 	t.Run("panics for no cap", func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestScreen_Stroke(t *testing.T) {
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
-			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.FilterNone})
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.Filter(-1)})
 		}, engine.ErrUnknownFilter, map[string]any{"filter": -1})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
@@ -420,7 +420,7 @@ func TestCanvas_Stroke(t *testing.T) {
 	t.Run("panics for no join", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
 			var screen engine.Screen
-			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.JoinNone}, at(0), draw.Style{})
+			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(-1)}, at(0), draw.Style{})
 		}, engine.ErrUnknownJoin)
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {

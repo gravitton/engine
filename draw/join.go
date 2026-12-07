@@ -1,6 +1,6 @@
 package draw
 
-import "github.com/gravitton/errors"
+import "strconv"
 
 // Join is how a stroke turns a corner of its path, on the outer side of the turn.
 type Join int
@@ -13,38 +13,22 @@ const (
 	JoinBevel
 	// JoinRound rounds the corner with an arc of half the width about it.
 	JoinRound
-
-	// JoinNone is the absence of a join.
-	JoinNone Join = -1
+	// joinCount is the number of joins, kept after the last of them.
+	joinCount
 )
 
-// Joins returns every join but JoinNone, in order.
-func Joins() [3]Join {
-	return [3]Join{JoinMiter, JoinBevel, JoinRound}
+// Joins returns every join, in order.
+func Joins() [joinCount]Join {
+	return [joinCount]Join{JoinMiter, JoinBevel, JoinRound}
 }
 
-// ParseJoin returns the join with the name String prints, and an error for any other string.
-func ParseJoin(name string) (Join, error) {
-	if name == JoinNone.String() {
-		return JoinNone, nil
-	}
-
-	for _, join := range Joins() {
-		if join.String() == name {
-			return join, nil
-		}
-	}
-
-	return JoinNone, errors.New("draw: unknown join").WithField("name", name)
+// IsValid reports whether the join is one of the constants.
+func (j Join) IsValid() bool {
+	return j >= 0 && j < joinCount
 }
 
-// IsNone reports whether the join is none of JoinMiter, JoinBevel and JoinRound, so every other
-// value counts as JoinNone.
-func (j Join) IsNone() bool {
-	return j != JoinMiter && j != JoinBevel && j != JoinRound
-}
-
-// String returns the name of the join without its Join prefix, such as "Miter".
+// String returns the name of the join without its Join prefix, such as "Miter", and the type with
+// the number for a value that is none of the constants, such as "Join(7)".
 func (j Join) String() string {
 	switch j {
 	case JoinMiter:
@@ -54,23 +38,6 @@ func (j Join) String() string {
 	case JoinRound:
 		return "Round"
 	default:
-		return "None"
+		return "Join(" + strconv.Itoa(int(j)) + ")"
 	}
-}
-
-// MarshalText implements encoding.TextMarshaler with the name String prints.
-func (j Join) MarshalText() ([]byte, error) {
-	return []byte(j.String()), nil
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler through ParseJoin.
-func (j *Join) UnmarshalText(text []byte) error {
-	join, err := ParseJoin(string(text))
-	if err != nil {
-		return err
-	}
-
-	*j = join
-
-	return nil
 }

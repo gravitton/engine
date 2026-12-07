@@ -1,6 +1,6 @@
 package draw
 
-import "github.com/gravitton/errors"
+import "strconv"
 
 // Filter is how a sprite reads the texels of its texture between their centers.
 type Filter int
@@ -12,38 +12,22 @@ const (
 	// FilterLinear blends the four texels nearest to a point of the sprite by how near each is, the
 	// texels at the edge of the texture standing for those past it, so a sprite scaled up is smooth.
 	FilterLinear
-
-	// FilterNone is the absence of a filter.
-	FilterNone Filter = -1
+	// filterCount is the number of filters, kept after the last of them.
+	filterCount
 )
 
-// Filters returns every filter but FilterNone, in order.
-func Filters() [2]Filter {
-	return [2]Filter{FilterNearest, FilterLinear}
+// Filters returns every filter, in order.
+func Filters() [filterCount]Filter {
+	return [filterCount]Filter{FilterNearest, FilterLinear}
 }
 
-// ParseFilter returns the filter with the name String prints, and an error for any other string.
-func ParseFilter(name string) (Filter, error) {
-	if name == FilterNone.String() {
-		return FilterNone, nil
-	}
-
-	for _, filter := range Filters() {
-		if filter.String() == name {
-			return filter, nil
-		}
-	}
-
-	return FilterNone, errors.New("draw: unknown filter").WithField("name", name)
+// IsValid reports whether the filter is one of the constants.
+func (f Filter) IsValid() bool {
+	return f >= 0 && f < filterCount
 }
 
-// IsNone reports whether the filter is none of FilterNearest and FilterLinear, so every other value
-// counts as FilterNone.
-func (f Filter) IsNone() bool {
-	return f != FilterNearest && f != FilterLinear
-}
-
-// String returns the name of the filter without its Filter prefix, such as "Nearest".
+// String returns the name of the filter without its Filter prefix, such as "Nearest", and the type
+// with the number for a value that is none of the constants, such as "Filter(7)".
 func (f Filter) String() string {
 	switch f {
 	case FilterNearest:
@@ -51,23 +35,6 @@ func (f Filter) String() string {
 	case FilterLinear:
 		return "Linear"
 	default:
-		return "None"
+		return "Filter(" + strconv.Itoa(int(f)) + ")"
 	}
-}
-
-// MarshalText implements encoding.TextMarshaler with the name String prints.
-func (f Filter) MarshalText() ([]byte, error) {
-	return []byte(f.String()), nil
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler through ParseFilter.
-func (f *Filter) UnmarshalText(text []byte) error {
-	filter, err := ParseFilter(string(text))
-	if err != nil {
-		return err
-	}
-
-	*f = filter
-
-	return nil
 }

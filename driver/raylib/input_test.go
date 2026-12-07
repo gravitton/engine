@@ -41,8 +41,12 @@ func TestKeys(t *testing.T) {
 
 		assert.Equal(t, held, input.SetOf(all[:]...))
 	})
-	t.Run("holds every key once", func(t *testing.T) {
-		assert.Length(t, keys, len(input.Keys()))
+	t.Run("pairs every key once, in order", func(t *testing.T) {
+		all := input.Keys()
+		assert.Length(t, keys, len(all))
+		for i, row := range keys {
+			assert.Equal(t, row.button, all[i], row.button.String()+": ")
+		}
 	})
 }
 
@@ -55,7 +59,11 @@ func TestMouseButtons(t *testing.T) {
 
 		assert.Equal(t, held, input.SetOf(all[:]...))
 	})
-	t.Run("holds every button once", func(t *testing.T) {
-		assert.Length(t, mouseButtons, len(input.MouseButtons()))
+	t.Run("pairs every button once, in order", func(t *testing.T) {
+		all := input.MouseButtons()
+		assert.Length(t, mouseButtons, len(all))
+		for i, row := range mouseButtons {
+			assert.Equal(t, row.button, all[i], row.button.String()+": ")
+		}
 	})
 }
