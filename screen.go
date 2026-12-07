@@ -124,7 +124,7 @@ func (s *Screen) fill(target draw.TextureID, path *draw.Path, transform geom.Mat
 		return
 	}
 
-	s.record(draw.Command{Target: target, Path: s.paths.Copy(path), Transform: transform.Cast[float32](), Style: style})
+	s.recordShape(draw.Command{Kind: draw.KindFill, Target: target, Transform: transform.Cast[float32](), Style: style}, draw.Shape{Path: s.paths.Copy(path)})
 }
 
 // stroke records a stroke of a copy of the path into the target, and nothing for a stroke of no
@@ -140,7 +140,7 @@ func (s *Screen) stroke(target draw.TextureID, path *draw.Path, stroke draw.Stro
 		return
 	}
 
-	s.record(draw.Command{Target: target, Path: s.paths.Copy(path), Stroke: stroke, Transform: transform.Cast[float32](), Style: style})
+	s.recordShape(draw.Command{Kind: draw.KindStroke, Target: target, Transform: transform.Cast[float32](), Style: style}, draw.Shape{Path: s.paths.Copy(path), Stroke: stroke})
 }
 
 // record records the command on the current layer. It panics with ErrUnknownBlend and
@@ -157,6 +157,14 @@ func (s *Screen) record(command draw.Command) {
 	s.drawing.commands = append(s.drawing.commands, command)
 }
 
+// recordShape records the command of the shape, the shape kept beside the commands at the place
+// the command holds.
+func (s *Screen) recordShape(command draw.Command, shape draw.Shape) {
+	command.Shape = len(s.drawing.shapes)
+	s.record(command)
+	s.drawing.shapes = append(s.drawing.shapes, shape)
+}
+
 // project returns the projection of the target, the screen for the zero texture, through the
 // matrix, kept with the others of the frame.
 func (s *Screen) project(target draw.Texture, matrix geom.Matrix[float64]) *projection {
@@ -170,6 +178,7 @@ func (s *Screen) project(target draw.Texture, matrix geom.Matrix[float64]) *proj
 func (s *Screen) reset(size geom.Size[int], scale float64) {
 	s.drawing.clears = s.drawing.clears[:0]
 	s.drawing.commands = s.drawing.commands[:0]
+	s.drawing.shapes = s.drawing.shapes[:0]
 	s.size, s.scale = size, scale
 	s.layer = 0
 	s.projections = s.projections[:0]
@@ -184,7 +193,7 @@ func (s *Screen) raise() {
 
 // flush moves what the screen recorded into the frame through the renderer.
 func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
-	renderer.Flush(s.drawing.clears, s.drawing.commands, s.scale, frame)
+	renderer.Flush(s.drawing.clears, s.drawing.commands, s.drawing.shapes, s.scale, frame)
 }
 
 // Canvas is a target texture recorded onto through the screen in one frame: drawn into in its
@@ -289,6 +298,7 @@ func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[
 type Drawing struct {
 	clears   []draw.Clear
 	commands []draw.Command
+	shapes   []draw.Shape
 }
 
 // Clears returns the clears of the screen and of its canvases, in the order recorded.
@@ -300,6 +310,12 @@ func (d Drawing) Clears() []draw.Clear {
 // that drew it: the lowest scene drawn on the first, each scene above on the next.
 func (d Drawing) Commands() []draw.Command {
 	return d.commands
+}
+
+// Shapes returns the paths and strokes of the fills and strokes, each at the place its command
+// holds.
+func (d Drawing) Shapes() []draw.Shape {
+	return d.shapes
 }
 
 // projection is what a view or a canvas records through: the screen, the target it records into,

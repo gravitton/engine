@@ -381,6 +381,17 @@ func TestEngine_Frame(t *testing.T) {
 	})
 }
 
+func BenchmarkEngine_Frame(b *testing.B) {
+	e, err := engine.New(engine.Config{}, setup(&crowded{}))
+	assert.NoError(b, err)
+	d := headless.New()
+	for b.Loop() {
+		if err := d.Step(e, 1); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func TestEngine_Timeline(t *testing.T) {
 	var c engine.Capture
 	s := countedOf(nil)
@@ -526,6 +537,29 @@ func start(t *testing.T, scene engine.Scene) *game {
 	g.recording = recording
 
 	return g
+}
+
+// crowded is a scene that draws a frame of a game: two thousand sprites, and fifty capsules filled
+// and fifty stroked.
+type crowded struct {
+	capsule draw.Path
+}
+
+func (c *crowded) Tick(*engine.Context) {
+}
+
+func (c *crowded) Draw(screen *engine.Screen, _ float64) {
+	if c.capsule.IsEmpty() {
+		c.capsule.Capsule(geom.Cap(geom.Pt(0.0, 0.0), geom.Pt(40.0, 0.0), 10))
+	}
+	screen.Clear(dark)
+	for i := range 2000 {
+		screen.Draw(unit, at(float64(i%100)), draw.Style{Order: int32(i % 3)})
+	}
+	for i := range 50 {
+		screen.Fill(&c.capsule, at(float64(i)), draw.Style{})
+		screen.Stroke(&c.capsule, draw.Stroke{Width: 2, Join: draw.JoinRound}, at(float64(i)), draw.Style{})
+	}
 }
 
 func hello(engine.Services) (engine.Scene, error) {

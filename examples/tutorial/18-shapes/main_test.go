@@ -19,21 +19,21 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 		shapes := g.CommandsOfOrder(orderShape)
 		assert.Length(t, shapes, 2)
-		assert.Equal(t, shapes[0].Stroke, draw.Stroke{})
-		assert.Equal(t, shapes[1].Stroke, draw.Stroke{Width: outlineWidth})
-		assert.Length(t, contours(shapes[1].Path), 6)
-		assert.Equal(t, contours(shapes[1].Path)[0], contour{points: 2 * points, closed: true})
-		for _, c := range contours(shapes[1].Path) {
+		assert.Equal(t, shapes[0].Kind, draw.KindFill)
+		assert.Equal(t, g.Shape(shapes[1]).Stroke, draw.Stroke{Width: outlineWidth})
+		assert.Length(t, contours(g.Shape(shapes[1]).Path), 6)
+		assert.Equal(t, contours(g.Shape(shapes[1]).Path)[0], contour{points: 2 * points, closed: true})
+		for _, c := range contours(g.Shape(shapes[1]).Path) {
 			assert.True(t, c.closed)
 		}
 	})
 	t.Run("turns every shape but the circle, a quarter turn every two seconds", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 		g.Step(1)
-		before := polygons(g.CommandsOfOrder(orderShape)[0].Path)
+		before := polygons(g.Shape(g.CommandsOfOrder(orderShape)[0]).Path)
 
 		g.Step(2 * engine.TickRate)
-		after := polygons(g.CommandsOfOrder(orderShape)[0].Path)
+		after := polygons(g.Shape(g.CommandsOfOrder(orderShape)[0]).Path)
 		for i := range before {
 			if i == 2 {
 				assert.Equal(t, after[i], before[i])
@@ -49,15 +49,16 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 		track := g.CommandsOfOrder(orderTrack)
 		assert.Length(t, track, 1)
-		assert.Equal(t, track[0].Stroke, draw.Stroke{Width: trackWidth})
-		assert.Equal(t, g.CommandsOfOrder(orderGuide)[0].Stroke, draw.Stroke{Width: guideWidth, Join: draw.JoinBevel})
-		for c := range track[0].Path.Contours() {
+		assert.Equal(t, g.Shape(track[0]).Stroke, draw.Stroke{Width: trackWidth})
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderGuide)[0]).Stroke, draw.Stroke{Width: guideWidth, Join: draw.JoinBevel})
+		drawn := g.Shape(track[0])
+		for c := range drawn.Path.Contours() {
 			line := c.AppendPolyline(nil, 0.25)
 			assert.Equal(t, line[0], geom.Pt(-280.0, 130.0))
 			assert.Equal(t, line[len(line)-1], geom.Pt(280.0, 130.0))
 		}
-		assert.Length(t, contours(track[0].Path), 1)
-		assert.False(t, contours(track[0].Path)[0].closed)
+		assert.Length(t, contours(g.Shape(track[0]).Path), 1)
+		assert.False(t, contours(g.Shape(track[0]).Path)[0].closed)
 	})
 	t.Run("draws no line before a click", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
@@ -74,8 +75,9 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 		line := g.CommandsOfOrder(orderLine)
 		assert.Length(t, line, 1)
-		assert.Equal(t, line[0].Stroke, draw.Stroke{Width: lineWidth})
-		for c := range line[0].Path.Contours() {
+		assert.Equal(t, g.Shape(line[0]).Stroke, draw.Stroke{Width: lineWidth})
+		drawn := g.Shape(line[0])
+		for c := range drawn.Path.Contours() {
 			assert.Equal(t, c.AppendPolyline(nil, 0), []geom.Point[float64]{geom.Pt(-220.0, 0.0), geom.Pt(-120.0, -80.0), geom.Pt(80.0, -60.0)})
 		}
 	})
@@ -85,7 +87,7 @@ func TestScene(t *testing.T) {
 		g.Click(input.MouseButtonLeft, geom.Pt(200.0, 100.0))
 
 		g.Press(input.KeyBackspace)
-		assert.Equal(t, contours(g.CommandsOfOrder(orderLine)[0].Path), []contour{{points: 2}})
+		assert.Equal(t, contours(g.Shape(g.CommandsOfOrder(orderLine)[0]).Path), []contour{{points: 2}})
 
 		g.Press(input.KeyBackspace)
 		assert.Length(t, g.CommandsOfOrder(orderLine), 0)
@@ -110,30 +112,30 @@ func TestScene(t *testing.T) {
 		g.Click(input.MouseButtonLeft, geom.Pt(100.0, 180.0))
 
 		g.Press(input.KeyJ)
-		assert.Equal(t, g.CommandsOfOrder(orderShape)[1].Stroke.Join, draw.JoinBevel)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Join, draw.JoinBevel)
-		assert.Equal(t, g.CommandsOfOrder(orderLine)[0].Stroke.Join, draw.JoinBevel)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderShape)[1]).Stroke.Join, draw.JoinBevel)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Join, draw.JoinBevel)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderLine)[0]).Stroke.Join, draw.JoinBevel)
 
 		g.Press(input.KeyJ)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Join, draw.JoinRound)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Join, draw.JoinRound)
 
 		g.Press(input.KeyJ)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Join, draw.JoinMiter)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Join, draw.JoinMiter)
 	})
 	t.Run("switches the cap of the track and the line with C, through every cap", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 		g.Click(input.MouseButtonLeft, geom.Pt(100.0, 180.0))
 
 		g.Press(input.KeyC)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Cap, draw.CapSquare)
-		assert.Equal(t, g.CommandsOfOrder(orderLine)[0].Stroke.Cap, draw.CapSquare)
-		assert.Equal(t, g.CommandsOfOrder(orderGuide)[0].Stroke.Cap, draw.CapButt)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Cap, draw.CapSquare)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderLine)[0]).Stroke.Cap, draw.CapSquare)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderGuide)[0]).Stroke.Cap, draw.CapButt)
 
 		g.Press(input.KeyC)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Cap, draw.CapRound)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Cap, draw.CapRound)
 
 		g.Press(input.KeyC)
-		assert.Equal(t, g.CommandsOfOrder(orderTrack)[0].Stroke.Cap, draw.CapButt)
+		assert.Equal(t, g.Shape(g.CommandsOfOrder(orderTrack)[0]).Stroke.Cap, draw.CapButt)
 	})
 	t.Run("allocates nothing in a frame once it has drawn one, a line included", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)

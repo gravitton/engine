@@ -106,7 +106,7 @@ func (s *stroker) corner(point geom.Point[float64], before, after geom.Vector[fl
 	}
 
 	if s.join == draw.JoinRound {
-		sweep := math.Atan2(turn, dot)
+		sweep := geom.Vec(dot, turn).Angle()
 		if turn == 0 {
 			sweep = -math.Pi
 		}

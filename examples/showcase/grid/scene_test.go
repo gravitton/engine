@@ -324,8 +324,8 @@ func TestScene_Draw(t *testing.T) {
 		g.Step(1)
 		path := g.CommandsOfOrder(orderPath)
 		assert.Length(t, path, 1)
-		assert.Equal(t, path[0].Stroke, draw.Stroke{Width: pathWidth, Join: draw.JoinRound})
-		points := screenPoints(path[0])
+		assert.Equal(t, g.Shape(path[0]).Stroke, draw.Stroke{Width: pathWidth, Join: draw.JoinRound})
+		points := g.screenPoints(path[0])
 		geomtest.AssertPoint(t, points[0], enginetest.Center(g.scout()))
 		geomtest.AssertPoint(t, points[len(points)-1], enginetest.Center(g.goal()))
 	})
@@ -410,7 +410,7 @@ func (g *game) isCenter(point geom.Point[float32]) bool {
 // hasDiagonalStep reports whether a step of the path of the last frame crosses the corner of a
 // square rather than its side, on an unturned camera.
 func (g *game) hasDiagonalStep() bool {
-	points := screenPoints(g.CommandsOfOrder(orderPath)[0])
+	points := g.screenPoints(g.CommandsOfOrder(orderPath)[0])
 	for i := 1; i < len(points); i++ {
 		step := points[i].Subtract(points[i-1])
 		if math.Abs(float64(step.X)) > 1e-2 && math.Abs(float64(step.Y)) > 1e-2 {
@@ -427,21 +427,22 @@ func (g *game) spacing() float32 {
 	return float32(g.center(0, 0).DistanceTo(g.center(1, 0)))
 }
 
-// bottom returns how low on the screen the bottom of the sprite the command draws lies.
-func bottom(command draw.Command) float32 {
-	return enginetest.Center(command).Y + command.Transform.E*float32(command.Sprite.Region.Height())/2
-}
-
 // screenPoints returns the points of the line of the path the command draws, on the screen.
-func screenPoints(command draw.Command) []geom.Point[float32] {
+func (g *game) screenPoints(command draw.Command) []geom.Point[float32] {
 	var points []geom.Point[float32]
-	for contour := range command.Path.Contours() {
+	shape := g.Shape(command)
+	for contour := range shape.Path.Contours() {
 		for _, point := range contour.AppendPolyline(nil, 0) {
 			points = append(points, point.Transform(command.Transform).Cast[float32]())
 		}
 	}
 
 	return points
+}
+
+// bottom returns how low on the screen the bottom of the sprite the command draws lies.
+func bottom(command draw.Command) float32 {
+	return enginetest.Center(command).Y + command.Transform.E*float32(command.Sprite.Region.Height())/2
 }
 
 // start returns the game of a map of the sheets, its frames a tick long.

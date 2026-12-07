@@ -350,11 +350,11 @@ func (s *sprites) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style
 }
 
 func (s *sprites) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	*s = append(*s, draw.Command{Path: *path, Transform: transform.Cast[float32](), Style: style})
+	*s = append(*s, draw.Command{Kind: draw.KindFill, Transform: transform.Cast[float32](), Style: style})
 }
 
 func (s *sprites) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	*s = append(*s, draw.Command{Path: *path, Stroke: stroke, Transform: transform.Cast[float32](), Style: style})
+	*s = append(*s, draw.Command{Kind: draw.KindStroke, Transform: transform.Cast[float32](), Style: style})
 }
 
 func drawn(font text.Font, line string) sprites {

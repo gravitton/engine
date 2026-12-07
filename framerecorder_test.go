@@ -76,7 +76,7 @@ func TestLastFrame_Record(t *testing.T) {
 		var expected draw.Path
 		expected.PointXY(1, 0)
 		expected.PointXY(9, 9)
-		assert.Equal(t, recording.Commands[0].Path, expected)
+		assert.Equal(t, recording.Shapes[recording.Commands[0].Shape].Path, expected)
 	})
 	t.Run("keeps the clips the ticks of the frame played, in the order asked", func(t *testing.T) {
 		g, clip := played(t)

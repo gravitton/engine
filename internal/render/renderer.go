@@ -32,6 +32,7 @@ type Renderer struct {
 	stroker   stroker
 	scale     float64
 	pixels    geom.Matrix[float32]
+	shapes    []draw.Shape
 }
 
 // Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
@@ -44,8 +45,8 @@ type Renderer struct {
 // together, the targets in the order their first command was given, and the screen's last; within a
 // target the commands follow their layer, then their order, then the order given, and run in as few
 // draws as they fit: a draw ends where the target, the texture or anything of the style but the
-// order and the tint changes, or its vertices are full. A command of a path fills or strokes it,
-// with the zero texture, and any other draws its sprite. A fill triangulates every contour on its
+// order and the tint changes, or its vertices are full. A fill or a stroke reads its path and its
+// stroke from the shapes, at the place it holds, and draws with the zero texture. A fill triangulates every contour on its
 // own, so contours that overlap blend twice and one that crosses itself is filled in part, and a
 // stroke overlaps itself on the inner side of a corner. The edges of a fill and the outside of a
 // stroke fade out over a pixel of the target, half inside them and half outside, measured by the
@@ -53,8 +54,9 @@ type Renderer struct {
 // over a pixel, as faint as it is thinner. A transform that collapses the path draws nothing of it.
 // A contour too large for one draw goes on into the next, each copying the vertices its triangles
 // use.
-func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, scale float64, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, shapes []draw.Shape, scale float64, frame *driver.Frame) {
 	r.scale, r.pixels = scale, geom.ScaleMatrix(float32(scale), float32(scale))
+	r.shapes = shapes
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Target: c.Target, Color: r.premultiplied(c.Color)})
 	}
@@ -102,17 +104,16 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 		return
 	}
 
-	if !command.Path.IsEmpty() {
-		r.batchPath(command, run, frame)
-
-		return
+	switch command.Kind {
+	case draw.KindSprite:
+		r.batchSprite(command, run, frame)
+	case draw.KindFill, draw.KindStroke:
+		r.batchPath(command, &r.shapes[command.Shape], run, frame)
 	}
-
-	r.batchSprite(command, run, frame)
 }
 
 // runFor returns the run the command is drawn in, of no vertices yet: its target, its texture, the
-// zero one for a path, and its style. It returns false where its clip holds no pixel.
+// zero one for a fill or a stroke, and its style. It returns false where its clip holds no pixel.
 func (r *Renderer) runFor(command *draw.Command) (driver.Draw, bool) {
 	clip, drawn := r.clip(command)
 	run := driver.Draw{
@@ -122,7 +123,7 @@ func (r *Renderer) runFor(command *draw.Command) (driver.Draw, bool) {
 		Blend:  command.Style.Blend,
 		Clip:   clip,
 	}
-	if command.Path.IsEmpty() {
+	if command.Kind == draw.KindSprite {
 		run.Texture = command.Sprite.Texture.ID
 	}
 
@@ -160,30 +161,30 @@ func (r *Renderer) unit(value float64) float64 {
 	return min(value, 1)
 }
 
-// batchPath appends the triangles that fill or stroke the path of the command, measured by a pixel
+// batchPath appends the triangles that fill or stroke the path of the shape, measured by a pixel
 // of the screen in the space of the path: one over the most its transform stretches a length, so a
 // curve stays as smooth and an edge fades as far however it is zoomed. A transform that collapses
 // the path draws nothing of it.
-func (r *Renderer) batchPath(command *draw.Command, run driver.Draw, frame *driver.Frame) {
+func (r *Renderer) batchPath(command *draw.Command, shape *draw.Shape, run driver.Draw, frame *driver.Frame) {
 	pixel := 1 / r.transform(command).MaxScale()
 	if math.IsInf(pixel, 1) {
 		return
 	}
 
-	if command.Stroke.Width > 0 {
-		r.batchStroke(command, run, pixel, frame)
+	if command.Kind == draw.KindStroke {
+		r.batchStroke(command, shape, run, pixel, frame)
 
 		return
 	}
 
-	r.batchFill(command, run, pixel, frame)
+	r.batchFill(command, shape, run, pixel, frame)
 }
 
-// batchFill appends the triangles that fill every contour of the path of the command, their edges
+// batchFill appends the triangles that fill every contour of the path of the shape, their edges
 // faded over the pixel, a contour thinner than a pixel as faint as it is thinner.
-func (r *Renderer) batchFill(command *draw.Command, run driver.Draw, pixel float64, frame *driver.Frame) {
+func (r *Renderer) batchFill(command *draw.Command, shape *draw.Shape, run driver.Draw, pixel float64, frame *driver.Frame) {
 	tint := r.premultiplied(command.Style.Tint)
-	for contour := range command.Path.Contours() {
+	for contour := range shape.Path.Contours() {
 		r.points = contour.AppendPolygon(r.points[:0], tolerance*pixel)
 		r.triangulate()
 		r.mesh.reset()
@@ -212,16 +213,16 @@ func (r *Renderer) triangulate() {
 	}
 }
 
-// batchStroke appends the triangles that stroke every contour of the path of the command, its
+// batchStroke appends the triangles that stroke every contour of the path of the shape, its
 // outside faded; a stroke thinner than a pixel is a pixel wide and as faint as it is thinner.
-func (r *Renderer) batchStroke(command *draw.Command, run driver.Draw, pixel float64, frame *driver.Frame) {
-	stroke, tint := command.Stroke, r.premultiplied(command.Style.Tint)
+func (r *Renderer) batchStroke(command *draw.Command, shape *draw.Shape, run driver.Draw, pixel float64, frame *driver.Frame) {
+	stroke, tint := shape.Stroke, r.premultiplied(command.Style.Tint)
 	if stroke.Width < pixel {
 		tint = r.faded(tint, stroke.Width/pixel)
 		stroke.Width = pixel
 	}
 
-	for contour := range command.Path.Contours() {
+	for contour := range shape.Path.Contours() {
 		r.points = contour.AppendPolyline(r.points[:0], tolerance*pixel)
 		r.mesh.reset()
 		r.stroker.stroke(&r.mesh, r.points, contour.IsClosed(), stroke, pixel)

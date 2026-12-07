@@ -21,9 +21,11 @@ func TestNewScene(t *testing.T) {
 	t.Run("fills and outlines one shape of every kind, and outlines the field", func(t *testing.T) {
 		field := g.CommandsOfOrder(orderField)
 		assert.Length(t, field, 3)
-		assert.Equal(t, field[0].Stroke, draw.Stroke{})
-		assert.Length(t, slices.Collect(field[0].Path.Contours()), len(newField()))
-		assert.Equal(t, field[1].Stroke, draw.Stroke{Width: outlineWidth, Join: draw.JoinRound})
+		filled := g.Shape(field[0])
+		assert.Equal(t, field[0].Kind, draw.KindFill)
+		assert.Length(t, slices.Collect(filled.Path.Contours()), len(newField()))
+		assert.Equal(t, field[1].Kind, draw.KindStroke)
+		assert.Equal(t, g.Shape(field[1]).Stroke, draw.Stroke{Width: outlineWidth, Join: draw.JoinRound})
 	})
 	t.Run("draws the legend below the field, naming every call", func(t *testing.T) {
 		assert.Equal(t, slices.Collect(s.font.Texts(g.Commands())), []string{legend})
@@ -50,7 +52,8 @@ func TestScene_Tick(t *testing.T) {
 
 		g.Drag(input.MouseButtonLeft, screenAt(newProbe().center), screenAt(geom.Pt(-230.0, -120.0)))
 		geomtest.AssertPoint(t, s.probe.center, geom.Pt(-230.0, -120.0))
-		assert.Length(t, slices.Collect(g.CommandsOfOrder(orderClip)[0].Path.Contours()), 1)
+		clip := g.Shape(g.CommandsOfOrder(orderClip)[0])
+		assert.Length(t, slices.Collect(clip.Path.Contours()), 1)
 	})
 	t.Run("outlines the diamond tinted where it overlaps a shape", func(t *testing.T) {
 		g, s := start(t)
@@ -78,7 +81,7 @@ func TestScene_Draw(t *testing.T) {
 
 		g.Step(1)
 		assert.True(t, slices.ContainsFunc(g.CommandsOfOrder(orderMoving), func(command draw.Command) bool {
-			return command.Style.Tint == touched && command.Stroke.Width == 0
+			return command.Style.Tint == touched && command.Kind == draw.KindFill
 		}))
 		assert.True(t, slices.ContainsFunc(g.CommandsOfOrder(orderRay), func(command draw.Command) bool {
 			return command.Style.Tint == normalTint
@@ -329,7 +332,7 @@ func start(t *testing.T) (*enginetest.Game, *scene) {
 func outlineOf(g *enginetest.Game) draw.Command {
 	moving := g.CommandsOfOrder(orderMoving)
 	index := slices.IndexFunc(moving, func(command draw.Command) bool {
-		return command.Stroke.Width == outlineWidth
+		return g.Shape(command).Stroke.Width == outlineWidth
 	})
 
 	return moving[index]

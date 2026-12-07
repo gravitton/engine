@@ -21,6 +21,8 @@ type FrameRecord struct {
 	Clears []draw.Clear
 	// Commands are the sprites and paths, in the order recorded, as Drawing.Commands returns them.
 	Commands []draw.Command
+	// Shapes are the paths and strokes of the fills and strokes, as Drawing.Shapes returns them.
+	Shapes []draw.Shape
 	// Plays are the clips played, in the order asked.
 	Plays []audio.Play
 }
@@ -37,11 +39,10 @@ type LastFrame struct {
 func (l *LastFrame) Record(drawing Drawing, plays []audio.Play) {
 	l.Clears = append(l.Clears[:0], drawing.Clears()...)
 	l.Commands = append(l.Commands[:0], drawing.Commands()...)
+	l.Shapes = append(l.Shapes[:0], drawing.Shapes()...)
 	l.paths.Reset()
-	for i := range l.Commands {
-		if command := &l.Commands[i]; !command.Path.IsEmpty() {
-			command.Path = l.paths.Copy(&command.Path)
-		}
+	for i := range l.Shapes {
+		l.Shapes[i].Path = l.paths.Copy(&l.Shapes[i].Path)
 	}
 	l.Plays = append(l.Plays[:0], plays...)
 }

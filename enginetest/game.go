@@ -153,14 +153,9 @@ func (g *Game) Clears() []draw.Clear {
 }
 
 // Commands returns a copy of the sprites and paths of the last frame, in the order recorded, which
-// the frames after it leave as it is.
+// the frames after it leave as it is. Shape returns the path and the stroke of a fill or a stroke.
 func (g *Game) Commands() []draw.Command {
-	commands := make([]draw.Command, 0, len(g.recording.Commands))
-	for _, command := range g.recording.Commands {
-		commands = append(commands, g.copied(command))
-	}
-
-	return commands
+	return slices.Clone(g.recording.Commands)
 }
 
 // CommandsOfOrder returns a copy of the sprites and paths of the last frame whose style has the
@@ -169,25 +164,26 @@ func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 	var commands []draw.Command
 	for _, command := range g.recording.Commands {
 		if command.Style.Order == order {
-			commands = append(commands, g.copied(command))
+			commands = append(commands, command)
 		}
 	}
 
 	return commands
 }
 
-// copied returns the command with a path of its own, where the recording reuses its path for the
-// next frame.
-func (g *Game) copied(command draw.Command) draw.Command {
-	if command.Path.IsEmpty() {
-		return command
+// Shape returns a copy of the path and the stroke of a fill or a stroke of the last frame, with a
+// path of its own, which the frames after it leave as it is, and the zero shape for a sprite.
+func (g *Game) Shape(command draw.Command) draw.Shape {
+	if command.Kind == draw.KindSprite {
+		return draw.Shape{}
 	}
 
+	shape := g.recording.Shapes[command.Shape]
 	var path draw.Path
-	path.Path(&command.Path)
-	command.Path = path
+	path.Path(&shape.Path)
+	shape.Path = path
 
-	return command
+	return shape
 }
 
 // Plays returns a copy of the clips the ticks of the last frame played, in the order asked.

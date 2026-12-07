@@ -160,7 +160,8 @@ func TestScreen_Fill(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Commands, []draw.Command{{Path: box, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Kind: draw.KindFill, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box}})
 	})
 	t.Run("records nothing of an empty path", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -194,7 +195,8 @@ func TestScreen_Stroke(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Commands, []draw.Command{{Path: box, Stroke: stroke, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Kind: draw.KindStroke, Transform: drawnAt(1), Style: draw.Style{Order: 2}}})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box, Stroke: stroke}})
 	})
 	t.Run("records nothing of no width, a negative one or an empty path", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -390,7 +392,8 @@ func TestCanvas_Fill(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Path: box, Transform: drawnAt(1)}})
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Kind: draw.KindFill, Target: target.ID, Transform: drawnAt(1)}})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box}})
 	})
 	t.Run("records nothing of an empty path", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -415,7 +418,8 @@ func TestCanvas_Stroke(t *testing.T) {
 		}))
 
 		g.step(1)
-		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Path: box, Stroke: stroke, Transform: drawnAt(1)}})
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Kind: draw.KindStroke, Target: target.ID, Transform: drawnAt(1)}})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box, Stroke: stroke}})
 	})
 	t.Run("panics for no join", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
@@ -483,8 +487,9 @@ func TestView_Fill(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Path: box, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
+			{Kind: draw.KindFill, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
 		})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box}})
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
@@ -503,8 +508,9 @@ func TestView_Stroke(t *testing.T) {
 
 		g.step(1)
 		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Path: box, Stroke: stroke, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
+			{Kind: draw.KindStroke, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
 		})
+		assert.Equal(t, g.recording.Shapes, []draw.Shape{{Path: box, Stroke: stroke}})
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {

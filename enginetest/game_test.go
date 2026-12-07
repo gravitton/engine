@@ -186,14 +186,6 @@ func TestGame_Commands(t *testing.T) {
 
 		assert.Equal(t, commands[0].Style.Order, int32(0))
 	})
-	t.Run("returns paths the frames after it leave as they are", func(t *testing.T) {
-		g := enginetest.Start(t, engine.Config{}, setupOf(&outline{}))
-		g.Step(1)
-		first := g.Commands()
-
-		g.Step(1)
-		assert.Equal(t, first[0].Path, triangleAt(1))
-	})
 }
 
 func TestGame_CommandsOfOrder(t *testing.T) {
@@ -208,13 +200,30 @@ func TestGame_CommandsOfOrder(t *testing.T) {
 	t.Run("returns none for an order nothing is drawn in", func(t *testing.T) {
 		assert.Empty(t, g.CommandsOfOrder(2))
 	})
-	t.Run("returns paths the frames after it leave as they are", func(t *testing.T) {
+}
+
+func TestGame_Shape(t *testing.T) {
+	t.Run("returns the shape of a fill or a stroke of the last frame", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setupOf(&outline{}))
 		g.Step(1)
-		first := g.CommandsOfOrder(0)
+
+		command := g.Commands()[0]
+		assert.Equal(t, command.Kind, draw.KindFill)
+		assert.Equal(t, g.Shape(command), draw.Shape{Path: triangleAt(1)})
+	})
+	t.Run("returns a path the frames after it leave as it is", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&outline{}))
+		g.Step(1)
+		first := g.Shape(g.Commands()[0])
 
 		g.Step(1)
-		assert.Equal(t, first[0].Path, triangleAt(1))
+		assert.Equal(t, first.Path, triangleAt(1))
+	})
+	t.Run("returns the zero shape for a sprite", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+		g.Step(1)
+
+		assert.Equal(t, g.Shape(g.Commands()[0]), draw.Shape{})
 	})
 }
 
