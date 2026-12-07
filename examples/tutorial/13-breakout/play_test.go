@@ -144,6 +144,16 @@ func TestPlay(t *testing.T) {
 		assert.Less(t, p.velocity.Y, 0)
 		assert.Greater(t, p.velocity.X, 0)
 	})
+	t.Run("pushes the ball out of the paddle allocating nothing", func(t *testing.T) {
+		_, _, p := playing(t, func(p *play) {
+			fly(p, geom.Pt(160.0, 166.0), geom.Vec(0.0, -1.0))
+		})
+		ball := p.ballCircle()
+
+		assert.Allocates(t, func() {
+			sinkCircle = p.shoved(ball)
+		}, 0)
+	})
 	t.Run("shows a banner over a lost ball while the play goes on beneath, until the launch", func(t *testing.T) {
 		g, shared, p := playing(t, func(p *play) {
 			fly(p, geom.Pt(20.0, 176.0), geom.Vec(0.0, 5.0))
@@ -201,7 +211,7 @@ func played(clip audio.Clip, x float64) audio.Play {
 
 // overlaps reports whether the ball and the box share more than a point of their edges.
 func overlaps(ball geom.Circle[float64], box geom.Box[float64]) bool {
-	contact, ok := geom.Collide[float64](ball, box)
+	contact, ok := ball.CollideBox(box)
 
 	return ok && contact.Depth > 0
 }
@@ -239,3 +249,5 @@ func playing(t *testing.T, arrange func(p *play)) (*enginetest.Game, *game, *pla
 
 	return g, shared, p
 }
+
+var sinkCircle geom.Circle[float64]

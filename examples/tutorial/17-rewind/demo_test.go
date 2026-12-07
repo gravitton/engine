@@ -12,9 +12,9 @@ func TestDemo(t *testing.T) {
 	demo.Skip(t)
 	g := enginetest.Start(t, config, setup)
 
-	g.Hold(input.KeyArrowRight, 60)
-	g.Step(200)
+	toppled(g, 300, 320, 340, 360, 380, 400, 420, 440, 460, 480, 500, 520, 540, 560, 580)
+	g.Step(120)
 	g.Input.Keys = g.Input.Keys.Add(input.KeyR)
-	g.Step(60)
+	g.Step(95)
 	demo.Write(t, "screenshot.png", demo.ScreenshotFromGame(g))
 }

@@ -170,7 +170,7 @@ func (p *play) launch(rand *random.Rand) {
 // shoved returns the ball pushed back out of the paddle where the paddle slid into it, sent up
 // off the paddle if it was falling.
 func (p *play) shoved(ball geom.Circle[float64]) geom.Circle[float64] {
-	contact, ok := geom.Collide[float64](ball, p.paddleBox())
+	contact, ok := ball.CollideBox(p.paddleBox())
 	if !ok || contact.Depth == 0 {
 		return ball
 	}

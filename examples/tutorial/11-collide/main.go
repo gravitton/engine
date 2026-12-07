@@ -102,7 +102,7 @@ func (s *scene) edges(screen geom.Size[int]) [4]geom.Box[float64] {
 }
 
 func (s *scene) bounce(ball geom.Circle[float64], obstacle geom.Box[float64]) geom.Circle[float64] {
-	contact, ok := geom.Collide[float64](ball, obstacle)
+	contact, ok := ball.CollideBox(obstacle)
 	if !ok {
 		return ball
 	}

@@ -1,3 +1,5 @@
+//engine:simulation
+
 package main
 
 // kind is what a body of the broad phase is, in the order a pair is read in.
@@ -20,8 +22,6 @@ type body struct {
 // whose boxes touch across its edges, filled anew every tick so their order follows the bodies
 // alone, and the circles of each pair that meet decide it, in the order the pairs come in. Rocks
 // bounce off each other, a shot hits a rock, a rock hits the ship and the ship collects a crystal.
-//
-//engine:simulation
 func (p *play) collide() {
 	p.hash.Clear()
 	if p.ship.isFlying() {
@@ -59,8 +59,6 @@ func (p *play) collide() {
 
 // crash takes the ship out of play and a life with it where the rock meets it, unless the ship is
 // shielded, and breaks the rock.
-//
-//engine:simulation
 func (p *play) crash(rock int) {
 	r := &p.rocks[rock]
 	if p.ship.shielded > 0 || !p.ship.isFlying() {
@@ -77,8 +75,6 @@ func (p *play) crash(rock int) {
 }
 
 // collect scores the crystal where the ship meets it, and takes it out.
-//
-//engine:simulation
 func (p *play) collect(crystal int) {
 	c := &p.crystals[crystal]
 	if _, ok := world.collide(p.ship.circle(), c.circle()); !ok || c.isGone() {
@@ -93,8 +89,6 @@ func (p *play) collect(crystal int) {
 
 // bounce pushes apart two rocks that overlap, the lighter the farther, and bounces them off each
 // other along the normal where they are moving closer, as two balls of their weights would.
-//
-//engine:simulation
 func (p *play) bounce(a, b *rock) {
 	contact, ok := world.collide(a.circle(), b.circle())
 	if !ok {
@@ -113,8 +107,6 @@ func (p *play) bounce(a, b *rock) {
 }
 
 // shoot spends the shot on the rock where they meet, the rock hit, unless either is spent already.
-//
-//engine:simulation
 func (p *play) shoot(rock, shot int) {
 	r, s := &p.rocks[rock], &p.shots[shot]
 	if r.spent || s.spent {

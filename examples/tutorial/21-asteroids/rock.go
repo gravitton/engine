@@ -1,10 +1,11 @@
+//engine:simulation
+
 package main
 
 import (
 	"math"
 
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/random"
 	geom "github.com/gravitton/geometry"
 )
@@ -55,8 +56,6 @@ type rock struct {
 
 // newRock returns a rock of the tier at the point, drifting with the drift and on a random way at
 // a random speed of its tier, its outline and its turning random.
-//
-//engine:simulation
 func newRock(rand *random.Rand, t tier, position geom.Point[float64], drift geom.Vector[float64]) rock {
 	direction := geom.Vec(rand.Range(-1, 1), rand.Range(-1, 1)).Normalize()
 	speed := rand.Range(tiers[t].slowest, tiers[t].fastest)
@@ -71,22 +70,16 @@ func newRock(rand *random.Rand, t tier, position geom.Point[float64], drift geom
 }
 
 // radius returns the radius of the rock's tier, the size its outline is drawn at.
-//
-//engine:simulation
 func (r *rock) radius() float64 {
 	return tiers[r.tier].radius
 }
 
 // circle returns the circle the rock meets other bodies within, inside the corners of its outline.
-//
-//engine:simulation
 func (r *rock) circle() geom.Circle[float64] {
 	return geom.Circ(r.position, rockBody*r.radius())
 }
 
 // mass returns the weight of the rock in a bounce, its area.
-//
-//engine:simulation
 func (r *rock) mass() float64 {
 	radius := r.radius()
 
@@ -94,15 +87,11 @@ func (r *rock) mass() float64 {
 }
 
 // isGone reports whether a shot or the ship broke the rock in this tick.
-//
-//engine:simulation
 func (r *rock) isGone() bool {
 	return r.spent
 }
 
 // advance moves the rock across the world and turns it.
-//
-//engine:simulation
 func (r *rock) advance() {
 	r.move()
 	r.spin.Set(r.spin.Current() + r.turning)
@@ -110,8 +99,6 @@ func (r *rock) advance() {
 
 // split returns the two rocks of the next tier the rock splits into, at either side of it and
 // slower than it, and false for a rock of the smallest tier, which splits into none.
-//
-//engine:simulation
 func (r *rock) split(rand *random.Rand) ([2]rock, bool) {
 	if r.tier == tierSmall {
 		return [2]rock{}, false
@@ -125,18 +112,4 @@ func (r *rock) split(rand *random.Rand) ([2]rock, bool) {
 		newRock(rand, child, world.wrap(r.position.Add(apart)), drift),
 		newRock(rand, child, world.wrap(r.position.Add(apart.Negate())), drift),
 	}, true
-}
-
-// angleAt returns the angle the rock is drawn turned by at the alpha.
-func (r *rock) angleAt(alpha float64) float64 {
-	return r.spin.At(alpha, geom.Lerp[float64])
-}
-
-// outline adds the outline of the rock to the path, about the origin at a radius of one.
-func (r *rock) outline(path *draw.Path) {
-	for i, corner := range r.corners {
-		sin, cos := math.Sincos(float64(i) * 2 * math.Pi / rockCorners)
-		path.PointXY(cos*corner, sin*corner)
-	}
-	path.Close()
 }

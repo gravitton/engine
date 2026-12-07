@@ -1,3 +1,5 @@
+//engine:simulation
+
 package main
 
 import (
@@ -15,24 +17,18 @@ type torus struct {
 }
 
 // wrap returns the point moved by whole extents of the world into it.
-//
-//engine:simulation
 func (w torus) wrap(point geom.Point[float64]) geom.Point[float64] {
 	return w.bounds.Wrap(point)
 }
 
 // nearest returns the copy of the point nearest the given one, across the edges where they are
 // nearer that way.
-//
-//engine:simulation
 func (w torus) nearest(point, to geom.Point[float64]) geom.Point[float64] {
 	return w.bounds.MoveTo(to).Wrap(point)
 }
 
 // collide returns how the circles meet across the edges of the world, the given one taken at its
 // copy nearest this one, and false where they do not.
-//
-//engine:simulation
 func (w torus) collide(a, b geom.Circle[float64]) (geom.Contact[float64], bool) {
 	b.Center = w.nearest(b.Center, a.Center)
 

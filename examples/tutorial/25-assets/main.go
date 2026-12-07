@@ -130,21 +130,31 @@ func loadWalker(assets *engine.Assets, file string, data []byte) (walker, error)
 	}
 
 	var w walker
-	for _, tag := range []struct {
-		name string
-		slot *animation.Animation
-	}{{"idle", &w.idle}, {"walk", &w.walk}, {"wave", &w.wave}} {
-		strip, ok := sheet.Strip(texture, tag.name)
-		if !ok {
-			return walker{}, errors.New("assets: no tag of the walker").WithField("name", tag.name)
-		}
-		for i := range strip.Frames {
-			strip.Frames[i].Sprite = feet(strip.Frames[i].Sprite)
-		}
-		*tag.slot = w.animations.Add(strip)
+	if w.idle, err = w.add(sheet, texture, "idle"); err != nil {
+		return walker{}, err
+	}
+	if w.walk, err = w.add(sheet, texture, "walk"); err != nil {
+		return walker{}, err
+	}
+	if w.wave, err = w.add(sheet, texture, "wave"); err != nil {
+		return walker{}, err
 	}
 
 	return w, nil
+}
+
+// add adds the strip of the tag of the sheet to the animations of the walker, every frame standing
+// on its feet, and returns its animation.
+func (w *walker) add(sheet atlas.Atlas, texture draw.Texture, tag string) (animation.Animation, error) {
+	strip, ok := sheet.Strip(texture, tag)
+	if !ok {
+		return animation.Animation{}, errors.New("assets: no tag of the walker").WithField("name", tag)
+	}
+	for i := range strip.Frames {
+		strip.Frames[i].Sprite = feet(strip.Frames[i].Sprite)
+	}
+
+	return w.animations.Add(strip), nil
 }
 
 // props is the sprites of the props, a crate and a barrel.
@@ -161,18 +171,24 @@ func loadProps(assets *engine.Assets, file string, data []byte) (props, error) {
 	}
 
 	var p props
-	for _, sprite := range []struct {
-		name   string
-		sprite *draw.Sprite
-	}{{"crate.png", &p.crate}, {"barrel.png", &p.barrel}} {
-		found, ok := sheet.Sprite(texture, sprite.name)
-		if !ok {
-			return props{}, errors.New("assets: no sprite of the props").WithField("name", sprite.name)
-		}
-		*sprite.sprite = feet(found)
+	if p.crate, err = prop(sheet, texture, "crate.png"); err != nil {
+		return props{}, err
+	}
+	if p.barrel, err = prop(sheet, texture, "barrel.png"); err != nil {
+		return props{}, err
 	}
 
 	return p, nil
+}
+
+// prop returns the sprite of the name in the sheet, standing on its bottom.
+func prop(sheet atlas.Atlas, texture draw.Texture, name string) (draw.Sprite, error) {
+	sprite, ok := sheet.Sprite(texture, name)
+	if !ok {
+		return draw.Sprite{}, errors.New("assets: no sprite of the props").WithField("name", name)
+	}
+
+	return feet(sprite), nil
 }
 
 // loadAtlas returns the atlas in the data and the texture of its picture, named beside the file.
@@ -189,10 +205,10 @@ func loadAtlas(assets *engine.Assets, file string, data []byte) (atlas.Atlas, dr
 	return sheet, texture, nil
 }
 
-// feet returns the sprite with its origin at the middle of its bottom edge, so it is drawn standing
-// on the point of its transform.
+// feet returns the sprite with its origin lowered to the bottom edge of its region, so it is drawn
+// standing on the point of its transform, the across of a trimmed frame kept.
 func feet(sprite draw.Sprite) draw.Sprite {
-	sprite.Origin = geom.Pt(0, float64(sprite.Region.Height())/2)
+	sprite.Origin.Y = float64(sprite.Region.Height()) / 2
 
 	return sprite
 }

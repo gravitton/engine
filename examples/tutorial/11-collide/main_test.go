@@ -47,11 +47,21 @@ func TestScene(t *testing.T) {
 			ball := ball(g)
 			assert.True(t, screen.ContainsCircle(ball))
 			for _, box := range boxes(g) {
-				contact, _ := geom.Collide[float32](ball, box)
+				contact, _ := ball.CollideBox(box)
 				assert.EqualDelta(t, contact.Depth, 0, 1e-4)
 			}
 		}
 	})
+}
+
+func TestScene_Tick(t *testing.T) {
+	s := &scene{velocity: geom.Vec(5.0, 3.0), boxes: []geom.Box[float64]{geom.Bx(geom.Pt(230.0, 150.0), geom.Pt(410.0, 210.0))}}
+	s.ball.Reset(geom.Circ(geom.Pt(225.0, 180.0), ballRadius))
+	context := engine.Context{Screen: geom.Sz(640, 360)}
+
+	assert.Allocates(t, func() {
+		s.Tick(&context)
+	}, 0)
 }
 
 func ball(g *enginetest.Game) geom.Circle[float32] {

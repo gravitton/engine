@@ -1,14 +1,16 @@
-// Rewind is a field of boxes drifting from one seed and a box steered among them, knocking each it
-// touches away at a random speed, under a clock of the time played and a bar of the history the
-// engine keeps of its last ten seconds. R or F stops the field in that history: R held runs it
-// backwards tick by tick, F held runs it forward again along the ticks R went back from, and with
-// neither held it stands still, until steering goes on live from there. 1 to 3 keep the moment in
-// a slot and Shift with the number returns to it, however long ago.
+// Rewind is a row of dominoes set on a floor, toppled to ring a bell at its end, under a clock of
+// the time played and a bar of the history the engine keeps of its last ten seconds. A click on
+// the floor sets a domino there and a click on a domino topples it, each that falls toppling the
+// next in its reach. R or F stops the row in that history: R held runs the fall backwards tick by
+// tick, F held runs it forward again along the ticks R went back from, and with neither held it
+// stands still, until a click goes on live from there. 1 to 3 keep the moment in a slot and Shift
+// with the number returns to it, however long ago.
 package main
 
 import (
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"time"
 
@@ -16,32 +18,31 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/random"
 	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 )
 
 const (
-	seed       = 2026
-	drifters   = 6
-	slots      = 3
-	side       = 30
-	marker     = 12
-	margin     = 12
-	barHeight  = 6
-	steerSpeed = 4
-	minSpeed   = 1
-	maxSpeed   = 4
-	help       = "R back   F forward   steer to go on   1-3 keep   Shift+1-3 return"
+	dominoes  = 24
+	slots     = 3
+	height    = 60.0
+	thickness = 10.0
+	spacing   = 20.0
+	floorY    = 270.0
+	bellX     = 600.0
+	bellSide  = 24.0
+	push      = 0.5
+	gravity   = 0.15
+	marker    = 12
+	margin    = 12
+	barHeight = 6
+	help      = "click sets or topples   R back   F forward   1-3 keep   Shift+1-3 return"
 )
 
 const (
 	_ input.Action = iota
-	moveLeft
-	moveRight
-	moveUp
-	moveDown
+	click
 	goBack
 	goForward
 	keep1
@@ -53,8 +54,9 @@ const (
 )
 
 const (
-	orderDrifter int32 = iota
-	orderPlayer
+	orderFloor int32 = iota
+	orderBell
+	orderDomino
 	orderSlot
 	orderBar
 	orderKept
@@ -64,12 +66,15 @@ const (
 )
 
 var (
-	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), Seed: seed, Rewind: 10 * time.Second}
+	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), Rewind: 10 * time.Second}
 	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
+	floor      = geom.BoxFromMinMax(geom.Pt(0, floorY), geom.Pt(field.Max.X, floorY+8))
+	bell       = geom.BoxFromSize(geom.SzU(bellSide)).MoveTo(geom.Pt(bellX, floorY-bellSide/2))
 	bar        = geom.BoxFromMinMax(geom.Pt(float64(margin), field.Max.Y-margin-barHeight), geom.Pt(field.Max.X-margin, field.Max.Y-margin))
 	background = draw.RGB(24, 24, 40)
 	rewinding  = draw.RGB(40, 24, 56)
 	orange     = draw.RGB(240, 130, 60)
+	gold       = draw.RGB(250, 210, 90)
 	blue       = draw.RGB(90, 170, 250)
 	empty      = draw.RGB(60, 60, 80)
 	ahead      = draw.RGB(70, 100, 140)
@@ -86,10 +91,7 @@ func main() {
 
 func setup(services engine.Services) (engine.Scene, error) {
 	s := &scene{font: text.BasicFont(services.Textures)}
-	s.bindings.BindKeys(moveLeft, input.KeyArrowLeft, input.KeyA)
-	s.bindings.BindKeys(moveRight, input.KeyArrowRight, input.KeyD)
-	s.bindings.BindKeys(moveUp, input.KeyArrowUp, input.KeyW)
-	s.bindings.BindKeys(moveDown, input.KeyArrowDown, input.KeyS)
+	s.bindings.BindMouseButtons(click, input.MouseButtonLeft)
 	s.bindings.BindKeys(goBack, input.KeyR)
 	s.bindings.BindKeys(goForward, input.KeyF)
 	s.bindings.BindKeys(keep1, input.KeyDigit1)
@@ -98,21 +100,21 @@ func setup(services engine.Services) (engine.Scene, error) {
 	s.bindings.BindModifiedKeys(return1, input.ModifierShift, input.KeyDigit1)
 	s.bindings.BindModifiedKeys(return2, input.ModifierShift, input.KeyDigit2)
 	s.bindings.BindModifiedKeys(return3, input.ModifierShift, input.KeyDigit3)
-	s.player.Reset(field.Center())
 
 	return s, nil
 }
 
-// scene is the field: its font and bindings; its state, which it snapshots, the ticks played, the
-// player and the drifters; and what no restore takes back, the slots it keeps, whether the field
-// stands in its history, and how long the history may be, how long it is and where the field
-// stands in it, as the tick before left them, read at the start of a tick.
+// scene is the row: its font and bindings; its state, which it snapshots, the ticks played, the
+// dominoes set, from the left, and whether the bell has rung; and what no restore takes back, the
+// slots it keeps, whether the row stands in its history, and how long the history may be, how long
+// it is and where the row stands in it, as the tick before left them, read at the start of a tick.
 type scene struct {
 	font      text.Font
 	bindings  input.Bindings
 	played    int64
-	player    engine.Interpolated[geom.Point[float64]]
-	drifters  [drifters]drifter
+	set       int
+	dominoes  [dominoes]domino
+	rung      bool
 	slots     [slots]engine.Capture
 	rewinding bool
 	history   int
@@ -120,10 +122,14 @@ type scene struct {
 	cursor    int
 }
 
-// drifter is a box drifting across the field, bouncing off its edges.
-type drifter struct {
-	at       engine.Interpolated[geom.Point[float64]]
-	velocity geom.Vector[float64]
+// domino is a domino standing on the floor at x, the middle of its foot. It falls to the right
+// about the right corner of its foot: lean is how far its top has gone right, from zero standing to
+// its height lying, and speed how far it goes the next tick while it falls.
+type domino struct {
+	x       float64
+	lean    engine.Interpolated[float64]
+	speed   float64
+	falling bool
 }
 
 func (s *scene) Bindings() *input.Bindings {
@@ -133,26 +139,20 @@ func (s *scene) Bindings() *input.Bindings {
 //engine:simulation
 func (s *scene) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&s.played)
-	stream.Value(&s.player)
-	stream.Value(&s.drifters)
-}
-
-//engine:simulation
-func (s *scene) Enter(context *engine.Context) error {
-	s.scatter(context.Random)
-
-	return nil
+	stream.Value(&s.set)
+	stream.Value(&s.dominoes)
+	stream.Value(&s.rung)
 }
 
 //engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	s.history, s.kept, s.cursor = context.Timeline.Cap(), context.Timeline.Len(), context.Timeline.Cursor()
 	actions := context.Actions
-	steer := actions.Held.Direction(moveLeft, moveRight, moveUp, moveDown).Vector[float64](steerSpeed)
+	clicked := actions.Pressed.Contains(click)
 	switch {
 	case actions.Held.ContainsAny(goBack, goForward):
 		s.rewinding = true
-	case !steer.IsZero():
+	case clicked:
 		s.rewinding = false
 	}
 	if s.rewinding {
@@ -163,12 +163,10 @@ func (s *scene) Tick(context *engine.Context) {
 
 	s.keep(context.Timeline, actions)
 	s.played++
-	player := field.Nearest(s.player.Current().Add(steer))
-	s.player.Set(player)
-
-	for i := range s.drifters {
-		s.drift(context.Random, &s.drifters[i], player)
+	if clicked {
+		s.touch(context.Input.Mouse.Cursor.X)
 	}
+	s.topple()
 }
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
@@ -179,10 +177,11 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	}
 
 	world := screen.View(draw.CameraFitting(screen.Size(), field))
-	for i := range s.drifters {
-		s.fill(world, boxAt(s.drifters[i].at.At(alpha, geom.Point[float64].Lerp)), orderDrifter, blue)
+	s.fill(world, floor, orderFloor, empty)
+	s.drawBell(world)
+	for i := range s.set {
+		s.drawDomino(world, &s.dominoes[i], alpha)
 	}
-	s.fill(world, boxAt(s.player.At(alpha, geom.Point[float64].Lerp)), orderPlayer, orange)
 	s.drawClock(world)
 	s.drawSlots(world)
 	s.drawHistory(world)
@@ -205,48 +204,111 @@ func (s *scene) keep(timeline *engine.Timeline, actions input.Actions) {
 	}
 }
 
-// scatter puts the drifters at random places of the field, each drifting a random way.
+// touch topples the standing domino whose foot is at x, or sets one there, at the nearest place
+// of the floor's spacing, where the row has room and the place is short of the bell.
 //
 //engine:simulation
-func (s *scene) scatter(rand *random.Rand) {
-	for i := range s.drifters {
-		at := geom.Pt(rand.Range(0, field.Width()), rand.Range(0, field.Height()))
-		s.drifters[i].at.Reset(at)
-		s.drifters[i].velocity = s.speed(rand, geom.Vec(rand.Range(-1, 1), rand.Range(-1, 1)))
+func (s *scene) touch(x float64) {
+	at := math.Round(x/spacing) * spacing
+	for i := range s.set {
+		d := &s.dominoes[i]
+		if d.x != at {
+			continue
+		}
+		if !d.falling {
+			d.falling, d.speed = true, push
+		}
+		return
+	}
+	if s.set == dominoes || at <= 0 || at >= bellX-bellSide/2 {
+		return
+	}
+
+	s.insert(domino{x: at})
+}
+
+// insert sets the domino in the row, keeping the row ordered from the left.
+//
+//engine:simulation
+func (s *scene) insert(d domino) {
+	i := s.set
+	for i > 0 && s.dominoes[i-1].x > d.x {
+		s.dominoes[i] = s.dominoes[i-1]
+		i--
+	}
+	s.dominoes[i] = d
+	s.set++
+}
+
+// topple leans every falling domino further, faster each tick, until it lies flat or rests on what
+// is next to it, the next domino toppled or the bell rung where its top reaches them.
+//
+//engine:simulation
+func (s *scene) topple() {
+	for i := range s.set {
+		d := &s.dominoes[i]
+		if !d.falling {
+			continue
+		}
+
+		reach := s.reach(i)
+		d.speed += gravity
+		lean := min(d.lean.Current()+d.speed, reach)
+		d.lean.Set(lean)
+		if lean < reach || reach == height {
+			continue
+		}
+		if i+1 == s.set {
+			s.rung = true
+			continue
+		}
+		if next := &s.dominoes[i+1]; !next.falling {
+			next.falling, next.speed = true, d.speed
+		}
 	}
 }
 
-// drift moves the drifter by its velocity, turning it back off the edges of the field, and knocks
-// it away from the player at a random speed where they touch.
+// reach returns how far the top of the domino at the index may lean: as far as the next domino, or
+// the bell for the last, where they are nearer than its height, and its height otherwise.
 //
 //engine:simulation
-func (s *scene) drift(rand *random.Rand, d *drifter, player geom.Point[float64]) {
-	at := d.at.Current().Add(d.velocity)
-	if at.X < 0 || at.X > field.Width() {
-		d.velocity.X = -d.velocity.X
+func (s *scene) reach(i int) float64 {
+	next := bell.Min.X
+	if i+1 < s.set {
+		next = s.dominoes[i+1].x - thickness/2
 	}
-	if at.Y < 0 || at.Y > field.Height() {
-		d.velocity.Y = -d.velocity.Y
-	}
-	if boxAt(at).IntersectsBox(boxAt(player)) {
-		d.velocity = s.speed(rand, at.Subtract(player))
-	}
-	d.at.Set(field.Nearest(at))
+
+	return min(next-s.dominoes[i].x-thickness/2, height)
 }
 
-// speed returns the direction at a speed drawn from the source.
-//
-//engine:simulation
-func (s *scene) speed(rand *random.Rand, direction geom.Vector[float64]) geom.Vector[float64] {
-	return direction.Normalize().Multiply(rand.Range(minSpeed, maxSpeed))
+// drawDomino draws the domino turned about the right corner of its foot as far as it leans.
+func (s *scene) drawDomino(target engine.Target, d *domino, alpha float64) {
+	lean := d.lean.At(alpha, geom.Lerp)
+	angle := math.Asin(lean / height)
+	sprite := draw.UnitSprite()
+	sprite.Origin = geom.Pt(0.5, 0.5)
+	transform := geom.TranslationMatrix(d.x+thickness/2, floorY).Rotate(angle).Scale(thickness, height)
+	target.Draw(sprite, transform, draw.Style{Order: orderDomino, Tint: orange})
 }
 
-// drawClock draws the time played in the top left corner, and that the field stands in its
-// history while it does.
+// drawBell draws the bell at the end of the row, lit once it has rung.
+func (s *scene) drawBell(target engine.Target) {
+	tint := blue
+	if s.rung {
+		tint = gold
+		size := s.font.Measure("RUNG")
+		corner := geom.Pt(bell.Center().X-size.Width/2, bell.Min.Y-margin-size.Height)
+		s.font.Draw(target, "RUNG", geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: gold})
+	}
+	s.fill(target, bell, orderBell, tint)
+}
+
+// drawClock draws the time played in the top left corner, and that the row stands in its history
+// while it does.
 func (s *scene) drawClock(target engine.Target) {
 	clock := fmt.Sprintf("%.2f s", float64(s.played)/engine.TickRate)
 	if s.rewinding {
-		clock += "   in the history, steer to go on"
+		clock += "   in the history, click to go on"
 	}
 	s.font.Draw(target, clock, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: muted})
 }
@@ -264,7 +326,7 @@ func (s *scene) drawSlots(target engine.Target) {
 }
 
 // drawHistory draws the bar of the history along the bottom, a line of help above it: the ticks
-// kept, the ticks up to the one the field stands at, and a marker at that tick.
+// kept, the ticks up to the one the row stands at, and a marker at that tick.
 func (s *scene) drawHistory(target engine.Target) {
 	tick := bar.Width() / float64(s.history)
 	s.fill(target, bar, orderBar, empty)
@@ -286,11 +348,4 @@ func (s *scene) span(from, to float64) geom.Box[float64] {
 // fill draws the box filled with the tint.
 func (s *scene) fill(target engine.Target, box geom.Box[float64], order int32, tint draw.Color) {
 	target.Draw(draw.UnitSprite(), box.Matrix(), draw.Style{Order: order, Tint: tint})
-}
-
-// boxAt returns the box of a side centered on the point.
-//
-//engine:simulation
-func boxAt(center geom.Point[float64]) geom.Box[float64] {
-	return geom.BoxFromSize(geom.SzU[float64](side)).MoveTo(center)
 }

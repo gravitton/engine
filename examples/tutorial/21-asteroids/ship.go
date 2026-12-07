@@ -1,10 +1,11 @@
+//engine:simulation
+
 package main
 
 import (
 	"math"
 
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -46,8 +47,6 @@ type ship struct {
 }
 
 // newShip returns a ship at rest at the point, pointing up, shielded.
-//
-//engine:simulation
 func newShip(position geom.Point[float64]) ship {
 	s := ship{motion: newMotion(position, geom.Vector[float64]{}), heading: upward, shielded: shieldTicks}
 	s.turned.Reset(s.heading)
@@ -56,30 +55,22 @@ func newShip(position geom.Point[float64]) ship {
 }
 
 // isFlying reports whether the ship is in play, not down after a hit.
-//
-//engine:simulation
 func (s *ship) isFlying() bool {
 	return s.down == 0
 }
 
 // circle returns the circle a rock hits the ship within.
-//
-//engine:simulation
 func (s *ship) circle() geom.Circle[float64] {
 	return geom.Circ(s.position, shipRadius)
 }
 
 // nose returns the point of the ship a shot leaves from.
-//
-//engine:simulation
 func (s *ship) nose() geom.Point[float64] {
 	return s.position.Add(s.heading.Multiply(shipRadius))
 }
 
 // turn turns the ship by a step clockwise for a positive sign and counterclockwise for a negative
 // one, and keeps its heading a unit vector.
-//
-//engine:simulation
 func (s *ship) turn(sign float64) {
 	sine, h := sign*turnSine, s.heading
 	h = geom.Vec(float64(turnCosine*h.X)-float64(sine*h.Y), float64(sine*h.X)+float64(turnCosine*h.Y))
@@ -90,8 +81,6 @@ func (s *ship) turn(sign float64) {
 
 // advance thrusts the ship where the player does, slows it by the drag up to the top speed, and
 // moves it across the world.
-//
-//engine:simulation
 func (s *ship) advance(thrusting bool) {
 	s.thrusting = thrusting && s.isFlying()
 	if s.thrusting {
@@ -109,16 +98,12 @@ func (s *ship) advance(thrusting bool) {
 }
 
 // hit takes the ship out of play where it was, at rest.
-//
-//engine:simulation
 func (s *ship) hit() {
 	s.down, s.velocity, s.thrusting = downTicks, geom.Vector[float64]{}, false
 }
 
 // recover counts down the ticks the ship is down, and reports whether it flies again in this
 // one, shielded.
-//
-//engine:simulation
 func (s *ship) recover() bool {
 	if s.down == 0 {
 		return false
@@ -137,36 +122,7 @@ func (s *ship) recover() bool {
 }
 
 // settle shows the ship where the tick left it, turned as it left it.
-//
-//engine:simulation
 func (s *ship) settle() {
 	s.motion.settle()
 	s.turned.Set(s.heading)
-}
-
-// angleAt returns the angle the ship is drawn turned by at the alpha.
-func (s *ship) angleAt(alpha float64) float64 {
-	return s.turned.At(alpha, geom.Vector[float64].Lerp).Angle()
-}
-
-// outline adds the hull of the ship to the path, pointing along X from the origin.
-func (s *ship) outline(path *draw.Path) {
-	path.PointXY(16, 0)
-	path.PointXY(-11, -10)
-	path.PointXY(-6, 0)
-	path.PointXY(-11, 10)
-	path.Close()
-}
-
-// flame adds the flame of the ship to the path where it thrusts, beside its outline, flickering
-// with the ticks played.
-func (s *ship) flame(path *draw.Path, ticks int) {
-	if !s.thrusting || ticks%4 == 3 {
-		return
-	}
-
-	path.PointXY(-8, -5)
-	path.PointXY(-20-float64(ticks%3*3), 0)
-	path.PointXY(-8, 5)
-	path.Close()
 }

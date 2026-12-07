@@ -1,3 +1,5 @@
+//engine:simulation
+
 package main
 
 import (
@@ -14,8 +16,6 @@ type motion struct {
 }
 
 // newMotion returns the motion from the point at the velocity, shown where it starts.
-//
-//engine:simulation
 func newMotion(position geom.Point[float64], velocity geom.Vector[float64]) motion {
 	m := motion{position: position, velocity: velocity}
 	m.shown.Reset(position)
@@ -24,15 +24,11 @@ func newMotion(position geom.Point[float64], velocity geom.Vector[float64]) moti
 }
 
 // move moves the body by its velocity, across an edge of the world too.
-//
-//engine:simulation
 func (m *motion) move() {
 	m.position = world.wrap(m.position.Add(m.velocity))
 }
 
 // settle shows the body where the tick left it.
-//
-//engine:simulation
 func (m *motion) settle() {
 	m.shown.Set(m.position)
 }
