@@ -29,7 +29,6 @@ var (
 	background = draw.RGB(24, 24, 40)
 	orange     = draw.RGB(240, 130, 60)
 	blue       = draw.RGB(90, 170, 250)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {
@@ -85,7 +84,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 
 	for _, box := range s.boxes {
-		screen.Draw(unit, box.Matrix(), draw.Style{Tint: blue})
+		screen.Draw(draw.UnitSprite(), box.Matrix(), draw.Style{Tint: blue})
 	}
 	ball := s.ball.At(alpha, geom.Circle[float64].Lerp).Center
 	screen.Draw(s.disc.Sprite(), geom.TranslationMatrix(ball.XY()), draw.Style{Tint: orange})

@@ -191,9 +191,10 @@ rest.
 
 A scene draws by recording onto the screen; nothing is drawn as it is recorded. The screen is
 measured in points, which the engine maps onto the pixels of the display, two to a point on most
-high-density ones, so a game is as large on any. A sprite is a region of a texture, drawn centered
-on its transform, a matrix of [`gravitton/geometry`][link-geometry], one point per texel unless the
-transform scales it. Its style gives it a tint and an order:
+high-density ones, so a game is as large on any. A sprite is a region of a texture, drawn with its
+origin, its center unless it is given another, on the origin of its transform, a matrix of
+[`gravitton/geometry`][link-geometry], one point per texel unless the transform scales it. Its style
+gives it a tint and an order:
 
 ```go
 sheet := services.Textures.CreateFromImage(picture)
@@ -207,9 +208,10 @@ screen.Draw(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](2
 ```
 
 A texture is created in the setup or later and reaches the driver with the next frame.
-`draw.SolidSprite` is plain white, which its tint colors; a `draw.Color` is the tint of a style and
-what the screen is cleared to alike. The sprites of a frame are sorted by
-their order, lowest beneath, and drawn in as few draws as they fit.
+`draw.SolidSprite` is plain white, which its tint colors, and `draw.UnitSprite` one of a single
+texel, which the matrix of a box draws filling it; a `draw.Color` is the tint of a style and what
+the screen is cleared to alike. The sprites of a frame are sorted by their order, lowest beneath,
+and drawn in as few draws as they fit.
 
 A shape is drawn as a path: a game keeps one, adds the values of `gravitton/geometry` to it, each
 by the method named for its kind, and fills it, strokes it or both. Points and open kinds, arcs and

@@ -69,7 +69,6 @@ var (
 	gold       = draw.RGB(255, 208, 96)
 	muted      = draw.RGB(160, 170, 200)
 	shade      = draw.NRGBA(0, 0, 0, 160)
-	unit       = draw.SolidSprite(geom.SzU(1))
 	config     = engine.Config{Title: "Breakout", Size: geom.Sz(960, 540), Seed: seed}
 )
 

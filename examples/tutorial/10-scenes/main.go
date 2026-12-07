@@ -31,7 +31,6 @@ var (
 	shade      = draw.NRGBA(0, 0, 0, 160)
 	backdrop   = draw.NRGBA(0, 0, 0, 200)
 	black      = draw.RGB(0, 0, 0)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {
@@ -95,7 +94,7 @@ func (pause) Tick(context *engine.Context) {
 }
 
 func (pause) Draw(screen *engine.Screen, _ float64) {
-	screen.Draw(unit, screen.Bounds().Matrix(), draw.Style{Tint: shade})
+	screen.Draw(draw.UnitSprite(), screen.Bounds().Matrix(), draw.Style{Tint: shade})
 }
 
 type minimap struct {
@@ -113,7 +112,7 @@ func (m minimap) Draw(screen *engine.Screen, alpha float64) {
 	left := bounds.Width()*(1-minimapZoom) - minimapMargin
 	corner := geom.TranslationMatrix(left, minimapMargin).Scale(minimapZoom, minimapZoom)
 
-	screen.Draw(unit, corner.Multiply(bounds.Matrix()), draw.Style{Tint: backdrop})
+	screen.Draw(draw.UnitSprite(), corner.Multiply(bounds.Matrix()), draw.Style{Tint: backdrop})
 	box := corner.Multiply(m.play.boxMatrix(bounds, alpha))
 	screen.Draw(draw.SolidSprite(geom.SzU(side)), box, draw.Style{Tint: orange})
 }

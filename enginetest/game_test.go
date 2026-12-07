@@ -176,7 +176,7 @@ func TestGame_Commands(t *testing.T) {
 
 	t.Run("returns the sprites of the last frame", func(t *testing.T) {
 		assert.Equal(t, commands, []draw.Command{
-			{Sprite: draw.SolidSprite(geom.Sz(1, 1)), Transform: geom.TranslationMatrix[float32](7, 9)},
+			{Sprite: draw.UnitSprite(), Transform: geom.TranslationMatrix[float32](7, 9)},
 			{Sprite: draw.SolidSprite(geom.Sz(2, 2)), Transform: geom.TranslationMatrix[float32](2, 3), Style: draw.Style{Order: 1}},
 		})
 	})
@@ -307,9 +307,18 @@ func TestGame_IsEnded(t *testing.T) {
 }
 
 func TestCenter(t *testing.T) {
-	command := draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
+	t.Run("is the origin of the transform for a sprite of the zero origin", func(t *testing.T) {
+		command := draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 2)), Transform: geom.TranslationMatrix[float32](5, 6).Rotate(1).Scale(3, 3)}
 
-	assert.Equal(t, enginetest.Center(command), geom.Pt[float32](5, 6))
+		assert.Equal(t, enginetest.Center(command), geom.Pt[float32](5, 6))
+	})
+	t.Run("is the center of the region, the origin of the sprite drawn at the origin", func(t *testing.T) {
+		sprite := draw.SolidSprite(geom.Sz(4, 2))
+		sprite.Origin = geom.Pt(2.0, 1)
+		command := draw.Command{Sprite: sprite, Transform: geom.TranslationMatrix[float32](5, 6).Scale(3, 3)}
+
+		assert.Equal(t, enginetest.Center(command), geom.Pt[float32](-1, 3))
+	})
 }
 
 // setupOf returns the setup that starts with the scene.
@@ -409,7 +418,7 @@ func (p *probe) Tick(context *engine.Context) {
 
 func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
-	screen.Draw(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
+	screen.Draw(draw.UnitSprite(), geom.TranslationMatrix[float64](7, 9), draw.Style{})
 	screen.Draw(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
 }
 

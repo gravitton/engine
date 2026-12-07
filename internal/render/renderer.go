@@ -330,20 +330,20 @@ func (r *Renderer) continues(last, run driver.Draw) bool {
 	return last == run
 }
 
-// appendQuad appends the corners of the sprite of the command, centered on the origin of its
+// appendQuad appends the corners of the sprite of the command, its origin on the origin of its
 // transform and clockwise from its top-left, each with the texel of its region at that corner, to
 // vertices and returns the extended slice.
 func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
 	region := command.Sprite.Region.Cast[float32]()
-	w, h := region.Size().Scale(0.5).XY()
+	quad := geom.BoxFromSize(region.Size()).MoveTo(command.Sprite.Origin.Cast[float32]().Vector().Negate().Point())
 	transform := r.transform(command)
 	tint := r.premultiplied(command.Style.Tint)
 
 	return append(vertices,
-		driver.Vertex{Position: geom.Pt(-w, -h).Transform(transform), Texel: region.Min, Color: tint},
-		driver.Vertex{Position: geom.Pt(w, -h).Transform(transform), Texel: geom.Pt(region.Max.X, region.Min.Y), Color: tint},
-		driver.Vertex{Position: geom.Pt(w, h).Transform(transform), Texel: region.Max, Color: tint},
-		driver.Vertex{Position: geom.Pt(-w, h).Transform(transform), Texel: geom.Pt(region.Min.X, region.Max.Y), Color: tint},
+		driver.Vertex{Position: quad.Min.Transform(transform), Texel: region.Min, Color: tint},
+		driver.Vertex{Position: geom.Pt(quad.Max.X, quad.Min.Y).Transform(transform), Texel: geom.Pt(region.Max.X, region.Min.Y), Color: tint},
+		driver.Vertex{Position: quad.Max.Transform(transform), Texel: region.Max, Color: tint},
+		driver.Vertex{Position: geom.Pt(quad.Min.X, quad.Max.Y).Transform(transform), Texel: geom.Pt(region.Min.X, region.Max.Y), Color: tint},
 	)
 }
 

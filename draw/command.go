@@ -12,7 +12,7 @@ type Command struct {
 	Kind Kind
 	// Target is the texture drawn into, the screen for the zero ID.
 	Target TextureID
-	// Sprite is the rectangle of texels a sprite draws, centered on the origin of the transform.
+	// Sprite is the rectangle of texels a sprite draws, its origin on the origin of the transform.
 	Sprite Sprite
 	// Shape is the place of the path and the stroke of a fill or a stroke among the shapes recorded
 	// beside the commands.

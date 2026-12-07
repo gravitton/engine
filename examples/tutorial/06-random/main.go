@@ -24,7 +24,6 @@ const (
 
 var (
 	background = draw.RGB(24, 24, 40)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {
@@ -63,7 +62,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, b := range s.boxes {
-		screen.Draw(unit, b.bounds.Matrix(), draw.Style{Tint: b.tint})
+		screen.Draw(draw.UnitSprite(), b.bounds.Matrix(), draw.Style{Tint: b.tint})
 	}
 }
 

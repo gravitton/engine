@@ -57,6 +57,59 @@ func BenchmarkCameraFitting(b *testing.B) {
 	}
 }
 
+func TestCameraFittingWhole(t *testing.T) {
+	bounds := geom.BoxFromSize(geom.Sz(200.0, 50.0))
+
+	t.Run("zooms to the largest whole zoom that shows the bounds whole", func(t *testing.T) {
+		assert.Equal(t, draw.CameraFittingWhole(geom.Sz(400, 300), bounds).Zoom, 2)
+		assert.Equal(t, draw.CameraFittingWhole(geom.Sz(599, 300), bounds).Zoom, 2)
+		assert.Equal(t, draw.CameraFittingWhole(geom.Sz(600, 300), bounds).Zoom, 3)
+	})
+	t.Run("zooms to one for bounds no whole zoom shows whole", func(t *testing.T) {
+		assert.Equal(t, draw.CameraFittingWhole(geom.Sz(100, 300), bounds).Zoom, 1)
+	})
+	t.Run("is the camera fitting the bounds, unturned and pixel perfect", func(t *testing.T) {
+		camera := draw.CameraFittingWhole(geom.Sz(500, 300), bounds)
+
+		assert.Equal(t, camera, draw.Camera{Center: draw.CameraFitting(geom.Sz(500, 300), bounds).Center, Zoom: 2, PixelPerfect: true})
+	})
+	t.Run("agrees with the bounds scaled whole and centered by hand, rounded", func(t *testing.T) {
+		for width := 150; width < 900; width += 7 {
+			for height := 40; height < 400; height += 11 {
+				size := geom.Sz(width, height)
+
+				assert.Equal(t, draw.CameraFittingWhole(size, bounds).Matrix(size), wholeFit(size, bounds.Size()), size.String()+": ")
+			}
+		}
+	})
+	t.Run("allocates nothing", func(t *testing.T) {
+		assert.Allocates(t, func() {
+			sinkCamera = draw.CameraFittingWhole(screen, bounds)
+		}, 0)
+	})
+}
+
+func BenchmarkCameraFittingWhole(b *testing.B) {
+	bounds := geom.BoxFromSize(geom.Sz(200.0, 50.0))
+	for range b.N {
+		sinkCamera = draw.CameraFittingWhole(screen, bounds)
+	}
+}
+
+func FuzzCameraFittingWhole(f *testing.F) {
+	f.Add(400, 300, 200.0, 50.0)
+	f.Add(599, 301, 31.0, 17.0)
+
+	f.Fuzz(func(t *testing.T, width, height int, w, h float64) {
+		if width < 1 || height < 1 || width > 1<<14 || height > 1<<14 || !(w >= 1 && w <= 1<<12) || !(h >= 1 && h <= 1<<12) {
+			return
+		}
+		size, bounds := geom.Sz(width, height), geom.Sz(math.Round(w), math.Round(h))
+
+		assert.Equal(t, draw.CameraFittingWhole(size, geom.BoxFromSize(bounds)).Matrix(size), wholeFit(size, bounds))
+	})
+}
+
 func TestCamera_Translate(t *testing.T) {
 	vector := geom.Vec(-380.0, 260.0)
 
@@ -634,6 +687,16 @@ func BenchmarkCamera_WorldView(b *testing.B) {
 	for range b.N {
 		sinkRectangle = camera.WorldView(screen)
 	}
+}
+
+// wholeFit returns the matrix that draws bounds of the size from the origin in the middle of a
+// screen of the size at the largest whole zoom that shows them whole, at least one, its corner
+// rounded to whole points.
+func wholeFit(screen geom.Size[int], bounds geom.Size[float64]) geom.Matrix[float64] {
+	zoom := max(1, math.Floor(bounds.FitFactor(screen.Float())))
+	corner := screen.Float().Vector().Subtract(bounds.Vector().Multiply(zoom)).Divide(2).Round()
+
+	return geom.TranslationMatrix(corner.XY()).Scale(zoom, zoom)
 }
 
 // unrounded returns the camera with PixelPerfect off, so its mapping is exact on its fields.

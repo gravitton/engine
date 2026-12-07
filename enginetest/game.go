@@ -228,7 +228,7 @@ func (c capturing) Frame(input *driver.Input, frame *driver.Frame) error {
 	return err
 }
 
-// Center returns the point of the screen the sprite of the command is drawn centered on.
+// Center returns the point of the screen the center of the sprite of the command is drawn at.
 func Center(command draw.Command) geom.Point[float32] {
-	return command.Transform.Translation().Point()
+	return command.Sprite.Origin.Cast[float32]().Vector().Negate().Point().Transform(command.Transform)
 }

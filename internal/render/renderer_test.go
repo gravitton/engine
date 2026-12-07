@@ -88,6 +88,15 @@ func TestRenderer_Flush(t *testing.T) {
 			geom.Pt[float32](6, 12.5), geom.Pt[float32](14, 12.5), geom.Pt[float32](14, 27.5), geom.Pt[float32](6, 27.5),
 		})
 	})
+	t.Run("puts the origin of the sprite on the origin of the transform", func(t *testing.T) {
+		corner := draw.SolidSprite(geom.Sz(4, 5))
+		corner.Origin = geom.Pt(2, 2.5)
+		frame := flushed(nil, sprite(draw.Command{Sprite: corner, Transform: geom.IdentityMatrix[float32]().Translate(10, 20)}))
+
+		assert.Equal(t, positions(frame), []geom.Point[float32]{
+			geom.Pt[float32](6, 15), geom.Pt[float32](10, 15), geom.Pt[float32](10, 20), geom.Pt[float32](6, 20),
+		})
+	})
 	t.Run("maps the corners onto the pixels of the scale", func(t *testing.T) {
 		transform := geom.IdentityMatrix[float32]().Translate(10, 20)
 		frame := flushedAt(2, nil, sprite(draw.Command{Sprite: draw.SolidSprite(geom.Sz(4, 5)), Transform: transform}))
@@ -717,7 +726,7 @@ var (
 	faint              = draw.NRGBA(128, 0, 0, 64)
 	faintPremultiplied = color.RGBA{R: 32, A: 64}
 	white              = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	unit               = draw.SolidSprite(geom.Sz(1, 1))
+	unit               = draw.UnitSprite()
 	square             = pathOf(func(path *draw.Path) {
 		path.Box(geom.BoxFromSize(geom.Sz(4.0, 4.0)))
 	})

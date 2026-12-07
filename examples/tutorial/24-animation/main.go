@@ -94,7 +94,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	bounds := screen.Bounds()
 	center := bounds.Center()
 	ground := center.Y + (cell/2-1)*zoom
-	screen.Draw(draw.SolidSprite(geom.SzU(1)), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
+	screen.Draw(draw.UnitSprite(), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
 
 	facing := 1.0
 	if s.left {

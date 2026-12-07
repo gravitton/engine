@@ -675,7 +675,7 @@ var (
 	dark              = draw.RGB(24, 24, 40)
 	darkPremultiplied = color.RGBA{R: 24, G: 24, B: 40, A: 255}
 	faint             = draw.NRGBA(128, 0, 0, 64)
-	unit              = draw.SolidSprite(geom.Sz(1, 1))
+	unit              = draw.UnitSprite()
 	target            = draw.Texture{ID: 9, Size: geom.Sz(16, 8), Target: true}
 	box               = func() draw.Path {
 		var path draw.Path

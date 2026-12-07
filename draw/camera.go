@@ -36,6 +36,15 @@ func CameraFitting(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 	return Camera{bounds.Center(), zoom, 0, false}
 }
 
+// CameraFittingWhole returns the camera of CameraFitting at the largest whole zoom that shows the
+// bounds whole, one where none does, and pixel perfect, so a world drawn at its pixel size keeps
+// every texel a square of whole points.
+func CameraFittingWhole(screen geom.Size[int], bounds geom.Box[float64]) Camera {
+	fitting := CameraFitting(screen, bounds)
+
+	return Camera{fitting.Center, max(1, math.Floor(fitting.Zoom)), 0, true}
+}
+
 // Translate returns the camera with its center moved by the vector.
 func (c Camera) Translate(vector geom.Vector[float64]) Camera {
 	return Camera{c.Center.Add(vector), c.Zoom, c.Angle, c.PixelPerfect}

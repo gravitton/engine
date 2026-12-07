@@ -104,21 +104,15 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	bounds := screen.Bounds()
 	center := bounds.Center()
 	ground := center.Y + 8*zoom
-	screen.Draw(draw.SolidSprite(geom.SzU(1)), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
+	screen.Draw(draw.UnitSprite(), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
 
 	walker, props := s.walker.Get(s.assets), s.props.Get(s.assets)
 	for i, player := range s.players {
 		x := center.X + float64(i-1)*spacing
-		s.stand(screen, walker.animations.Sprite(player), x, ground)
+		screen.Draw(walker.animations.Sprite(player), geom.TranslationMatrix(x, ground).Scale(zoom, zoom), draw.Style{})
 	}
-	s.stand(screen, props.crate, center.X-spacing/2, ground)
-	s.stand(screen, props.barrel, center.X+spacing/2, ground)
-}
-
-// stand draws the sprite zoomed with its bottom on the ground, centered on x.
-func (s *scene) stand(screen *engine.Screen, sprite draw.Sprite, x, ground float64) {
-	height := float64(sprite.Region.Height()) * zoom
-	screen.Draw(sprite, geom.TranslationMatrix(x, ground-height/2).Scale(zoom, zoom), draw.Style{})
+	screen.Draw(props.crate, geom.TranslationMatrix(center.X-spacing/2, ground).Scale(zoom, zoom), draw.Style{})
+	screen.Draw(props.barrel, geom.TranslationMatrix(center.X+spacing/2, ground).Scale(zoom, zoom), draw.Style{})
 }
 
 // walker is the animations of the walker, standing, walking and waving.
@@ -127,7 +121,8 @@ type walker struct {
 	idle, walk, wave animation.Animation
 }
 
-// loadWalker returns the walker of the atlas in the data, with its picture named from the path.
+// loadWalker returns the walker of the atlas in the data, with its picture named from the path,
+// every frame standing on its feet.
 func loadWalker(assets *engine.Assets, file string, data []byte) (walker, error) {
 	sheet, texture, err := loadAtlas(assets, file, data)
 	if err != nil {
@@ -143,6 +138,9 @@ func loadWalker(assets *engine.Assets, file string, data []byte) (walker, error)
 		if !ok {
 			return walker{}, errors.New("assets: no tag of the walker").WithField("name", tag.name)
 		}
+		for i := range strip.Frames {
+			strip.Frames[i].Sprite = feet(strip.Frames[i].Sprite)
+		}
 		*tag.slot = w.animations.Add(strip)
 	}
 
@@ -154,7 +152,8 @@ type props struct {
 	crate, barrel draw.Sprite
 }
 
-// loadProps returns the props of the atlas in the data, with their picture named from the path.
+// loadProps returns the props of the atlas in the data, with their picture named from the path,
+// each standing on its bottom.
 func loadProps(assets *engine.Assets, file string, data []byte) (props, error) {
 	sheet, texture, err := loadAtlas(assets, file, data)
 	if err != nil {
@@ -170,7 +169,7 @@ func loadProps(assets *engine.Assets, file string, data []byte) (props, error) {
 		if !ok {
 			return props{}, errors.New("assets: no sprite of the props").WithField("name", sprite.name)
 		}
-		*sprite.sprite = found
+		*sprite.sprite = feet(found)
 	}
 
 	return p, nil
@@ -188,4 +187,12 @@ func loadAtlas(assets *engine.Assets, file string, data []byte) (atlas.Atlas, dr
 	}
 
 	return sheet, texture, nil
+}
+
+// feet returns the sprite with its origin at the middle of its bottom edge, so it is drawn standing
+// on the point of its transform.
+func feet(sprite draw.Sprite) draw.Sprite {
+	sprite.Origin = geom.Pt(0, float64(sprite.Region.Height())/2)
+
+	return sprite
 }

@@ -25,7 +25,6 @@ var (
 	background = draw.RGB(24, 24, 40)
 	orange     = draw.RGB(240, 130, 60)
 	blue       = draw.RGB(90, 170, 250)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {
@@ -57,7 +56,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, c := range s.copies {
-		screen.Draw(unit, c.Matrix(), draw.Style{Tint: blue})
+		screen.Draw(draw.UnitSprite(), c.Matrix(), draw.Style{Tint: blue})
 	}
-	screen.Draw(unit, s.box.Matrix(), draw.Style{Tint: orange})
+	screen.Draw(draw.UnitSprite(), s.box.Matrix(), draw.Style{Tint: orange})
 }

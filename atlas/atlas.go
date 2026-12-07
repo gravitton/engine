@@ -17,13 +17,14 @@ import (
 // no sprite and no animation.
 type Atlas struct {
 	image   string
-	regions map[string]geom.Box[int]
+	sprites map[string]draw.Sprite
 	tags    map[string]animation.Strip
 }
 
 // Parse returns the atlas of the JSON, and an error for data that is no atlas or breaks the format.
-// A frame is named by its key or its file name, a slice is the region of its first key, in the
-// frame that key starts at, and a frame of a tag is shown for its duration rounded to whole ticks,
+// A frame is named by its key or its file name, a trimmed frame keeps the center of the picture it
+// was trimmed from at its origin, a slice is the region of its first key, in the frame that key
+// starts at, and a frame of a tag is shown for its duration rounded to whole ticks,
 // at least one. A tag is played forward, in reverse or back and forth, the frame it turns at shown
 // once; with no repeat, or a repeat of zero, it loops, and otherwise it plays the given number of
 // times and stays on its last frame, a turn of one played back and forth counting as one.
@@ -45,12 +46,13 @@ func (a Atlas) Image() string {
 // Sprite returns the sprite of the frame or the slice of the name in the texture, and false for a
 // name the atlas does not hold.
 func (a Atlas) Sprite(texture draw.Texture, name string) (draw.Sprite, bool) {
-	region, ok := a.regions[name]
+	sprite, ok := a.sprites[name]
 	if !ok {
 		return draw.Sprite{}, false
 	}
+	sprite.Texture = texture
 
-	return draw.Sprite{Texture: texture, Region: region}, true
+	return sprite, true
 }
 
 // Strip returns the strip of the frames of the tag in the texture, and false for a tag the atlas
@@ -86,29 +88,29 @@ func (f *atlasFile) atlas() (Atlas, error) {
 		return Atlas{}, errors.Wrap(ErrNotAtlas).WithField("reason", "no frame")
 	}
 
-	a := Atlas{image: f.Meta.Image, regions: map[string]geom.Box[int]{}, tags: map[string]animation.Strip{}}
-	regions := make([]geom.Box[int], len(f.Frames))
+	a := Atlas{image: f.Meta.Image, sprites: map[string]draw.Sprite{}, tags: map[string]animation.Strip{}}
+	sprites := make([]draw.Sprite, len(f.Frames))
 	for i, frame := range f.Frames {
-		region, err := f.region(frame)
+		sprite, err := f.sprite(frame)
 		if err != nil {
 			return Atlas{}, err
 		}
-		if err := f.name(a.regions, frame.Filename, region); err != nil {
+		if err := f.name(a.sprites, frame.Filename, sprite); err != nil {
 			return Atlas{}, err
 		}
-		regions[i] = region
+		sprites[i] = sprite
 	}
 	for _, slice := range f.Meta.Slices {
-		region, err := slice.region(regions)
+		region, err := slice.region(f.Frames)
 		if err != nil {
 			return Atlas{}, err
 		}
-		if err := f.name(a.regions, slice.Name, region); err != nil {
+		if err := f.name(a.sprites, slice.Name, draw.Sprite{Region: region}); err != nil {
 			return Atlas{}, err
 		}
 	}
 	for _, tag := range f.Meta.FrameTags {
-		if err := f.tag(a.tags, tag, regions); err != nil {
+		if err := f.tag(a.tags, tag, sprites); err != nil {
 			return Atlas{}, err
 		}
 	}
@@ -116,49 +118,55 @@ func (f *atlasFile) atlas() (Atlas, error) {
 	return a, nil
 }
 
-// region returns the region of the frame in the image, and the error of a frame turned, trimmed, of
-// no area or past the image.
-func (f *atlasFile) region(frame frameFile) (geom.Box[int], error) {
+// sprite returns the sprite of the frame, its texture aside, its origin the center of the picture
+// a trimmed frame was trimmed from, and the error of a frame turned, of no area, past the image or
+// trimmed past the picture.
+func (f *atlasFile) sprite(frame frameFile) (draw.Sprite, error) {
 	if frame.Rotated {
-		return geom.Box[int]{}, errors.Wrap(ErrUnsupportedAtlas).WithField("reason", "rotated frame").WithField("name", frame.Filename)
-	}
-	if frame.Trimmed {
-		return geom.Box[int]{}, errors.Wrap(ErrUnsupportedAtlas).WithField("reason", "trimmed frame").WithField("name", frame.Filename)
+		return draw.Sprite{}, errors.Wrap(ErrUnsupportedAtlas).WithField("reason", "rotated frame").WithField("name", frame.Filename)
 	}
 
 	region := frame.Frame.box()
 	if region.Width() < 1 || region.Height() < 1 {
-		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no area").WithField("name", frame.Filename)
+		return draw.Sprite{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no area").WithField("name", frame.Filename)
 	}
 	if region.Min.X < 0 || region.Min.Y < 0 || !f.Meta.Size.contains(region) {
-		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame past the image").WithField("name", frame.Filename)
+		return draw.Sprite{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame past the image").WithField("name", frame.Filename)
+	}
+	if !frame.Trimmed {
+		return draw.Sprite{Region: region}, nil
 	}
 
-	return region, nil
+	trimmed, source := frame.SpriteSourceSize.box(), frame.SourceSize.box()
+	if trimmed.Size() != region.Size() || !source.ContainsBox(trimmed) {
+		return draw.Sprite{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame trimmed past its picture").WithField("name", frame.Filename)
+	}
+
+	return draw.Sprite{Region: region, Origin: source.Float().Center().Subtract(trimmed.Float().Center()).Point()}, nil
 }
 
-// name adds the region of the name to the regions, and returns the error of a name given twice. A
+// name adds the sprite of the name to the sprites, and returns the error of a name given twice. A
 // frame of no name is left unnamed.
-func (f *atlasFile) name(regions map[string]geom.Box[int], name string, region geom.Box[int]) error {
+func (f *atlasFile) name(sprites map[string]draw.Sprite, name string, sprite draw.Sprite) error {
 	if name == "" {
 		return nil
 	}
-	if _, ok := regions[name]; ok {
+	if _, ok := sprites[name]; ok {
 		return errors.Wrap(ErrInvalidAtlas).WithField("reason", "name given twice").WithField("name", name)
 	}
-	regions[name] = region
+	sprites[name] = sprite
 
 	return nil
 }
 
-// tag adds the strip of the tag over the regions of the frames to the strips, and returns the
-// error of a tag given twice or breaking the format.
-func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, regions []geom.Box[int]) error {
+// tag adds the strip of the tag over the sprites of the frames to the strips, and returns the error
+// of a tag given twice or breaking the format.
+func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, sprites []draw.Sprite) error {
 	if _, ok := strips[tag.Name]; ok {
 		return errors.Wrap(ErrInvalidAtlas).WithField("reason", "tag given twice").WithField("name", tag.Name)
 	}
 
-	order, loop, err := tag.order(len(regions))
+	order, loop, err := tag.order(len(sprites))
 	if err != nil {
 		return err
 	}
@@ -169,7 +177,7 @@ func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, regions 
 		if frame.Duration < 1 {
 			return errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no duration").WithField("name", tag.Name).WithField("frame", index)
 		}
-		frames[i] = animation.Frame{Sprite: draw.Sprite{Region: regions[index]}, Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
+		frames[i] = animation.Frame{Sprite: sprites[index], Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
 	}
 	strips[tag.Name] = animation.Strip{Frames: frames, Loop: loop}
 
@@ -206,13 +214,16 @@ func (l *frameList) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// frameFile is a frame of the JSON.
+// frameFile is a frame of the JSON, and of a trimmed one where its region lies in the picture it
+// was trimmed from and the size of that picture.
 type frameFile struct {
-	Filename string   `json:"filename"`
-	Frame    rectFile `json:"frame"`
-	Rotated  bool     `json:"rotated"`
-	Trimmed  bool     `json:"trimmed"`
-	Duration int      `json:"duration"`
+	Filename         string   `json:"filename"`
+	Frame            rectFile `json:"frame"`
+	Rotated          bool     `json:"rotated"`
+	Trimmed          bool     `json:"trimmed"`
+	SpriteSourceSize rectFile `json:"spriteSourceSize"`
+	SourceSize       sizeFile `json:"sourceSize"`
+	Duration         int      `json:"duration"`
 }
 
 // tagFile is a tag of the JSON, the frames from From to To, both included.
@@ -301,9 +312,10 @@ type sliceFile struct {
 	} `json:"keys"`
 }
 
-// region returns the region of the first key of the slice in the image, given the regions of the
-// frames, and the error of a slice of no key, past the frames, of no area or past its frame.
-func (s sliceFile) region(frames []geom.Box[int]) (geom.Box[int], error) {
+// region returns the region of the first key of the slice in the image, given the frames, its
+// bounds in the picture a trimmed frame was trimmed from, and the error of a slice of no key, past
+// the frames, of no area or past its frame.
+func (s sliceFile) region(frames []frameFile) (geom.Box[int], error) {
 	if len(s.Keys) == 0 {
 		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice of no key").WithField("name", s.Name)
 	}
@@ -318,11 +330,15 @@ func (s sliceFile) region(frames []geom.Box[int]) (geom.Box[int], error) {
 		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice of no area").WithField("name", s.Name)
 	}
 	frame := frames[key.Frame]
-	if bounds.Min.X < 0 || bounds.Min.Y < 0 || !geom.BoxFromSize(frame.Size()).ContainsBox(bounds) {
+	if frame.Trimmed {
+		bounds = bounds.Translate(frame.SpriteSourceSize.box().Min.Vector().Negate())
+	}
+	region := frame.Frame.box()
+	if bounds.Min.X < 0 || bounds.Min.Y < 0 || !geom.BoxFromSize(region.Size()).ContainsBox(bounds) {
 		return geom.Box[int]{}, errors.Wrap(ErrInvalidAtlas).WithField("reason", "slice past its frame").WithField("name", s.Name)
 	}
 
-	return bounds.Translate(frame.Min.Vector()), nil
+	return bounds.Translate(region.Min.Vector()), nil
 }
 
 // rectFile is a rectangle of the JSON, its top-left corner and its size.
@@ -344,11 +360,16 @@ type sizeFile struct {
 	H int `json:"h"`
 }
 
+// box returns the box of the size at the origin.
+func (s sizeFile) box() geom.Box[int] {
+	return geom.BoxFromSize(geom.Sz(s.W, s.H))
+}
+
 // contains reports whether the region lies in the image, which a size of zero does not bound.
 func (s sizeFile) contains(region geom.Box[int]) bool {
 	if s.W == 0 && s.H == 0 {
 		return true
 	}
 
-	return geom.BoxFromSize(geom.Sz(s.W, s.H)).ContainsBox(region)
+	return s.box().ContainsBox(region)
 }

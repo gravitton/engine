@@ -75,7 +75,6 @@ var (
 	ahead      = draw.RGB(70, 100, 140)
 	muted      = draw.RGB(160, 170, 200)
 	white      = draw.RGB(255, 255, 255)
-	unit       = draw.SolidSprite(geom.Sz(1, 1))
 )
 
 func main() {
@@ -286,7 +285,7 @@ func (s *scene) span(from, to float64) geom.Box[float64] {
 
 // fill draws the box filled with the tint.
 func (s *scene) fill(target engine.Target, box geom.Box[float64], order int32, tint draw.Color) {
-	target.Draw(unit, box.Matrix(), draw.Style{Order: order, Tint: tint})
+	target.Draw(draw.UnitSprite(), box.Matrix(), draw.Style{Order: order, Tint: tint})
 }
 
 // boxAt returns the box of a side centered on the point.

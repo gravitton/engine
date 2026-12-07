@@ -27,7 +27,6 @@ var (
 	grey        = draw.RGB(150, 150, 150)
 	black       = draw.RGB(0, 0, 0)
 	shade       = draw.NRGBA(0, 0, 0, 190)
-	unit        = draw.SolidSprite(geom.SzU(1))
 )
 
 // tile is what lies on a cell of the board.
@@ -208,7 +207,7 @@ func (s *scene) at(point geom.Point[float64]) geom.Matrix[float64] {
 
 // fill draws the box of the playfield, which the matrix puts on the screen, in the color.
 func (s *scene) fill(screen *engine.Screen, playfield geom.Matrix[float64], box geom.Box[float64], tint draw.Color, order int32) {
-	screen.Draw(unit, playfield.Multiply(box.Matrix()), draw.Style{Tint: tint, Order: order})
+	screen.Draw(draw.UnitSprite(), playfield.Multiply(box.Matrix()), draw.Style{Tint: tint, Order: order})
 }
 
 // banner shades the board and draws the heading over it, with the line under it.

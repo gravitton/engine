@@ -17,7 +17,8 @@ the props a picture packed by a packer of sprites with its own JSON. `atlas.Pars
 region of every frame by its name, and the animations of Aseprite's tags, each frame for the time
 the editor gave it. The decoder loads the picture the JSON names through the same assets, and makes
 the strips of the walker into a table of animations, so the value of the handle is all the scene
-draws with.
+draws with. Each sprite is given its `Origin` at the middle of its bottom edge as it loads, so the
+scene draws it at a point of the ground and it stands there, whatever its height.
 
 `Config.HotReload`, which `-files` turns on, looks at the files twice a second while the game runs.
 A picture changed is uploaded into its texture, a sound into its clip, and a JSON file is decoded

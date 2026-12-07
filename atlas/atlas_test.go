@@ -62,7 +62,9 @@ func TestParse(t *testing.T) {
 		{"refuses a frame of an object that is no frame", []byte(`{"frames": {"a": 3}}`), atlas.ErrNotAtlas, "atlas: not an atlas", map[string]any{"reason": "unreadable json"}},
 		{"refuses data of no frame", []byte(`{"frames": []}`), atlas.ErrNotAtlas, "atlas: not an atlas", map[string]any{"reason": "no frame"}},
 		{"refuses a rotated frame", []byte(`{"frames": [{"filename": "a", "frame": {"w": 1, "h": 1}, "rotated": true}]}`), atlas.ErrUnsupportedAtlas, "atlas: unsupported atlas", map[string]any{"reason": "rotated frame", "name": "a"}},
-		{"refuses a trimmed frame", []byte(`{"frames": [{"filename": "a", "frame": {"w": 1, "h": 1}, "trimmed": true}]}`), atlas.ErrUnsupportedAtlas, "atlas: unsupported atlas", map[string]any{"reason": "trimmed frame", "name": "a"}},
+		{"refuses a frame trimmed to another size", []byte(`{"frames": [{"filename": "a", "frame": {"w": 1, "h": 1}, "trimmed": true, "spriteSourceSize": {"w": 2, "h": 1}, "sourceSize": {"w": 4, "h": 1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame trimmed past its picture", "name": "a"}},
+		{"refuses a frame trimmed past its picture", []byte(`{"frames": [{"filename": "a", "frame": {"w": 2, "h": 1}, "trimmed": true, "spriteSourceSize": {"x": 3, "w": 2, "h": 1}, "sourceSize": {"w": 4, "h": 1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame trimmed past its picture", "name": "a"}},
+		{"refuses a frame trimmed from a picture of no size", []byte(`{"frames": [{"filename": "a", "frame": {"w": 1, "h": 1}, "trimmed": true, "spriteSourceSize": {"w": 1, "h": 1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame trimmed past its picture", "name": "a"}},
 		{"refuses a frame of no area", []byte(`{"frames": [{"filename": "a", "frame": {"w": 0, "h": 1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame of no area", "name": "a"}},
 		{"refuses a frame of a negative size", []byte(`{"frames": [{"filename": "a", "frame": {"w": 1, "h": -1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame of no area", "name": "a"}},
 		{"refuses a frame before the image", []byte(`{"frames": [{"filename": "a", "frame": {"x": -1, "w": 1, "h": 1}}]}`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame past the image", "name": "a"}},
@@ -139,6 +141,18 @@ func TestAtlas_Sprite(t *testing.T) {
 		assert.True(t, ok)
 		assert.Equal(t, sprite, draw.Sprite{Texture: texture, Region: box(20, 0, 8, 6)})
 	})
+	t.Run("keeps the center of the picture a frame was trimmed from at its origin", func(t *testing.T) {
+		sprite, ok := trimmed(t).Sprite(texture, "t")
+
+		assert.True(t, ok)
+		assert.Equal(t, sprite, draw.Sprite{Texture: texture, Region: box(0, 0, 2, 1), Origin: geom.Pt(1.0, -1)})
+	})
+	t.Run("returns the region of a slice of a trimmed frame, its bounds in the picture trimmed", func(t *testing.T) {
+		sprite, ok := trimmed(t).Sprite(texture, "s")
+
+		assert.True(t, ok)
+		assert.Equal(t, sprite, draw.Sprite{Texture: texture, Region: box(1, 0, 1, 1)})
+	})
 	t.Run("returns false for a name it does not hold", func(t *testing.T) {
 		sprite, ok := walker.Sprite(texture, "forward")
 
@@ -175,6 +189,13 @@ func TestAtlas_Strip(t *testing.T) {
 			sprite, _ := walker.Sprite(texture, "walker "+strconv.Itoa(i)+".aseprite")
 			assert.Equal(t, frame.Sprite, sprite)
 		}
+	})
+	t.Run("keeps the origin of a trimmed frame", func(t *testing.T) {
+		sheet := trimmed(t)
+		strip, _ := sheet.Strip(texture, "tag")
+		sprite, _ := sheet.Sprite(texture, "t")
+
+		assert.Equal(t, strip.Frames[0].Sprite, sprite)
 	})
 	for _, test := range []struct {
 		name   string
@@ -232,6 +253,14 @@ func parse(t *testing.T, name string) atlas.Atlas {
 	data, err := os.ReadFile("testdata/" + name)
 	assert.NoError(t, err)
 	parsed, err := atlas.Parse(data)
+	assert.NoError(t, err)
+
+	return parsed
+}
+
+func trimmed(t *testing.T) atlas.Atlas {
+	t.Helper()
+	parsed, err := atlas.Parse(document(`[{"filename": "t", "frame": {"w": 2, "h": 1}, "trimmed": true, "spriteSourceSize": {"y": 2, "w": 2, "h": 1}, "sourceSize": {"w": 4, "h": 3}, "duration": 100}]`, `"slices": [{"name": "s", "keys": [{"bounds": {"x": 1, "y": 2, "w": 1, "h": 1}}]}], "frameTags": [{"name": "tag"}]`))
 	assert.NoError(t, err)
 
 	return parsed

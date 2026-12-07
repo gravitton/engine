@@ -46,7 +46,6 @@ var (
 	muted      = draw.RGB(120, 126, 150)
 	backdrop   = draw.NRGBA(0, 0, 0, 200)
 	black      = draw.RGB(0, 0, 0)
-	unit       = draw.SolidSprite(geom.SzU(1))
 )
 
 func main() {

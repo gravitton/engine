@@ -13,7 +13,7 @@ import (
 // Target is what sprites and paths are recorded onto: the Screen, a Canvas, and a View of either,
 // the world.
 type Target interface {
-	// Draw records a draw of the sprite, centered on the origin of the transform.
+	// Draw records a draw of the sprite, its origin on the origin of the transform.
 	Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style)
 	// Fill records a fill of the path with the tint of the style.
 	Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style)

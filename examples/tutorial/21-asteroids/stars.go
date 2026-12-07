@@ -68,7 +68,7 @@ func (s *starfield) draw(screen *engine.Screen, camera draw.Camera) {
 		for x := math.Floor(sight.Min.X / starTile); x*starTile <= sight.Max.X; x++ {
 			for y := math.Floor(sight.Min.Y / starTile); y*starTile <= sight.Max.Y; y++ {
 				for _, star := range s.layers[i] {
-					view.Draw(unit, geom.TRSMatrix(star.X+x*starTile, star.Y+y*starTile, 0, size, size), style)
+					view.Draw(draw.UnitSprite(), geom.TRSMatrix(star.X+x*starTile, star.Y+y*starTile, 0, size, size), style)
 				}
 			}
 		}

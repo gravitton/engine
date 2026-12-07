@@ -4,7 +4,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/snapshot"
-	geom "github.com/gravitton/geometry"
 )
 
 // Fade is a transition through a color, pushed with engine.KeepBelowDrawn above the scene it
@@ -53,7 +52,7 @@ func (f *Fade) Draw(screen *engine.Screen, alpha float64) {
 		return
 	}
 
-	screen.Draw(draw.SolidSprite(geom.SzU(1)), screen.Bounds().Matrix(), draw.Style{Tint: tint})
+	screen.Draw(draw.UnitSprite(), screen.Bounds().Matrix(), draw.Style{Tint: tint})
 }
 
 // Snapshot passes the stream the progress of the fade.

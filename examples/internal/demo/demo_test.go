@@ -305,7 +305,7 @@ func (b *box) Draw(screen *engine.Screen, _ float64) {
 	}
 	screen.Draw(draw.SolidSprite(geom.Sz(4, 4)), geom.TranslationMatrix(x, 4), draw.Style{})
 	for i := range b.colors {
-		screen.Draw(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix(float64(i%20)+0.5, float64(8+i/20)+0.5), draw.Style{Tint: draw.RGB(uint8(i), uint8(i/256), 99)})
+		screen.Draw(draw.UnitSprite(), geom.TranslationMatrix(float64(i%20)+0.5, float64(8+i/20)+0.5), draw.Style{Tint: draw.RGB(uint8(i), uint8(i/256), 99)})
 	}
 }
 
