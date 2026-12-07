@@ -17,23 +17,19 @@ const maxVoices = 64
 // of zero decibels.
 type Mixer struct {
 	voices [maxVoices]voice
-	last   audio.Voice
 	volume decibels
 }
 
-// Start starts the samples of a clip with the playback, and returns the voice it plays in, numbered
-// from one, or the zero voice where the most voices that play at once, sixty-four, play already.
-func (m *Mixer) Start(samples []float32, playback audio.Playback) audio.Voice {
+// Start starts the samples of a clip with the playback in the voice, and drops them where the
+// most voices that play at once, sixty-four, play already.
+func (m *Mixer) Start(playing audio.Voice, samples []float32, playback audio.Playback) {
 	for i := range m.voices {
 		if m.voices[i].samples == nil {
-			m.last++
-			m.voices[i] = m.voices[i].started(m.last, samples, playback)
+			m.voices[i] = m.voices[i].started(playing, samples, playback)
 
-			return m.last
+			return
 		}
 	}
-
-	return 0
 }
 
 // Stop ends the voice, and leaves alone the zero voice and one that ended already.
@@ -47,6 +43,15 @@ func (m *Mixer) Stop(playing audio.Voice) {
 			m.voices[i] = voice{}
 
 			return
+		}
+	}
+}
+
+// StopAfter ends every voice numbered after the given one.
+func (m *Mixer) StopAfter(last audio.Voice) {
+	for i := range m.voices {
+		if m.voices[i].id > last {
+			m.voices[i] = voice{}
 		}
 	}
 }
@@ -71,7 +76,7 @@ func (m *Mixer) Mix(samples []float32) {
 	}
 }
 
-// voice is a clip playing: the voice Start returned for it, its samples, nil once it ended, how far
+// voice is a clip playing: the voice Start was given for it, its samples, nil once it ended, how far
 // it played, the gain of each channel and whether it starts again where it ends.
 type voice struct {
 	id       audio.Voice

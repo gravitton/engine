@@ -267,23 +267,25 @@ func (e *Engine) settle() error {
 	return nil
 }
 
-// capture fills the capture with the stack and the values of the state.
+// capture fills the capture with the stack, the values of the state and the last voice numbered.
 //
 //engine:simulation
 func (e *Engine) capture(capture *Capture) {
 	clear(capture.entries)
 	capture.entries = append(capture.entries[:0], e.scenes.entries...)
+	capture.voice = e.audio.lastVoice()
 
 	e.stream = snapshot.CaptureTo(&capture.values)
 	e.visitCaptured(&e.stream)
 }
 
-// restore puts the stack and the values of the capture back, and returns snapshot.ErrMismatch
-// where the scenes visit other values than they captured.
+// restore puts the stack and the values of the capture back, stops every voice numbered since it,
+// and returns snapshot.ErrMismatch where the scenes visit other values than they captured.
 //
 //engine:simulation
 func (e *Engine) restore(capture *Capture) error {
 	e.scenes.restore(capture.entries)
+	e.audio.rewind(capture.voice)
 
 	e.stream = snapshot.RestoreFrom(&capture.values)
 	e.visitCaptured(&e.stream)

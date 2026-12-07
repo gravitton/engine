@@ -464,7 +464,8 @@ if actions.Pressed.Contains(load) {
 ```
 
 A capture holds the scenes on the stack and what each `Snapshotter` passes its stream, and a
-restore puts them back after the tick that asks, the changes of the tick dropped. A run that
+restore puts them back after the tick that asks, the changes of the tick dropped and every sound
+played since stopped. A run that
 rewinds replays as it ran, and in a test `enginetest.CheckRewind` restores a capture, runs the
 same steps again and names any value of the scene no snapshot holds.
 

@@ -47,9 +47,10 @@
 // [ErrDiverged].
 //
 // A tick goes back in time through the [Timeline] of its [Context]. A [Capture] holds the state a
-// tick left, the scenes on the stack and what every Snapshotter passes its stream, and a restore
-// puts it back after the tick that asks, the changes the tick queued on the stack dropped and no
-// scene told; the actions follow the input and are not restored. Config.Rewind keeps a history of
+// tick left, the scenes on the stack, what every Snapshotter passes its stream and the last voice
+// played, and a restore puts it back after the tick that asks, the changes the tick queued on the
+// stack dropped, no scene told and every voice played since stopped; the actions follow the input
+// and are not restored. Config.Rewind keeps a history of
 // the last ticks, a capture of each, which Step moves along; a game keeps captures of its own
 // besides. A run that rewinds replays as it ran. A restore into scenes that visit other
 // values than they captured ends the frame with snapshot.ErrMismatch.
@@ -80,7 +81,8 @@
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
-// with audio as the driver pulls it. On a driver without audio a game plays silent.
+// with audio as the driver pulls it. A play is numbered as it is asked, in the tick, so the voice a
+// scene keeps to stop it is the same in every run. On a driver without audio a game plays silent.
 //
 // Scenes.Push, Scenes.Replace and Scenes.Reset panic with [ErrNoScene] for a nil scene, the methods
 // of the zero View and Canvas with [ErrNoScreen], Screen.Stroke, Canvas.Stroke and View.Stroke with

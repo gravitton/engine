@@ -13,7 +13,7 @@ type Play struct {
 type Clip uint32
 
 // Voice is one play of a clip, for stopping it, numbered from one in the order the clips were
-// played. The zero Voice is no sound: stopping it stops nothing.
+// asked to play, whether they played or not. The zero Voice is no sound: stopping it stops nothing.
 type Voice uint64
 
 // Playback is how a clip plays, from its start. Its zero value plays it once, as it is, centered.

@@ -99,14 +99,17 @@ func TestAudio_Play(t *testing.T) {
 
 		assert.Equal(t, a.Play(0, audio.Playback{}), audio.Voice(0))
 	})
-	t.Run("returns the zero voice for a clip it drops", func(t *testing.T) {
-		_, a := sounding(t)
-		clip := a.Load(mono(0.5))
+	t.Run("numbers a clip it drops, a voice Stop finds nothing of", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(1.0 / 128))
 		for range 64 {
-			a.Play(clip, audio.Playback{})
+			a.Play(clip, audio.Playback{Loop: true})
 		}
 
-		assert.Equal(t, a.Play(clip, audio.Playback{}), audio.Voice(0))
+		dropped := a.Play(a.Load(mono(0.25)), audio.Playback{Loop: true})
+		a.Stop(dropped)
+		assert.Equal(t, dropped, audio.Voice(65))
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.5), 1e-6)
 	})
 	t.Run("mixes silence with nothing playing", func(t *testing.T) {
 		e, _ := sounding(t)

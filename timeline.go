@@ -4,6 +4,7 @@ package engine
 
 import (
 	"github.com/gravitton/container"
+	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/snapshot"
 )
 
@@ -49,7 +50,8 @@ func (t *Timeline) Capture(capture *Capture) {
 // Restore puts the state of the capture back after the tick, which leaves nothing of its own: the
 // changes of the stack it queued are dropped. No scene is told of the scenes that leave the stack
 // or return to it, and each scene of the capture is drawn at its state restored until it ticks
-// again. The tick is captured into the history as a live one. An empty capture restores nothing.
+// again. Every voice numbered after the capture stops, and the next clip played takes the number
+// after its last voice again; a sound that ended since is not played again. The tick is captured into the history as a live one. An empty capture restores nothing.
 // Of the restores a tick asks for, the last is applied.
 func (t *Timeline) Restore(capture *Capture) {
 	if capture.IsEmpty() {
@@ -104,8 +106,9 @@ func (t *Timeline) settle() {
 }
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was
-// pushed with, the random source, and what every scene that is a Snapshotter passes its stream.
-// The actions are left out: they follow the input, which no restore takes back. It is held by the
+// pushed with, the random source, what every scene that is a Snapshotter passes its stream, and
+// the last voice Audio numbered. The actions are left out: they follow the input, which no restore
+// takes back. It is held by the
 // same process alone, since it holds the scenes themselves and the memory of their values; a
 // scene popped since stays alive in it. A game keeps captures of its own, filled and restored
 // through the Timeline, and reuses each, which allocates nothing once it has room. The zero value
@@ -113,6 +116,7 @@ func (t *Timeline) settle() {
 type Capture struct {
 	entries []sceneEntry
 	values  snapshot.Capture
+	voice   audio.Voice
 }
 
 // IsEmpty reports whether the capture holds no scene: one never filled, or filled by a tick that

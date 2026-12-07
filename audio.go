@@ -17,6 +17,7 @@ type Audio struct {
 	clips [][]float32
 	mixer mixer.Mixer
 	plays []audio.Play
+	last  audio.Voice
 }
 
 // Load returns the clip of the buffer, both channels of a mono buffer alike, resampled linearly to
@@ -37,10 +38,11 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 	return audio.Clip(len(a.clips))
 }
 
-// Play starts the clip with the playback and returns the voice it plays in, and asks nothing of
-// the zero clip, which plays in the zero voice. A clip asked to play while the most clips that play
-// at once, sixty-four, are playing is dropped, and plays in the zero voice too; a looping one keeps
-// its place until it is stopped. It panics with ErrUnknownClip for a clip the audio did not load.
+// Play starts the clip with the playback and returns the voice it plays in, numbered from one in
+// the order asked, and asks nothing of the zero clip, which plays in the zero voice. The number is
+// the next whether the clip plays or not: one asked to play while the most clips that play at
+// once, sixty-four, are playing is dropped, a voice Stop finds nothing of; a looping one keeps its
+// place until it is stopped. It panics with ErrUnknownClip for a clip the audio did not load.
 func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	if clip == 0 {
 		return 0
@@ -53,12 +55,14 @@ func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 		panic(errors.Wrap(ErrUnknownClip).WithField("clip", int(clip)))
 	}
 	a.plays = append(a.plays, audio.Play{Clip: clip, Playback: playback})
+	a.last++
+	a.mixer.Start(a.last, a.clips[clip-1], playback)
 
-	return a.mixer.Start(a.clips[clip-1], playback)
+	return a.last
 }
 
-// Stop ends the voice, and leaves alone the zero voice and one that ended already, whose place a
-// later clip may play in.
+// Stop ends the voice, and leaves alone the zero voice, one that ended already, whose place a later
+// clip may play in, and one that was dropped.
 func (a *Audio) Stop(playing audio.Voice) {
 	if playing == 0 {
 		return
@@ -79,6 +83,24 @@ func (a *Audio) SetVolume(volume float32) {
 	defer a.mutex.Unlock()
 
 	a.mixer.SetVolume(volume)
+}
+
+// lastVoice returns the voice of the clip asked to play last, the zero voice before any.
+func (a *Audio) lastVoice() audio.Voice {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	return a.last
+}
+
+// rewind stops every voice after the given one and numbers the next clip asked to play after it,
+// so a restore of a capture takes back the sounds started since and gives their numbers again.
+func (a *Audio) rewind(last audio.Voice) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.mixer.StopAfter(last)
+	a.last = last
 }
 
 // replace loads the buffer into the clip in place of its samples, resampled as Load resamples it,

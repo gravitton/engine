@@ -8,6 +8,8 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
 )
@@ -204,6 +206,42 @@ func TestTimeline_Restore(t *testing.T) {
 		g.step(6)
 
 		assert.Equal(t, s.count, int64(4))
+	})
+	t.Run("stops every voice played since the capture, numbering the next after its last again", func(t *testing.T) {
+		var c engine.Capture
+		var voices []audio.Voice
+		var sounds *engine.Audio
+		var quiet, loud audio.Clip
+		ticks := 0
+		s := countedOf(nil)
+		s.every = func(context *engine.Context) {
+			ticks++
+			switch ticks {
+			case 1:
+				voices = append(voices, sounds.Play(quiet, audio.Playback{Loop: true}))
+			case 2:
+				context.Timeline.Capture(&c)
+			case 3:
+				voices = append(voices, sounds.Play(loud, audio.Playback{Loop: true}))
+			case 4:
+				context.Timeline.Restore(&c)
+			case 5:
+				voices = append(voices, sounds.Play(quiet, audio.Playback{}))
+			}
+		}
+		e, err := engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			sounds = services.Audio
+			quiet, loud = sounds.Load(mono(0.25)), sounds.Load(mono(0.5))
+
+			return s, nil
+		})
+		assert.NoError(t, err)
+		g := &game{Driver: headless.New(), t: t, engine: e}
+
+		g.step(4)
+		assert.Equal(t, mixed(e, 2), []float32{0.25, 0.25})
+		g.step(1)
+		assert.Equal(t, voices, []audio.Voice{1, 2, 2})
 	})
 	t.Run("fails the frame with ErrMismatch for scenes that visit other values than captured", func(t *testing.T) {
 		var c engine.Capture

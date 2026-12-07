@@ -43,9 +43,9 @@ const (
 )
 
 // play is the game: the ship, the rocks, its shots and the crystals the rocks left, the score,
-// the lives left and the wave, which it snapshots; the broad phase it fills every tick, the camera
-// following the ship and whether it turns with it; the stars behind; the voice of the thrust's
-// rumble; and the paths and copies its frames reuse.
+// the lives left, the wave and the voice of the thrust's rumble, which it snapshots; the broad
+// phase it fills every tick, the camera following the ship and whether it turns with it; the stars
+// behind; and the paths and copies its frames reuse.
 type play struct {
 	game         *game
 	bindings     input.Bindings
@@ -62,13 +62,13 @@ type play struct {
 	collected    int
 	calm         int
 	ticks        int
+	rumble       audio.Voice
 
 	hash    *spatial.WrappedHash[body, float64]
 	pairs   []spatial.Pair[body]
 	camera  engine.Interpolated[draw.Camera]
 	turning bool
 	stars   starfield
-	rumble  audio.Voice
 	path    draw.Path
 	flames  draw.Path
 	copies  []geom.Point[float64]
@@ -111,6 +111,7 @@ func (p *play) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&p.collected)
 	stream.Value(&p.calm)
 	stream.Value(&p.ticks)
+	stream.Value(&p.rumble)
 }
 
 //engine:simulation
