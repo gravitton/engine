@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"math/rand"
+	"os"
 	"time"
 )
 
@@ -19,6 +20,7 @@ func Draw(positions map[string]float64, alpha float64) float64 {
 		sum += held
 	}
 	_ = time.Now()
+	_ = os.Getenv("HOME")
 	_ = rand.Intn(6)
 	go func() {}()
 

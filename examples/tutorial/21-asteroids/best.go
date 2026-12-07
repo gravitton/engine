@@ -56,9 +56,9 @@ func (g *game) loadBest() error {
 	return nil
 }
 
-// record keeps the score as the best where it beats it, written to the file of the game, and
-// returns the error of a write that failed, the best kept in memory all the same.
-func (g *game) record(score int) error {
+// record keeps the score as the best where it beats it, and returns the save of it to write to the
+// file of the game, nil where it does not beat the best.
+func (g *game) record(score int) *save.Encoder {
 	if score <= g.best {
 		return nil
 	}
@@ -67,5 +67,5 @@ func (g *game) record(score int) error {
 	e := save.NewEncoder(bestVersion)
 	e.Uint(uint64(score))
 
-	return e.WriteFile(g.bestFile)
+	return e
 }

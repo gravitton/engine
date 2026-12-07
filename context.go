@@ -6,13 +6,18 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Context is what a tick is given. The engine sets Scenes, Timeline and Random; a Context made
-// elsewhere has none of them.
+// Context is what a tick is given. A tick changes the state of its scenes and asks the engine for
+// everything else, since a tick may run again, from a checkpoint or to check a snapshot: the stack,
+// the timeline and the writes of files are queued and applied after the tick, a sound is numbered
+// in it, and a texture or an asset is never loaded in it. The engine sets Scenes, Timeline, Saves
+// and Random; a Context made elsewhere has none of them.
 type Context struct {
 	// Scenes is the stack of scenes, changed after the tick.
 	Scenes *Scenes
 	// Timeline is the history of the game, changed after the tick.
 	Timeline *Timeline
+	// Saves writes the files the tick asks for, after it.
+	Saves *Saves
 	// Screen is the size of the screen in points, the space of the cursor and of what the scenes draw.
 	Screen geom.Size[int]
 	// Input is the state of input of the tick, device by device.

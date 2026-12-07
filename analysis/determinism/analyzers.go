@@ -8,6 +8,7 @@ func Analyzers() []*analysis.Analyzer {
 		directive,
 		mapRange,
 		wallClock,
+		system,
 		globalRandom,
 		transcendental,
 		goroutine,

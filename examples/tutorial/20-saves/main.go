@@ -106,7 +106,7 @@ func (s *scene) Tick(context *engine.Context) {
 
 	switch {
 	case keys.Contains(input.KeyS):
-		s.status = s.store()
+		s.status = s.store(context.Saves)
 	case keys.Contains(input.KeyL):
 		s.status = s.load()
 	case mouse.Pressed.Contains(input.MouseButtonRight):
@@ -136,8 +136,9 @@ func (s *scene) delete(point geom.Point[float64]) {
 	}
 }
 
-// store writes the boxes to the save file, and returns what it did.
-func (s *scene) store() string {
+// store asks for the boxes to be written to the save file after the tick, and returns what it
+// asked. A write that fails is logged by the engine.
+func (s *scene) store(saves *engine.Saves) string {
 	e := save.NewEncoder(version)
 	e.Uint(uint64(len(s.boxes)))
 	for _, b := range s.boxes {
@@ -146,11 +147,9 @@ func (s *scene) store() string {
 		e.Uint(b.color)
 	}
 
-	if err := e.WriteFile(s.path); err != nil {
-		return "Not saved: " + err.Error()
-	}
+	saves.Write(s.path, e)
 
-	return fmt.Sprintf("Saved %d boxes", len(s.boxes))
+	return fmt.Sprintf("Saving %d boxes", len(s.boxes))
 }
 
 // load reads the boxes back from the save file, leaving them as they were where it fails, and

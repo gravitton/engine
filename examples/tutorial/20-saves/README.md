@@ -4,9 +4,10 @@ A board of boxes placed by a left click and deleted by a right one, kept between
 file, and read back from a save an older build wrote.
 
 New: the state outlives the run. S writes the boxes through a `save.Encoder`, field by field under
-the version of the save, their count and then each box, its center and its color, and `WriteFile`
-moves the save over the file once it is on the disk, in the user's configuration directory, so the
-file holds the old save or the new one whole. The game reads them through a `save.Decoder` as it
+the version of the save, their count and then each box, its center and its color, and asks the
+`Saves` of its context to write it: a tick only asks, since it may run again, and the engine
+writes the file after the tick, off the loop, moving the save over the file once it is on the disk,
+in the user's configuration directory, so the file holds the old save or the new one whole. The game reads them through a `save.Decoder` as it
 starts, and again on L, in the same order, checking `Err` once, after the last field. The save is of
 the second version: the first kept no color, so a save of it is read without one and its boxes take
 the first color, while a version the game does not know is refused, as is a file cut short, changed

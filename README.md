@@ -487,6 +487,13 @@ for _, b := range p.boxes {
 err := e.WriteFile(path)
 ```
 
+A tick never writes a file itself, since it may run again: it asks the `Saves` of its context,
+and the engine writes the save after the tick, off the loop, logging a write that fails:
+
+```go
+context.Saves.Write(path, e)
+```
+
 `save.ReadFile` reads them back in the same order, its `Version` telling which fields the save
 holds, so a game reads every version it ever wrote and refuses the others. A field read past the
 end returns zero, so the game reads every field and checks `Err` once:
@@ -509,8 +516,8 @@ return d.Err()
 ### Determinism
 
 A replay reproduces a run only while its ticks follow rules no compiler checks: no range over a
-map, no wall clock, no random source but the context's, no transcendental of `math`, no goroutine,
-and every product rounded before it is added. The `determinism` passes of the `analysis` module
+map, no wall clock, no files or network, no random source but the context's, no transcendental of
+`math`, no goroutine, and every product rounded before it is added. The `determinism` passes of the `analysis` module
 check them, in a module of its own so the engine gains no dependency for it, over the code marked
 as simulation: the directive in a doc comment marks its function, and above the package clause the
 whole file.

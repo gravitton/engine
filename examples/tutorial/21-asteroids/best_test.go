@@ -75,16 +75,18 @@ func TestGame_Record(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "best.save")
 		_, opened := titledAt(t, path)
 
-		assert.NoError(t, opened.game.record(500))
-		assert.NoError(t, opened.game.record(300))
+		best := opened.game.record(500)
+		assert.NoError(t, best.WriteFile(path))
 		assert.Equal(t, opened.game.best, 500)
 		_, again := titledAt(t, path)
 		assert.Equal(t, again.game.best, 500)
 	})
-	t.Run("keeps the best in memory where the file cannot be written", func(t *testing.T) {
-		_, opened := titledAt(t, t.TempDir())
+	t.Run("asks for no write of a score that does not beat the best", func(t *testing.T) {
+		_, opened := titledAt(t, filepath.Join(t.TempDir(), "best.save"))
+		opened.game.record(500)
 
-		assert.Error(t, opened.game.record(500))
+		assert.Nil(t, opened.game.record(300))
+		assert.Nil(t, opened.game.record(500))
 		assert.Equal(t, opened.game.best, 500)
 	})
 }

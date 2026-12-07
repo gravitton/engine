@@ -54,21 +54,26 @@ func TestTextures_CreateFromImage(t *testing.T) {
 		assert.Empty(t, d.Frame.Creates)
 		assert.Empty(t, d.Frame.Uploads)
 	})
-	t.Run("creates the texture of a tick in the frame of the tick", func(t *testing.T) {
+	t.Run("creates the texture asked between two ticks in the next frame", func(t *testing.T) {
 		var services engine.Services
 		e, err := engine.New(engine.Config{}, func(s engine.Services) (engine.Scene, error) {
 			services = s
 
-			return &scripted{script: script{2: func(*engine.Context) {
-				services.Textures.CreateFromImage(picture(2, 1))
-			}}}, nil
+			return &scripted{}, nil
 		})
 		assert.NoError(t, err)
 		d := headless.New()
 		d.Input.Elapsed = tick
-		assert.NoError(t, d.Step(e, 2))
+		assert.NoError(t, d.Step(e, 1))
 
+		services.Textures.CreateFromImage(picture(2, 1))
+		assert.NoError(t, d.Step(e, 1))
 		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(2, 1)}})
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			services.Textures.CreateFromImage(picture(2, 1))
+		})
 	})
 	t.Run("returns the zero texture for an empty image, creating nothing", func(t *testing.T) {
 		var texture draw.Texture
@@ -115,6 +120,29 @@ func TestTextures_CreateTarget(t *testing.T) {
 			}, engine.ErrEmptyTarget, map[string]any{"size": row.size})
 		})
 	}
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			services.Textures.CreateTarget(geom.Sz(16, 8))
+		})
+	})
+}
+
+// assertRefusedInTick asserts that what ask does with the services of a game panics with
+// ErrInTick asked from the scene's first tick.
+func assertRefusedInTick(t *testing.T, ask func(services engine.Services)) {
+	t.Helper()
+	e, err := engine.New(engine.Config{Files: files()}, func(services engine.Services) (engine.Scene, error) {
+		return &scripted{script: script{1: func(*engine.Context) {
+			ask(services)
+		}}}, nil
+	})
+	assert.NoError(t, err)
+	d := headless.New()
+	d.Input.Elapsed = tick
+
+	assert.PanicsWith(t, func() {
+		_ = d.Step(e, 1)
+	}, engine.ErrInTick)
 }
 
 // creating is a headless driver that has run the first frame of an engine.

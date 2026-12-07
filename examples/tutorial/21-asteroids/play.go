@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log/slog"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
@@ -253,8 +252,8 @@ func (p *play) shatter(rand *random.Rand, r *rock) {
 //engine:simulation
 func (p *play) progress(context *engine.Context) {
 	if p.ship.recover() && p.lives == 0 {
-		if err := p.game.record(p.score); err != nil {
-			slog.Warn("best score not saved", "path", p.game.bestFile, "err", err)
+		if best := p.game.record(p.score); best != nil {
+			context.Saves.Write(p.game.bestFile, best)
 		}
 		p.end(context, fmt.Sprintf("SCORE %d - WAVE %d", p.score, p.wave))
 	}

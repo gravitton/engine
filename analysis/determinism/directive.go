@@ -82,6 +82,17 @@ func (s *simulation) inspect(visit func(node ast.Node)) {
 	}
 }
 
+// object returns what the node names, where it is an identifier that uses one, and nil for any
+// other node.
+func (s *simulation) object(node ast.Node) types.Object {
+	identifier, ok := node.(*ast.Ident)
+	if !ok {
+		return nil
+	}
+
+	return s.info.Uses[identifier]
+}
+
 // function returns the function of the package at the path the node names, or nil for any other
 // node, a method among them.
 func (s *simulation) function(node ast.Node, path string) *types.Func {

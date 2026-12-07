@@ -42,6 +42,10 @@ var (
 	// ErrLoad is returned by Assets.Texture, Assets.Clip and Load for a file that cannot be read or
 	// decoded, with the path as a field and the error of the read or the decoder as its cause.
 	ErrLoad = errors.Sentinel("engine: asset not loaded")
+	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Load, Textures.CreateFromImage and
+	// Textures.CreateTarget asked from a tick, which a scene's Enter, Exit, Pause and Resume are
+	// part of.
+	ErrInTick = errors.Sentinel("engine: asked in a tick")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.
 	ErrUnknownAsset = errors.Sentinel("engine: asset not loaded by the assets")
 )

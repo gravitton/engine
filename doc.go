@@ -55,9 +55,14 @@
 // besides. A run that rewinds replays as it ran. A restore into scenes that visit other
 // values than they captured ends the frame with snapshot.ErrMismatch.
 //
+// A tick changes the state of its scenes and asks the engine for everything else, since a tick may
+// run again: the stack and the timeline change after it, a sound is numbered in it, and a file it
+// asks the [Saves] of its [Context] to write is written after it, off the loop. A texture is never
+// created nor an asset loaded in a tick, a scene's Enter, Exit, Pause and Resume included.
+//
 // A game creates its textures from images, and the targets it draws into, through the [Textures] of
-// its [Services], in its setup or later; what it creates reaches the driver with the next display
-// frame.
+// its [Services], in its setup or between two ticks; what it creates reaches the driver with the
+// next display frame.
 //
 // The screen is measured in points, the device-independent pixels the size of the window is given
 // in: the size of the screen, the cursor and what the scenes draw are in points, which the engine
@@ -90,9 +95,10 @@
 // Canvas and View that record a sprite or a path with [ErrUnknownBlend] and [ErrUnknownFilter] for
 // a style of no blend or no filter, Screen.Canvas with [ErrNotTarget] for a texture that is not a
 // target, Canvas.Draw and View.Draw of a canvas with [ErrOwnTexture] for a sprite of the texture of
-// the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no area, Audio.Load with
-// [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with [ErrUnknownClip] for a clip
-// it did not load.
+// the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no area, the methods of
+// Textures that create, those of Assets that load and Load with [ErrInTick] asked from a tick,
+// Audio.Load with [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with
+// [ErrUnknownClip] for a clip it did not load.
 //
 // What the scenes drew and played in a frame is read back as plain data through a [FrameRecorder]
 // of the [Config], so a test asserts what was asked to be drawn and played rather than the

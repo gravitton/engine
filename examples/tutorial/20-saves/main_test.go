@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
@@ -50,7 +51,8 @@ func TestScene(t *testing.T) {
 		saved := slices.Clone(s.boxes)
 
 		g.Press(input.KeyS)
-		assert.Equal(t, s.status, "Saved 5 boxes")
+		assert.Equal(t, s.status, "Saving 5 boxes")
+		landed(t, s.path)
 		g.Click(input.MouseButtonRight, pointAt(4))
 		g.Click(input.MouseButtonLeft, geom.Pt(600.0, 300.0))
 		g.Press(input.KeyL)
@@ -117,12 +119,6 @@ func TestScene(t *testing.T) {
 		g.Press(input.KeyL)
 		assert.HasPrefix(t, s.status, "Not loaded: ")
 	})
-	t.Run("saves nothing where the file cannot be written", func(t *testing.T) {
-		g, s := started(t, t.TempDir())
-
-		g.Press(input.KeyS)
-		assert.HasPrefix(t, s.status, "Not saved: ")
-	})
 }
 
 func TestSavePath(t *testing.T) {
@@ -165,6 +161,18 @@ func started(t *testing.T, path string) (*enginetest.Game, *scene) {
 	g.Step(1)
 
 	return g, started
+}
+
+// landed waits for the save file of the path to be written, failing the test after a second.
+func landed(t *testing.T, path string) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+	}
+
+	t.Fatalf("no save written to %s: ", path)
 }
 
 // placed clicks the first count points of pointAt.

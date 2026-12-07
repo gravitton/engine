@@ -148,6 +148,11 @@ func TestAssets_Texture(t *testing.T) {
 
 		assert.Equal(t, recordedTicks(t, replay), 2+4+3)
 	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _ = services.Assets.Texture("red.png")
+		})
+	})
 }
 
 func TestAssets_Clip(t *testing.T) {
@@ -218,6 +223,11 @@ func TestAssets_Clip(t *testing.T) {
 
 		assert.Equal(t, mixed(g.engine, 2), []float32{0.5, 0.5})
 		assert.Contains(t, logged.String(), `err.msg="engine: asset not loaded" err.fields.path=knock.wav`)
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _ = services.Assets.Clip("knock.wav")
+		})
 	})
 }
 
@@ -369,6 +379,11 @@ func TestLoad(t *testing.T) {
 		g.step(1)
 
 		assert.Equal(t, recordedTicks(t, replay), 2+4)
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _ = engine.Load(services.Assets, "level.txt", lines)
+		})
 	})
 }
 

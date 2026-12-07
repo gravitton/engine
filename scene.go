@@ -10,7 +10,8 @@ import (
 // Snapshotter, which are asked once, when it is pushed.
 type Scene interface {
 	// Tick advances the simulation by one tick, while the scene is the top scene or one the scenes
-	// above it keep ticking, after the scenes it keeps ticking below it.
+	// above it keep ticking, after the scenes it keeps ticking below it. It changes the state of
+	// the scene and asks its Context for everything else.
 	Tick(context *Context)
 	// Draw records what the scene presents onto the screen, once per display frame while it is the
 	// top scene or one the scenes above it keep drawn. A scene that ticks is given alpha, the

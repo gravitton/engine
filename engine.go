@@ -44,7 +44,9 @@ type Engine struct {
 	textures Textures
 	audio    Audio
 	assets   Assets
+	saves    Saves
 	plays    []audio.Play
+	ticking  bool
 
 	screen   Screen
 	renderer render.Renderer
@@ -67,12 +69,15 @@ func New(config Config, setup Setup) (*Engine, error) {
 		watch:     watch.Every(reloadInterval, config.Files),
 		textures:  &e.textures,
 		audio:     &e.audio,
+		ticking:   &e.ticking,
 
 		loadedTextures: map[string]draw.Texture{},
 		loadedClips:    map[string]audio.Clip{},
 	}
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline
+	e.context.Saves = &e.saves
+	e.textures.ticking = &e.ticking
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
@@ -104,6 +109,8 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	if err := e.simulate(input); err != nil {
 		e.scenes.end(&e.context)
+		e.saves.flush()
+		e.saves.wait()
 		return err
 	}
 	e.present(input, frame)
@@ -163,13 +170,17 @@ func (e *Engine) simulate(input *driver.Input) error {
 }
 
 // step runs one tick: the scenes tick on the input of the tick, and the changes they asked of the
-// stack and the timeline land in the same tick, so the state it leaves holds them.
+// stack and the timeline land in the same tick, so the state it leaves holds them, and the files
+// they asked to write are written after it.
 //
 //engine:simulation
 func (e *Engine) step(screen geom.Size[int]) error {
 	if e.isReplayDone() {
 		return driver.ErrQuit
 	}
+
+	e.ticking = true
+	defer e.endTick()
 
 	tick, recorded := e.read(screen)
 	if err := e.start(); err != nil {
@@ -180,6 +191,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	if err := e.settle(); err != nil {
 		return err
 	}
+	e.saves.flush()
 
 	if err := e.follow(tick, recorded); err != nil {
 		return err
@@ -189,6 +201,13 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	}
 
 	return nil
+}
+
+// endTick lets the textures and the assets be asked again once the tick is over.
+//
+//engine:simulation
+func (e *Engine) endTick() {
+	e.ticking = false
 }
 
 // isReplayDone reports whether the replay of the config has played its last tick.

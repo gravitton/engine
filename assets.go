@@ -25,13 +25,14 @@ const reloadInterval = time.Second / 2
 // after, and the handle of a value gives the new value. A picture of another size becomes a texture
 // of its own, which every value whose decoder loaded it is made again with; a texture the game
 // holds keeps the picture it had. A file that fails to load again keeps what it had and is logged
-// as a warning through slog.
+// as a warning through slog. A game loads in its setup or between two ticks, never in one.
 type Assets struct {
 	files     fs.FS
 	hotReload bool
 	watch     watch.Watch
 	textures  *Textures
 	audio     *Audio
+	ticking   *bool
 
 	loadedTextures map[string]draw.Texture
 	loadedClips    map[string]audio.Clip
@@ -42,7 +43,9 @@ type Assets struct {
 // Texture returns the texture of the PNG picture at the path, created by the textures of the
 // services the first time it is asked for and the same after, and an error matching ErrLoad for a
 // file that cannot be read or is no PNG picture.
+// It panics with ErrInTick asked from a tick.
 func (a *Assets) Texture(path string) (draw.Texture, error) {
+	a.refuseInTick()
 	a.use(path)
 	if texture, ok := a.loadedTextures[path]; ok {
 		return texture, nil
@@ -67,7 +70,9 @@ func (a *Assets) Texture(path string) (draw.Texture, error) {
 // Clip returns the clip of the sound at the path, a WAV or a QOA file, loaded by the audio of the
 // services the first time it is asked for and the same after, and an error matching ErrLoad for a
 // file that cannot be read or decoded.
+// It panics with ErrInTick asked from a tick.
 func (a *Assets) Clip(path string) (audio.Clip, error) {
+	a.refuseInTick()
 	if clip, ok := a.loadedClips[path]; ok {
 		return clip, nil
 	}
@@ -185,6 +190,13 @@ func (a *Assets) use(path string) {
 	}
 }
 
+// refuseInTick panics with ErrInTick while the engine runs a tick.
+func (a *Assets) refuseInTick() {
+	if a.ticking != nil && *a.ticking {
+		panic(ErrInTick)
+	}
+}
+
 // fail returns ErrLoad of the path, caused by the error.
 func (a *Assets) fail(path string, err error) error {
 	return errors.Wrap(ErrLoad).WithField("path", path).WithCause(err)
@@ -201,7 +213,9 @@ func (a *Assets) warn(err error) {
 // to load what the file names and its path to name it from, and an error matching ErrLoad for a
 // file that cannot be read or that the decoder fails on, the decoder's error its cause. Every call
 // loads the file again into a value of its own.
+// It panics with ErrInTick asked from a tick.
 func Load[T any](assets *Assets, path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
+	assets.refuseInTick()
 	loaded := value{path: path, decode: func(assets *Assets, path string, data []byte) (any, error) {
 		return decode(assets, path, data)
 	}}
