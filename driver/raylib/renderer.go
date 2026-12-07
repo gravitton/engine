@@ -241,11 +241,8 @@ func (r *renderer) clip(clip geom.Box[int], target draw.TextureID, screen geom.S
 	}
 
 	size, _ := r.extent(target, screen)
-	within := geom.Box[int]{
-		Min: geom.Pt(max(clip.Min.X, 0), max(clip.Min.Y, 0)),
-		Max: geom.Pt(min(clip.Max.X, size.Width), min(clip.Max.Y, size.Height)),
-	}
-	if !within.Size().IsPositive() {
+	within, ok := clip.ClipBox(geom.BoxFromSize(size))
+	if !ok || !within.Size().IsPositive() {
 		return false
 	}
 

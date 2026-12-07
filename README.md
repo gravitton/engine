@@ -606,17 +606,19 @@ Each arrow points from a group of packages to one it builds on:
 
 ```mermaid
 flowchart TD
-    layers["<b>Layers</b><br/>text, scene, atlas"]
+    layers["<b>Layers</b><br/>scene, text, atlas, enginetest"]
     engine["<b>Engine</b><br/>the root and its internals"]
-    tools["<b>Tools</b><br/>snapshot, random, save"]
+    simulation["<b>Simulation</b><br/>snapshot, random, save, animation"]
     driver["<b>Driver</b><br/>the contract"]
-    drivers["<b>Drivers</b><br/>ebitengine, raylib, headless, …"]
+    drivers["<b>Drivers</b><br/>headless, ebitengine, raylib"]
     io["<b>I/O</b><br/>draw, input, audio"]
 
     layers --> engine
-    engine --> tools
+    layers --> drivers
+    engine --> simulation
     engine --> driver
     engine --> io
+    simulation --> io
     drivers --> driver
     driver --> io
     drivers --> io
@@ -625,10 +627,12 @@ flowchart TD
     class io shared
 ```
 
-The engine is the core a game builds on, and the layers add to it through its public API alone. The
-tools stand on their own, for the simulation of any game. The I/O packages hold what a game draws,
+The engine is the core a game builds on, and the layers add to it through its public API alone,
+`enginetest` running a game on the headless driver. The simulation packages hold what a tick
+keeps and draws from, for the simulation of any game. The I/O packages hold what a game draws,
 reads and plays, and are the only ones the driver contract and the drivers import besides it, so a
-driver needs nothing of the engine; only `main` names one.
+driver needs nothing of the engine; only `main` names one. A test checks every import of the
+module against these arrows.
 
 Full reference: [pkg.go.dev][link-go-dev-reference].
 

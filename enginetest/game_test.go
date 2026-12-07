@@ -321,7 +321,6 @@ func TestCenter(t *testing.T) {
 	})
 }
 
-// setupOf returns the setup that starts with the scene.
 // triangleAt returns the path outline fills, its first corner at x.
 func triangleAt(x float64) draw.Path {
 	var path draw.Path
@@ -332,6 +331,7 @@ func triangleAt(x float64) draw.Path {
 	return path
 }
 
+// setupOf returns the setup that starts with the scene.
 func setupOf(scene engine.Scene) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
 		return scene, nil

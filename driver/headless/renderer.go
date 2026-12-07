@@ -171,10 +171,9 @@ func (s surface) clip(clip geom.Box[int]) geom.Box[int] {
 		return geom.BoxFromSize(s.size)
 	}
 
-	return geom.Box[int]{
-		Min: geom.Pt(max(clip.Min.X, 0), max(clip.Min.Y, 0)),
-		Max: geom.Pt(min(clip.Max.X, s.size.Width), min(clip.Max.Y, s.size.Height)),
-	}
+	within, _ := clip.ClipBox(geom.BoxFromSize(s.size))
+
+	return within
 }
 
 // set writes the color into the pixel at the offset, rounded to bytes.
