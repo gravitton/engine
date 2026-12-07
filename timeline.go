@@ -17,7 +17,7 @@ import (
 // the captures a game keeps.
 type Timeline struct {
 	ring     container.Deque[*Capture]
-	length   int
+	capacity int
 	cursor   int
 	kept     int
 	restored *Capture
@@ -30,10 +30,15 @@ func (t *Timeline) Len() int {
 	return t.kept
 }
 
+// Cap returns the number of ticks the history keeps at most, those of Config.Rewind.
+func (t *Timeline) Cap() int {
+	return t.capacity
+}
+
 // Cursor returns the index of the tick the game is at among those the history keeps, the oldest
 // at zero, and zero with none kept. The ticks past it are those a forward step returns to.
 func (t *Timeline) Cursor() int {
-	return max(t.cursor-1, 0)
+	return t.cursor
 }
 
 // Capture fills the capture with the state the tick leaves, after any restore it asks for.
@@ -64,32 +69,31 @@ func (t *Timeline) Step(ticks int) {
 		return
 	}
 
-	t.cursor += min(max(ticks, 1-t.cursor), t.kept-t.cursor)
-	t.restored, t.stepped = t.ring.At(t.cursor-1), true
+	t.cursor = min(max(t.cursor+ticks, 0), t.kept-1)
+	t.restored, t.stepped = t.ring.At(t.cursor), true
 }
 
 // isLive reports whether the history keeps the tick asked of it: it keeps ticks, and the tick asks
 // for no step.
 func (t *Timeline) isLive() bool {
-	return t.length > 0 && !t.stepped
+	return t.capacity > 0 && !t.stepped
 }
 
 // next returns the capture of a live tick, put after the cursor: a capture of a tick dropped from
 // ahead of the cursor, a new one while the history is not full, and the oldest once it is.
 func (t *Timeline) next() *Capture {
-	switch t.cursor {
-	case t.length:
+	at := min(t.cursor+1, t.kept)
+	if at == t.capacity {
 		oldest, _ := t.ring.PopFront()
 		t.ring.PushBack(oldest)
-	case t.ring.Len():
-		t.ring.PushBack(&Capture{})
-		t.cursor++
-	default:
-		t.cursor++
+		at--
 	}
-	t.kept = t.cursor
+	if at == t.ring.Len() {
+		t.ring.PushBack(&Capture{})
+	}
+	t.cursor, t.kept = at, at+1
 
-	return t.ring.At(t.cursor - 1)
+	return t.ring.At(at)
 }
 
 // settle forgets what the tick asked, once applied.

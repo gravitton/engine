@@ -1,16 +1,20 @@
 package engine_test
 
 import (
+	"io/fs"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
-
-	"github.com/gravitton/engine/internal/errorstest"
-	"github.com/gravitton/errors"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/engine/save"
 	"github.com/gravitton/engine/snapshot"
+	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -72,6 +76,12 @@ func TestReplay(t *testing.T) {
 
 		g.step(8)
 		assert.Equal(t, s.counts, recorded.counts)
+	})
+	t.Run("runs with the history of the replay in place of the config's", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{Rewind: time.Second}, 1, nil)
+		g, _ := startTaped(t, engine.Config{Rewind: 2 * time.Second, PlayFrom: replay})
+
+		assert.Equal(t, g.engine.Timeline().Cap(), engine.TickRate)
 	})
 	t.Run("records the input as read, before a scene changes it", func(t *testing.T) {
 		var recorded *taped
@@ -190,10 +200,13 @@ func TestReplay(t *testing.T) {
 }
 
 func TestReplay_MarshalBinary(t *testing.T) {
-	data, err := recordTaped(t, engine.Config{Seed: 0x0102}, 1, nil).MarshalBinary()
-
+	data, err := recordTaped(t, engine.Config{Seed: 0x0102, Rewind: time.Second}, 1, nil).MarshalBinary()
 	assert.NoError(t, err)
-	assert.Equal(t, data[:16], []byte{'G', 'R', 'V', 'R', 1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0})
+
+	d, err := save.NewDecoder(data)
+	assert.NoError(t, err)
+	assert.Equal(t, d.Uint64(), uint64(0x0102))
+	assert.Equal(t, d.Uint(), uint64(engine.TickRate))
 }
 
 func TestReplay_UnmarshalBinary(t *testing.T) {
@@ -213,12 +226,60 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 	t.Run("fails with ErrNotReplay for bytes it did not write, caused by an error with what was wrong and the offset", func(t *testing.T) {
 		var replay engine.Replay
 
-		err := replay.UnmarshalBinary([]byte("GRVR\x01"))
+		err := replay.UnmarshalBinary([]byte("GRVS"))
 		cause := err.(*errors.Error).Unwrap()[1]
 		assert.ErrorIs(t, err, engine.ErrNotReplay)
 		assert.Equal(t, err.Error(), "engine: not a replay")
-		assert.Equal(t, cause.Error(), "engine: not a journal")
-		errorstest.AssertFields(t, cause, map[string]any{"reason": "cut short", "offset": 4})
+		assert.Equal(t, cause.Error(), "save: not a save")
+		errorstest.AssertFields(t, cause, map[string]any{"reason": "no header", "offset": 0})
+	})
+	t.Run("fails with ErrNotReplay for a save of another version", func(t *testing.T) {
+		data, _ := save.NewEncoder(1).AppendBinary(nil)
+
+		var replay engine.Replay
+		assert.ErrorIs(t, replay.UnmarshalBinary(data), engine.ErrNotReplay)
+	})
+}
+
+func TestReplay_WriteFile(t *testing.T) {
+	t.Run("writes the replay, creating its directory", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{Seed: 5}, 3, nil)
+		path := filepath.Join(t.TempDir(), "runs", "flight.replay")
+
+		assert.NoError(t, replay.WriteFile(path))
+		data, _ := os.ReadFile(path)
+		written, _ := replay.MarshalBinary()
+		assert.Equal(t, data, written)
+	})
+	t.Run("fails where the file cannot be written", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "file")
+		assert.NoError(t, os.WriteFile(file, nil, 0o644))
+
+		assert.Error(t, (&engine.Replay{}).WriteFile(filepath.Join(file, "flight.replay")))
+	})
+}
+
+func TestReplay_ReadFile(t *testing.T) {
+	t.Run("reads back the replay written", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{Seed: 5}, 3, nil)
+		path := filepath.Join(t.TempDir(), "flight.replay")
+		assert.NoError(t, replay.WriteFile(path))
+
+		var read engine.Replay
+		assert.NoError(t, read.ReadFile(path))
+		assert.Equal(t, &read, replay)
+	})
+	t.Run("fails with fs.ErrNotExist for no file", func(t *testing.T) {
+		var replay engine.Replay
+
+		assert.ErrorIs(t, replay.ReadFile(filepath.Join(t.TempDir(), "missing.replay")), fs.ErrNotExist)
+	})
+	t.Run("fails with ErrNotReplay for a file that holds no replay", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "text.replay")
+		assert.NoError(t, os.WriteFile(path, []byte("text"), 0o644))
+
+		var replay engine.Replay
+		assert.ErrorIs(t, replay.ReadFile(path), engine.ErrNotReplay)
 	})
 }
 

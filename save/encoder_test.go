@@ -24,11 +24,12 @@ func TestEncoder_AppendBinary(t *testing.T) {
 		e.Bool(false)
 		e.Int(-2)
 		e.Uint(300)
+		e.Uint64(0x0807060504030201)
 		e.Float(1)
 		e.Text("ok")
 
 		data, _ := e.AppendBinary(nil)
-		assert.Equal(t, string(data), string(saveOf(1, 1, 0, 0x03, 0xac, 0x02, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 2, 'o', 'k')))
+		assert.Equal(t, string(data), string(saveOf(1, 1, 0, 0x03, 0xac, 0x02, 1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 2, 'o', 'k')))
 	})
 	t.Run("appends to the bytes given", func(t *testing.T) {
 		data, _ := save.NewEncoder(1).AppendBinary([]byte{7})
@@ -103,6 +104,7 @@ func encoded() *save.Encoder {
 	e.Bool(true)
 	e.Int(-5)
 	e.Uint(7)
+	e.Uint64(9)
 	e.Float(2.5)
 	e.Text("slot")
 

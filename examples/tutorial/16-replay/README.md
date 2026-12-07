@@ -14,8 +14,8 @@ The scene is a `Snapshotter`: `Snapshot` passes its state to a `snapshot.Stream`
 the player and the array of drifters, plain data with no pointer,
 slice or string in it. The engine hashes it after every tick with its own state, the random source
 among it, and a tick played back that leaves another state than it left when recorded ends the
-game with `engine.ErrDiverged`. `Replay.MarshalBinary` writes the recording to bytes the same on
-every architecture, and `Replay.UnmarshalBinary` reads them back. The test plays a run back with
+game with `engine.ErrDiverged`. `Replay.WriteFile` writes the recording to a file the same on
+every architecture, and `Replay.ReadFile` reads it back. The test plays a run back with
 `enginetest.CheckReplay`, which also fails for a value of the scene that ends otherwise without
 any hash catching it.
 

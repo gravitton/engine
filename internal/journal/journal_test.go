@@ -18,10 +18,25 @@ func TestJournal_Seed(t *testing.T) {
 	})
 	t.Run("is the seed of the last reset", func(t *testing.T) {
 		var j journal.Journal
-		j.Reset(3)
+		j.Reset(3, 0)
 
-		j.Reset(9)
+		j.Reset(9, 0)
 		assert.Equal(t, j.Seed(), uint64(9))
+	})
+}
+
+func TestJournal_History(t *testing.T) {
+	t.Run("is zero for the zero journal", func(t *testing.T) {
+		var j journal.Journal
+
+		assert.Equal(t, j.History(), 0)
+	})
+	t.Run("is the history of the last reset", func(t *testing.T) {
+		var j journal.Journal
+		j.Reset(3, 600)
+
+		j.Reset(3, 30)
+		assert.Equal(t, j.History(), 30)
 	})
 }
 
@@ -42,7 +57,7 @@ func TestJournal_Reset(t *testing.T) {
 	t.Run("drops every tick", func(t *testing.T) {
 		j := journalOf(idle, pressed)
 
-		j.Reset(1)
+		j.Reset(1, 0)
 		assert.Equal(t, j.Len(), 0)
 		player := j.Player()
 		assert.True(t, player.IsDone())
@@ -51,7 +66,7 @@ func TestJournal_Reset(t *testing.T) {
 		j := journalOf(idle, pressed, idle, pressed)
 
 		assert.Allocates(t, func() {
-			j.Reset(1)
+			j.Reset(1, 0)
 			for _, tick := range []journal.Tick{idle, pressed, idle, pressed} {
 				j.Append(tick, 7)
 			}
@@ -61,8 +76,8 @@ func TestJournal_Reset(t *testing.T) {
 
 func TestJournal_Append(t *testing.T) {
 	t.Run("keeps a run of equal ticks as one", func(t *testing.T) {
-		short, _ := journalOf(idle).AppendBinary(nil)
-		long, _ := journalOf(idle, idle, idle).AppendBinary(nil)
+		short, _ := journalOf(idle).Encoder().AppendBinary(nil)
+		long, _ := journalOf(idle, idle, idle).Encoder().AppendBinary(nil)
 
 		assert.Length(t, long, len(short)+2*8)
 	})
@@ -79,8 +94,8 @@ func TestJournal_Append(t *testing.T) {
 		j := journalOf(idle, scrolled, scrolled, pressed)
 
 		assert.Equal(t, played(j), []journal.Tick{idle, scrolled, scrolled, pressed})
-		data, _ := j.AppendBinary(nil)
-		short, _ := journalOf(idle, scrolled, pressed).AppendBinary(nil)
+		data, _ := j.Encoder().AppendBinary(nil)
+		short, _ := journalOf(idle, scrolled, pressed).Encoder().AppendBinary(nil)
 		assert.Length(t, data, len(short)+8)
 	})
 	t.Run("keeps ticks of other screens apart", func(t *testing.T) {

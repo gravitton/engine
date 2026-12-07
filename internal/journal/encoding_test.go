@@ -1,77 +1,89 @@
 package journal_test
 
 import (
-	"encoding/binary"
 	"testing"
-
-	"github.com/gravitton/engine/internal/errorstest"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/internal/journal"
+	"github.com/gravitton/engine/save"
 	geom "github.com/gravitton/geometry"
 )
 
-func TestJournal_AppendBinary(t *testing.T) {
-	t.Run("opens with the format and the seed", func(t *testing.T) {
+func TestJournal_Encoder(t *testing.T) {
+	t.Run("writes a save of the seed, the history and the count of runs", func(t *testing.T) {
 		var j journal.Journal
-		j.Reset(0x0102)
+		j.Reset(0x0102, 30)
 
-		data, err := j.AppendBinary(nil)
+		data, _ := j.Encoder().AppendBinary(nil)
+		d, err := save.NewDecoder(data)
 		assert.NoError(t, err)
-		assert.Equal(t, data, header(0x0102, 0))
-	})
-	t.Run("appends to the bytes given", func(t *testing.T) {
-		var j journal.Journal
-
-		data, _ := j.AppendBinary([]byte{7})
-		assert.Equal(t, data, append([]byte{7}, header(0, 0)...))
+		assert.Equal(t, d.Version(), uint32(2))
+		assert.Equal(t, d.Uint64(), uint64(0x0102))
+		assert.Equal(t, d.Uint(), uint64(30))
+		assert.Equal(t, d.Uint(), uint64(0))
+		assert.NoError(t, d.Err())
 	})
 }
 
 func TestJournal_UnmarshalBinary(t *testing.T) {
-	t.Run("reads back the journal appended", func(t *testing.T) {
+	t.Run("reads back the journal encoded", func(t *testing.T) {
 		j := &journal.Journal{}
-		j.Reset(5)
+		j.Reset(5, 600)
 		for i, tick := range []journal.Tick{idle, idle, pressed, {Screen: geom.Sz(-3, 5)}} {
 			j.Append(tick, uint64(i))
 		}
-		data, _ := j.AppendBinary(nil)
+		data, _ := j.Encoder().AppendBinary(nil)
 
 		var read journal.Journal
 		assert.NoError(t, read.UnmarshalBinary(data))
 		assert.Equal(t, &read, j)
 	})
-	t.Run("fails for bytes it did not append, with the offset as a field, leaving the journal as it was", func(t *testing.T) {
+	t.Run("fails for a save it did not encode, leaving the journal as it was", func(t *testing.T) {
 		state, _ := input.State{}.AppendBinary(nil)
-		run := func(ticks uint64, encoded []byte) []byte {
-			data := binary.AppendUvarint(nil, ticks)
-			data = append(data, 0, 0)
-			data = binary.AppendUvarint(data, uint64(len(encoded)))
-			return append(data, encoded...)
-		}
-		hashes := func(count int) []byte {
-			return make([]byte, count*8)
-		}
 		cases := []struct {
 			name   string
 			data   []byte
 			err    error
 			fields map[string]any
 		}{
-			{"no bytes", nil, journal.ErrNotJournal, map[string]any{"reason": "no header", "offset": 0}},
-			{"another header", []byte("GRVX\x01\x00\x00\x00"), journal.ErrNotJournal, map[string]any{"reason": "no header", "offset": 0}},
-			{"a version cut short", []byte("GRVR\x01"), journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 4}},
-			{"another version", binary.LittleEndian.AppendUint32([]byte("GRVR"), 2), journal.ErrNotJournal, map[string]any{"reason": "another version", "offset": 4, "version": uint32(2)}},
-			{"a header cut short", header(0, 0)[:10], journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 8}},
-			{"no count of runs", header(0, 0)[:16], journal.ErrNotJournal, map[string]any{"reason": "a number cut short or too long", "offset": 16}},
-			{"a count of runs too long", append(header(0, 0)[:16], 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01), journal.ErrNotJournal, map[string]any{"reason": "a number cut short or too long", "offset": 16}},
-			{"a run cut short", append(header(0, 1), run(1, state)[:20]...), journal.ErrNotJournal, map[string]any{"reason": "cut short", "offset": 21}},
-			{"a run of no tick", append(append(header(0, 1), run(0, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "offset": 17, "ticks": uint64(0)}},
-			{"a run beyond the hashes", append(append(header(0, 1), run(2, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "offset": 17, "ticks": uint64(2)}},
-			{"runs beyond the hashes", append(append(append(header(0, 2), run(1, state)...), run(1, state)...), hashes(1)...), journal.ErrNotJournal, map[string]any{"reason": "runs beyond the hashes left", "offset": 243, "ticks": 2}},
-			{"a state it does not read", append(append(header(0, 1), run(1, state[:90])...), hashes(1)...), input.ErrNotState, map[string]any{"reason": "of another length", "offset": 17, "size": 90}},
-			{"bytes left over", append(append(append(header(0, 1), run(1, state)...), hashes(1)...), 0), journal.ErrNotJournal, map[string]any{"reason": "bytes left over", "offset": 138, "size": 1}},
+			{"no save", nil, save.ErrNotSave, map[string]any{"reason": "no header", "offset": 0}},
+			{"another version", savedOf(1, func(*save.Encoder) {}), journal.ErrNotJournal, map[string]any{"reason": "another version", "version": uint32(1)}},
+			{"a header cut short", savedOf(2, func(e *save.Encoder) {
+				e.Uint64(0)
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 20}},
+			{"a run cut short", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 1)
+				e.Uint(1)
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 23}},
+			{"a run of no tick", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 0, state)
+				e.Uint64(0)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(0)}},
+			{"a run beyond the hashes", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 2, state)
+				e.Uint64(0)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(2)}},
+			{"runs beyond the hashes", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 2)
+				runOf(e, 1, state)
+				runOf(e, 1, state)
+				e.Uint64(0)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(1)}},
+			{"a state it does not read", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 1, state[:90])
+				e.Uint64(0)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a state input does not read"}},
+			{"fields left over", savedOf(2, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 1, state)
+				e.Uint64(0)
+				e.Bool(true)
+			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 143, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -86,18 +98,59 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 		}
 	})
 	t.Run("matches the error of the state it does not read", func(t *testing.T) {
-		data := append(header(0, 1), 1, 0, 0, 0)
-		data = append(data, make([]byte, 8)...)
+		state, _ := input.State{}.AppendBinary(nil)
+		data := savedOf(2, func(e *save.Encoder) {
+			headerOf(e, 1)
+			runOf(e, 1, state[:90])
+			e.Uint64(0)
+		})
 
 		var j journal.Journal
 		assert.ErrorIs(t, j.UnmarshalBinary(data), input.ErrNotState)
 	})
 }
 
-// header returns the header of a journal of the seed, with the given count of runs.
-func header(seed uint64, runs uint64) []byte {
-	data := binary.LittleEndian.AppendUint32([]byte("GRVR"), 1)
-	data = binary.LittleEndian.AppendUint64(data, seed)
+func FuzzJournal_UnmarshalBinary(f *testing.F) {
+	whole, _ := journalOf(idle, idle, pressed).Encoder().AppendBinary(nil)
+	f.Add(whole)
+	f.Add(savedOf(2, func(e *save.Encoder) {
+		headerOf(e, 1)
+		e.Uint(1 << 60)
+	}))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var j journal.Journal
+		if err := j.UnmarshalBinary(data); err != nil {
+			assert.Equal(t, j.Len(), 0)
+			return
+		}
 
-	return binary.AppendUvarint(data, runs)
+		again, _ := j.Encoder().AppendBinary(nil)
+		var read journal.Journal
+		assert.NoError(t, read.UnmarshalBinary(again))
+		assert.Equal(t, read.Len(), j.Len())
+	})
+}
+
+// savedOf returns the bytes of a save of the version holding what write writes.
+func savedOf(version uint32, write func(e *save.Encoder)) []byte {
+	e := save.NewEncoder(version)
+	write(e)
+	data, _ := e.AppendBinary(nil)
+
+	return data
+}
+
+// headerOf writes the header of a journal of seed zero and no history, with the count of runs.
+func headerOf(e *save.Encoder, runs uint64) {
+	e.Uint64(0)
+	e.Uint(0)
+	e.Uint(runs)
+}
+
+// runOf writes a run of the ticks on a screen of no size, of the encoded state.
+func runOf(e *save.Encoder, ticks uint64, state []byte) {
+	e.Uint(ticks)
+	e.Int(0)
+	e.Int(0)
+	e.Text(string(state))
 }

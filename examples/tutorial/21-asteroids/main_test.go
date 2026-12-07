@@ -36,7 +36,7 @@ func TestReplay(t *testing.T) {
 			recording := config
 			recording.RecordTo = &engine.Replay{}
 			fly(enginetest.Start(t, recording, setupIn(t)))
-			assert.NoError(t, store(flightFile, recording.RecordTo))
+			assert.NoError(t, recording.RecordTo.WriteFile(flightFile))
 		}
 
 		enginetest.CheckReplayFile(t, config, setupIn(t), flightFile)

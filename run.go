@@ -29,15 +29,16 @@ type Config struct {
 	// Seed seeds the random source of the Context, so one seed draws the same numbers on every
 	// run. PlayFrom replaces it with its own.
 	Seed uint64
-	// RecordTo, when set, is emptied and given the seed of the game, and then records every tick:
-	// its input, the screen and the hash of the state it leaves.
+	// RecordTo, when set, is emptied and given the seed and the history of the game, and then
+	// records every tick: its input, the screen and the hash of the state it leaves.
 	RecordTo *Replay
-	// PlayFrom, when set, is played in place of the input: the game runs from its seed, each tick
-	// given the input and the screen recorded, and ends after the last tick recorded. A tick that
-	// leaves another state than it left when recorded ends the frame with ErrDiverged.
+	// PlayFrom, when set, is played in place of the input: the game runs from its seed and with its
+	// history, each tick given the input and the screen recorded, and ends after the last tick
+	// recorded. A tick that leaves another state than it left when recorded ends the frame with
+	// ErrDiverged.
 	PlayFrom *Replay
 	// Rewind is how long a history the Timeline keeps, in whole ticks, a capture of each. Zero or
-	// less keeps none and costs nothing.
+	// less keeps none and costs nothing. PlayFrom replaces it with its own.
 	Rewind time.Duration
 
 	// Files are the files the Assets load from. They may be nil for a game of no files.

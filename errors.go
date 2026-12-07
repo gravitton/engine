@@ -36,8 +36,8 @@ var (
 	// ErrDiverged is returned by Engine.Frame when a tick of Config.PlayFrom leaves another state
 	// than it left when recorded.
 	ErrDiverged = errors.Sentinel("engine: replay diverged")
-	// ErrNotReplay is returned by Replay.UnmarshalBinary for bytes Replay.MarshalBinary did not
-	// write.
+	// ErrNotReplay is returned by Replay.UnmarshalBinary and Replay.ReadFile for bytes
+	// Replay.MarshalBinary did not write.
 	ErrNotReplay = errors.Sentinel("engine: not a replay")
 	// ErrLoad is returned by Assets.Texture, Assets.Clip and Load for a file that cannot be read or
 	// decoded, with the path as a field and the error of the read or the decoder as its cause.

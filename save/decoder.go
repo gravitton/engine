@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"math"
+	"os"
 
 	"github.com/gravitton/errors"
 )
@@ -30,9 +31,30 @@ func NewDecoder(data []byte) (*Decoder, error) {
 	return &Decoder{data: data, offset: headerSize, version: binary.LittleEndian.Uint32(data[len(magic)+4:])}, nil
 }
 
+// ReadFile returns the decoder of the save in the file of the path, the error of reading the file,
+// matching fs.ErrNotExist for none, or the error of NewDecoder for bytes that are not a save.
+func ReadFile(path string) (*Decoder, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, errors.Wrap(err)
+	}
+
+	return NewDecoder(data)
+}
+
 // Version returns the version of the save, which tells the game the fields it holds.
 func (d *Decoder) Version() uint32 {
 	return d.version
+}
+
+// Len returns the number of bytes of the save left to read, and zero once a read has failed, so a
+// count read from the save can be bounded by what is left.
+func (d *Decoder) Len() int {
+	if d.err != nil {
+		return 0
+	}
+
+	return len(d.data) - d.offset
 }
 
 // Bool reads a boolean.
@@ -76,6 +98,16 @@ func (d *Decoder) Uint() uint64 {
 	}
 
 	return value
+}
+
+// Uint64 reads an unsigned integer of eight bytes.
+func (d *Decoder) Uint64() uint64 {
+	read := d.bytes(8)
+	if read == nil {
+		return 0
+	}
+
+	return binary.LittleEndian.Uint64(read)
 }
 
 // Float reads a floating-point number.

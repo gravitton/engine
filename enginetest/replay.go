@@ -1,7 +1,6 @@
 package enginetest
 
 import (
-	"os"
 	"reflect"
 	"testing"
 
@@ -42,15 +41,8 @@ func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play fu
 // from the state it left when recorded.
 func CheckReplayFile(t testing.TB, config engine.Config, setup engine.Setup, path string) {
 	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("enginetest: the replay could not be read: %v", failure{err})
-
-		return
-	}
-
 	replay := &engine.Replay{}
-	if err := replay.UnmarshalBinary(data); err != nil {
+	if err := replay.ReadFile(path); err != nil {
 		t.Fatalf("enginetest: the replay of %s could not be read: %v", path, failure{err})
 
 		return

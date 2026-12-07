@@ -156,15 +156,10 @@ func (s *scene) store() string {
 // load reads the boxes back from the save file, leaving them as they were where it fails, and
 // returns what it did.
 func (s *scene) load() string {
-	data, err := os.ReadFile(s.path)
+	d, err := save.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "Nothing saved yet"
 	}
-	if err != nil {
-		return "Not loaded: " + err.Error()
-	}
-
-	d, err := save.NewDecoder(data)
 	if err != nil {
 		return "Not loaded: " + err.Error()
 	}

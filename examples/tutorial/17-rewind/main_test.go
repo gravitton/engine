@@ -118,7 +118,7 @@ func TestRewind(t *testing.T) {
 	})
 	t.Run("fills its bar over the history and no further", func(t *testing.T) {
 		g := enginetest.Start(t, config, setup)
-		held(g, history+30, input.KeyArrowRight)
+		held(g, 10*engine.TickRate+30, input.KeyArrowRight)
 
 		assert.EqualDelta(t, width(g, orderKept), float32(bar.Width()), 1e-3)
 	})

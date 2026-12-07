@@ -157,7 +157,7 @@ func TestCheckReplayFile(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.replay")
 
 		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
-		assert.Equal(t, failing.messages, []string{`enginetest: the replay could not be read: err="open ` + path + `: no such file or directory"`})
+		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + ` could not be read: err.msg="open ` + path + `: no such file or directory"`})
 	})
 	t.Run("fails a file that holds no replay", func(t *testing.T) {
 		failing := &failures{TB: t}
@@ -165,7 +165,7 @@ func TestCheckReplayFile(t *testing.T) {
 		assert.NoError(t, os.WriteFile(path, []byte("no replay"), 0o644))
 
 		enginetest.CheckReplayFile(failing, engine.Config{}, setupRestless(nil, nil), path)
-		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + ` could not be read: err.msg="engine: not a replay" err.cause.msg="engine: not a journal" err.cause.fields.reason="no header" err.cause.fields.offset=0`})
+		assert.Equal(t, failing.messages, []string{"enginetest: the replay of " + path + ` could not be read: err.msg="engine: not a replay" err.cause.msg="save: not a save" err.cause.fields.reason="no header" err.cause.fields.offset=0`})
 	})
 }
 

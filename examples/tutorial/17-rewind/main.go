@@ -65,7 +65,6 @@ const (
 
 var (
 	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), Seed: seed, Rewind: 10 * time.Second}
-	history    = int(config.Rewind / (time.Second / engine.TickRate))
 	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
 	bar        = geom.BoxFromMinMax(geom.Pt(float64(margin), field.Max.Y-margin-barHeight), geom.Pt(field.Max.X-margin, field.Max.Y-margin))
 	background = draw.RGB(24, 24, 40)
@@ -107,8 +106,8 @@ func setup(services engine.Services) (engine.Scene, error) {
 
 // scene is the field: its font and bindings; its state, which it snapshots, the ticks played, the
 // player and the drifters; and what no restore takes back, the slots it keeps, whether the field
-// stands in its history, and how long the history is and where the field stands in it, as the
-// tick before left them, read at the start of a tick.
+// stands in its history, and how long the history may be, how long it is and where the field
+// stands in it, as the tick before left them, read at the start of a tick.
 type scene struct {
 	font      text.Font
 	bindings  input.Bindings
@@ -117,6 +116,7 @@ type scene struct {
 	drifters  [drifters]drifter
 	slots     [slots]engine.Capture
 	rewinding bool
+	history   int
 	kept      int
 	cursor    int
 }
@@ -147,7 +147,7 @@ func (s *scene) Enter(context *engine.Context) error {
 
 //engine:simulation
 func (s *scene) Tick(context *engine.Context) {
-	s.kept, s.cursor = context.Timeline.Len(), context.Timeline.Cursor()
+	s.history, s.kept, s.cursor = context.Timeline.Cap(), context.Timeline.Len(), context.Timeline.Cursor()
 	actions := context.Actions
 	steer := actions.Held.Direction(moveLeft, moveRight, moveUp, moveDown).Vector[float64](steerSpeed)
 	switch {
@@ -267,7 +267,7 @@ func (s *scene) drawSlots(target engine.Target) {
 // drawHistory draws the bar of the history along the bottom, a line of help above it: the ticks
 // kept, the ticks up to the one the field stands at, and a marker at that tick.
 func (s *scene) drawHistory(target engine.Target) {
-	tick := bar.Width() / float64(history)
+	tick := bar.Width() / float64(s.history)
 	s.fill(target, bar, orderBar, empty)
 	s.fill(target, s.span(0, float64(s.kept)*tick), orderKept, ahead)
 	played := float64(min(s.cursor+1, s.kept)) * tick

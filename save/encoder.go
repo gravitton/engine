@@ -50,6 +50,11 @@ func (e *Encoder) Uint(value uint64) {
 	e.fields = binary.AppendUvarint(e.fields, value)
 }
 
+// Uint64 writes an unsigned integer in eight bytes, for one that fills them, such as a hash.
+func (e *Encoder) Uint64(value uint64) {
+	e.fields = binary.LittleEndian.AppendUint64(e.fields, value)
+}
+
 // Float writes a floating-point number, every bit of it.
 func (e *Encoder) Float(value float64) {
 	e.fields = binary.LittleEndian.AppendUint64(e.fields, math.Float64bits(value))

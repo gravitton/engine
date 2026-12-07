@@ -1,6 +1,6 @@
-// Package journal records the ticks of a run: the seed it ran with, the input and the screen of
-// every tick, kept as runs of equal ticks, and the hash of the state each tick left, played back
-// tick by tick and written to bytes the same on every architecture.
+// Package journal records the ticks of a run: the seed it ran with, the length of its history, the
+// input and the screen of every tick, kept as runs of equal ticks, and the hash of the state each
+// tick left, played back tick by tick and written as a save the same on every architecture.
 package journal
 
 import (
@@ -10,12 +10,14 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Journal is the ticks of a run, kept as runs of equal ticks, with the hash of the state each left.
-// The zero value holds no tick, of seed zero.
+// Journal is the ticks of a run, kept as runs of equal ticks, with the hash of the state each left,
+// and the seed and the length of the history the run ran with. The zero value holds no tick, of
+// seed zero and no history.
 type Journal struct {
-	seed   uint64
-	runs   []run
-	hashes []uint64
+	seed    uint64
+	history int
+	runs    []run
+	hashes  []uint64
 }
 
 // Seed returns the seed the run ran with.
@@ -23,14 +25,20 @@ func (j *Journal) Seed() uint64 {
 	return j.seed
 }
 
+// History returns the number of ticks of the history the run kept.
+func (j *Journal) History() int {
+	return j.history
+}
+
 // Len returns the number of ticks recorded.
 func (j *Journal) Len() int {
 	return len(j.hashes)
 }
 
-// Reset empties the journal for a run of the seed, keeping its capacity.
-func (j *Journal) Reset(seed uint64) {
-	j.seed = seed
+// Reset empties the journal for a run of the seed and the history of the number of ticks, keeping
+// its capacity.
+func (j *Journal) Reset(seed uint64, history int) {
+	j.seed, j.history = seed, history
 	j.runs = j.runs[:0]
 	j.hashes = j.hashes[:0]
 }

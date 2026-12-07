@@ -40,6 +40,19 @@ func TestTimeline_Len(t *testing.T) {
 	})
 }
 
+func TestTimeline_Cap(t *testing.T) {
+	t.Run("is the whole ticks of the rewind of the config", func(t *testing.T) {
+		g := startWith(t, engine.Config{Rewind: 4*tick + tick/2}, countedOf(nil))
+
+		assert.Equal(t, g.engine.Timeline().Cap(), 4)
+	})
+	t.Run("is zero with no history", func(t *testing.T) {
+		g := start(t, countedOf(nil))
+
+		assert.Equal(t, g.engine.Timeline().Cap(), 0)
+	})
+}
+
 func TestTimeline_Cursor(t *testing.T) {
 	t.Run("is at the newest tick while the game runs live", func(t *testing.T) {
 		s := countedOf(nil)

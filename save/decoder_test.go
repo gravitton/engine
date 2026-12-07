@@ -1,8 +1,11 @@
 package save_test
 
 import (
+	"io/fs"
 	"maps"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -53,7 +56,7 @@ func TestNewDecoder(t *testing.T) {
 
 func FuzzNewDecoder(f *testing.F) {
 	whole, _ := encoded().AppendBinary(nil)
-	f.Add(whole, []byte{0, 1, 2, 3, 4})
+	f.Add(whole, []byte{0, 1, 2, 3, 4, 5})
 	f.Add(saveOf(1, 0xff, 0xff), []byte{4, 4})
 	f.Add([]byte("GRVS"), []byte{})
 	f.Fuzz(func(t *testing.T, data, reads []byte) {
@@ -69,6 +72,48 @@ func FuzzNewDecoder(f *testing.F) {
 				assert.Zero(t, value)
 			}
 		}
+	})
+}
+
+func TestReadFile(t *testing.T) {
+	t.Run("reads the save of the file", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "slot.save")
+		assert.NoError(t, encoded().WriteFile(path))
+
+		d, err := save.ReadFile(path)
+		assert.NoError(t, err)
+		assert.Equal(t, d.Version(), uint32(2))
+		assert.True(t, d.Bool())
+	})
+	t.Run("fails with fs.ErrNotExist for no file", func(t *testing.T) {
+		d, err := save.ReadFile(filepath.Join(t.TempDir(), "missing.save"))
+
+		assert.Nil(t, d)
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+	})
+	t.Run("fails with ErrNotSave for a file that is not a save", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "text.save")
+		assert.NoError(t, os.WriteFile(path, []byte("text"), 0o644))
+
+		d, err := save.ReadFile(path)
+		assert.Nil(t, d)
+		assert.ErrorIs(t, err, save.ErrNotSave)
+	})
+}
+
+func TestDecoder_Len(t *testing.T) {
+	t.Run("counts the bytes left to read", func(t *testing.T) {
+		d := decoderOf(t, encoded())
+		before := d.Len()
+
+		d.Bool()
+		assert.Equal(t, d.Len(), before-1)
+	})
+	t.Run("is zero once a read has failed", func(t *testing.T) {
+		d, _ := save.NewDecoder(saveOf(1, 2, 0))
+
+		d.Bool()
+		assert.Zero(t, d.Len())
 	})
 }
 
@@ -151,6 +196,28 @@ func TestDecoder_Uint(t *testing.T) {
 
 		assert.Zero(t, d.Uint())
 		assertFailed(t, d, "a number too long", 12)
+	})
+}
+
+func TestDecoder_Uint64(t *testing.T) {
+	t.Run("reads back the integers written", func(t *testing.T) {
+		values := []uint64{0, 1, 0x0807060504030201, math.MaxUint64}
+		e := save.NewEncoder(1)
+		for _, value := range values {
+			e.Uint64(value)
+		}
+
+		d := decoderOf(t, e)
+		for _, value := range values {
+			assert.Equal(t, d.Uint64(), value)
+		}
+		assert.NoError(t, d.Err())
+	})
+	t.Run("fails past the end", func(t *testing.T) {
+		d, _ := save.NewDecoder(saveOf(1, 0, 0, 0, 0, 0, 0, 0))
+
+		assert.Zero(t, d.Uint64())
+		assertFailed(t, d, "cut short", 12)
 	})
 }
 
@@ -250,7 +317,7 @@ func decoderOf(t *testing.T, e *save.Encoder) *save.Decoder {
 
 // readOf reads a field of the kind the byte picks, and returns its value.
 func readOf(d *save.Decoder, kind byte) any {
-	switch kind % 5 {
+	switch kind % 6 {
 	case 0:
 		return d.Bool()
 	case 1:
@@ -258,6 +325,8 @@ func readOf(d *save.Decoder, kind byte) any {
 	case 2:
 		return d.Uint()
 	case 3:
+		return d.Uint64()
+	case 4:
 		return d.Float()
 	default:
 		return d.Text()

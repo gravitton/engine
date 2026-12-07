@@ -57,7 +57,6 @@ type Engine struct {
 func New(config Config, setup Setup) (*Engine, error) {
 	e := &Engine{
 		clock:    clock.AtRate(TickRate, maxTicksPerFrame),
-		timeline: Timeline{length: int(max(config.Rewind, 0) / (time.Second / TickRate))},
 		recordTo: config.RecordTo,
 		playFrom: config.PlayFrom,
 		recorder: config.FrameRecorder,
@@ -75,7 +74,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline
 	e.context.Random = &e.random
-	e.random.Seed(e.openReplays(config.Seed))
+	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets})
 	if err != nil {
@@ -124,18 +123,20 @@ func (e *Engine) Mix(samples []float32) {
 	e.audio.mix(samples)
 }
 
-// openReplays readies the replay of the config to play and its record to record, and returns the
-// seed the run starts from: the replay's while one plays, and the seed given otherwise.
-func (e *Engine) openReplays(seed uint64) uint64 {
+// openReplays readies the replay of the config to play and its record to record, and seeds the
+// random source and sizes the history the run starts from: the replay's while one plays, and the
+// seed and the number of ticks of history given otherwise.
+func (e *Engine) openReplays(seed uint64, history int) {
 	if e.playFrom != nil {
-		seed = e.playFrom.Seed()
+		seed, history = e.playFrom.journal.Seed(), e.playFrom.journal.History()
 		e.player = e.playFrom.journal.Player()
 	}
 	if e.recordTo != nil {
-		e.recordTo.journal.Reset(seed)
+		e.recordTo.journal.Reset(seed, history)
 	}
 
-	return seed
+	e.random.Seed(seed)
+	e.timeline.capacity = history
 }
 
 // simulate runs the ticks the elapsed time of the frame owes, and returns the error that ends the

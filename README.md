@@ -442,9 +442,9 @@ func (p *Play) Snapshot(stream *snapshot.Stream) {
 }
 ```
 
-A replay is written to bytes by `MarshalBinary` and read back by `UnmarshalBinary`, and in a test
-`enginetest.CheckReplay` records a run, plays it back and names any value of the scene it ends
-holding otherwise.
+A replay is written to a file by `WriteFile` and read back by `ReadFile`, as a save is, behind a
+checksum, and in a test `enginetest.CheckReplay` records a run, plays it back and names any value
+of the scene it ends holding otherwise.
 
 ### Rewind
 
@@ -486,12 +486,12 @@ for _, b := range p.boxes {
 err := e.WriteFile(path)
 ```
 
-`save.NewDecoder` reads them back in the same order, its `Version` telling which fields the save
+`save.ReadFile` reads them back in the same order, its `Version` telling which fields the save
 holds, so a game reads every version it ever wrote and refuses the others. A field read past the
 end returns zero, so the game reads every field and checks `Err` once:
 
 ```go
-d, err := save.NewDecoder(data)
+d, err := save.ReadFile(path)
 if err != nil {
 	return err
 }

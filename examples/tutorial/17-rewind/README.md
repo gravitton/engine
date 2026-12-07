@@ -19,9 +19,10 @@ New: `Config.Rewind` keeps the history, a capture of each tick, and `context.Tim
 it. While the field stands in its history, the scene asks for `Timeline.Step` in every tick, by the
 axis of R and F: a tick back, a tick forward, or none. A tick that asks for a step changes nothing
 of its own: the engine restores the tick the cursor moved to, draws the boxes there with nothing
-interpolated, and keeps the ticks ahead until a tick asks for no step. The bar reads `Timeline.Len`,
-the ticks kept, and `Timeline.Cursor`, the one the field stands at, and the clock the ticks the
-scene played, a value of its snapshot, over `engine.TickRate`.
+interpolated, and keeps the ticks ahead until a tick asks for no step. The bar reads `Timeline.Cap`,
+the ticks the history may keep, `Timeline.Len`, the ticks kept, and `Timeline.Cursor`, the one the
+field stands at, and the clock the ticks the scene played, a value of its snapshot, over
+`engine.TickRate`.
 
 The slots are `engine.Capture` values the scene keeps: a number asks `Timeline.Capture` to fill one
 with the state the tick leaves, and Shift with it asks `Timeline.Restore` to put it back. Each is an

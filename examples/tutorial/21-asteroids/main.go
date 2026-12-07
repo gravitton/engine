@@ -66,9 +66,9 @@ func main() {
 		run.RecordTo = &engine.Replay{}
 	}
 	if *playFrom != "" {
-		replay, err := load(*playFrom)
-		if err != nil {
-			slog.Error("load replay", "path", *playFrom, "err", err)
+		replay := &engine.Replay{}
+		if err := replay.ReadFile(*playFrom); err != nil {
+			slog.Error("read replay", "path", *playFrom, "err", err)
 			os.Exit(1)
 		}
 		run.Title, run.PlayFrom = "Replay of "+*playFrom, replay
@@ -79,8 +79,8 @@ func main() {
 		os.Exit(1)
 	}
 	if *recordTo != "" {
-		if err := store(*recordTo, run.RecordTo); err != nil {
-			slog.Error("store replay", "path", *recordTo, "err", err)
+		if err := run.RecordTo.WriteFile(*recordTo); err != nil {
+			slog.Error("write replay", "path", *recordTo, "err", err)
 			os.Exit(1)
 		}
 	}
@@ -97,29 +97,4 @@ func setupAt(path string) engine.Setup {
 
 		return &title{game: g}, nil
 	}
-}
-
-// load returns the replay of the file.
-func load(path string) (*engine.Replay, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-
-	replay := &engine.Replay{}
-	if err := replay.UnmarshalBinary(data); err != nil {
-		return nil, err
-	}
-
-	return replay, nil
-}
-
-// store writes the replay to the file.
-func store(path string, replay *engine.Replay) error {
-	data, err := replay.MarshalBinary()
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, data, 0o644)
 }

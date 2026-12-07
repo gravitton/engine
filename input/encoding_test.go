@@ -4,10 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gravitton/engine/internal/errorstest"
-
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/internal/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -93,6 +92,22 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				assert.Equal(t, state.Keys, everything().Keys)
 			})
 		}
+	})
+}
+
+func FuzzState_UnmarshalBinary(f *testing.F) {
+	whole, _ := everything().AppendBinary(nil)
+	f.Add(whole)
+	f.Add(whole[:10])
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var state input.State
+		if err := state.UnmarshalBinary(data); err != nil {
+			assert.Equal(t, state, input.State{})
+			return
+		}
+
+		again, _ := state.AppendBinary(nil)
+		assert.Equal(t, again, data)
 	})
 }
 
