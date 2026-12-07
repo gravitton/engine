@@ -18,16 +18,16 @@ type Actions struct {
 }
 
 // Next returns the actions of the tick after these, read from the state of input of that tick
-// through the contexts, the top one first: each context hides every source it binds, held or not,
-// from the contexts after it, and a nil context binds nothing. An action is held while a source
+// through the bindings, the top one first: each hides every source it binds, held or not, from the
+// bindings after it, and nil binds nothing. An action is held while a source
 // bound to it is held, pressed on the tick one is pressed while it was not held at the tick
 // before, and released on the tick it stops being held. One pressed and released between two
 // ticks is pressed and released, and not held.
-func (a Actions) Next(state State, contexts ...*Bindings) Actions {
+func (a Actions) Next(state State, bindings ...*Bindings) Actions {
 	var r reading
-	for _, bindings := range contexts {
-		if bindings != nil {
-			r, state = bindings.read(r, state)
+	for _, b := range bindings {
+		if b != nil {
+			r, state = b.read(r, state)
 		}
 	}
 

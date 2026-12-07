@@ -1,9 +1,9 @@
 // Geometry is a lab of the shapes of gravitton/geometry, live and drawn as paths: one shape of
 // every kind standing in a field, a ray cast from its left edge toward the cursor and reflected off
-// whatever it reaches, balls bouncing off the shapes and each other, a diamond dragged with the left
-// mouse button filled where it overlaps the polygons, and a pellet Space fires, swept so it stops at
-// the first shape in its way however fast it flies. The right mouse button dragged pans the field
-// and the wheel zooms it about the cursor.
+// whatever it reaches, balls bouncing off the shapes and each other, a diamond dragged with the
+// left mouse button filled where it overlaps the polygons, and a pellet Space fires, swept so it
+// stops at the first shape in its way however fast it flies. The right mouse button dragged pans
+// the field and the wheel zooms it about the cursor.
 package main
 
 import (

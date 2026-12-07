@@ -51,7 +51,7 @@ func ParseColor(name string) (Color, error) {
 // WithAlpha returns the color at the opacity, from zero for transparent to one for opaque, its
 // red, green and blue kept. An opacity beyond either end is clamped to it, and NaN is transparent.
 func (c Color) WithAlpha(opacity float64) Color {
-	if !(opacity > 0) {
+	if opacity <= 0 || math.IsNaN(opacity) {
 		c.inverse[3] = 255
 
 		return c
@@ -94,7 +94,7 @@ func (c Color) Lerp(color Color, t float64) Color {
 	if t >= 1 {
 		return color
 	}
-	if !(t > 0) {
+	if t <= 0 || math.IsNaN(t) {
 		return c
 	}
 

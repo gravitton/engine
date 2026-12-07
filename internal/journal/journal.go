@@ -53,7 +53,7 @@ func (j *Journal) Player() Player {
 
 // Tick is what a tick is given: the screen and the state of input.
 type Tick struct {
-	// Screen is the size of the screen in pixels.
+	// Screen is the size of the screen in points.
 	Screen geom.Size[int]
 	// State is the state of input.
 	State input.State

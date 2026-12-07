@@ -32,8 +32,9 @@ const (
 var upward = geom.Vec(0.0, -1.0)
 
 // ship is the player's ship, turning, thrusting and firing on the actions. Heading is the unit
-// vector it points along, turned where it is drawn from. Down is the ticks left until it flies again after a rock hit it, shielded those
-// left in which no rock can, and cooldown those left until it fires again.
+// vector it points along, turned where it is drawn from. Down is the ticks left until it flies
+// again after a rock hit it, shielded those left in which no rock can, and cooldown those left
+// until it fires again.
 type ship struct {
 	motion
 	turned    engine.Interpolated[geom.Vector[float64]]

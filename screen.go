@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"math"
+
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/render"
@@ -134,7 +136,7 @@ func (s *Screen) stroke(target draw.TextureID, path *draw.Path, stroke draw.Stro
 	if !stroke.Cap.IsValid() {
 		panic(errors.Wrap(ErrUnknownCap).WithField("cap", int(stroke.Cap)))
 	}
-	if !(stroke.Width > 0) || path.IsEmpty() {
+	if stroke.Width <= 0 || math.IsNaN(stroke.Width) || path.IsEmpty() {
 		return
 	}
 
@@ -187,8 +189,10 @@ func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
 
 // Canvas is a target texture recorded onto through the screen in one frame: drawn into in its
 // texels, keeping what was drawn into it the frames before until it is cleared, and drawn onto the
-// screen or another canvas as a sprite of its texture. It lasts the Draw it is made in, after which
-// the screen reuses it for a canvas of a later frame; its zero value has no screen to record onto.
+// screen or another canvas as a sprite of its texture. What it keeps is presentation, held by no
+// capture, so a rewind leaves it as it is and a game that rewinds paints it again from its state.
+// It lasts the Draw it is made in, after which the screen reuses it for a canvas of a later frame;
+// its zero value has no screen to record onto.
 type Canvas struct {
 	projection *projection
 }
@@ -196,7 +200,7 @@ type Canvas struct {
 // Size returns the size of the canvas in texels, the space a transform maps into. It panics with
 // ErrNoScreen for the zero canvas.
 func (c Canvas) Size() geom.Size[int] {
-	return c.recorded().target.Size
+	return c.projection.checked().target.Size
 }
 
 // Bounds returns the box of the canvas, from its top-left corner at the origin to its size. It
@@ -209,7 +213,7 @@ func (c Canvas) Bounds() geom.Box[float64] {
 // this frame. Of several clears, the last one recorded shows. It panics with ErrNoScreen for the
 // zero canvas.
 func (c Canvas) Clear(fill draw.Color) {
-	p := c.recorded()
+	p := c.projection.checked()
 	p.screen.clear(p.target.ID, fill)
 }
 
@@ -217,7 +221,7 @@ func (c Canvas) Clear(fill draw.Color) {
 // does. It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the
 // texture of the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
 func (c Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
-	p := c.recorded()
+	p := c.projection.checked()
 	p.screen.sprite(p.target.ID, sprite, transform, style)
 }
 
@@ -225,7 +229,7 @@ func (c Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style d
 // pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and with
 // ErrUnknownBlend and ErrUnknownFilter as Screen.Fill does.
 func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	p := c.recorded()
+	p := c.projection.checked()
 	p.screen.fill(p.target.ID, path, transform, style)
 }
 
@@ -233,26 +237,16 @@ func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw
 // does, a pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and
 // with ErrUnknownJoin, ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as Screen.Stroke does.
 func (c Canvas) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	p := c.recorded()
+	p := c.projection.checked()
 	p.screen.stroke(p.target.ID, path, stroke, transform, style)
 }
 
 // View returns the canvas seen through the camera, for the sprites of the world. It panics with
 // ErrNoScreen for the zero canvas.
 func (c Canvas) View(camera draw.Camera) View {
-	p := c.recorded()
+	p := c.projection.checked()
 
 	return View{projection: p.screen.project(p.target, camera.Matrix(p.target.Size))}
-}
-
-// recorded returns the projection the canvas records through. It panics with ErrNoScreen for the
-// zero canvas.
-func (c Canvas) recorded() *projection {
-	if c.projection == nil {
-		panic(ErrNoScreen)
-	}
-
-	return c.projection
 }
 
 // View is the screen or a canvas seen through a camera: the sprites and paths it records are placed
@@ -268,7 +262,7 @@ type View struct {
 // ErrNoScreen for the zero view, with ErrOwnTexture for a sprite of the texture of the canvas it
 // sees, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
 func (v View) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
-	p := v.recorded()
+	p := v.projection.checked()
 	p.screen.sprite(p.target.ID, sprite, p.matrix.Multiply(transform), style)
 }
 
@@ -277,7 +271,7 @@ func (v View) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style dra
 // panics with ErrNoScreen for the zero view, and with ErrUnknownBlend and ErrUnknownFilter as
 // Screen.Fill does.
 func (v View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	p := v.recorded()
+	p := v.projection.checked()
 	p.screen.fill(p.target.ID, path, p.matrix.Multiply(transform), style)
 }
 
@@ -286,29 +280,8 @@ func (v View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.S
 // its style staying in the space of the target. It panics with ErrNoScreen for the zero view, and
 // with ErrUnknownJoin, ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as Screen.Stroke does.
 func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	p := v.recorded()
+	p := v.projection.checked()
 	p.screen.stroke(p.target.ID, path, stroke, p.matrix.Multiply(transform), style)
-}
-
-// recorded returns the projection the view maps through. It panics with ErrNoScreen for the zero
-// view.
-func (v View) recorded() *projection {
-	if v.projection == nil {
-		panic(ErrNoScreen)
-	}
-
-	return v.projection
-}
-
-// projection is what a view or a canvas records through: the screen, the target it records into,
-// the zero texture for the screen, and the matrix of its camera. The screen keeps those of a frame
-// in one slice it reuses, and a view or a canvas points into it, so one, a single pointer, is held
-// as a Target without a copy. One made before the slice grew points into the array it outgrew,
-// which nothing writes again, so it still reads its own.
-type projection struct {
-	screen *Screen
-	target draw.Texture
-	matrix geom.Matrix[float64]
 }
 
 // Drawing is what a screen recorded in one display frame, read through its methods. Its slices
@@ -323,8 +296,29 @@ func (d Drawing) Clears() []draw.Clear {
 	return d.clears
 }
 
-// Commands returns the sprites and paths, in the order recorded, each on the layer of the scene that drew
-// it: the lowest scene drawn on the first, each scene above on the next.
+// Commands returns the sprites and paths, in the order recorded, each on the layer of the scene
+// that drew it: the lowest scene drawn on the first, each scene above on the next.
 func (d Drawing) Commands() []draw.Command {
 	return d.commands
+}
+
+// projection is what a view or a canvas records through: the screen, the target it records into,
+// the zero texture for the screen, and the matrix of its camera. The screen keeps those of a frame
+// in one slice it reuses, and a view or a canvas points into it, so one, a single pointer, is held
+// as a Target without a copy. One made before the slice grew points into the array it outgrew,
+// which nothing writes again, so it still reads its own.
+type projection struct {
+	screen *Screen
+	target draw.Texture
+	matrix geom.Matrix[float64]
+}
+
+// checked returns the projection, and panics with ErrNoScreen for the nil one of a zero view or
+// canvas.
+func (p *projection) checked() *projection {
+	if p == nil {
+		panic(ErrNoScreen)
+	}
+
+	return p
 }

@@ -17,7 +17,7 @@ type Scene interface {
 	// fraction of a tick past its last tick in [0, 1), to interpolate between the state of its
 	// last two ticks; one that does not is given 1, its last state, so it stands still, and is
 	// given 1 until it ticks again once it does, so it never steps back. It changes nothing a
-	// later Tick reads.
+	// later Tick reads, but may use up what the ticks queued for it to draw.
 	Draw(screen *Screen, alpha float64)
 }
 
@@ -51,17 +51,19 @@ type Resumer interface {
 
 // Binder is a scene that reads its input through actions.
 type Binder interface {
-	// Bindings returns the context of input of the scene, asked once when it is pushed and kept,
-	// so a change to it is read from the next tick. The actions of a tick are read through the
-	// contexts of the scenes that tick, the top scene's first, each hiding the sources it binds
+	// Bindings returns the bindings of the scene, asked once when it is pushed and kept, so a
+	// change to them is read from the next tick. The actions of a tick are read through the
+	// bindings of the scenes that tick, the top scene's first, each hiding the sources it binds
 	// from the scenes below it. Nil binds nothing.
 	Bindings() *input.Bindings
 }
 
-// Snapshotter is a scene whose state is hashed after every tick of a run recorded or played back,
-// so a tick played back that leaves another state than it left when recorded is caught at once.
+// Snapshotter is a scene whose state the engine visits: hashed after every tick of a run recorded
+// or played back, so a tick played back that leaves another state than it left when recorded is
+// caught at once, kept in a capture, and written back as a capture is restored.
 type Snapshotter interface {
 	// Snapshot passes the stream every value of the scene a tick may change, in the same order
-	// every time. A value it leaves out is not checked.
+	// every time, and the stream reads or writes each: a value it leaves out is neither checked,
+	// captured nor restored.
 	Snapshot(stream *snapshot.Stream)
 }

@@ -3,6 +3,7 @@ package drivertest
 import (
 	"fmt"
 	"image/color"
+	"math"
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
@@ -55,7 +56,7 @@ func (c testCase) failures(input *driver.Input) []string {
 // window returns the size in pixels of the window the suite opens at the scale, one where it is not
 // positive, rounded up.
 func (c testCase) window(scale float64) geom.Size[int] {
-	if !(scale > 0) {
+	if scale <= 0 || math.IsNaN(scale) {
 		scale = 1
 	}
 

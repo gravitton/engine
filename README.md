@@ -261,10 +261,10 @@ screen.Draw(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 1
 
 ### Targets
 
-A target is a texture a scene draws into rather than the screen: pixel art drawn at its own size
-and then onto the screen at a whole zoom, every texel a square. The screen hands out a canvas of it
-each frame, recorded onto as the screen is, in its texels, and the target is then drawn as any
-texture's sprite:
+A target is what a scene draws onto: the screen, or a texture created to be drawn into, such as
+pixel art drawn at its own size and then onto the screen at a whole zoom, every texel a square. The
+screen hands out a canvas of such a texture each frame, recorded onto as the screen is, in its
+texels, and the texture is then drawn as any texture's sprite:
 
 ```go
 pixels := services.Textures.CreateTarget(geom.Sz(320, 180))

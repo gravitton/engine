@@ -7,15 +7,16 @@ import (
 	"github.com/gravitton/engine/snapshot"
 )
 
-// Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick
-// that queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a
-// change queued outside a tick is applied after the next one. A change queued by a scene told of another, as it enters or exits, is applied after the
-// changes queued before it. The top scene ticks, after the scenes it keeps ticking below it, and
-// popping the last scene ends the game. The zero value is an empty stack with nothing queued.
+// Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick that
+// queues them, in the order queued, so a scene never leaves in the middle of its own Tick; a change
+// queued outside a tick is applied after the next one. A change queued by a scene told of another,
+// as it enters or exits, is applied after the changes queued before it. The top scene ticks, after
+// the scenes it keeps ticking below it, and popping the last scene ends the game. The zero value is
+// an empty stack with nothing queued.
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
-	contexts []*input.Bindings
+	bindings []*input.Bindings
 }
 
 // Push queues the scene to go on top of the stack, pausing the top scene before it enters. It
@@ -58,13 +59,13 @@ func (s *Scenes) Reset(scene Scene) {
 // actions returns the actions of the tick after previous, read from the state through the bindings
 // of the scenes that tick, the top scene's first.
 func (s *Scenes) actions(previous input.Actions, state input.State) input.Actions {
-	s.contexts = s.contexts[:0]
+	s.bindings = s.bindings[:0]
 	lowest := s.lowest(KeepBelowTicking)
 	for i := len(s.entries) - 1; i >= lowest; i-- {
-		s.contexts = append(s.contexts, s.entries[i].bindings)
+		s.bindings = append(s.bindings, s.entries[i].bindings)
 	}
 
-	return previous.Next(state, s.contexts...)
+	return previous.Next(state, s.bindings...)
 }
 
 // tick ticks the top scene and the scenes it keeps ticking below it, bottom first.

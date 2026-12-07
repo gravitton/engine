@@ -41,8 +41,9 @@ var tiers = [...]struct {
 	tierSmall:  {15, 1.4, 2.8, 100},
 }
 
-// rock is a rock drifting across the world and turning: its corners are the distance of each corner of its outline from its
-// center, a share of its radius. Spent is whether a shot or the ship broke it in this tick.
+// rock is a rock drifting across the world and turning: its corners are the distance of each corner
+// of its outline from its center, a share of its radius. Spent is whether a shot or the ship broke
+// it in this tick.
 type rock struct {
 	motion
 	tier    tier

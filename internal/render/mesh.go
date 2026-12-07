@@ -31,8 +31,8 @@ func (m *mesh) reset() {
 // indices into the corners, and returns the strength to draw it at. A polygon thinner than the
 // fringe is pulled in no further than its area over its perimeter, so it never turns inside out,
 // and pushed out by the rest of the fringe; its strength is its area over the coverage of what was
-// added, so it is spread over the fringe and as faint as it is thinner. It adds nothing of a polygon
-// enclosing no area.
+// added, so it is spread over the fringe and as faint as it is thinner. It adds nothing of a
+// polygon enclosing no area.
 func (m *mesh) polygon(corners []geom.Point[float64], triangles []int, fringe float64) float64 {
 	polygon := geom.Pol(corners)
 	area := polygon.Area()
