@@ -26,7 +26,7 @@ func TestFrame_Reset(t *testing.T) {
 
 		assert.Empty(t, frame.Uploads[:1][0].Pixels)
 	})
-	t.Run("asks for no capture", func(t *testing.T) {
+	t.Run("asks for no screenshot", func(t *testing.T) {
 		frame := filled(1, 1)
 		frame.Reset()
 

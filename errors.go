@@ -10,7 +10,7 @@ var (
 	ErrNoScreen = errors.Sentinel("engine: no screen")
 	// ErrNotTarget is the panic of Screen.Canvas given a texture that is not a target.
 	ErrNotTarget = errors.Sentinel("engine: texture not a target")
-	// ErrOwnTexture is the panic of Canvas.Sprite, and of View.Sprite of a canvas, given a sprite of
+	// ErrOwnTexture is the panic of Canvas.Draw, and of View.Draw of a canvas, given a sprite of
 	// the texture of the canvas.
 	ErrOwnTexture = errors.Sentinel("engine: canvas drawn from its own texture")
 	// ErrEmptyTarget is the panic of Textures.CreateTarget given a size of no area.

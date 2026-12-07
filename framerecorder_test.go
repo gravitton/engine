@@ -16,7 +16,7 @@ func TestLastFrame_Record(t *testing.T) {
 	t.Run("keeps what the scenes drew", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
-			screen.Sprite(unit, at(1), draw.Style{Order: 1})
+			screen.Draw(unit, at(1), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -29,7 +29,7 @@ func TestLastFrame_Record(t *testing.T) {
 			frames++
 			if frames == 1 {
 				screen.Clear(dark)
-				screen.Sprite(unit, at(0), draw.Style{})
+				screen.Draw(unit, at(0), draw.Style{})
 			}
 			screen.Clear(faint)
 		}))
@@ -48,7 +48,7 @@ func TestLastFrame_Record(t *testing.T) {
 		})
 		g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
 			frames++
-			screen.Sprite(unit, at(float64(frames)), draw.Style{})
+			screen.Draw(unit, at(float64(frames)), draw.Style{})
 		}))
 
 		g.step(2)
@@ -69,7 +69,7 @@ func TestLastFrame_Record(t *testing.T) {
 			path.PointXY(float64(frames), 0)
 			path.PointXY(9, 9)
 			screen.Fill(&path, at(0), draw.Style{})
-			screen.Sprite(unit, at(0), draw.Style{})
+			screen.Draw(unit, at(0), draw.Style{})
 		}))
 
 		g.step(2)
@@ -104,7 +104,7 @@ func TestLastFrame_Record(t *testing.T) {
 	t.Run("allocates nothing once it has room", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
-			screen.Sprite(unit, at(0), draw.Style{})
+			screen.Draw(unit, at(0), draw.Style{})
 			screen.Fill(&box, at(0), draw.Style{})
 			screen.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 		}))

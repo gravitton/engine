@@ -61,5 +61,5 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 		tint = blue
 	}
 	at := screen.Bounds().Center().Add(s.offset)
-	screen.Sprite(draw.SolidSprite(geom.SzU(60)), geom.TranslationMatrix(at.XY()), draw.Style{Tint: tint})
+	screen.Draw(draw.SolidSprite(geom.SzU(60)), geom.TranslationMatrix(at.XY()), draw.Style{Tint: tint})
 }

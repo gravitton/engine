@@ -17,7 +17,7 @@ type title struct {
 func (t *title) Tick(context *engine.Context) {
 	t.ticks++
 
-	keys, buttons := context.Input.Keys.Pressed, context.Input.Mouse.Buttons.Pressed
+	keys, buttons := context.Input.Keys.Pressed, context.Input.Mouse.Pressed
 	t.game.turnVolume(keys)
 	switch {
 	case keys.Contains(input.KeyEscape):

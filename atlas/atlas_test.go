@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
-	anim "github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/atlas"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/internal/errorstest"
@@ -206,11 +206,11 @@ func TestAtlas_Strip(t *testing.T) {
 		assert.False(t, strip.Loop)
 	})
 	t.Run("returns a strip the animations take", func(t *testing.T) {
-		var animations anim.Animations
+		var animations animation.Animations
 		strip, _ := walker.Strip(texture, "pingpong")
 		played := animations.Add(strip)
 
-		assert.Equal(t, animations.Sprite(anim.Player{Animation: played, Ticks: 6}), strip.Frames[1].Sprite)
+		assert.Equal(t, animations.Sprite(animation.Player{Animation: played, Ticks: 6}), strip.Frames[1].Sprite)
 	})
 	t.Run("returns a strip of its own every call", func(t *testing.T) {
 		first, _ := walker.Strip(texture, "forward")
@@ -223,7 +223,7 @@ func TestAtlas_Strip(t *testing.T) {
 		strip, ok := walker.Strip(texture, "head")
 
 		assert.False(t, ok)
-		assert.Equal(t, strip, anim.Strip{})
+		assert.Equal(t, strip, animation.Strip{})
 	})
 }
 
@@ -253,7 +253,7 @@ func box(x, y, width, height int) geom.Box[int] {
 	return geom.BoxFromMin(geom.Pt(x, y), geom.Sz(width, height))
 }
 
-func regions(strip anim.Strip) []geom.Box[int] {
+func regions(strip animation.Strip) []geom.Box[int] {
 	regions := make([]geom.Box[int], len(strip.Frames))
 	for i, frame := range strip.Frames {
 		regions[i] = frame.Sprite.Region
@@ -262,7 +262,7 @@ func regions(strip anim.Strip) []geom.Box[int] {
 	return regions
 }
 
-func ticks(strip anim.Strip) []int {
+func ticks(strip animation.Strip) []int {
 	ticks := make([]int, len(strip.Frames))
 	for i, frame := range strip.Frames {
 		ticks[i] = frame.Ticks
@@ -271,7 +271,7 @@ func ticks(strip anim.Strip) []int {
 	return ticks
 }
 
-func columns(strip anim.Strip) []int {
+func columns(strip animation.Strip) []int {
 	columns := make([]int, len(strip.Frames))
 	for i, frame := range strip.Frames {
 		columns[i] = frame.Sprite.Region.Min.X / 16

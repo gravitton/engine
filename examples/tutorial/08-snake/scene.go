@@ -98,16 +98,16 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	s.fill(screen, playfield, bounds, black, orderBoard)
 	for cell := range s.board.All() {
 		if *cell.Value() == tileApple {
-			screen.Sprite(s.sprites.apple, playfield.Multiply(s.at(cell.Center())), draw.Style{Order: orderApple})
+			screen.Draw(s.sprites.apple, playfield.Multiply(s.at(cell.Center())), draw.Style{Order: orderApple})
 		}
 	}
 	for i, index := range s.body.All() {
 		transform := playfield.Multiply(s.at(s.board.Cell(index).Center()))
 		if i == 0 {
-			screen.Sprite(s.sprites.head, transform.Rotate(s.facing.Angle()), draw.Style{Order: orderSnake})
+			screen.Draw(s.sprites.head, transform.Rotate(s.facing.Angle()), draw.Style{Order: orderSnake})
 			continue
 		}
-		screen.Sprite(s.sprites.body, transform, draw.Style{Order: orderSnake})
+		screen.Draw(s.sprites.body, transform, draw.Style{Order: orderSnake})
 	}
 
 	score := "SCORE " + strconv.Itoa(s.score)
@@ -208,7 +208,7 @@ func (s *scene) at(point geom.Point[float64]) geom.Matrix[float64] {
 
 // fill draws the box of the playfield, which the matrix puts on the screen, in the color.
 func (s *scene) fill(screen *engine.Screen, playfield geom.Matrix[float64], box geom.Box[float64], tint draw.Color, order int32) {
-	screen.Sprite(unit, playfield.Multiply(box.Matrix()), draw.Style{Tint: tint, Order: order})
+	screen.Draw(unit, playfield.Multiply(box.Matrix()), draw.Style{Tint: tint, Order: order})
 }
 
 // banner shades the board and draws the heading over it, with the line under it.

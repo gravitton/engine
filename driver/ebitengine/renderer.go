@@ -58,8 +58,8 @@ var blendMultiply = ebiten.Blend{
 	BlendOperationAlpha:         ebiten.BlendOperationAdd,
 }
 
-// renderer keeps the textures of the engine as Ebitengine images, draws frames with them and
-// keeps the capture of the last, its pixels in a buffer it reuses. The uniforms of its shader are
+// renderer keeps the textures of the engine as Ebitengine images, draws frames with them and keeps
+// the screenshot of the last, its pixels in a buffer it reuses. The uniforms of its shader are
 // slices of one value, kept in the map of its options from the start, so setting one allocates
 // nothing.
 type renderer struct {
@@ -72,7 +72,7 @@ type renderer struct {
 	shaderOptions ebiten.DrawTrianglesShaderOptions
 	linear        []float32
 	desaturation  []float32
-	capture       driver.Capture
+	screenshot    driver.Screenshot
 }
 
 func newRenderer() renderer {
@@ -217,28 +217,28 @@ func (r *renderer) target(screen *ebiten.Image, target draw.TextureID) (*ebiten.
 	return r.textures[target], r.targets[target]
 }
 
-// captureScreen reads the pixels of the screen into the capture when asked, which Ebitengine keeps
-// premultiplied as the contract does, or empties it.
+// captureScreen reads the pixels of the screen into the screenshot when asked, which Ebitengine
+// keeps premultiplied as the contract does, or empties it.
 func (r *renderer) captureScreen(screen *ebiten.Image, asked bool) {
 	if asked {
 		size := geom.Sz(screen.Bounds().Dx(), screen.Bounds().Dy())
 		length := 4 * size.Area()
-		pixels := slices.Grow(r.capture.Pixels[:0], length)[:length]
+		pixels := slices.Grow(r.screenshot.Pixels[:0], length)[:length]
 		screen.ReadPixels(pixels)
-		r.capture = driver.Capture{Size: size, Pixels: pixels}
+		r.screenshot = driver.Screenshot{Size: size, Pixels: pixels}
 		return
 	}
 
-	r.capture = driver.Capture{Pixels: r.capture.Pixels[:0]}
+	r.screenshot = driver.Screenshot{Pixels: r.screenshot.Pixels[:0]}
 }
 
-// deliver returns the capture and empties the one kept, whose pixels the one returned borrows until
-// the next draw, so a capture is given to one frame alone.
-func (r *renderer) deliver() driver.Capture {
-	capture := r.capture
-	r.capture = driver.Capture{Pixels: capture.Pixels[:0]}
+// deliver returns the screenshot and empties the one kept, whose pixels the one returned borrows
+// until the next draw, so a screenshot is given to one frame alone.
+func (r *renderer) deliver() driver.Screenshot {
+	screenshot := r.screenshot
+	r.screenshot = driver.Screenshot{Pixels: screenshot.Pixels[:0]}
 
-	return capture
+	return screenshot
 }
 
 // newImage returns an image of the bounds that Ebitengine's atlas never repacks.

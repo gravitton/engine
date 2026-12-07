@@ -30,17 +30,6 @@ func TestRGB(t *testing.T) {
 	assert.Equal(t, draw.RGB(230, 90, 60), draw.NRGBA(230, 90, 60, 255))
 }
 
-func TestColorFrom(t *testing.T) {
-	t.Run("is the color of the channels", func(t *testing.T) {
-		assert.Equal(t, draw.ColorFrom(color.NRGBA{R: 230, G: 90, B: 60, A: 128}), draw.NRGBA(230, 90, 60, 128))
-	})
-	t.Run("round-trips the color", func(t *testing.T) {
-		fill := color.NRGBA{R: 24, G: 24, B: 40, A: 255}
-
-		assert.Equal(t, draw.ColorFrom(fill).NRGBA(), fill)
-	})
-}
-
 func TestParseColor(t *testing.T) {
 	t.Run("round-trips the text String prints", func(t *testing.T) {
 		for _, c := range []draw.Color{{}, draw.RGB(1, 2, 3), draw.NRGBA(230, 90, 60, 128), draw.NRGBA(0, 0, 0, 0)} {
@@ -138,6 +127,40 @@ func TestColor_Multiply(t *testing.T) {
 		for x := range 256 {
 			for y := range 256 {
 				product := draw.NRGBA(uint8(x), 0, 0, 0).Multiply(draw.NRGBA(uint8(y), 0, 0, 0)).NRGBA().R
+
+				assert.Equal(t, product, uint8(math.Round(float64(x*y)/255)))
+			}
+		}
+	})
+}
+
+func TestColor_MultiplyAlpha(t *testing.T) {
+	t.Run("multiplies the alpha alone", func(t *testing.T) {
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 200).MultiplyAlpha(0.5), draw.NRGBA(230, 90, 60, 100))
+	})
+	t.Run("keeps the color at one and is transparent at zero", func(t *testing.T) {
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).MultiplyAlpha(1), draw.NRGBA(230, 90, 60, 128))
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).MultiplyAlpha(0), draw.NRGBA(230, 90, 60, 0))
+	})
+	t.Run("clamps a factor beyond either end", func(t *testing.T) {
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).MultiplyAlpha(1.25), draw.NRGBA(230, 90, 60, 128))
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).MultiplyAlpha(-0.25), draw.NRGBA(230, 90, 60, 0))
+		assert.Equal(t, draw.NRGBA(230, 90, 60, 128).MultiplyAlpha(math.Inf(1)), draw.NRGBA(230, 90, 60, 128))
+	})
+	t.Run("is transparent for NaN", func(t *testing.T) {
+		assert.Equal(t, draw.Color{}.MultiplyAlpha(math.NaN()), draw.NRGBA(255, 255, 255, 0))
+	})
+	t.Run("agrees with WithAlpha for an opaque color", func(t *testing.T) {
+		for v := range 256 {
+			opacity := float64(v) / 255
+
+			assert.Equal(t, draw.RGB(230, 90, 60).MultiplyAlpha(opacity), draw.RGB(230, 90, 60).WithAlpha(opacity))
+		}
+	})
+	t.Run("rounds the product of every alpha and level to the nearest", func(t *testing.T) {
+		for x := range 256 {
+			for y := range 256 {
+				product := draw.NRGBA(0, 0, 0, uint8(x)).MultiplyAlpha(float64(y) / 255).NRGBA().A
 
 				assert.Equal(t, product, uint8(math.Round(float64(x*y)/255)))
 			}

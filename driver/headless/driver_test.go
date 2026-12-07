@@ -89,14 +89,14 @@ func TestDriver_Step(t *testing.T) {
 			frame.Clears = append(frame.Clears, driver.Clear{Color: color.RGBA{R: 1, G: 2, B: 3, A: 4}})
 			frame.Capture = true
 		}), 1))
-		assert.Equal(t, d.Input.Capture, driver.Capture{Size: geom.Sz(2, 1), Pixels: []byte{1, 2, 3, 4, 1, 2, 3, 4}})
+		assert.Equal(t, d.Input.Screenshot, driver.Screenshot{Size: geom.Sz(2, 1), Pixels: []byte{1, 2, 3, 4, 1, 2, 3, 4}})
 	})
-	t.Run("empties the capture on a frame that asks for none", func(t *testing.T) {
-		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(2, 1), Capture: driver.Capture{Size: geom.Sz(2, 1), Pixels: make([]byte, 8)}}}
+	t.Run("empties the screenshot on a frame that asks for none", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(2, 1), Screenshot: driver.Screenshot{Size: geom.Sz(2, 1), Pixels: make([]byte, 8)}}}
 
 		assert.NoError(t, d.Step(painter(func(*driver.Frame) {}), 1))
-		assert.Equal(t, d.Input.Capture.Size, geom.Size[int]{})
-		assert.Empty(t, d.Input.Capture.Pixels)
+		assert.Equal(t, d.Input.Screenshot.Size, geom.Size[int]{})
+		assert.Empty(t, d.Input.Screenshot.Pixels)
 	})
 	t.Run("draws nothing of a triangle with no area", func(t *testing.T) {
 		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
@@ -110,7 +110,7 @@ func TestDriver_Step(t *testing.T) {
 			frame.Draws = append(frame.Draws, driver.Draw{Vertices: driver.Span{Count: 2}, Indices: driver.Span{Count: 3}})
 			frame.Capture = true
 		}), 1))
-		assert.Equal(t, d.Input.Capture.Pixels, []byte{0, 0, 0, 0})
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 0, 0, 0})
 	})
 	t.Run("mixes a mixer for as long as each frame lasted", func(t *testing.T) {
 		d := &headless.Driver{Input: driver.Input{Elapsed: 5 * time.Millisecond}}

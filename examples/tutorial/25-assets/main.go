@@ -13,7 +13,7 @@ import (
 	"path"
 
 	"github.com/gravitton/engine"
-	anim "github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/atlas"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
@@ -84,16 +84,16 @@ type scene struct {
 	props  engine.Asset[props]
 	knock  audio.Clip
 
-	players [3]anim.Player
+	players [3]animation.Player
 }
 
 func (s *scene) Tick(context *engine.Context) {
 	walker := s.walker.Get(s.assets)
-	for i, animation := range []anim.Animation{walker.idle, walker.walk, walker.wave} {
-		s.players[i] = s.players[i].Play(animation).Tick()
+	for i, played := range []animation.Animation{walker.idle, walker.walk, walker.wave} {
+		s.players[i] = s.players[i].Play(played).Tick()
 	}
 
-	if context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if context.Input.Mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.audio.Play(s.knock, audio.Playback{})
 	}
 }
@@ -104,7 +104,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	bounds := screen.Bounds()
 	center := bounds.Center()
 	ground := center.Y + 8*zoom
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
+	screen.Draw(draw.SolidSprite(geom.SzU(1)), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
 
 	walker, props := s.walker.Get(s.assets), s.props.Get(s.assets)
 	for i, player := range s.players {
@@ -118,13 +118,13 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 // stand draws the sprite zoomed with its bottom on the ground, centered on x.
 func (s *scene) stand(screen *engine.Screen, sprite draw.Sprite, x, ground float64) {
 	height := float64(sprite.Region.Height()) * zoom
-	screen.Sprite(sprite, geom.TranslationMatrix(x, ground-height/2).Scale(zoom, zoom), draw.Style{})
+	screen.Draw(sprite, geom.TranslationMatrix(x, ground-height/2).Scale(zoom, zoom), draw.Style{})
 }
 
 // walker is the animations of the walker, standing, walking and waving.
 type walker struct {
-	animations       anim.Animations
-	idle, walk, wave anim.Animation
+	animations       animation.Animations
+	idle, walk, wave animation.Animation
 }
 
 // loadWalker returns the walker of the atlas in the data, with its picture named from the path.
@@ -136,14 +136,14 @@ func loadWalker(assets *engine.Assets, file string, data []byte) (walker, error)
 
 	var w walker
 	for _, tag := range []struct {
-		name      string
-		animation *anim.Animation
+		name string
+		slot *animation.Animation
 	}{{"idle", &w.idle}, {"walk", &w.walk}, {"wave", &w.wave}} {
 		strip, ok := sheet.Strip(texture, tag.name)
 		if !ok {
 			return walker{}, errors.New("assets: no tag of the walker").WithField("name", tag.name)
 		}
-		*tag.animation = w.animations.Add(strip)
+		*tag.slot = w.animations.Add(strip)
 	}
 
 	return w, nil

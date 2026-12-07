@@ -279,9 +279,9 @@ func TestEngine_Frame(t *testing.T) {
 		g.Input.Wheel = geom.Vec(0.0, 1.0)
 
 		g.step(1)
-		assert.Equal(t, scene.inputs[0].Mouse.Buttons.Pressed, input.SetOf(input.MouseButtonLeft))
+		assert.Equal(t, scene.inputs[0].Mouse.Pressed, input.SetOf(input.MouseButtonLeft))
 		assert.Equal(t, scene.inputs[0].Mouse.Wheel, geom.Vec(0.0, 1.0))
-		assert.Equal(t, scene.inputs[1].Mouse.Buttons.Pressed, input.Set[input.MouseButton]{})
+		assert.Equal(t, scene.inputs[1].Mouse.Pressed, input.Set[input.MouseButton]{})
 		assert.Equal(t, scene.inputs[1].Mouse.Wheel, geom.Vector[float64]{})
 	})
 	t.Run("gives a release to the first tick after the key goes up", func(t *testing.T) {
@@ -452,7 +452,7 @@ func (s *scripted) Draw(screen *engine.Screen, alpha float64) {
 	s.note("draw")
 	s.alpha = alpha
 	screen.Clear(dark)
-	screen.Sprite(unit, at(float64(s.order)), draw.Style{Order: s.order})
+	screen.Draw(unit, at(float64(s.order)), draw.Style{Order: s.order})
 }
 
 func (s *scripted) note(event string) {

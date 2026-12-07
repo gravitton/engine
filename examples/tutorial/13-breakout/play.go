@@ -104,7 +104,7 @@ func (p *play) Tick(context *engine.Context) {
 	p.steer(context)
 	if !p.launched {
 		p.ball.Set(p.resting())
-		if keys.Pressed.Contains(input.KeySpace) || mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+		if keys.Pressed.Contains(input.KeySpace) || mouse.Pressed.Contains(input.MouseButtonLeft) {
 			p.launch(context.Random)
 		}
 		return
@@ -127,14 +127,14 @@ func (p *play) Draw(screen *engine.Screen, alpha float64) {
 	for cell := range p.bricks.All() {
 		if *cell.Value() {
 			transform := playfield.Translate(cell.Center().XY())
-			screen.Sprite(g.brick, transform, draw.Style{Tint: rowColors[cell.Index().Y], Order: orderBricks})
+			screen.Draw(g.brick, transform, draw.Style{Tint: rowColors[cell.Index().Y], Order: orderBricks})
 		}
 	}
 
 	paddle := geom.Pt(p.paddle.At(alpha, geom.Lerp), paddleY+paddleSize.Height/2)
-	screen.Sprite(g.paddle, playfield.Translate(paddle.XY()), draw.Style{Order: orderPaddle})
+	screen.Draw(g.paddle, playfield.Translate(paddle.XY()), draw.Style{Order: orderPaddle})
 	ball := p.ball.At(alpha, geom.Point[float64].Lerp)
-	screen.Sprite(g.ball, playfield.Translate(ball.XY()), draw.Style{Order: orderBall})
+	screen.Draw(g.ball, playfield.Translate(ball.XY()), draw.Style{Order: orderBall})
 
 	hud := "SCORE " + strconv.Itoa(p.score) + "   LIVES " + strconv.Itoa(p.lives) + "   WAVE " + strconv.Itoa(p.wave)
 	g.font.Draw(screen, hud, playfield.Translate(8, 4), draw.Style{Order: orderText})

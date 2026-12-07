@@ -12,7 +12,7 @@ import (
 // it presented; a test changes and reads them between frames. The zero value is ready to use, its
 // frames taking no time on a screen of no pixels.
 type Driver struct {
-	// Input is given to every following frame, with the capture the driver fills in.
+	// Input is given to every following frame, with the screenshot the driver fills in.
 	Input driver.Input
 	// Frame is what the handler filled on the last frame.
 	Frame driver.Frame
@@ -29,8 +29,8 @@ func New() *Driver {
 	return &Driver{Input: driver.Input{Elapsed: time.Second / 60}}
 }
 
-// Features returns the capture, drawn in software on a screen of the size of Input.Screen, and the
-// audio, mixed after every frame on the goroutine that runs it.
+// Features returns the screenshot, drawn in software on a screen of the size of Input.Screen, and
+// the audio, mixed after every frame on the goroutine that runs it.
 func (d *Driver) Features() driver.Features {
 	return driver.Features{
 		Capture: true,
@@ -70,7 +70,7 @@ func (d *Driver) frame(handler driver.Handler) error {
 		return err
 	}
 	d.renderer.apply(&d.Frame)
-	d.renderer.draw(&d.Frame, d.Input.Screen, &d.Input.Capture)
+	d.renderer.draw(&d.Frame, d.Input.Screen, &d.Input.Screenshot)
 	d.mix(handler)
 
 	return nil

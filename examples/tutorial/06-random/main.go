@@ -54,7 +54,7 @@ func (s *scene) Enter(context *engine.Context) error {
 }
 
 func (s *scene) Tick(context *engine.Context) {
-	if context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if context.Input.Mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.boxes = s.scatter(context.Random, context.Screen)
 	}
 }
@@ -63,7 +63,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, b := range s.boxes {
-		screen.Sprite(unit, b.bounds.Matrix(), draw.Style{Tint: b.tint})
+		screen.Draw(unit, b.bounds.Matrix(), draw.Style{Tint: b.tint})
 	}
 }
 

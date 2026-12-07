@@ -345,7 +345,7 @@ func textures(t *testing.T) *engine.Textures {
 
 type sprites []draw.Command
 
-func (s *sprites) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+func (s *sprites) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
 }
 

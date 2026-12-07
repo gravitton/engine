@@ -5,7 +5,7 @@
 // A handler that is a driver.Mixer is mixed after each of its frames, on the goroutine running it,
 // for as long as the frame lasted, into Driver.Samples.
 //
-// A frame is drawn only when it asks for a capture, in software, on a screen of the size of
+// A frame is drawn only when it asks for a screenshot, in software, on a screen of the size of
 // Input.Screen: each pixel within the clip covered at its center, the texture sampled by the
 // filter, and the colors changed by the effect and blended in floating point and rounded to bytes
 // once.

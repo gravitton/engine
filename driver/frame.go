@@ -30,7 +30,7 @@ type Frame struct {
 }
 
 // Reset truncates every slice of the frame to zero length, keeping its capacity, lets go of the
-// pixels of its uploads, and asks for no capture.
+// pixels of its uploads, and asks for no screenshot.
 func (f *Frame) Reset() {
 	f.Creates = f.Creates[:0]
 	clear(f.Uploads)

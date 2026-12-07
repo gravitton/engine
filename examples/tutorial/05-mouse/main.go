@@ -1,5 +1,5 @@
-// Mouse is a box under the cursor: a left click leaves a copy of it where it is, and the wheel grows
-// and shrinks it.
+// Mouse is a box under the cursor: a left click leaves a copy of it where it is, and the wheel
+// grows and shrinks it.
 package main
 
 import (
@@ -48,7 +48,7 @@ func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
 	side := geom.Clamp(s.box.Width()*math.Pow(growStep, mouse.Wheel.Y), minSide, maxSide)
 	s.box = s.box.MoveTo(mouse.Cursor).Resize(geom.SzU(side))
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.copies = append(s.copies, s.box)
 	}
 }
@@ -57,7 +57,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, c := range s.copies {
-		screen.Sprite(unit, c.Matrix(), draw.Style{Tint: blue})
+		screen.Draw(unit, c.Matrix(), draw.Style{Tint: blue})
 	}
-	screen.Sprite(unit, s.box.Matrix(), draw.Style{Tint: orange})
+	screen.Draw(unit, s.box.Matrix(), draw.Style{Tint: orange})
 }

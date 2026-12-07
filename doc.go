@@ -64,18 +64,18 @@
 //
 // A scene draws by recording onto the [Screen]: clears, sprites and paths it fills and strokes,
 // placed on the screen by a transform or, through the [View] of a camera, in the world, and onto
-// the [Canvas] of a target, measured in its texels, which keeps what it was drawn into from frame to
-// frame and is drawn as a sprite of its texture. Everything drawn into the canvases of a frame lands
-// before what is drawn on the screen, each canvas in the order it was first drawn into. Nothing is
-// drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses its own at
-// once. A curve of a path is flattened within a quarter of a pixel of the display, however its
-// transform stretches it, and its edges fade out over a pixel, so a shape is drawn smooth the same
-// on every driver. What a frame draws is sorted by the scene that drew it, a scene above
-// every scene below it, then by the order of its style, lowest first, then by the order it was
-// recorded in. A draw of the driver spans at most 65 536 vertices, and a path too large for one
+// the [Canvas] of a target, measured in its texels, which keeps what it was drawn into from frame
+// to frame and is drawn as a sprite of its texture. Everything drawn into the canvases of a frame
+// lands before what is drawn on the screen, each canvas in the order it was first drawn into.
+// Nothing is drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses
+// its own at once. A curve of a path is flattened within a quarter of a pixel of the display,
+// however its transform stretches it, and its edges fade out over a pixel, so a shape is drawn
+// smooth the same on every driver. What a frame draws is sorted by the scene that drew it, a scene
+// above every scene below it, then by the order of its style, lowest first, then by the order it
+// was recorded in. A draw of the driver spans at most 65 536 vertices, and a path too large for one
 // goes on into the next. The style of a sprite or a path also says how it lands on its target:
-// drawn over it, added to it or multiplying it, a sprite reading its texels by the nearest or blended
-// between them, within a box of the target, and its colors desaturated.
+// drawn over it, added to it or multiplying it, a sprite reading its texels by the nearest or
+// blended between them, within a box of the target, and its colors desaturated.
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
 // setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
@@ -86,19 +86,19 @@
 // [ErrUnknownJoin] and [ErrUnknownCap] for a stroke of no join or no cap, the methods of Screen,
 // Canvas and View that record a sprite or a path with [ErrUnknownBlend] and [ErrUnknownFilter] for
 // a style of no blend or no filter, Screen.Canvas with [ErrNotTarget] for a texture that is not a
-// target, Canvas.Sprite and View.Sprite of a canvas with [ErrOwnTexture] for a sprite of the
-// texture of the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no area,
-// Audio.Load with [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with
-// [ErrUnknownClip] for a clip it did not load.
+// target, Canvas.Draw and View.Draw of a canvas with [ErrOwnTexture] for a sprite of the texture of
+// the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no area, Audio.Load with
+// [ErrNoFormat] for a buffer of no format it loads, and Audio.Play with [ErrUnknownClip] for a clip
+// it did not load.
 //
 // What the scenes drew and played in a frame is read back as plain data through a [FrameRecorder]
 // of the [Config], so a test asserts what was asked to be drawn and played rather than the
 // triangles and samples it became.
 //
-// Once the stack, its queue, the screen, its views and canvases and its copies of paths, the clips played and the history have held
-// the most a frame needs, a frame allocates nothing, and mixing never does. A recording grows by
-// the hash of every tick it records and by a run of input where the input changes; playing it back
-// allocates nothing.
+// Once the stack, its queue, the screen, its views and canvases and its copies of paths, the clips
+// played and the history have held the most a frame needs, a frame allocates nothing, and mixing
+// never does. A recording grows by the hash of every tick it records and by a run of input where
+// the input changes; playing it back allocates nothing.
 //
 // Only Audio is safe for concurrent use, since the driver mixes it on a goroutine of its own. The
 // rest is not: the driver calls the engine on the main goroutine, and the scenes, their screen and

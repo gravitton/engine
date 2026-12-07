@@ -26,11 +26,6 @@ func RGB(r, g, b uint8) Color {
 	return NRGBA(r, g, b, 255)
 }
 
-// ColorFrom returns the color of the standard library's.
-func ColorFrom(c color.NRGBA) Color {
-	return NRGBA(c.R, c.G, c.B, c.A)
-}
-
 // ParseColor returns the color String prints, or of six or three digits for an opaque one, each
 // of three digits doubled, in either case, and an error for any other string.
 func ParseColor(name string) (Color, error) {
@@ -74,6 +69,21 @@ func (c Color) Multiply(color Color) Color {
 		product := uint16(255-c.inverse[i]) * uint16(255-channel)
 		c.inverse[i] = 255 - uint8((product+127)/255)
 	}
+
+	return c
+}
+
+// MultiplyAlpha returns the color with its alpha multiplied by the factor, its red, green and blue
+// kept. A factor beyond zero or one is clamped to it, and NaN is transparent.
+func (c Color) MultiplyAlpha(factor float64) Color {
+	if factor <= 0 || math.IsNaN(factor) {
+		c.inverse[3] = 255
+
+		return c
+	}
+
+	alpha := float64(255 - c.inverse[3])
+	c.inverse[3] = 255 - uint8(math.Round(alpha*min(factor, 1)))
 
 	return c
 }

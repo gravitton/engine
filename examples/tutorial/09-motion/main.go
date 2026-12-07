@@ -48,5 +48,5 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	bounds := screen.Bounds()
 	x := math.Mod(s.gone.At(alpha, geom.Lerp), bounds.Width()+side) - side/2
 	transform := geom.TranslationMatrix(x, bounds.Center().Y)
-	screen.Sprite(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: orange})
+	screen.Draw(draw.SolidSprite(geom.SzU(side)), transform, draw.Style{Tint: orange})
 }

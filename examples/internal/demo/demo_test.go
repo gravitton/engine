@@ -286,7 +286,7 @@ func (b *box) Tick(context *engine.Context) {
 	if keys.Held.Contains(input.KeySpace) {
 		b.held++
 	}
-	if mouse.Buttons.Held.Contains(input.MouseButtonLeft) {
+	if mouse.Held.Contains(input.MouseButtonLeft) {
 		b.holding = append(b.holding, mouse.Cursor)
 	}
 	b.wheel = append(b.wheel, mouse.Wheel.Y)
@@ -303,9 +303,9 @@ func (b *box) Draw(screen *engine.Screen, _ float64) {
 	if !b.still {
 		x += float64(b.ticks)
 	}
-	screen.Sprite(draw.SolidSprite(geom.Sz(4, 4)), geom.TranslationMatrix(x, 4), draw.Style{})
+	screen.Draw(draw.SolidSprite(geom.Sz(4, 4)), geom.TranslationMatrix(x, 4), draw.Style{})
 	for i := range b.colors {
-		screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix(float64(i%20)+0.5, float64(8+i/20)+0.5), draw.Style{Tint: draw.RGB(uint8(i), uint8(i/256), 99)})
+		screen.Draw(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix(float64(i%20)+0.5, float64(8+i/20)+0.5), draw.Style{Tint: draw.RGB(uint8(i), uint8(i/256), 99)})
 	}
 }
 

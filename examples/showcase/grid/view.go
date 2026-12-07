@@ -48,7 +48,7 @@ func (v *view) frame(bounds geom.Box[float64], screen geom.Size[int], legend int
 // under the cursor as it moves. A drag pans at every tick the button was down at the tick before,
 // from the tick after it went down to the tick it came up.
 func (v *view) pan(camera draw.Camera, mouse input.Mouse) draw.Camera {
-	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
+	if mouse.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 

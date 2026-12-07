@@ -68,9 +68,9 @@ func (s *scene) Tick(context *engine.Context) {
 	s.turned.Set(s.turned.Current() + spin)
 
 	mouse := context.Input.Mouse
-	if mouse.Buttons.Held.Contains(input.MouseButtonLeft) {
+	if mouse.Held.Contains(input.MouseButtonLeft) {
 		from := mouse.Cursor.Add(mouse.Delta.Negate())
-		if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+		if mouse.Pressed.Contains(input.MouseButtonLeft) {
 			from = mouse.PressedAt
 		}
 		s.strokes = append(s.strokes, geom.Cap(s.texel(from), s.texel(mouse.Cursor), brush))
@@ -94,14 +94,14 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	s.strokes = s.strokes[:0]
 
 	screen.Clear(background)
-	screen.Sprite(draw.SolidSprite(tile), panel.Scale(zoom, zoom), draw.Style{Tint: paper})
-	screen.Sprite(s.tile.Sprite(), panel.Scale(zoom, zoom), draw.Style{})
+	screen.Draw(draw.SolidSprite(tile), panel.Scale(zoom, zoom), draw.Style{Tint: paper})
+	screen.Draw(s.tile.Sprite(), panel.Scale(zoom, zoom), draw.Style{})
 
 	turned := s.turned.At(alpha, geom.Lerp)
 	for _, c := range copies {
 		at := gallery.Add(geom.VectorFromAngle(c.angle, 110.0))
 		transform := geom.TranslationMatrix(at.XY()).Rotate(turned*c.spin).Scale(c.scale, c.scale)
-		screen.Sprite(s.tile.Sprite(), transform, draw.Style{Tint: c.tint})
+		screen.Draw(s.tile.Sprite(), transform, draw.Style{Tint: c.tint})
 	}
 }
 

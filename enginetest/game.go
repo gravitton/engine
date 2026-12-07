@@ -12,8 +12,9 @@
 // CheckReplay records a game through the steps a test gives and plays the recording back, failing
 // the test where the playback parts from the recording: a tick that diverges, or a value of the
 // scene that ends otherwise. CheckReplayFile plays back a recording kept in a file, so a run
-// recorded on one architecture is checked on another. CheckRewind restores a game to a capture and runs the same steps again,
-// failing the test where the scene ends otherwise than a game run on: a value no snapshot holds.
+// recorded on one architecture is checked on another. CheckRewind restores a game to a capture and
+// runs the same steps again, failing the test where the scene ends otherwise than a game run on: a
+// value no snapshot holds.
 package enginetest
 
 import (
@@ -98,8 +99,9 @@ func (g *Game) Hold(key input.Key, frames int) {
 	g.Step(1)
 }
 
-// Click moves the cursor to the point for a frame, holds the mouse button there for the next and
-// lets it go for the one after, beside the buttons the test holds, so the press is at the point.
+// Click moves the cursor to the point, in pixels of the display, for a frame, holds the mouse
+// button there for the next and lets it go for the one after, beside the buttons the test holds, so
+// the press is at the point.
 func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
 	g.Input.Cursor = point
 	g.Step(1)
@@ -109,9 +111,10 @@ func (g *Game) Click(button input.MouseButton, point geom.Point[float64]) {
 	g.Step(1)
 }
 
-// Drag moves the cursor to the point from for a frame, holds the mouse button there for the next,
-// moves the cursor to the point to for the one after, and lets the button go for the last, beside
-// the buttons the test holds, so the press is at the point from.
+// Drag moves the cursor to the point from, in pixels of the display as the point to is, for a
+// frame, holds the mouse button there for the next, moves the cursor to the point to for the one
+// after, and lets the button go for the last, beside the buttons the test holds, so the press is at
+// the point from.
 func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
 	g.Input.Cursor = from
 	g.Step(1)
@@ -123,8 +126,8 @@ func (g *Game) Drag(button input.MouseButton, from, to geom.Point[float64]) {
 	g.Step(1)
 }
 
-// Scroll scrolls the wheel up the notches at the point for a frame, down for a negative number, and
-// still for the next.
+// Scroll scrolls the wheel up the notches at the point, in pixels of the display, for a frame, down
+// for a negative number, and still for the next.
 func (g *Game) Scroll(notches float64, point geom.Point[float64]) {
 	g.Input.Cursor = point
 	g.Input.Wheel = geom.Vec(0, notches)
@@ -201,12 +204,12 @@ func (g *Game) Capture() *image.RGBA {
 		return nil
 	}
 
-	capture := g.Input.Capture
+	screenshot := g.Input.Screenshot
 
 	return &image.RGBA{
-		Pix:    slices.Clone(capture.Pixels),
-		Stride: 4 * capture.Size.Width,
-		Rect:   image.Rect(0, 0, capture.Size.Width, capture.Size.Height),
+		Pix:    slices.Clone(screenshot.Pixels),
+		Stride: 4 * screenshot.Size.Width,
+		Rect:   image.Rect(0, 0, screenshot.Size.Width, screenshot.Size.Height),
 	}
 }
 
@@ -221,7 +224,7 @@ type capturing struct {
 	*engine.Engine
 }
 
-// Frame runs the frame of the engine and asks for its capture.
+// Frame runs the frame of the engine and asks for its screenshot.
 func (c capturing) Frame(input *driver.Input, frame *driver.Frame) error {
 	err := c.Engine.Frame(input, frame)
 	frame.Capture = true

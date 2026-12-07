@@ -80,7 +80,7 @@ type scene struct {
 }
 
 func (s *scene) Tick(context *engine.Context) {
-	if context.Input.Mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if context.Input.Mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.clicks++
 	}
 }

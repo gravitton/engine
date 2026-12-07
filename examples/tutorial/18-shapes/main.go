@@ -74,13 +74,13 @@ func (s *scene) Tick(context *engine.Context) {
 	camera := s.camera.Current()
 	s.spin.Set(s.spin.Current() + spinStep)
 
-	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
+	if mouse.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
 	s.cursor = s.camera.Current().WorldAt(screen, mouse.Cursor)
 
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.points = append(s.points, s.cursor)
 	}
 	if keys.Pressed.Contains(input.KeyBackspace) && len(s.points) > 0 {

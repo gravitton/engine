@@ -10,13 +10,13 @@ import (
 // tolerance is the largest difference of a channel from what the contract says that passes.
 const tolerance = 2
 
-// pixels checks the capture of a case, keeping every pixel that is not what the contract says.
+// pixels checks the screenshot of a case, keeping every pixel that is not what the contract says.
 type pixels struct {
-	capture  driver.Capture
-	failures []string
+	screenshot driver.Screenshot
+	failures   []string
 }
 
-// expect checks that the pixel of the capture is the color, its alpha aside.
+// expect checks that the pixel of the screenshot is the color, its alpha aside.
 func (p *pixels) expect(what string, x, y int, expected color.RGBA) {
 	actual := p.at(x, y)
 	if !p.near(actual.R, expected.R) || !p.near(actual.G, expected.G) || !p.near(actual.B, expected.B) {
@@ -24,16 +24,16 @@ func (p *pixels) expect(what string, x, y int, expected color.RGBA) {
 	}
 }
 
-// expectLast checks that the bottom-right pixel of the capture is the color, its alpha aside.
+// expectLast checks that the bottom-right pixel of the screenshot is the color, its alpha aside.
 func (p *pixels) expectLast(what string, expected color.RGBA) {
-	p.expect(what, p.capture.Size.Width-1, p.capture.Size.Height-1, expected)
+	p.expect(what, p.screenshot.Size.Width-1, p.screenshot.Size.Height-1, expected)
 }
 
-// at returns the pixel of the capture.
+// at returns the pixel of the screenshot.
 func (p *pixels) at(x, y int) color.RGBA {
-	i := 4 * (y*p.capture.Size.Width + x)
+	i := 4 * (y*p.screenshot.Size.Width + x)
 
-	return color.RGBA{R: p.capture.Pixels[i], G: p.capture.Pixels[i+1], B: p.capture.Pixels[i+2], A: p.capture.Pixels[i+3]}
+	return color.RGBA{R: p.screenshot.Pixels[i], G: p.screenshot.Pixels[i+1], B: p.screenshot.Pixels[i+2], A: p.screenshot.Pixels[i+3]}
 }
 
 // near reports whether the channels are within the tolerance.

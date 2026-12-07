@@ -113,10 +113,10 @@ func (p *play) Draw(screen *engine.Screen, alpha float64) {
 	bounds := screen.Bounds()
 	floor := bounds.Max.Y - floorHeight
 	ground := geom.BoxFromMinMax(geom.Pt(bounds.Min.X, floor), bounds.Max)
-	screen.Sprite(unit, ground.Matrix(), draw.Style{Order: orderFloor, Tint: slate})
+	screen.Draw(unit, ground.Matrix(), draw.Style{Order: orderFloor, Tint: slate})
 
 	at := p.box.At(alpha, geom.Point[float64].Lerp).AddXY(bounds.Center().X, floor-side/2)
-	screen.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: orderBox, Tint: orange})
+	screen.Draw(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: orderBox, Tint: orange})
 }
 
 // restart puts the box back at the start, standing still, with nothing drawn between.
@@ -155,7 +155,7 @@ func (m *menu) Tick(context *engine.Context) {
 
 func (m *menu) Draw(screen *engine.Screen, _ float64) {
 	bounds := screen.Bounds()
-	screen.Sprite(unit, bounds.Matrix(), draw.Style{Order: orderShade, Tint: shade})
+	screen.Draw(unit, bounds.Matrix(), draw.Style{Order: orderShade, Tint: shade})
 
 	middle := bounds.Center()
 	m.centered(screen, "Escape  back to the play", middle.AddXY(0, -lineGap/2))

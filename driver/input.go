@@ -33,14 +33,14 @@ type Input struct {
 	// instead of acting on it: the window stays open until the handler returns ErrQuit.
 	Close bool
 
-	// Capture is the screen the Frame.Capture of the previous frame asked for, empty when it asked
-	// for none. It is borrowed until Handler.Frame returns.
-	Capture Capture
+	// Screenshot is the screen the Frame.Capture of the previous frame asked for, empty when it
+	// asked for none. It is borrowed until Handler.Frame returns.
+	Screenshot Screenshot
 }
 
-// Capture is the pixels of the screen after the draws of a frame. Their alpha is the driver's own,
-// since no window shows it.
-type Capture struct {
+// Screenshot is the pixels of the screen after the draws of a frame. Their alpha is the driver's
+// own, since no window shows it.
+type Screenshot struct {
 	// Size is the size of the screen in pixels.
 	Size geom.Size[int]
 	// Pixels are premultiplied RGBA, four bytes per pixel, rows tightly packed from the top one, so

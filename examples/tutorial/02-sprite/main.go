@@ -38,5 +38,5 @@ func (scene) Draw(screen *engine.Screen, _ float64) {
 
 	middle := screen.Bounds().Center()
 	transform := geom.TranslationMatrix(middle.XY()).Rotate(math.Pi / 4)
-	screen.Sprite(draw.SolidSprite(geom.Sz(120, 80)), transform, draw.Style{Tint: orange})
+	screen.Draw(draw.SolidSprite(geom.Sz(120, 80)), transform, draw.Style{Tint: orange})
 }

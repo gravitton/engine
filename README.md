@@ -72,7 +72,7 @@ func (p *Play) Tick(context *engine.Context) {
 func (p *Play) Draw(screen *engine.Screen, alpha float64) {
 	x := p.x.At(alpha, geom.Lerp)
 	screen.Clear(draw.RGB(24, 24, 40))
-	screen.Sprite(p.crate.Sprite(), geom.TranslationMatrix(x, 100).Scale(4, 4), draw.Style{})
+	screen.Draw(p.crate.Sprite(), geom.TranslationMatrix(x, 100).Scale(4, 4), draw.Style{})
 }
 
 //go:embed assets/crate.png
@@ -122,10 +122,10 @@ if !keys.Held.IsEmpty() {
 if keys.Pressed.ContainsAny(input.KeyEscape, input.KeyP) {
 	p.pause()
 }
-if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+if mouse.Pressed.Contains(input.MouseButtonLeft) {
 	p.target = mouse.Cursor
 }
-if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
+if mouse.HeldBefore().Contains(input.MouseButtonRight) {
 	p.camera = p.camera.Pan(mouse.Delta)
 }
 p.turn += keys.Held.Sign(input.KeyQ, input.KeyE)
@@ -199,8 +199,8 @@ transform scales it. Its style gives it a tint and an order:
 sheet := services.Textures.CreateFromImage(picture)
 tile := draw.Sprite{Texture: sheet, Region: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))}
 
-screen.Sprite(tile, geom.TranslationMatrix[float64](200, 100), draw.Style{})
-screen.Sprite(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](200, 100), draw.Style{
+screen.Draw(tile, geom.TranslationMatrix[float64](200, 100), draw.Style{})
+screen.Draw(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](200, 100), draw.Style{
 	Tint:  draw.RGB(240, 130, 60),
 	Order: 1,
 })
@@ -240,7 +240,7 @@ the box of the cell, so a tile drawn under it fills the cell on every layout:
 
 ```go
 for cell := range level.All() {
-	screen.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
+	screen.Draw(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 }
 ```
 
@@ -250,7 +250,7 @@ changes its colors as they land; its blend draws it over, adds it, as light, or 
 shadow; and its clip is a box of the target, in points, it is drawn within, whatever its transform:
 
 ```go
-screen.Sprite(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 10), draw.Style{
+screen.Draw(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 10), draw.Style{
 	Tint:   draw.RGB(255, 0, 0),
 	Filter: draw.FilterLinear,
 	Effect: draw.Effect{Desaturation: 0.5},
@@ -271,9 +271,9 @@ pixels := services.Textures.CreateTarget(geom.Sz(320, 180))
 
 canvas := screen.Canvas(pixels)
 canvas.Clear(draw.RGB(24, 24, 40))
-canvas.Sprite(hero, geom.TranslationMatrix[float64](160, 90), draw.Style{})
+canvas.Draw(hero, geom.TranslationMatrix[float64](160, 90), draw.Style{})
 
-screen.Sprite(pixels.Sprite(), geom.TranslationMatrix[float64](640, 360).Scale(4, 4), draw.Style{})
+screen.Draw(pixels.Sprite(), geom.TranslationMatrix[float64](640, 360).Scale(4, 4), draw.Style{})
 ```
 
 What a frame draws into its canvases lands before what it draws on the screen, so the screen shows
@@ -289,7 +289,7 @@ screen, and the cursor is taken back into the world through `WorldAt`:
 ```go
 camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
 world := screen.View(camera)
-world.Sprite(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
+world.Draw(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 
 clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))
 ```
@@ -330,14 +330,14 @@ data counted in ticks, ticks it every tick and asks it to play the animation of 
 does, which starts it over only when it changes:
 
 ```go
-walk := animations.Add(anim.Strip{Frames: steps, Loop: true})
+walk := animations.Add(animation.Strip{Frames: steps, Loop: true})
 
 hero = hero.Tick().Play(walk)
 
-screen.Sprite(animations.Sprite(hero), transform, draw.Style{})
+screen.Draw(animations.Sprite(hero), transform, draw.Style{})
 ```
 
-A strip that does not loop stays on its last frame, and `Done` reports when it has shown it whole.
+A strip that does not loop stays on its last frame, and `IsDone` reports when it has shown it whole.
 
 ### Sound
 

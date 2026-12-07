@@ -11,8 +11,8 @@ import (
 // Target is what sprites and paths are recorded onto: the Screen, a Canvas, and a View of either,
 // the world.
 type Target interface {
-	// Sprite records a draw of the sprite, centered on the origin of the transform.
-	Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style)
+	// Draw records a draw of the sprite, centered on the origin of the transform.
+	Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style)
 	// Fill records a fill of the path with the tint of the style.
 	Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style)
 	// Stroke records a stroke of the path with the tint of the style.
@@ -47,11 +47,11 @@ func (s *Screen) Clear(fill draw.Color) {
 	s.clear(0, fill)
 }
 
-// Sprite records a draw of the sprite, mapped onto the screen by the transform, which is rounded
+// Draw records a draw of the sprite, mapped onto the screen by the transform, which is rounded
 // to the float32 a sprite is drawn in.
 // It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not
 // valid.
-func (s *Screen) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+func (s *Screen) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	s.sprite(0, sprite, transform, style)
 }
 
@@ -213,10 +213,10 @@ func (c Canvas) Clear(fill draw.Color) {
 	p.screen.clear(p.target.ID, fill)
 }
 
-// Sprite records a draw of the sprite, mapped into the canvas by the transform, as Screen.Sprite
+// Draw records a draw of the sprite, mapped into the canvas by the transform, as Screen.Draw
 // does. It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the
-// texture of the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Sprite does.
-func (c Canvas) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+// texture of the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
+func (c Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	p := c.recorded()
 	p.screen.sprite(p.target.ID, sprite, transform, style)
 }
@@ -263,11 +263,11 @@ type View struct {
 	projection *projection
 }
 
-// Sprite records a draw of the sprite, placed in the world by the transform and mapped onto the
+// Draw records a draw of the sprite, placed in the world by the transform and mapped onto the
 // target by the camera, the clip of its style staying in the space of the target. It panics with
 // ErrNoScreen for the zero view, with ErrOwnTexture for a sprite of the texture of the canvas it
-// sees, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Sprite does.
-func (v View) Sprite(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+// sees, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
+func (v View) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	p := v.recorded()
 	p.screen.sprite(p.target.ID, sprite, p.matrix.Multiply(transform), style)
 }

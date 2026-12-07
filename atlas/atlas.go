@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/gravitton/engine"
-	anim "github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
@@ -18,7 +18,7 @@ import (
 type Atlas struct {
 	image   string
 	regions map[string]geom.Box[int]
-	tags    map[string]anim.Strip
+	tags    map[string]animation.Strip
 }
 
 // Parse returns the atlas of the JSON, and an error for data that is no atlas or breaks the format.
@@ -55,10 +55,10 @@ func (a Atlas) Sprite(texture draw.Texture, name string) (draw.Sprite, bool) {
 
 // Strip returns the strip of the frames of the tag in the texture, and false for a tag the atlas
 // does not hold. It allocates the frames.
-func (a Atlas) Strip(texture draw.Texture, tag string) (anim.Strip, bool) {
+func (a Atlas) Strip(texture draw.Texture, tag string) (animation.Strip, bool) {
 	strip, ok := a.tags[tag]
 	if !ok {
-		return anim.Strip{}, false
+		return animation.Strip{}, false
 	}
 
 	frames := slices.Clone(strip.Frames)
@@ -66,7 +66,7 @@ func (a Atlas) Strip(texture draw.Texture, tag string) (anim.Strip, bool) {
 		frames[i].Sprite.Texture = texture
 	}
 
-	return anim.Strip{Frames: frames, Loop: strip.Loop}, true
+	return animation.Strip{Frames: frames, Loop: strip.Loop}, true
 }
 
 // atlasFile is the JSON of an atlas.
@@ -86,7 +86,7 @@ func (f *atlasFile) atlas() (Atlas, error) {
 		return Atlas{}, errors.Wrap(ErrNotAtlas).WithField("reason", "no frame")
 	}
 
-	a := Atlas{image: f.Meta.Image, regions: map[string]geom.Box[int]{}, tags: map[string]anim.Strip{}}
+	a := Atlas{image: f.Meta.Image, regions: map[string]geom.Box[int]{}, tags: map[string]animation.Strip{}}
 	regions := make([]geom.Box[int], len(f.Frames))
 	for i, frame := range f.Frames {
 		region, err := f.region(frame)
@@ -153,7 +153,7 @@ func (f *atlasFile) name(regions map[string]geom.Box[int], name string, region g
 
 // tag adds the strip of the tag over the regions of the frames to the strips, and returns the
 // error of a tag given twice or breaking the format.
-func (f *atlasFile) tag(strips map[string]anim.Strip, tag tagFile, regions []geom.Box[int]) error {
+func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, regions []geom.Box[int]) error {
 	if _, ok := strips[tag.Name]; ok {
 		return errors.Wrap(ErrInvalidAtlas).WithField("reason", "tag given twice").WithField("name", tag.Name)
 	}
@@ -163,15 +163,15 @@ func (f *atlasFile) tag(strips map[string]anim.Strip, tag tagFile, regions []geo
 		return err
 	}
 
-	frames := make([]anim.Frame, len(order))
+	frames := make([]animation.Frame, len(order))
 	for i, index := range order {
 		frame := f.Frames[index]
 		if frame.Duration < 1 {
 			return errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no duration").WithField("name", tag.Name).WithField("frame", index)
 		}
-		frames[i] = anim.Frame{Sprite: draw.Sprite{Region: regions[index]}, Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
+		frames[i] = animation.Frame{Sprite: draw.Sprite{Region: regions[index]}, Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
 	}
-	strips[tag.Name] = anim.Strip{Frames: frames, Loop: loop}
+	strips[tag.Name] = animation.Strip{Frames: frames, Loop: loop}
 
 	return nil
 }

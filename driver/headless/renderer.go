@@ -11,7 +11,8 @@ import (
 
 // renderer keeps the textures of the engine and draws a frame in software: the draws into its
 // targets always, since their pixels outlast the frame, and those of the screen only when the frame
-// asks for a capture, so a frame that asks for none costs nothing but its uploads and its targets.
+// asks for a screenshot, so a frame that asks for none costs nothing but its uploads and its
+// targets.
 type renderer struct {
 	textures map[draw.TextureID]texture
 }
@@ -32,11 +33,11 @@ func (r *renderer) apply(frame *driver.Frame) {
 }
 
 // draw draws the clears and the draws of the frame into their targets, and into a transparent
-// screen of the given size in the pixels of the capture when the frame asks for one, emptying the
-// capture otherwise, since no window would show it. A clear or a draw of a texture never created as
-// a target is skipped, as is a draw from a texture never created.
-func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) {
-	surfaces := r.surfaces(frame, screen, capture)
+// screen of the given size in the pixels of the screenshot when the frame asks for one, emptying
+// the screenshot otherwise, since no window would show it. A clear or a draw of a texture never
+// created as a target is skipped, as is a draw from a texture never created.
+func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], screenshot *driver.Screenshot) {
+	surfaces := r.surfaces(frame, screen, screenshot)
 	for _, c := range frame.Clears {
 		if into, drawn := surfaces.of(c.Target); drawn {
 			into.fill([4]float64{float64(c.Color.R), float64(c.Color.G), float64(c.Color.B), float64(c.Color.A)})
@@ -58,19 +59,20 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], capture *dri
 	}
 }
 
-// surfaces returns what the frame draws into: its targets, and the screen of the given size in the
-// pixels of the capture, cleared, when the frame asks for a capture, the capture emptied otherwise.
-func (r *renderer) surfaces(frame *driver.Frame, screen geom.Size[int], capture *driver.Capture) surfaces {
+// surfaces returns the targets the frame draws onto: the textures created to be drawn into, and
+// the screen of the given size in the pixels of the screenshot, cleared, when the frame asks for a
+// screenshot, the screenshot emptied otherwise.
+func (r *renderer) surfaces(frame *driver.Frame, screen geom.Size[int], screenshot *driver.Screenshot) surfaces {
 	if !frame.Capture {
-		*capture = driver.Capture{Pixels: capture.Pixels[:0]}
+		*screenshot = driver.Screenshot{Pixels: screenshot.Pixels[:0]}
 
 		return surfaces{textures: r.textures}
 	}
 
 	length := 4 * screen.Area()
-	pixels := slices.Grow(capture.Pixels[:0], length)[:length]
+	pixels := slices.Grow(screenshot.Pixels[:0], length)[:length]
 	clear(pixels)
-	*capture = driver.Capture{Size: screen, Pixels: pixels}
+	*screenshot = driver.Screenshot{Size: screen, Pixels: pixels}
 
 	return surfaces{textures: r.textures, screen: surface{size: screen, pixels: pixels}, captured: true}
 }

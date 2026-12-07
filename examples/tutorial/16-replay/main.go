@@ -177,7 +177,7 @@ func (s *scene) speed(rand *random.Rand, direction geom.Vector[float64]) geom.Ve
 }
 
 func (s *scene) box(target engine.Target, at geom.Point[float64], order int32, tint draw.Color) {
-	target.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: order, Tint: tint})
+	target.Draw(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(at.XY()), draw.Style{Order: order, Tint: tint})
 }
 
 // boxAt returns the box of a side centered on the point.

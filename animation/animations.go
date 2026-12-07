@@ -1,6 +1,6 @@
 //engine:simulation
 
-package anim
+package animation
 
 import (
 	"github.com/gravitton/engine/draw"
@@ -53,10 +53,10 @@ func (a *Animations) Sprite(player Player) draw.Sprite {
 	return entry.strip.Frames[entry.frame(ticks)].Sprite
 }
 
-// Done reports whether the player has shown the last frame of a strip that does not loop for its
+// IsDone reports whether the player has shown the last frame of a strip that does not loop for its
 // whole ticks. A player of no animation is done, and one of a looping strip never is. It panics
 // with ErrUnknownAnimation for an animation the table does not hold.
-func (a *Animations) Done(player Player) bool {
+func (a *Animations) IsDone(player Player) bool {
 	if player.Animation.index == 0 {
 		return true
 	}

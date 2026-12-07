@@ -16,7 +16,7 @@ const (
 )
 
 // suite is the handler that runs the cases one after another, each its frames and the frame after,
-// whose input brings back the capture of its last.
+// whose input brings back the screenshot of its last.
 type suite struct {
 	cases   []testCase
 	results []result
@@ -27,9 +27,9 @@ type suite struct {
 	uneven  atomic.Int64
 }
 
-// Frame checks the capture of the case whose frames are done, and runs the next frame of the next
-// case, asking for a capture on its last, until every case is checked. A frame run after that is
-// counted late and quits again.
+// Frame checks the screenshot of the case whose frames are done, and runs the next frame of the
+// next case, asking for a screenshot on its last, until every case is checked. A frame run after
+// that is counted late and quits again.
 func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	if len(s.results) == len(s.cases) {

@@ -20,13 +20,13 @@ func newGame(handler driver.Handler) *game {
 	return &game{handler: handler, renderer: newRenderer()}
 }
 
-// update measures the time since the previous frame, none for the first, samples the input with
-// the capture the previous draw read, runs the frame and applies its textures. It returns the error
+// update measures the time since the previous frame, none for the first, samples the input with the
+// screenshot the previous draw read, runs the frame and applies its textures. It returns the error
 // of the handler as it is.
 func (g *game) update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
-	g.input.Capture = g.renderer.capture
+	g.input.Screenshot = g.renderer.screenshot
 
 	if err := g.handler.Frame(&g.input, &g.frame); err != nil {
 		return err

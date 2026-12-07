@@ -38,7 +38,7 @@ func (p pause) Draw(screen *engine.Screen, _ float64) {
 	g := p.play.game
 	playfield := g.fit(screen.Size())
 
-	screen.Sprite(unit, playfield.Multiply(field.Matrix()), draw.Style{Tint: shade, Order: orderShade})
+	screen.Draw(unit, playfield.Multiply(field.Matrix()), draw.Style{Tint: shade, Order: orderShade})
 	g.centered(screen, playfield, g.font, "PAUSED", 70, white)
 	g.centered(screen, playfield, g.font, "ESC TO RESUME - Q TO END THE GAME", 95, muted)
 }

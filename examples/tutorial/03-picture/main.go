@@ -48,8 +48,8 @@ func (s scene) Draw(screen *engine.Screen, _ float64) {
 
 	size := screen.Bounds().Size()
 	x, y := size.Width/3, size.Height/2
-	screen.Sprite(s.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
+	screen.Draw(s.crate.Sprite(), geom.TranslationMatrix(x, y).Scale(4, 4), draw.Style{})
 
 	quarter := draw.Sprite{Texture: s.crate, Region: geom.BoxFromSize(s.crate.Size.Scale(0.5))}
-	screen.Sprite(quarter, geom.TranslationMatrix(2*x, y).Scale(8, 8), draw.Style{})
+	screen.Draw(quarter, geom.TranslationMatrix(2*x, y).Scale(8, 8), draw.Style{})
 }

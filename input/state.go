@@ -13,8 +13,9 @@ type State struct {
 
 // Mouse is the state of the mouse at a tick.
 type Mouse struct {
-	// Buttons are the mouse buttons held, pressed and released.
-	Buttons Buttons[MouseButton]
+	// Buttons are the mouse buttons held, pressed and released, embedded so that their sets read
+	// as the mouse's own.
+	Buttons[MouseButton]
 	// Cursor is where the cursor is, in points of the screen, the space the scenes draw in; it
 	// lies outside the screen while the cursor is outside the window.
 	Cursor geom.Point[float64]

@@ -1,6 +1,6 @@
 //engine:simulation
 
-package anim
+package animation
 
 // Player is where a sprite is in an animation, plain data. The zero value plays no animation.
 type Player struct {

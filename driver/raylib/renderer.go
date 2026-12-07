@@ -68,10 +68,10 @@ void main() {
 }
 `
 
-// renderer keeps the textures of the engine as raylib textures and its targets as render
-// textures, draws frames with them through its shader and its vertex buffers, and keeps the capture
-// of the last, its pixels in a buffer it reuses. A target is drawn into upside down, so its first
-// row is at the bottom of its framebuffer and at the top of its texture, as an upload's is.
+// renderer keeps the textures of the engine as raylib textures and its targets as render textures,
+// draws frames with them through its shader and its vertex buffers, and keeps the screenshot of the
+// last, its pixels in a buffer it reuses. A target is drawn into upside down, so its first row is
+// at the bottom of its framebuffer and at the top of its texture, as an upload's is.
 type renderer struct {
 	textures     map[draw.TextureID]rl.Texture2D
 	targets      map[draw.TextureID]rl.RenderTexture2D
@@ -82,7 +82,7 @@ type renderer struct {
 	desaturation int32
 	uniform      []float32
 	buffers      buffers
-	capture      driver.Capture
+	screenshot   driver.Screenshot
 }
 
 // buffers is the vertex array of the frame and its two buffers, which hold as many vertices and
@@ -389,20 +389,20 @@ func (r *renderer) point(first uint32) {
 	rl.SetVertexAttribute(attributeColor, 4, glUnsignedByte, true, vertexStride, offset+vertexColor)
 }
 
-// captureScreen reads the pixels of the screen into the capture when asked, or empties it.
+// captureScreen reads the pixels of the screen into the screenshot when asked, or empties it.
 func (r *renderer) captureScreen(asked bool) {
 	if asked {
 		image := rl.LoadImageFromScreen()
 		colors := rl.LoadImageColors(image)
-		pixels := slices.Grow(r.capture.Pixels[:0], 4*len(colors))
+		pixels := slices.Grow(r.screenshot.Pixels[:0], 4*len(colors))
 		for _, c := range colors {
 			pixels = append(pixels, c.R, c.G, c.B, c.A)
 		}
-		r.capture = driver.Capture{Size: geom.Sz(int(image.Width), int(image.Height)), Pixels: pixels}
+		r.screenshot = driver.Screenshot{Size: geom.Sz(int(image.Width), int(image.Height)), Pixels: pixels}
 		rl.UnloadImageColors(colors)
 		rl.UnloadImage(image)
 		return
 	}
 
-	r.capture = driver.Capture{Pixels: r.capture.Pixels[:0]}
+	r.screenshot = driver.Screenshot{Pixels: r.screenshot.Pixels[:0]}
 }

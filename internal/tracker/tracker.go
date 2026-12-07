@@ -23,7 +23,7 @@ func (t *Tracker) Sample(report *driver.Input, scale float64) {
 	cursor := report.Cursor.Divide(scale)
 	t.state.Keys = t.track(t.state.Keys, report.Keys)
 	buttons := t.track(t.state.Mouse.Buttons, report.MouseButtons)
-	if t.state.Mouse.Buttons.Pressed.IsEmpty() && !buttons.Pressed.IsEmpty() {
+	if t.state.Mouse.Pressed.IsEmpty() && !buttons.Pressed.IsEmpty() {
 		t.state.Mouse.PressedAt = t.pressedAt(cursor)
 	}
 	t.state.Mouse.Buttons = buttons
@@ -55,7 +55,7 @@ func (t *Tracker) State() input.State {
 // cursor moved and the wheel scrolled.
 func (t *Tracker) Clear() {
 	t.state.Keys = input.Buttons[input.Key]{Held: t.state.Keys.Held}
-	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Buttons.Held}
+	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Held}
 	t.state.Mouse.PressedAt = geom.Point[float64]{}
 	t.state.Mouse.Delta = geom.Vector[float64]{}
 	t.state.Mouse.Wheel = geom.Vector[float64]{}

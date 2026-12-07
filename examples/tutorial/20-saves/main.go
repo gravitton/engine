@@ -109,9 +109,9 @@ func (s *scene) Tick(context *engine.Context) {
 		s.status = s.store()
 	case keys.Contains(input.KeyL):
 		s.status = s.load()
-	case mouse.Buttons.Pressed.Contains(input.MouseButtonRight):
+	case mouse.Pressed.Contains(input.MouseButtonRight):
 		s.delete(mouse.PressedAt)
-	case mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) && len(s.boxes) < maxBoxes:
+	case mouse.Pressed.Contains(input.MouseButtonLeft) && len(s.boxes) < maxBoxes:
 		s.boxes = append(s.boxes, box{center: mouse.PressedAt, color: uint64(len(s.boxes) % colors)})
 	}
 }
@@ -120,7 +120,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, b := range s.boxes {
-		screen.Sprite(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(b.center.XY()), draw.Style{Order: orderBox, Tint: palette()[b.color]})
+		screen.Draw(draw.SolidSprite(geom.SzU(side)), geom.TranslationMatrix(b.center.XY()), draw.Style{Order: orderBox, Tint: palette()[b.color]})
 	}
 	s.drawLines(screen, s.status, help)
 }

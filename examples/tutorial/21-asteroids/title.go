@@ -32,7 +32,7 @@ func (t *title) Snapshot(stream *snapshot.Stream) {
 func (t *title) Tick(context *engine.Context) {
 	t.ticks++
 
-	keys, buttons := context.Input.Keys.Pressed, context.Input.Mouse.Buttons.Pressed
+	keys, buttons := context.Input.Keys.Pressed, context.Input.Mouse.Pressed
 	switch {
 	case keys.Contains(input.KeyEscape):
 		context.Scenes.Pop()

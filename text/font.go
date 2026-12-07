@@ -120,7 +120,7 @@ func (f Font) Draw(target engine.Target, text string, transform geom.Matrix[floa
 		pen.X += f.kerning(previous, r)
 		if !g.sprite.Region.IsZero() {
 			x := math.Round(pen.X)
-			target.Sprite(g.sprite, transform.Translate(x+g.center.X, pen.Y+g.center.Y), style)
+			target.Draw(g.sprite, transform.Translate(x+g.center.X, pen.Y+g.center.Y), style)
 		}
 		pen.X += g.advance
 		previous = r

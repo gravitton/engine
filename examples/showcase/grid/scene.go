@@ -136,7 +136,7 @@ func (s *scene) Tick(context *engine.Context) {
 	}
 
 	mouse := context.Input.Mouse
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.route(s.grid().IndexAt(s.view.camera.Current().WorldAt(context.Screen, mouse.PressedAt)))
 	}
 
@@ -159,15 +159,15 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	world := screen.View(camera)
 
 	for cell := range g.DrawOrder(camera.WorldView(screen.Size()).Bounds()) {
-		world.Sprite(cell.Value().sprite(layout.sheet), s.tileMatrix(g, layout.sheet, cell.Center()), draw.Style{Order: orderTile, Tint: s.tint(cell.Index())})
+		world.Draw(cell.Value().sprite(layout.sheet), s.tileMatrix(g, layout.sheet, cell.Center()), draw.Style{Order: orderTile, Tint: s.tint(cell.Index())})
 	}
 
 	scout := s.walk.position(g, alpha)
 	s.drawPath(world, g, scout, alpha)
 
 	marker := draw.Sprite{Texture: s.marker, Region: geom.BoxFromSize(s.marker.Size)}
-	world.Sprite(marker, s.markerMatrix(g, g.Cell(s.goal).Center()), draw.Style{Order: orderGoal, Tint: blue})
-	world.Sprite(marker, s.markerMatrix(g, scout), draw.Style{Order: orderScout, Tint: orange})
+	world.Draw(marker, s.markerMatrix(g, g.Cell(s.goal).Center()), draw.Style{Order: orderGoal, Tint: blue})
+	world.Draw(marker, s.markerMatrix(g, scout), draw.Style{Order: orderScout, Tint: orange})
 	s.drawLegend(screen)
 }
 

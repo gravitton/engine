@@ -24,13 +24,13 @@ func TestRenderer_Blend(t *testing.T) {
 }
 
 func TestRenderer_Deliver(t *testing.T) {
-	capture := driver.Capture{Size: geom.Sz(1, 1), Pixels: []byte{1, 2, 3, 4}}
-	r := renderer{capture: capture}
+	screenshot := driver.Screenshot{Size: geom.Sz(1, 1), Pixels: []byte{1, 2, 3, 4}}
+	r := renderer{screenshot: screenshot}
 
-	t.Run("returns the capture the last draw read", func(t *testing.T) {
-		assert.Equal(t, r.deliver(), capture)
+	t.Run("returns the screenshot the last draw read", func(t *testing.T) {
+		assert.Equal(t, r.deliver(), screenshot)
 	})
 	t.Run("returns none until the next draw reads one", func(t *testing.T) {
-		assert.Equal(t, r.deliver(), driver.Capture{Pixels: []byte{}})
+		assert.Equal(t, r.deliver(), driver.Screenshot{Pixels: []byte{}})
 	})
 }

@@ -1,8 +1,6 @@
 package scene
 
 import (
-	"math"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/snapshot"
@@ -51,13 +49,12 @@ func (f *Fade) Tick(context *engine.Context) {
 // Draw covers the screen with the color, its alpha scaled by how far the fade has come, alpha of a
 // tick past its last tick, and draws nothing where that alpha is zero.
 func (f *Fade) Draw(screen *engine.Screen, alpha float64) {
-	color := f.Color.NRGBA()
-	color.A = uint8(math.Round(float64(color.A) * f.cover(alpha)))
-	if color.A == 0 {
+	tint := f.Color.MultiplyAlpha(f.cover(alpha))
+	if tint.NRGBA().A == 0 {
 		return
 	}
 
-	screen.Sprite(draw.SolidSprite(geom.SzU(1)), screen.Bounds().Matrix(), draw.Style{Tint: draw.ColorFrom(color)})
+	screen.Draw(draw.SolidSprite(geom.SzU(1)), screen.Bounds().Matrix(), draw.Style{Tint: tint})
 }
 
 // Snapshot passes the stream the progress of the fade.

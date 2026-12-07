@@ -54,7 +54,7 @@ func (s *scene) Tick(context *engine.Context) {
 	camera := s.camera.Current()
 
 	camera = camera.RotateAt(screen, mouse.Cursor, keys.Held.Sign(input.KeyQ, input.KeyE)*turnStep)
-	if mouse.Buttons.HeldBefore().Contains(input.MouseButtonRight) {
+	if mouse.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
 
@@ -63,7 +63,7 @@ func (s *scene) Tick(context *engine.Context) {
 		s.camera.Reset(draw.Camera{})
 	}
 
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.marks = append(s.marks, s.camera.Current().WorldAt(screen, mouse.Cursor))
 	}
 }
@@ -79,11 +79,11 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 				tint = blue
 			}
 			transform := geom.TranslationMatrix(float64(column*spacing), float64(row*spacing))
-			world.Sprite(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Order: orderBox, Tint: tint})
+			world.Draw(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Order: orderBox, Tint: tint})
 		}
 	}
 
 	for _, mark := range s.marks {
-		world.Sprite(draw.SolidSprite(geom.SzU(12)), geom.TranslationMatrix(mark.XY()), draw.Style{Order: orderMark})
+		world.Draw(draw.SolidSprite(geom.SzU(12)), geom.TranslationMatrix(mark.XY()), draw.Style{Order: orderMark})
 	}
 }

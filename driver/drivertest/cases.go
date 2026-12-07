@@ -29,24 +29,24 @@ type testCase struct {
 	check  func(p *pixels)
 }
 
-// failures checks the capture the input of the frame after the case brought back: one of the
+// failures checks the screenshot the input of the frame after the case brought back: one of the
 // screen it reports, large enough to hold the cases and the window at the scale it reports.
 func (c testCase) failures(input *driver.Input) []string {
-	capture := input.Capture
+	screenshot := input.Screenshot
 	switch {
-	case len(capture.Pixels) == 0:
-		return []string{"the capture asked for did not arrive with the next frame"}
-	case capture.Size != input.Screen:
-		return []string{fmt.Sprintf("the capture is of %v, not of the screen of %v", capture.Size, input.Screen)}
-	case len(capture.Pixels) != 4*capture.Size.Area():
-		return []string{fmt.Sprintf("the capture of %v holds %d bytes, not %d", capture.Size, len(capture.Pixels), 4*capture.Size.Area())}
-	case capture.Size.Width < side || capture.Size.Height < side:
-		return []string{fmt.Sprintf("the screen of %v is smaller than the %d by %d pixels the cases draw in", capture.Size, side, side)}
+	case len(screenshot.Pixels) == 0:
+		return []string{"the screenshot asked for did not arrive with the next frame"}
+	case screenshot.Size != input.Screen:
+		return []string{fmt.Sprintf("the screenshot is of %v, not of the screen of %v", screenshot.Size, input.Screen)}
+	case len(screenshot.Pixels) != 4*screenshot.Size.Area():
+		return []string{fmt.Sprintf("the screenshot of %v holds %d bytes, not %d", screenshot.Size, len(screenshot.Pixels), 4*screenshot.Size.Area())}
+	case screenshot.Size.Width < side || screenshot.Size.Height < side:
+		return []string{fmt.Sprintf("the screen of %v is smaller than the %d by %d pixels the cases draw in", screenshot.Size, side, side)}
 	case input.Screen != c.window(input.Scale):
 		return []string{fmt.Sprintf("the screen of %v is not the window at the scale of %v, %v", input.Screen, input.Scale, c.window(input.Scale))}
 	}
 
-	p := &pixels{capture: capture}
+	p := &pixels{screenshot: screenshot}
 	c.check(p)
 
 	return p.failures

@@ -102,7 +102,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	clip := geom.BoxFromSize(stage).MoveTo(geom.BoxFromSize(screen.Size()).Center())
 	center := clip.Center().Float()
 	effect := draw.Effect{Desaturation: s.gray.At(alpha, geom.Lerp)}
-	screen.Sprite(draw.SolidSprite(stage), geom.TranslationMatrix(center.XY()), draw.Style{Tint: m.paper, Effect: effect})
+	screen.Draw(draw.SolidSprite(stage), geom.TranslationMatrix(center.XY()), draw.Style{Tint: m.paper, Effect: effect})
 
 	filter := draw.FilterNearest
 	if s.smooth {
@@ -112,6 +112,6 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	for i, light := range m.lights {
 		at := center.Add(geom.VectorFromAngle(turned+float64(i)*2*math.Pi/3, orbit))
 		transform := geom.TranslationMatrix(at.XY()).Scale(scale, scale)
-		screen.Sprite(s.glow.Sprite(), transform, draw.Style{Tint: light, Filter: filter, Effect: effect, Blend: m.blend, Clip: clip})
+		screen.Draw(s.glow.Sprite(), transform, draw.Style{Tint: light, Filter: filter, Effect: effect, Blend: m.blend, Clip: clip})
 	}
 }

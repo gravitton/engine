@@ -84,7 +84,7 @@ func (s *scene) Tick(context *engine.Context) {
 	if keys.Pressed.Contains(input.KeyM) {
 		s.switchTune()
 	}
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.knockAt(mouse.Cursor, context.Screen)
 	}
 }
@@ -94,12 +94,12 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 
 	mark := draw.SolidSprite(geom.SzU(markSide))
 	for _, point := range s.marks {
-		screen.Sprite(mark, geom.TranslationMatrix(point.XY()), draw.Style{Tint: orange})
+		screen.Draw(mark, geom.TranslationMatrix(point.XY()), draw.Style{Tint: orange})
 	}
 
 	loudness := float64((s.volume - quietest) / (loudest - quietest))
 	bar := geom.Bx(geom.Pt(16.0, 16.0), geom.Pt(16+barLength*loudness, 24))
-	screen.Sprite(unit, bar.Matrix(), draw.Style{Tint: blue, Order: 1})
+	screen.Draw(unit, bar.Matrix(), draw.Style{Tint: blue, Order: 1})
 }
 
 func (s *scene) switchTune() {

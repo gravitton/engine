@@ -81,8 +81,8 @@ func TestScreen_Clear(t *testing.T) {
 func TestScreen_Sprite(t *testing.T) {
 	t.Run("records every sprite in order, as asked", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(unit, at(1), draw.Style{Order: 2})
-			screen.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.RGB(24, 24, 40)})
+			screen.Draw(unit, at(1), draw.Style{Order: 2})
+			screen.Draw(draw.SolidSprite(geom.Sz(2, 4)), at(0), draw.Style{Tint: draw.RGB(24, 24, 40)})
 		}))
 
 		g.step(1)
@@ -93,7 +93,7 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 	t.Run("records in points and draws onto the pixels of the scale", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(unit, at(1), draw.Style{})
+			screen.Draw(unit, at(1), draw.Style{})
 		}))
 		g.Input.Scale = 2
 
@@ -105,7 +105,7 @@ func TestScreen_Sprite(t *testing.T) {
 		first := true
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			if first {
-				screen.Sprite(unit, at(0), draw.Style{})
+				screen.Draw(unit, at(0), draw.Style{})
 				first = false
 			}
 		}))
@@ -115,7 +115,7 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(draw.SolidSprite(geom.Sz(2, 4)), at(10), draw.Style{})
+			screen.Draw(draw.SolidSprite(geom.Sz(2, 4)), at(10), draw.Style{})
 		}))
 
 		g.step(1)
@@ -125,7 +125,7 @@ func TestScreen_Sprite(t *testing.T) {
 	t.Run("is drawn by its style, its clip in the pixels of the scale", func(t *testing.T) {
 		style := draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(unit, at(10), style)
+			screen.Draw(unit, at(10), style)
 		}))
 		g.Input.Scale = 2
 
@@ -138,12 +138,12 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 	t.Run("panics for no blend", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
-			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Blend: draw.Blend(-1)})
+			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Blend: draw.Blend(-1)})
 		}, engine.ErrUnknownBlend, map[string]any{"blend": -1})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
-			(&engine.Screen{}).Sprite(unit, at(0), draw.Style{Filter: draw.Filter(7)})
+			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Filter: draw.Filter(7)})
 		}, engine.ErrUnknownFilter, map[string]any{"filter": 7})
 	})
 }
@@ -235,7 +235,7 @@ func TestScreen_View(t *testing.T) {
 	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(camera).Sprite(unit, at(3), draw.Style{Order: 1})
+			screen.View(camera).Draw(unit, at(3), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -245,7 +245,7 @@ func TestScreen_View(t *testing.T) {
 	})
 	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(draw.Camera{}).Sprite(unit, at(0), draw.Style{})
+			screen.View(draw.Camera{}).Draw(unit, at(0), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -256,8 +256,8 @@ func TestScreen_View(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			left := screen.View(draw.Camera{Center: geom.Pt(10.0, 0.0)})
 			right := screen.View(draw.Camera{Center: geom.Pt(-10.0, 0.0)})
-			left.Sprite(unit, at(0), draw.Style{})
-			right.Sprite(unit, at(0), draw.Style{})
+			left.Draw(unit, at(0), draw.Style{})
+			right.Draw(unit, at(0), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -269,7 +269,7 @@ func TestScreen_View(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			canvas := screen.Canvas(target)
 			for _, onto := range [4]engine.Target{screen.View(draw.Camera{}), screen.View(draw.Camera{Zoom: 2}), canvas, canvas.View(draw.Camera{})} {
-				onto.Sprite(unit, at(0), draw.Style{})
+				onto.Draw(unit, at(0), draw.Style{})
 				onto.Fill(&box, at(0), draw.Style{})
 				onto.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 			}
@@ -286,8 +286,8 @@ func TestScreen_View(t *testing.T) {
 func TestScreen_Canvas(t *testing.T) {
 	t.Run("records onto the target among the commands of the screen, in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(unit, at(1), draw.Style{})
-			screen.Canvas(target).Sprite(unit, at(2), draw.Style{Order: 1})
+			screen.Draw(unit, at(1), draw.Style{})
+			screen.Canvas(target).Draw(unit, at(2), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -298,8 +298,8 @@ func TestScreen_Canvas(t *testing.T) {
 	})
 	t.Run("draws into the target before the screen", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Sprite(unit, at(1), draw.Style{})
-			screen.Canvas(target).Sprite(unit, at(2), draw.Style{})
+			screen.Draw(unit, at(1), draw.Style{})
+			screen.Canvas(target).Draw(unit, at(2), draw.Style{})
 		}))
 
 		g.step(1)
@@ -362,7 +362,7 @@ func TestCanvas_Clear(t *testing.T) {
 func TestCanvas_Sprite(t *testing.T) {
 	t.Run("records in texels and draws onto them whatever the scale", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).Sprite(unit, at(1), draw.Style{})
+			screen.Canvas(target).Draw(unit, at(1), draw.Style{})
 		}))
 		g.Input.Scale = 2
 
@@ -373,12 +373,12 @@ func TestCanvas_Sprite(t *testing.T) {
 	t.Run("panics for a sprite of its own texture", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			var screen engine.Screen
-			screen.Canvas(target).Sprite(target.Sprite(), at(0), draw.Style{})
+			screen.Canvas(target).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Sprite(unit, at(0), draw.Style{})
+			engine.Canvas{}.Draw(unit, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -433,7 +433,7 @@ func TestCanvas_Stroke(t *testing.T) {
 func TestCanvas_View(t *testing.T) {
 	t.Run("puts the world origin in the middle of the canvas through the zero camera", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).View(draw.Camera{}).Sprite(unit, at(0), draw.Style{})
+			screen.Canvas(target).View(draw.Camera{}).Draw(unit, at(0), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -443,7 +443,7 @@ func TestCanvas_View(t *testing.T) {
 	t.Run("panics for a sprite of the texture of the canvas", func(t *testing.T) {
 		errorstest.AssertPanics(t, func() {
 			var screen engine.Screen
-			screen.Canvas(target).View(draw.Camera{}).Sprite(target.Sprite(), at(0), draw.Style{})
+			screen.Canvas(target).View(draw.Camera{}).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
@@ -457,9 +457,9 @@ func TestView_Sprite(t *testing.T) {
 	t.Run("records among the sprites of the screen, in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			world := screen.View(draw.Camera{})
-			screen.Sprite(unit, at(1), draw.Style{})
-			world.Sprite(unit, at(2), draw.Style{})
-			screen.Sprite(unit, at(3), draw.Style{})
+			screen.Draw(unit, at(1), draw.Style{})
+			world.Draw(unit, at(2), draw.Style{})
+			screen.Draw(unit, at(3), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -469,7 +469,7 @@ func TestView_Sprite(t *testing.T) {
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.View{}.Sprite(unit, at(0), draw.Style{})
+			engine.View{}.Draw(unit, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -534,7 +534,7 @@ func TestDrawing_Commands(t *testing.T) {
 		}
 	})
 	b := sceneFunc(func(screen *engine.Screen) {
-		screen.Sprite(unit, at(1), draw.Style{})
+		screen.Draw(unit, at(1), draw.Style{})
 	})
 	a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
 	g := startWith(t, engine.Config{FrameRecorder: recorder}, a)

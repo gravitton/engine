@@ -243,17 +243,17 @@ func TestGame_Capture(t *testing.T) {
 	t.Run("returns the pixels the frame drew on the screen", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(&probe{}))
 
-		capture := g.Capture()
-		assert.Equal(t, capture.Bounds(), image.Rect(0, 0, 16, 12))
-		assert.Equal(t, capture.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
-		assert.Equal(t, capture.RGBAAt(2, 3), color.RGBA{R: 255, G: 255, B: 255, A: 255})
+		screenshot := g.Capture()
+		assert.Equal(t, screenshot.Bounds(), image.Rect(0, 0, 16, 12))
+		assert.Equal(t, screenshot.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+		assert.Equal(t, screenshot.RGBAAt(2, 3), color.RGBA{R: 255, G: 255, B: 255, A: 255})
 	})
-	t.Run("returns pixels of its own, which the captures after it leave as they are", func(t *testing.T) {
+	t.Run("returns pixels of its own, which the screenshots after it leave as they are", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(&probe{}))
 
-		capture := g.Capture()
+		screenshot := g.Capture()
 		g.Capture().Pix[0] = 9
-		assert.Equal(t, capture.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+		assert.Equal(t, screenshot.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
 	})
 	t.Run("returns nil for a game that ends in its frame", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
@@ -386,10 +386,10 @@ func (p *probe) Tick(context *engine.Context) {
 	if keys.Held.Contains(input.KeyShiftLeft) {
 		p.shiftHeld++
 	}
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		p.clicks = append(p.clicks, mouse.PressedAt)
 	}
-	if mouse.Buttons.Held.Contains(input.MouseButtonRight) {
+	if mouse.Held.Contains(input.MouseButtonRight) {
 		p.held = append(p.held, mouse.Cursor)
 	}
 	p.scrolled += mouse.Wheel.Y
@@ -400,8 +400,8 @@ func (p *probe) Tick(context *engine.Context) {
 
 func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
-	screen.Sprite(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
-	screen.Sprite(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
+	screen.Draw(draw.SolidSprite(geom.Sz(1, 1)), geom.TranslationMatrix[float64](7, 9), draw.Style{})
+	screen.Draw(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
 }
 
 // outline is a scene that fills the triangle of triangleAt the count of frames it drew.

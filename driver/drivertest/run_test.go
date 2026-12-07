@@ -46,27 +46,27 @@ func TestRun(t *testing.T) {
 
 		assert.Equal(t, r.fatal, "no display")
 	})
-	t.Run("fails every case whose capture does not arrive", func(t *testing.T) {
+	t.Run("fails every case whose screenshot does not arrive", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, frame: func(frame *driver.Frame) {
 			frame.Capture = false
 		}}))
 
 		assert.Length(t, r.errors, 28)
-		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture asked for did not arrive with the next frame")
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the screenshot asked for did not arrive with the next frame")
 	})
-	t.Run("fails a capture of another size than the screen", func(t *testing.T) {
+	t.Run("fails a screenshot of another size than the screen", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, input: func(input *driver.Input) {
-			input.Capture.Size = geom.Sz(1, 1)
+			input.Screenshot.Size = geom.Sz(1, 1)
 		}}))
 
-		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture is of 1x1, not of the screen of 128x128")
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the screenshot is of 1x1, not of the screen of 128x128")
 	})
-	t.Run("fails a capture of fewer bytes than its size", func(t *testing.T) {
+	t.Run("fails a screenshot of fewer bytes than its size", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, input: func(input *driver.Input) {
-			input.Capture.Pixels = input.Capture.Pixels[:min(4, len(input.Capture.Pixels))]
+			input.Screenshot.Pixels = input.Screenshot.Pixels[:min(4, len(input.Screenshot.Pixels))]
 		}}))
 
-		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the capture of 128x128 holds 4 bytes, not 65536")
+		assert.Equal(t, r.errors[0], "clears fill the whole screen in order: the screenshot of 128x128 holds 4 bytes, not 65536")
 	})
 	t.Run("fails a screen too small for the cases", func(t *testing.T) {
 		r := report(drivertest.Run(screen(32)))
@@ -181,7 +181,7 @@ func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
 	return err
 }
 
-// faulty is a headless driver with a screen of 128 by 128 pixels, its capture as given, that
+// faulty is a headless driver with a screen of 128 by 128 pixels, its screenshot as given, that
 // changes the input of every frame before the handler reads it and the frame after the handler
 // fills it, mixes the handler in the number of samples after every frame when given one, and stops
 // after a number of frames when given one, runs a number of frames after the handler quit, or

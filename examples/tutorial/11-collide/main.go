@@ -67,7 +67,7 @@ type scene struct {
 
 func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
-	if mouse.Buttons.Pressed.Contains(input.MouseButtonLeft) {
+	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.boxes = append(s.boxes, geom.BoxFromSize(geom.SzU(boxSide)).MoveTo(mouse.Cursor))
 	}
 
@@ -85,10 +85,10 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 
 	for _, box := range s.boxes {
-		screen.Sprite(unit, box.Matrix(), draw.Style{Tint: blue})
+		screen.Draw(unit, box.Matrix(), draw.Style{Tint: blue})
 	}
 	ball := s.ball.At(alpha, geom.Circle[float64].Lerp).Center
-	screen.Sprite(s.disc.Sprite(), geom.TranslationMatrix(ball.XY()), draw.Style{Tint: orange})
+	screen.Draw(s.disc.Sprite(), geom.TranslationMatrix(ball.XY()), draw.Style{Tint: orange})
 }
 
 func (s *scene) edges(screen geom.Size[int]) [4]geom.Box[float64] {

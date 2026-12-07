@@ -19,7 +19,7 @@ func New() *Driver {
 	}}}
 }
 
-// Features returns the capture, read back from the screen once it is drawn, and the audio.
+// Features returns the screenshot, read back from the screen once it is drawn, and the audio.
 func (d *Driver) Features() driver.Features {
 	return driver.Features{
 		Capture: true,

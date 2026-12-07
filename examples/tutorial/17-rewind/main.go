@@ -286,7 +286,7 @@ func (s *scene) span(from, to float64) geom.Box[float64] {
 
 // fill draws the box filled with the tint.
 func (s *scene) fill(target engine.Target, box geom.Box[float64], order int32, tint draw.Color) {
-	target.Sprite(unit, box.Matrix(), draw.Style{Order: order, Tint: tint})
+	target.Draw(unit, box.Matrix(), draw.Style{Order: order, Tint: tint})
 }
 
 // boxAt returns the box of a side centered on the point.
