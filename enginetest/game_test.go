@@ -64,6 +64,30 @@ func TestGame_Step(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, p.ticks, 2)
 	})
+	t.Run("watches every frame with its picture, the gestures' frames included", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(p))
+		var pictures []*image.RGBA
+		g.Watch = func(picture *image.RGBA) {
+			pictures = append(pictures, picture)
+		}
+
+		g.Step(2)
+		g.Press(input.KeySpace)
+		assert.Equal(t, p.ticks, 4)
+		assert.Length(t, pictures, 4)
+		assert.Equal(t, pictures[3].RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+	})
+	t.Run("watches no frame the game ends in", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))
+		watched := 0
+		g.Watch = func(*image.RGBA) {
+			watched++
+		}
+
+		g.Step(5)
+		assert.Equal(t, watched, 1)
+	})
 	t.Run("fails the test on an error of a frame, ending the game", func(t *testing.T) {
 		replay := &engine.Replay{}
 		enginetest.Start(t, engine.Config{RecordTo: replay}, setupOf(&tape{})).Step(2)
@@ -263,6 +287,15 @@ func TestGame_Capture(t *testing.T) {
 		screenshot := g.Capture()
 		g.Capture().Pix[0] = 9
 		assert.Equal(t, screenshot.RGBAAt(0, 0), color.RGBA{R: 1, G: 2, B: 3, A: 255})
+	})
+	t.Run("hands the watch the picture it returns", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{Size: geom.Sz(16, 12)}, setupOf(&probe{}))
+		var watched *image.RGBA
+		g.Watch = func(picture *image.RGBA) {
+			watched = picture
+		}
+
+		assert.Same(t, g.Capture(), watched)
 	})
 	t.Run("returns nil for a game that ends in its frame", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setupOf(&probe{quits: true}))

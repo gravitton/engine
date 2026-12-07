@@ -2,7 +2,8 @@
 // a frame at a time with the input the test sets, and read back from the recording of its last
 // frame. A test asserts what the game asked to draw, its sprites, their transforms and styles,
 // rather than the pixels they became, and the clips it asked to play rather than their samples;
-// Capture gives the pixels where the picture itself matters.
+// Capture gives the pixels where the picture itself matters, and Watch every picture the game
+// draws.
 //
 // Start fails the test on an error of the setup, and Step on an error of a frame, such as a replay
 // that diverged, through Fatalf, so a game is started in the test or the section that steps it. A
@@ -37,6 +38,10 @@ import (
 type Game struct {
 	// Input is what the following frames are given, which the test changes between them.
 	Input *driver.Input
+	// Watch, where set, is called after every frame the game runs, by Step, a gesture or
+	// Capture, with the picture Capture returns of it, and every frame asks for its pixels. It is
+	// not called for the frame the game ends in.
+	Watch func(picture *image.RGBA)
 
 	t         testing.TB
 	driver    *headless.Driver
@@ -65,6 +70,14 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 // ended. It fails the test on an error of a frame, the game ended by it.
 func (g *Game) Step(frames int) {
 	g.t.Helper()
+	if g.Watch != nil {
+		for range frames {
+			g.Capture()
+		}
+
+		return
+	}
+
 	g.run(g.engine, frames)
 }
 
@@ -201,12 +214,16 @@ func (g *Game) Capture() *image.RGBA {
 	}
 
 	screenshot := g.Input.Screenshot
-
-	return &image.RGBA{
+	picture := &image.RGBA{
 		Pix:    slices.Clone(screenshot.Pixels),
 		Stride: 4 * screenshot.Size.Width,
 		Rect:   image.Rect(0, 0, screenshot.Size.Width, screenshot.Size.Height),
 	}
+	if g.Watch != nil {
+		g.Watch(picture)
+	}
+
+	return picture
 }
 
 // IsEnded reports whether the game ended: its last scene was popped, or its window was asked to

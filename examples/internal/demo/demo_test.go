@@ -93,20 +93,27 @@ func TestScreenshot_Encode(t *testing.T) {
 	})
 }
 
-func TestAnimation_Step(t *testing.T) {
-	t.Run("runs the frames, keeping every other one", func(t *testing.T) {
+func TestNewAnimation(t *testing.T) {
+	t.Run("keeps every other frame the game runs", func(t *testing.T) {
 		g, s := start(t, false)
 		a := demo.NewAnimation(g)
 
-		a.Step(5)
+		g.Step(5)
 		assert.Equal(t, s.ticks, 5)
+		assert.Length(t, decodeGIF(t, encode(t, a)).Image, 2)
+	})
+	t.Run("keeps the frames of the game's gestures", func(t *testing.T) {
+		g, _ := start(t, false)
+		a := demo.NewAnimation(g)
+
+		g.Hold(input.KeySpace, 3)
 		assert.Length(t, decodeGIF(t, encode(t, a)).Image, 2)
 	})
 	t.Run("keeps no frame of a game that ended", func(t *testing.T) {
 		g, _ := start(t, true)
 		a := demo.NewAnimation(g)
 
-		a.Step(4)
+		g.Step(4)
 		assert.ErrorIs(t, a.Encode(&bytes.Buffer{}), demo.ErrEnded)
 	})
 }
@@ -119,30 +126,6 @@ func TestAnimation_Glide(t *testing.T) {
 	assert.Equal(t, s.cursors, []geom.Point[float64]{geom.Pt(5.0, 4.0), geom.Pt(8.0, 6.0)})
 }
 
-func TestAnimation_Press(t *testing.T) {
-	g, s := start(t, false)
-
-	demo.NewAnimation(g).Press(input.KeySpace)
-	assert.Equal(t, s.held, 1)
-	assert.Equal(t, s.ticks, 2)
-}
-
-func TestAnimation_Hold(t *testing.T) {
-	g, s := start(t, false)
-
-	demo.NewAnimation(g).Hold(input.KeySpace, 3)
-	assert.Equal(t, s.held, 3)
-	assert.Equal(t, s.ticks, 4)
-}
-
-func TestAnimation_Click(t *testing.T) {
-	g, s := start(t, false)
-
-	demo.NewAnimation(g).Click(input.MouseButtonLeft, geom.Pt(4.0, 2.0))
-	assert.Equal(t, s.holding, []geom.Point[float64]{geom.Pt(4.0, 2.0)})
-	assert.Equal(t, s.ticks, 2)
-}
-
 func TestAnimation_Drag(t *testing.T) {
 	g, s := start(t, false)
 
@@ -151,20 +134,11 @@ func TestAnimation_Drag(t *testing.T) {
 	assert.Equal(t, s.ticks, 3)
 }
 
-func TestAnimation_Scroll(t *testing.T) {
-	g, s := start(t, false)
-	a := demo.NewAnimation(g)
-
-	a.Scroll(2)
-	a.Step(1)
-	assert.Equal(t, s.wheel, []float64{2, 0})
-}
-
 func TestAnimation_Encode(t *testing.T) {
 	t.Run("writes the whole first frame and the part of each after it that changed", func(t *testing.T) {
 		g, _ := start(t, false)
 		a := demo.NewAnimation(g)
-		a.Step(4)
+		g.Step(4)
 
 		animation := decodeGIF(t, encode(t, a))
 		assert.Equal(t, animation.Image[0].Bounds(), image.Rect(0, 0, 32, 24))
@@ -175,7 +149,7 @@ func TestAnimation_Encode(t *testing.T) {
 	t.Run("leaves a pixel the frame before shows unchanged transparent", func(t *testing.T) {
 		g, _ := start(t, false)
 		a := demo.NewAnimation(g)
-		a.Step(4)
+		g.Step(4)
 
 		frame := decodeGIF(t, encode(t, a)).Image[1]
 		assert.Equal(t, frame.At(11, 3), color.Color(color.RGBA{}))
@@ -185,7 +159,7 @@ func TestAnimation_Encode(t *testing.T) {
 		g, s := start(t, false)
 		s.dark = true
 		a := demo.NewAnimation(g)
-		a.Step(4)
+		g.Step(4)
 
 		frame := decodeGIF(t, encode(t, a)).Image[1]
 		assert.Equal(t, frame.At(9, 4), color.Color(color.RGBA{A: 255}))
@@ -194,7 +168,7 @@ func TestAnimation_Encode(t *testing.T) {
 	t.Run("shows each frame for as long as its frames of the game last, rounded so they add up", func(t *testing.T) {
 		g, _ := start(t, false)
 		a := demo.NewAnimation(g)
-		a.Step(6)
+		g.Step(6)
 
 		assert.Equal(t, decodeGIF(t, encode(t, a)).Delay, []int{3, 4, 3})
 	})
@@ -202,7 +176,7 @@ func TestAnimation_Encode(t *testing.T) {
 		g, s := start(t, false)
 		s.still = true
 		a := demo.NewAnimation(g)
-		a.Step(6)
+		g.Step(6)
 
 		animation := decodeGIF(t, encode(t, a))
 		assert.Length(t, animation.Image, 1)
@@ -211,7 +185,7 @@ func TestAnimation_Encode(t *testing.T) {
 	t.Run("draws in the colors the animation shows", func(t *testing.T) {
 		g, _ := start(t, false)
 		a := demo.NewAnimation(g)
-		a.Step(2)
+		g.Step(2)
 
 		frame := decodeGIF(t, encode(t, a)).Image[0]
 		assert.Equal(t, frame.At(0, 0), color.Color(color.RGBA{R: 10, G: 20, B: 30, A: 255}))
@@ -221,7 +195,7 @@ func TestAnimation_Encode(t *testing.T) {
 		g, s := start(t, false)
 		s.colors = 300
 		a := demo.NewAnimation(g)
-		a.Step(2)
+		g.Step(2)
 
 		frame := decodeGIF(t, encode(t, a)).Image[0]
 		assert.Equal(t, frame.At(0, 0), color.Color(color.RGBA{R: 10, G: 20, B: 30, A: 255}))
@@ -274,22 +248,16 @@ type box struct {
 	colors  int
 	ticks   int
 	cursors []geom.Point[float64]
-	held    int
 	holding []geom.Point[float64]
-	wheel   []float64
 }
 
 func (b *box) Tick(context *engine.Context) {
 	b.ticks++
-	keys, mouse := context.Input.Keys, context.Input.Mouse
+	mouse := context.Input.Mouse
 	b.cursors = append(b.cursors, mouse.Cursor)
-	if keys.Held.Contains(input.KeySpace) {
-		b.held++
-	}
 	if mouse.Held.Contains(input.MouseButtonLeft) {
 		b.holding = append(b.holding, mouse.Cursor)
 	}
-	b.wheel = append(b.wheel, mouse.Wheel.Y)
 	if b.quits && b.ticks == 2 {
 		context.Scenes.Pop()
 	}

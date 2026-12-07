@@ -24,31 +24,20 @@ const (
 )
 
 // Animation is the frames of a scripted run of a game, written as a looping GIF: one of every two
-// frames the game runs, shown for as long as the two last. The script moves the game through the
-// methods of the animation, which run its frames, or through the input of the game between them.
+// frames the game runs, shown for as long as the two last. It watches the game, so the script runs
+// the frames through the game, its steps and gestures, and through the glides of the animation.
 type Animation struct {
 	game   *enginetest.Game
 	frames []*image.RGBA
 	ticks  int
 }
 
-// NewAnimation returns an empty animation of the game.
+// NewAnimation returns an empty animation watching the game, in place of any watch it had.
 func NewAnimation(g *enginetest.Game) *Animation {
-	return &Animation{game: g}
-}
+	a := &Animation{game: g}
+	g.Watch = a.keep
 
-// Step runs the given number of frames of the game.
-func (a *Animation) Step(frames int) {
-	for range frames {
-		a.ticks++
-		if a.ticks%frameTicks == 0 {
-			a.capture()
-
-			continue
-		}
-
-		a.game.Step(1)
-	}
+	return a
 }
 
 // Glide moves the cursor from where it is to the point in a straight line over the given number of
@@ -57,31 +46,8 @@ func (a *Animation) Glide(to geom.Point[float64], frames int) {
 	from := a.game.Input.Cursor
 	for i := range frames {
 		a.game.Input.Cursor = from.Lerp(to, float64(i+1)/float64(frames))
-		a.Step(1)
+		a.game.Step(1)
 	}
-}
-
-// Press holds the key for a frame and lets it go for the next.
-func (a *Animation) Press(key input.Key) {
-	a.Hold(key, 1)
-}
-
-// Hold holds the key for the given number of frames and lets it go for the next.
-func (a *Animation) Hold(key input.Key, frames int) {
-	a.game.Input.Keys = a.game.Input.Keys.Add(key)
-	a.Step(frames)
-	a.game.Input.Keys = a.game.Input.Keys.Difference(input.SetOf(key))
-	a.Step(1)
-}
-
-// Click moves the cursor to the point, holds the mouse button there for a frame and lets it go for
-// the next.
-func (a *Animation) Click(button input.MouseButton, point geom.Point[float64]) {
-	a.game.Input.Cursor = point
-	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Add(button)
-	a.Step(1)
-	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Difference(input.SetOf(button))
-	a.Step(1)
 }
 
 // Drag holds the mouse button where the cursor is, glides the cursor to the point over the given
@@ -90,14 +56,7 @@ func (a *Animation) Drag(button input.MouseButton, to geom.Point[float64], frame
 	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Add(button)
 	a.Glide(to, frames)
 	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Difference(input.SetOf(button))
-	a.Step(1)
-}
-
-// Scroll scrolls the wheel up the notches for a frame, down for a negative number.
-func (a *Animation) Scroll(notches float64) {
-	a.game.Input.Wheel = geom.Vec(0, notches)
-	a.Step(1)
-	a.game.Input.Wheel = geom.Vector[float64]{}
+	a.game.Step(1)
 }
 
 // Encode writes the animation to the writer as a GIF looping forever, in the colors it shows most,
@@ -126,10 +85,11 @@ func (a *Animation) Encode(w io.Writer) error {
 	return gif.EncodeAll(w, picture)
 }
 
-// capture runs a frame of the game and keeps its picture, none of a game that ended.
-func (a *Animation) capture() {
-	if frame := a.game.Capture(); frame != nil {
-		a.frames = append(a.frames, frame)
+// keep keeps the picture of every other frame the game runs.
+func (a *Animation) keep(picture *image.RGBA) {
+	a.ticks++
+	if a.ticks%frameTicks == 0 {
+		a.frames = append(a.frames, picture)
 	}
 }
 

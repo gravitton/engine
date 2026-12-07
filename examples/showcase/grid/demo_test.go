@@ -21,31 +21,31 @@ func TestDemo(t *testing.T) {
 	})
 	a := demo.NewAnimation(g)
 
-	a.Step(20)
-	a.Click(input.MouseButtonLeft, geom.Pt(150.0, 480.0))
-	walkTo(g, a, s, 0.5)
-	a.Press(input.KeyDigit2)
-	walkTo(g, a, s, 1)
-	a.Click(input.MouseButtonLeft, geom.Pt(850.0, 330.0))
-	walkTo(g, a, s, 0.5)
-	a.Press(input.KeyDigit3)
-	walkTo(g, a, s, 1)
-	a.Click(input.MouseButtonLeft, geom.Pt(250.0, 470.0))
-	walkTo(g, a, s, 0.5)
-	a.Press(input.KeyDigit4)
-	walkTo(g, a, s, 1)
-	a.Click(input.MouseButtonLeft, geom.Pt(296.0, 256.0))
-	walkTo(g, a, s, 0.5)
-	a.Press(input.KeyDigit1)
-	walkTo(g, a, s, 1)
-	a.Step(21)
+	g.Step(20)
+	g.Click(input.MouseButtonLeft, geom.Pt(150.0, 480.0))
+	walkTo(g, s, 0.5)
+	g.Press(input.KeyDigit2)
+	walkTo(g, s, 1)
+	g.Click(input.MouseButtonLeft, geom.Pt(850.0, 330.0))
+	walkTo(g, s, 0.5)
+	g.Press(input.KeyDigit3)
+	walkTo(g, s, 1)
+	g.Click(input.MouseButtonLeft, geom.Pt(250.0, 470.0))
+	walkTo(g, s, 0.5)
+	g.Press(input.KeyDigit4)
+	walkTo(g, s, 1)
+	g.Click(input.MouseButtonLeft, geom.Pt(296.0, 256.0))
+	walkTo(g, s, 0.5)
+	g.Press(input.KeyDigit1)
+	walkTo(g, s, 1)
+	g.Step(21)
 	demo.Write(t, "animation.gif", a)
 }
 
-// walkTo runs the animation until the scout has come the share of the way along its path, or the
+// walkTo runs the game until the scout has come the share of the way along its path, or the
 // game has ended.
-func walkTo(g *enginetest.Game, a *demo.Animation, s *scene, share float64) {
+func walkTo(g *enginetest.Game, s *scene, share float64) {
 	for !g.IsEnded() && s.walk.along.Current() < share*float64(len(s.walk.path)-1) {
-		a.Step(1)
+		g.Step(1)
 	}
 }
