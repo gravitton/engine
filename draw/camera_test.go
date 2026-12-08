@@ -101,7 +101,8 @@ func FuzzCameraFittingWhole(f *testing.F) {
 	f.Add(599, 301, 31.0, 17.0)
 
 	f.Fuzz(func(t *testing.T, width, height int, w, h float64) {
-		if width < 1 || height < 1 || width > 1<<14 || height > 1<<14 || !(w >= 1 && w <= 1<<12) || !(h >= 1 && h <= 1<<12) {
+		if width < 1 || height < 1 || width > 1<<14 || height > 1<<14 ||
+			w < 1 || w > 1<<12 || h < 1 || h > 1<<12 || math.IsNaN(w) || math.IsNaN(h) {
 			return
 		}
 		size, bounds := geom.Sz(width, height), geom.Sz(math.Round(w), math.Round(h))
