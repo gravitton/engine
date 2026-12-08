@@ -32,8 +32,10 @@ const (
 	vertexColor       = int32(unsafe.Offsetof(driver.Vertex{}.Color))
 )
 
-const vertexShader = `#version 330
-in vec2 vertexPosition;
+// The shaders, in GLSL 3.30 but for the line that opens them and the output of the fragment shader,
+// which their headers give.
+const (
+	vertexShader = `in vec2 vertexPosition;
 in vec2 vertexTexCoord;
 in vec4 vertexColor;
 
@@ -51,15 +53,11 @@ void main() {
 	gl_Position = vec4(unit.x * 2.0 - 1.0, flip * (1.0 - unit.y * 2.0), 0.0, 1.0);
 }
 `
-
-const fragmentShader = `#version 330
-in vec2 uv;
+	fragmentShader = `in vec2 uv;
 in vec4 tint;
 
 uniform sampler2D texture0;
 uniform float desaturation;
-
-out vec4 color;
 
 void main() {
 	vec4 drawn = texture(texture0, uv) * tint;
@@ -67,6 +65,21 @@ void main() {
 	color = vec4(mix(drawn.rgb, vec3(gray), desaturation), drawn.a);
 }
 `
+)
+
+// The headers of the shaders in each GLSL raylib may be built for: desktop OpenGL's 3.30, OpenGL
+// ES 3's 3.00, and OpenGL ES 2's 1.00, which defines give the names of the later ones. A fragment
+// shader runs at high precision where the device has it, so texels of a large texture stay apart.
+const (
+	desktopVertexHeader   = "#version 330\n"
+	desktopFragmentHeader = "#version 330\nout vec4 color;\n"
+	esVertexHeader        = "#version 300 es\n"
+	esFragmentHeader      = "#version 300 es\nprecision highp float;\nout vec4 color;\n"
+	legacyVertexHeader    = "#version 100\n#define in attribute\n#define out varying\n"
+	legacyFragmentHeader  = "#version 100\n" +
+		"#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +
+		"#define in varying\n#define texture texture2D\n#define color gl_FragColor\n"
+)
 
 // renderer keeps the textures of the engine as raylib textures and its targets as render textures,
 // draws frames with them through its shader and its vertex buffers, and keeps the screenshot of the
@@ -94,16 +107,39 @@ type buffers struct {
 	capacities [2]int
 }
 
-func newRenderer() *renderer {
+// newRenderer returns a renderer whose shader the function compiles, and ErrNoShader where it does
+// not compile, which raylib reports by giving its default shader or none.
+func newRenderer(compile func(vertex, fragment string) rl.Shader) (*renderer, error) {
 	r := &renderer{textures: map[draw.TextureID]rl.Texture2D{}, targets: map[draw.TextureID]rl.RenderTexture2D{}, uniform: make([]float32, 2)}
-	r.shader = rl.LoadShaderFromMemory(vertexShader, fragmentShader)
+	vertexHeader, fragmentHeader := r.headers(rl.GlVersion(rl.GetVersion()))
+	r.shader = compile(vertexHeader+vertexShader, fragmentHeader+fragmentShader)
+	if r.shader.ID == 0 || r.shader.ID == rl.GetShaderIdDefault() {
+		return nil, ErrNoShader
+	}
 	r.screen = rl.GetShaderLocation(r.shader, "screenSize")
 	r.size = rl.GetShaderLocation(r.shader, "textureSize")
 	r.flip = rl.GetShaderLocation(r.shader, "flip")
 	r.desaturation = rl.GetShaderLocation(r.shader, "desaturation")
 	r.allocate(1<<12, 3<<11)
 
-	return r
+	return r, nil
+}
+
+// headers returns the headers of the vertex and the fragment shader in the GLSL of the version of
+// OpenGL, and none for one the shaders are not written for.
+func (r *renderer) headers(version rl.GlVersion) (vertex, fragment string) {
+	switch version {
+	case rl.Opengl33, rl.Opengl43:
+		return desktopVertexHeader, desktopFragmentHeader
+	case rl.OpenglEs30:
+		return esVertexHeader, esFragmentHeader
+	case rl.OpenglEs20:
+		return legacyVertexHeader, legacyFragmentHeader
+	case rl.OpenglSoftware, rl.Opengl11, rl.Opengl21:
+		return "", ""
+	}
+
+	return "", ""
 }
 
 // unload frees the textures, the targets, the buffers and the shader.

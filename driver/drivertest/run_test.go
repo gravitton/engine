@@ -98,10 +98,15 @@ func TestRun(t *testing.T) {
 
 		assert.Empty(t, r.errors)
 	})
+	t.Run("passes a driver with audio that starts mixing after the cases", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true, mix: 2, quiet: 100}))
+
+		assert.Empty(t, r.errors)
+	})
 	t.Run("fails a driver with audio that never mixes", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, audio: true}))
 
-		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: the handler was never mixed while the cases ran"})
+		assert.Equal(t, r.errors, []string{"a driver with audio mixes the handler it runs: the handler was never mixed while the cases ran or in the 5s after them"})
 	})
 	t.Run("fails a driver with audio that mixes no whole sample frames", func(t *testing.T) {
 		r := report(drivertest.Run(&faulty{capture: true, audio: true, mix: 3}))
@@ -160,10 +165,11 @@ func report(outcome drivertest.Outcome) *reporter {
 	return r
 }
 
-// faulted is the handler of a faulty driver.
+// faulted is the handler of a faulty driver, counting the frames it ran.
 type faulted struct {
 	handler driver.Handler
 	faulty  *faulty
+	frames  int
 }
 
 func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
@@ -174,7 +180,8 @@ func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
 	if f.faulty.frame != nil {
 		f.faulty.frame(frame)
 	}
-	if f.faulty.mix > 0 {
+	f.frames++
+	if f.faulty.mix > 0 && f.frames > f.faulty.quiet {
 		f.handler.(driver.Mixer).Mix(make([]float32, f.faulty.mix))
 	}
 
@@ -183,14 +190,15 @@ func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
 
 // faulty is a headless driver with a screen of 128 by 128 pixels, its screenshot as given, that
 // changes the input of every frame before the handler reads it and the frame after the handler
-// fills it, mixes the handler in the number of samples after every frame when given one, and stops
-// after a number of frames when given one, runs a number of frames after the handler quit, or
-// fails with its error. Its audio is the feature it
-// reports, whatever it mixes.
+// fills it, mixes the handler in the number of samples after every frame but its quiet first ones
+// when given one, and stops after a number of frames when given one, runs a number of frames after
+// the handler quit, or fails with its error. Its audio is the feature it reports, whatever it
+// mixes.
 type faulty struct {
 	capture bool
 	audio   bool
 	mix     int
+	quiet   int
 	input   func(input *driver.Input)
 	frame   func(frame *driver.Frame)
 	frames  int

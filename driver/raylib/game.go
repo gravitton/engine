@@ -16,8 +16,15 @@ type game struct {
 	renderer *renderer
 }
 
-func newGame(handler driver.Handler) *game {
-	return &game{handler: handler, renderer: newRenderer()}
+// newGame returns the loop of the handler with a renderer whose shader the function compiles, and
+// ErrNoShader where it does not compile.
+func newGame(handler driver.Handler, compile func(vertex, fragment string) rl.Shader) (*game, error) {
+	r, err := newRenderer(compile)
+	if err != nil {
+		return nil, err
+	}
+
+	return &game{handler: handler, renderer: r}, nil
 }
 
 // update measures the time since the previous frame, none for the first, samples the input with the
