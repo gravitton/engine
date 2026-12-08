@@ -42,7 +42,7 @@ is the [camera](../14-camera) step after this game.
 The font is Go Regular by Bigelow & Holmes, under the license in
 [assets/go-regular-license.txt](assets/go-regular-license.txt).
 
-![Breakout](screenshot.png)
+![Breakout](screencast.gif)
 
 ## Run
 

@@ -65,9 +65,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
 20. [saves](tutorial/20-saves) – a board of boxes placed and deleted by clicks, saved and
     loaded: a game kept in a file field by field under a version, a save of an older version read
     and an unknown one refused.
-21. [asteroids](tutorial/21-asteroids) · game – a ship among rocks drifting in a world larger than
-    the screen, shooting them apart and collecting the crystals they leave: a world wrapped at its
-    edges, seen through a camera that follows the ship across them.
+21. **[asteroids](tutorial/21-asteroids)** · **game** – a ship among rocks drifting in a world
+    larger than the screen, shooting them apart and collecting the crystals they leave: a world
+    wrapped at its edges, seen through a camera that follows the ship across them.
 22. [targets](tutorial/22-targets) – a tile painted by dragging the mouse and its copies tinted,
     scaled and turning: a texture drawn into that keeps its pixels, drawn as sprites.
 23. [effects](tutorial/23-effects) – three lights mixing over a stage, toward white added and toward
@@ -92,8 +92,8 @@ What the engine draws with the `gravitton` libraries.
 ## Pictures
 
 The picture in the README of every example is drawn by its `TestDemo` on the headless driver, from
-a scripted run: a screenshot of a step of the tutorial, a looping animation of a showcase. The tests
-skip unless `DEMO` is set; with it, they write the pictures again:
+a scripted run: a screenshot of a step of the tutorial, a looping screencast of a game or a
+showcase. The tests skip unless `DEMO` is set; with it, they write the pictures again:
 
 ```shell
 DEMO=1 go -C examples test -run TestDemo ./...
