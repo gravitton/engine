@@ -10,7 +10,7 @@ import (
 )
 
 // version is the version of the save Encoder writes, the one UnmarshalBinary reads.
-const version = 2
+const version = 1
 
 // Encoder returns an encoder of the save of the journal: the seed and the length of the history,
 // the runs of ticks, and the hash of every tick, the same on every architecture.

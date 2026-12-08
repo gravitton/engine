@@ -187,16 +187,17 @@ func (g *Game) CommandsOfOrder(order int32) []draw.Command {
 // Shape returns a copy of the path and the stroke of a fill or a stroke of the last frame, with a
 // path of its own, which the frames after it leave as it is, and the zero shape for a sprite.
 func (g *Game) Shape(command draw.Command) draw.Shape {
-	if command.Kind == draw.KindSprite {
+	switch command.Kind {
+	case draw.KindFill, draw.KindStroke:
+		shape := g.recording.Shapes[command.Shape]
+		var path draw.Path
+		path.Path(&shape.Path)
+		shape.Path = path
+
+		return shape
+	default:
 		return draw.Shape{}
 	}
-
-	shape := g.recording.Shapes[command.Shape]
-	var path draw.Path
-	path.Path(&shape.Path)
-	shape.Path = path
-
-	return shape
 }
 
 // Plays returns a copy of the clips the ticks of the last frame played, in the order asked.

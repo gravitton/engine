@@ -112,8 +112,8 @@ func (r *Renderer) batch(command *draw.Command, frame *driver.Frame) {
 	}
 }
 
-// runFor returns the run the command is drawn in, of no vertices yet: its target, its texture, the
-// zero one for a fill or a stroke, and its style. It returns false where its clip holds no pixel.
+// runFor returns the run the command is drawn in, of no vertices yet: its target and its style, of
+// the zero texture a fill or a stroke samples. It returns false where its clip holds no pixel.
 func (r *Renderer) runFor(command *draw.Command) (driver.Draw, bool) {
 	clip, drawn := r.clip(command)
 	run := driver.Draw{
@@ -122,9 +122,6 @@ func (r *Renderer) runFor(command *draw.Command) (driver.Draw, bool) {
 		Effect: draw.Effect{Desaturation: r.unit(command.Style.Effect.Desaturation)},
 		Blend:  command.Style.Blend,
 		Clip:   clip,
-	}
-	if command.Kind == draw.KindSprite {
-		run.Texture = command.Sprite.Texture.ID
 	}
 
 	return run, drawn
@@ -171,13 +168,12 @@ func (r *Renderer) batchPath(command *draw.Command, shape *draw.Shape, run drive
 		return
 	}
 
-	if command.Kind == draw.KindStroke {
+	switch command.Kind {
+	case draw.KindFill:
+		r.batchFill(command, shape, run, pixel, frame)
+	case draw.KindStroke:
 		r.batchStroke(command, shape, run, pixel, frame)
-
-		return
 	}
-
-	r.batchFill(command, shape, run, pixel, frame)
 }
 
 // batchFill appends the triangles that fill every contour of the path of the shape, their edges
@@ -299,8 +295,9 @@ func (r *Renderer) batchSplit(run driver.Draw, triangles []int, frame *driver.Fr
 }
 
 // batchSprite appends the quad of the sprite of the command to the last draw of the frame, or to a
-// new one of the run where the last is of another or full.
+// new one of the run of the sprite's texture where the last is of another or full.
 func (r *Renderer) batchSprite(command *draw.Command, run driver.Draw, frame *driver.Frame) {
+	run.Texture = command.Sprite.Texture.ID
 	current := r.current(frame, run, 4)
 	base := uint16(current.Vertices.Count)
 	frame.Vertices = r.appendQuad(frame.Vertices, command)

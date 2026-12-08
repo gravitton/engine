@@ -234,7 +234,7 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 		errorstest.AssertFields(t, cause, map[string]any{"reason": "no header", "offset": 0})
 	})
 	t.Run("fails with ErrNotReplay for a save of another version", func(t *testing.T) {
-		data, _ := save.NewEncoder(1).AppendBinary(nil)
+		data, _ := save.NewEncoder(2).AppendBinary(nil)
 
 		var replay engine.Replay
 		assert.ErrorIs(t, replay.UnmarshalBinary(data), engine.ErrNotReplay)

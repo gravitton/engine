@@ -19,7 +19,7 @@ func TestJournal_Encoder(t *testing.T) {
 		data, _ := j.Encoder().AppendBinary(nil)
 		d, err := save.NewDecoder(data)
 		assert.NoError(t, err)
-		assert.Equal(t, d.Version(), uint32(2))
+		assert.Equal(t, d.Version(), uint32(1))
 		assert.Equal(t, d.Uint64(), uint64(0x0102))
 		assert.Equal(t, d.Uint(), uint64(30))
 		assert.Equal(t, d.Uint(), uint64(0))
@@ -49,36 +49,36 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 			fields map[string]any
 		}{
 			{"no save", nil, save.ErrNotSave, map[string]any{"reason": "no header", "offset": 0}},
-			{"another version", savedOf(1, func(*save.Encoder) {}), journal.ErrNotJournal, map[string]any{"reason": "another version", "version": uint32(1)}},
-			{"a header cut short", savedOf(2, func(e *save.Encoder) {
+			{"another version", savedOf(2, func(*save.Encoder) {}), journal.ErrNotJournal, map[string]any{"reason": "another version", "version": uint32(2)}},
+			{"a header cut short", savedOf(1, func(e *save.Encoder) {
 				e.Uint64(0)
 			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 20}},
-			{"a run cut short", savedOf(2, func(e *save.Encoder) {
+			{"a run cut short", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				e.Uint(1)
 			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 23}},
-			{"a run of no tick", savedOf(2, func(e *save.Encoder) {
+			{"a run of no tick", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 0, state)
 				e.Uint64(0)
 			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(0)}},
-			{"a run beyond the hashes", savedOf(2, func(e *save.Encoder) {
+			{"a run beyond the hashes", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 2, state)
 				e.Uint64(0)
 			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(2)}},
-			{"runs beyond the hashes", savedOf(2, func(e *save.Encoder) {
+			{"runs beyond the hashes", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 2)
 				runOf(e, 1, state)
 				runOf(e, 1, state)
 				e.Uint64(0)
 			}), journal.ErrNotJournal, map[string]any{"reason": "a run of no tick or beyond the hashes left", "ticks": uint64(1)}},
-			{"a state it does not read", savedOf(2, func(e *save.Encoder) {
+			{"a state it does not read", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 1, state[:90])
 				e.Uint64(0)
 			}), journal.ErrNotJournal, map[string]any{"reason": "a state input does not read"}},
-			{"fields left over", savedOf(2, func(e *save.Encoder) {
+			{"fields left over", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 1, state)
 				e.Uint64(0)
@@ -99,7 +99,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 	})
 	t.Run("matches the error of the state it does not read", func(t *testing.T) {
 		state, _ := input.State{}.AppendBinary(nil)
-		data := savedOf(2, func(e *save.Encoder) {
+		data := savedOf(1, func(e *save.Encoder) {
 			headerOf(e, 1)
 			runOf(e, 1, state[:90])
 			e.Uint64(0)
@@ -113,7 +113,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 func FuzzJournal_UnmarshalBinary(f *testing.F) {
 	whole, _ := journalOf(idle, idle, pressed).Encoder().AppendBinary(nil)
 	f.Add(whole)
-	f.Add(savedOf(2, func(e *save.Encoder) {
+	f.Add(savedOf(1, func(e *save.Encoder) {
 		headerOf(e, 1)
 		e.Uint(1 << 60)
 	}))
