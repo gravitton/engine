@@ -35,7 +35,7 @@ func (p *play) follow(context *engine.Context) {
 	}
 	camera.Angle = geom.NormalizeAngle(geom.LerpAngle(camera.Angle, upright, turnRate))
 
-	zoom := geom.Clamp(camera.Zoom*math.Pow(zoomStep, mouse.Wheel.Y), p.leastZoom(screen), mostZoom)
+	zoom := geom.Clamp(camera.Zoom*geom.Pow(zoomStep, mouse.Wheel.Y), p.leastZoom(screen), mostZoom)
 	p.camera.Set(camera.ZoomAt(screen, mouse.Cursor, zoom/camera.Zoom))
 }
 

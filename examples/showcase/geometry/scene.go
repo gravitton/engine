@@ -85,7 +85,7 @@ func (s *scene) Tick(context *engine.Context) {
 	if mouse.HeldBefore().Contains(input.MouseButtonRight) {
 		camera = camera.Pan(mouse.Delta)
 	}
-	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
+	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, geom.Pow(zoomStep, mouse.Wheel.Y)))
 	s.cursor = s.camera.Current().WorldAt(screen, mouse.Cursor)
 
 	if mouse.Held.Contains(input.MouseButtonLeft) {

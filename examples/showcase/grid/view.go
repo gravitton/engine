@@ -1,8 +1,6 @@
 package main
 
 import (
-	"math"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
@@ -61,7 +59,7 @@ func (v *view) zoom(camera draw.Camera, screen geom.Size[int], mouse input.Mouse
 	if mouse.Wheel.Y == 0 {
 		return camera
 	}
-	level := min(max(v.level*math.Pow(zoomStep, mouse.Wheel.Y), minZoom), maxZoom)
+	level := min(max(v.level*geom.Pow(zoomStep, mouse.Wheel.Y), minZoom), maxZoom)
 	camera = camera.ZoomAt(screen, mouse.Cursor, level/v.level)
 	v.level = level
 

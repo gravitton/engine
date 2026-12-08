@@ -4,7 +4,6 @@ package main
 
 import (
 	"log/slog"
-	"math"
 	"os"
 
 	"github.com/gravitton/engine"
@@ -45,7 +44,7 @@ type scene struct {
 
 func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
-	side := geom.Clamp(s.box.Width()*math.Pow(growStep, mouse.Wheel.Y), minSide, maxSide)
+	side := geom.Clamp(s.box.Width()*geom.Pow(growStep, mouse.Wheel.Y), minSide, maxSide)
 	s.box = s.box.MoveTo(mouse.Cursor).Resize(geom.SzU(side))
 	if mouse.Pressed.Contains(input.MouseButtonLeft) {
 		s.copies = append(s.copies, s.box)

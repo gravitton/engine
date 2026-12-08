@@ -27,7 +27,7 @@ func (s *scene) drawProbe(world engine.View) {
 	s.path.Reset()
 	edge := probeEdge
 	for _, shape := range s.field {
-		if geom.Intersects(geom.Shape[float64](polygon), shape) {
+		if geom.Intersects[float64](polygon, shape) {
 			edge = touched
 		}
 		if s.clip = s.clipOf(polygon, shape); len(s.clip) > 2 {

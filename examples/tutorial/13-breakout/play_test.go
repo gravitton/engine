@@ -154,6 +154,16 @@ func TestPlay(t *testing.T) {
 			sinkCircle = p.shoved(ball)
 		}, 0)
 	})
+	t.Run("sweeps the ball across the walls, the paddle and the bricks allocating nothing", func(t *testing.T) {
+		_, _, p := playing(t, func(p *play) {
+			fly(p, geom.Pt(20.0, 176.0), geom.Vec(0.0, -200.0))
+		})
+		ball := p.ballCircle()
+
+		assert.Allocates(t, func() {
+			sinkCollision, sinkFound = p.reach(ball, p.velocity)
+		}, 0)
+	})
 	t.Run("shows a banner over a lost ball while the play goes on beneath, until the launch", func(t *testing.T) {
 		g, shared, p := playing(t, func(p *play) {
 			fly(p, geom.Pt(20.0, 176.0), geom.Vec(0.0, 5.0))
@@ -250,4 +260,8 @@ func playing(t *testing.T, arrange func(p *play)) (*enginetest.Game, *game, *pla
 	return g, shared, p
 }
 
-var sinkCircle geom.Circle[float64]
+var (
+	sinkCircle    geom.Circle[float64]
+	sinkCollision collision
+	sinkFound     bool
+)

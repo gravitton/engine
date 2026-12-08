@@ -58,7 +58,7 @@ func (s *scene) Tick(context *engine.Context) {
 		camera = camera.Pan(mouse.Delta)
 	}
 
-	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, math.Pow(zoomStep, mouse.Wheel.Y)))
+	s.camera.Set(camera.ZoomAt(screen, mouse.Cursor, geom.Pow(zoomStep, mouse.Wheel.Y)))
 	if keys.Pressed.Contains(input.KeyR) {
 		s.camera.Reset(draw.Camera{})
 	}
