@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/snapshot"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestCaptureTo(t *testing.T) {
@@ -135,7 +135,7 @@ func TestStream_Value(t *testing.T) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				var stream snapshot.Stream
-				errorstest.AssertPanics(t, func() {
+				errorstest.AssertPanicsWith(t, func() {
 					c.visit(&stream)
 				}, snapshot.ErrNotPlain, map[string]any{"path": c.path, "kind": c.kind})
 			})

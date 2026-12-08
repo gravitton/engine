@@ -9,8 +9,8 @@ import (
 	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/atlas"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/errors"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 

@@ -11,10 +11,9 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/save"
 	"github.com/gravitton/engine/snapshot"
-	"github.com/gravitton/errors"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -227,11 +226,9 @@ func TestReplay_UnmarshalBinary(t *testing.T) {
 		var replay engine.Replay
 
 		err := replay.UnmarshalBinary([]byte("GRVS"))
-		cause := err.(*errors.Error).Unwrap()[1]
 		assert.ErrorIs(t, err, engine.ErrNotReplay)
 		assert.Equal(t, err.Error(), "engine: not a replay")
-		assert.Equal(t, cause.Error(), "save: not a save")
-		errorstest.AssertFields(t, cause, map[string]any{"reason": "no header", "offset": 0})
+		errorstest.AssertCause(t, err, save.ErrNotSave, map[string]any{"reason": "no header", "offset": 0})
 	})
 	t.Run("fails with ErrNotReplay for a save of another version", func(t *testing.T) {
 		data, _ := save.NewEncoder(2).AppendBinary(nil)

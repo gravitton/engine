@@ -6,7 +6,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 

@@ -6,7 +6,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -26,10 +26,10 @@ func TestAnimations_Add(t *testing.T) {
 		}, animation.ErrNoFrame)
 	})
 	t.Run("panics for a frame of less than a tick", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			animations.Add(animation.Strip{Frames: frames(0)})
 		}, animation.ErrShortFrame, map[string]any{"frame": 0, "ticks": 0})
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			animations.Add(animation.Strip{Frames: frames(3, 1, -2)})
 		}, animation.ErrShortFrame, map[string]any{"frame": 2, "ticks": -2})
 	})
@@ -72,7 +72,7 @@ func TestAnimations_Sprite(t *testing.T) {
 		var other animation.Animations
 		other.Add(animation.Strip{Frames: frames(1)})
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			other.Sprite(animation.Player{Animation: once})
 		}, animation.ErrUnknownAnimation, map[string]any{"animation": 2})
 	})
@@ -109,7 +109,7 @@ func TestAnimations_IsDone(t *testing.T) {
 	t.Run("panics for an animation of another table", func(t *testing.T) {
 		var other animation.Animations
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			other.IsDone(animation.Player{Animation: once})
 		}, animation.ErrUnknownAnimation, map[string]any{"animation": 2})
 	})

@@ -6,7 +6,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -137,12 +137,12 @@ func TestScreen_Sprite(t *testing.T) {
 		assert.Equal(t, g.Frame.Draws[0].Effect, draw.Effect{Desaturation: 1})
 	})
 	t.Run("panics for no blend", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Blend: draw.Blend(-1)})
 		}, engine.ErrUnknownBlend, map[string]any{"blend": -1})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Filter: draw.Filter(7)})
 		}, engine.ErrUnknownFilter, map[string]any{"filter": 7})
 	})
@@ -172,7 +172,7 @@ func TestScreen_Fill(t *testing.T) {
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("panics for no blend", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Fill(&box, at(0), draw.Style{Blend: draw.Blend(7)})
 		}, engine.ErrUnknownBlend, map[string]any{"blend": 7})
 	})
@@ -209,17 +209,17 @@ func TestScreen_Stroke(t *testing.T) {
 		assert.Empty(t, g.recording.Commands)
 	})
 	t.Run("panics for no join", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(-1)}, at(0), draw.Style{})
 		}, engine.ErrUnknownJoin, map[string]any{"join": -1})
 	})
 	t.Run("panics for no cap", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Cap: draw.Cap(7)}, at(0), draw.Style{})
 		}, engine.ErrUnknownCap, map[string]any{"cap": 7})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.Filter(-1)})
 		}, engine.ErrUnknownFilter, map[string]any{"filter": -1})
 	})
@@ -317,7 +317,7 @@ func TestScreen_Canvas(t *testing.T) {
 		{"panics for the zero texture", draw.Texture{}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			errorstest.AssertPanics(t, func() {
+			errorstest.AssertPanicsWith(t, func() {
 				var screen engine.Screen
 				screen.Canvas(row.texture)
 			}, engine.ErrNotTarget, map[string]any{"texture": row.texture.ID})
@@ -373,7 +373,7 @@ func TestCanvas_Sprite(t *testing.T) {
 		assert.Equal(t, g.Frame.Vertices[0].Position, geom.Pt[float32](0.5, -0.5))
 	})
 	t.Run("panics for a sprite of its own texture", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
@@ -445,7 +445,7 @@ func TestCanvas_View(t *testing.T) {
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Sprite: unit, Transform: geom.TranslationMatrix[float32](8, 4)}})
 	})
 	t.Run("panics for a sprite of the texture of the canvas", func(t *testing.T) {
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			var screen engine.Screen
 			screen.Canvas(target).View(draw.Camera{}).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})

@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/save"
 	"github.com/gravitton/errors"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestNewDecoder(t *testing.T) {

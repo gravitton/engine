@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/audio"

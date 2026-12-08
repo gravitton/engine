@@ -20,8 +20,8 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/errors"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -398,7 +398,7 @@ func TestAsset_Get(t *testing.T) {
 		other := loading(t, files(), false)
 		level, _ := engine.Load(other.assets, "level.txt", lines)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			level.Get(g.assets)
 		}, engine.ErrUnknownAsset, map[string]any{"asset": 1})
 	})
@@ -410,7 +410,7 @@ func TestAsset_Get(t *testing.T) {
 			return len(data), nil
 		})
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			size.Get(g.assets)
 		}, engine.ErrUnknownAsset, map[string]any{"asset": 1})
 	})

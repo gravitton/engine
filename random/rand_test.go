@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/random"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestRand_Seed(t *testing.T) {
@@ -63,10 +63,10 @@ func TestRand_IntN(t *testing.T) {
 	t.Run("panics for a bound below one", func(t *testing.T) {
 		s := seeded(7)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			s.IntN(0)
 		}, random.ErrInvalidBound, map[string]any{"bound": 0})
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			s.IntN(-1)
 		}, random.ErrInvalidBound, map[string]any{"bound": -1})
 	})

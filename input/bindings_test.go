@@ -5,7 +5,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestBindings_BindKeys(t *testing.T) {
@@ -152,7 +152,7 @@ func TestBindings_BindModifiedKeys(t *testing.T) {
 	t.Run("panics for an unknown modifier", func(t *testing.T) {
 		var bindings input.Bindings
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			bindings.BindModifiedKeys(shifted, input.ModifierMeta<<1, input.KeyDigit1)
 		}, input.ErrUnknownModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
 	})
@@ -213,7 +213,7 @@ func TestBindings_BindModifiedMouseButtons(t *testing.T) {
 	t.Run("panics for an unknown modifier", func(t *testing.T) {
 		var bindings input.Bindings
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			bindings.BindModifiedMouseButtons(controlled, input.ModifierMeta<<1, input.MouseButtonLeft)
 		}, input.ErrUnknownModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
 	})

@@ -5,9 +5,9 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/internal/errorstest"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/save"
+	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
 

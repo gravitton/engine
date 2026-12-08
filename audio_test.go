@@ -9,7 +9,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
-	"github.com/gravitton/engine/internal/errorstest"
+	"github.com/gravitton/errors/errorstest"
 )
 
 var _ driver.Mixer = (*engine.Engine)(nil)
@@ -66,21 +66,21 @@ func TestAudio_Load(t *testing.T) {
 	t.Run("panics for a buffer of more than two channels", func(t *testing.T) {
 		_, a := sounding(t)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			a.Load(audio.Buffer{SampleRate: driver.SampleRate, Channels: 3})
 		}, engine.ErrNoFormat, map[string]any{"channels": 3, "rate": driver.SampleRate})
 	})
 	t.Run("panics for a buffer of no channels", func(t *testing.T) {
 		_, a := sounding(t)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			a.Load(audio.Buffer{SampleRate: driver.SampleRate})
 		}, engine.ErrNoFormat, map[string]any{"channels": 0, "rate": driver.SampleRate})
 	})
 	t.Run("panics for a buffer of no sample rate", func(t *testing.T) {
 		_, a := sounding(t)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			a.Load(audio.Buffer{Channels: 1, Samples: []float32{1}})
 		}, engine.ErrNoFormat, map[string]any{"channels": 1, "rate": 0})
 	})
@@ -236,7 +236,7 @@ func TestAudio_Play(t *testing.T) {
 	t.Run("panics for a clip it did not load", func(t *testing.T) {
 		_, a := sounding(t)
 
-		errorstest.AssertPanics(t, func() {
+		errorstest.AssertPanicsWith(t, func() {
 			a.Play(1, audio.Playback{})
 		}, engine.ErrUnknownClip, map[string]any{"clip": 1})
 	})
