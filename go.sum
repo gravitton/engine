@@ -4,7 +4,7 @@ github.com/gravitton/container v1.1.1 h1:XjWU1fcocaRCHMRanDlvh6P8hFYg9/A5C+9Aj1u
 github.com/gravitton/container v1.1.1/go.mod h1:pt4Br7hv5oIBwGgbgiCXcEibCztRAQOWWLmslGYnWjI=
 github.com/gravitton/errors v1.5.0 h1:j7RKAmRcuFA39SOj0z2rEQiv7h2cgivGijPNU8njw6E=
 github.com/gravitton/errors v1.5.0/go.mod h1:jDwJkBGcKwsrhKZoffCFcCXDygPY589yPejW84KPr18=
-github.com/gravitton/geometry v1.24.0 h1:+hq9pEoc6eccJR9v/cS2hwAfJ49dohs0VXmrQWVt/2w=
-github.com/gravitton/geometry v1.24.0/go.mod h1:nCPh9NECpqmw2Pj92cng3Zf6txnWBl+b9Hl6PA1ov04=
+github.com/gravitton/geometry v1.25.0 h1:rIR1UMsY2H0wXejcA7sdS/kwNCSWvlg2EAtFg9LZZnM=
+github.com/gravitton/geometry v1.25.0/go.mod h1:nCPh9NECpqmw2Pj92cng3Zf6txnWBl+b9Hl6PA1ov04=
 golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=
 golang.org/x/image v0.48.0/go.mod h1:mmtg64iqJKGqEgy+r13dfybl85tmxUd2lMnmaiSdWYY=

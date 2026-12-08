@@ -182,30 +182,10 @@ func (r *Renderer) batchFill(command *draw.Command, shape *draw.Shape, run drive
 	tint := r.premultiplied(command.Style.Tint)
 	for contour := range shape.Path.Contours() {
 		r.points = contour.AppendPolygon(r.points[:0], tolerance*pixel)
-		r.triangulate()
+		r.triangles = geom.Pol(r.points).AppendTriangulate(r.triangles[:0])
 		r.mesh.reset()
 		strength := r.mesh.polygon(r.points, r.triangles, pixel)
 		r.batchMesh(r.faded(tint, strength), command, run, frame)
-	}
-}
-
-// triangulate replaces the triangles with those that fill the polygon of the points: a fan from
-// its first vertex where it is convex, and none where it encloses no area.
-func (r *Renderer) triangulate() {
-	r.triangles = r.triangles[:0]
-	polygon := geom.Pol(r.points)
-	if polygon.Area() == 0 {
-		return
-	}
-
-	if !polygon.IsConvex() {
-		r.triangles = polygon.AppendTriangulate(r.triangles)
-
-		return
-	}
-
-	for i := 2; i < len(r.points); i++ {
-		r.triangles = append(r.triangles, 0, i-1, i)
 	}
 }
 

@@ -9,7 +9,7 @@ require (
 	github.com/gravitton/assert v1.9.0
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/errors v1.5.0
-	github.com/gravitton/geometry v1.24.0
+	github.com/gravitton/geometry v1.25.0
 )
 
 require (
