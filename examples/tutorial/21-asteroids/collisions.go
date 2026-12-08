@@ -27,13 +27,13 @@ func (p *play) collide() {
 	if p.ship.isFlying() {
 		p.hash.Set(body{kindShip, 0}, p.ship.circle().Bounds())
 	}
-	for i := range p.rockCount {
+	for i := range p.rocks {
 		p.hash.Set(body{kindRock, i}, p.rocks[i].circle().Bounds())
 	}
-	for i := range p.shotCount {
+	for i := range p.shots {
 		p.hash.Set(body{kindShot, i}, p.shots[i].circle().Bounds())
 	}
-	for i := range p.crystalCount {
+	for i := range p.crystals {
 		p.hash.Set(body{kindCrystal, i}, p.crystals[i].circle().Bounds())
 	}
 

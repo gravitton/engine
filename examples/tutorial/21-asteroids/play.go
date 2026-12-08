@@ -48,22 +48,19 @@ const (
 // phase it fills every tick, the camera following the ship and whether it turns with it; the stars
 // behind; and the paths and copies its frames reuse.
 type play struct {
-	game         *game
-	bindings     input.Bindings
-	ship         ship
-	rocks        [mostRocks]rock
-	rockCount    int
-	shots        [mostShots]shot
-	shotCount    int
-	crystals     [mostCrystals]crystal
-	crystalCount int
-	score        int
-	lives        int
-	wave         int
-	collected    int
-	calm         int
-	ticks        int
-	rumble       audio.Voice
+	game      *game
+	bindings  input.Bindings
+	ship      ship
+	rocks     []rock
+	shots     []shot
+	crystals  []crystal
+	score     int
+	lives     int
+	wave      int
+	collected int
+	calm      int
+	ticks     int
+	rumble    audio.Voice
 
 	hash    *spatial.WrappedHash[body, float64]
 	pairs   []spatial.Pair[body]
@@ -76,7 +73,15 @@ type play struct {
 }
 
 func newPlay(g *game) *play {
-	p := &play{game: g, lives: lives, wave: 1, hash: spatial.NewWrappedHash[body](float64(cellSize), world.bounds)}
+	p := &play{
+		game:     g,
+		rocks:    make([]rock, 0, mostRocks),
+		shots:    make([]shot, 0, mostShots),
+		crystals: make([]crystal, 0, mostCrystals),
+		lives:    lives,
+		wave:     1,
+		hash:     spatial.NewWrappedHash[body](float64(cellSize), world.bounds),
+	}
 	p.ship = newShip(world.bounds.Center())
 	p.camera.Reset(draw.Camera{Center: p.ship.position, Zoom: 1})
 	p.stars = newStarfield()
@@ -99,12 +104,9 @@ func (p *play) Bindings() *input.Bindings {
 
 func (p *play) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&p.ship)
-	stream.Value(&p.rocks)
-	stream.Value(&p.rockCount)
-	stream.Value(&p.shots)
-	stream.Value(&p.shotCount)
-	stream.Value(&p.crystals)
-	stream.Value(&p.crystalCount)
+	stream.Slice(&p.rocks)
+	stream.Slice(&p.shots)
+	stream.Slice(&p.crystals)
 	stream.Value(&p.score)
 	stream.Value(&p.lives)
 	stream.Value(&p.wave)
@@ -157,9 +159,8 @@ func (p *play) steer(actions input.Actions) {
 	if sign := actions.Held.Sign(turnLeft, turnRight); sign != 0 {
 		s.turn(sign)
 	}
-	if actions.Held.Contains(fire) && s.cooldown == 0 && p.shotCount < mostShots {
-		p.shots[p.shotCount] = newShot(s.nose(), s.velocity.Add(s.heading.Multiply(shotSpeed)))
-		p.shotCount++
+	if actions.Held.Contains(fire) && s.cooldown == 0 && len(p.shots) < mostShots {
+		p.shots = append(p.shots, newShot(s.nose(), s.velocity.Add(s.heading.Multiply(shotSpeed))))
 		s.cooldown = fireTicks
 		p.sound(p.game.sounds.shot, s.position)
 	}
@@ -168,13 +169,13 @@ func (p *play) steer(actions input.Actions) {
 // advance moves every body by its velocity, the ship thrusting where the player does.
 func (p *play) advance(thrusting bool) {
 	p.ship.advance(thrusting)
-	for i := range p.rockCount {
+	for i := range p.rocks {
 		p.rocks[i].advance()
 	}
-	for i := range p.shotCount {
+	for i := range p.shots {
 		p.shots[i].advance()
 	}
-	for i := range p.crystalCount {
+	for i := range p.crystals {
 		p.crystals[i].advance()
 	}
 }
@@ -184,25 +185,22 @@ func (p *play) advance(thrusting bool) {
 // smaller ones and leaving a crystal by chance, the shots gone and the crystals collected or run
 // out.
 func (p *play) clear(rand *random.Rand) {
-	for i := p.rockCount - 1; i >= 0; i-- {
+	for i := len(p.rocks) - 1; i >= 0; i-- {
 		if r := p.rocks[i]; r.isGone() {
 			p.score += tiers[r.tier].points
-			p.rockCount--
-			p.rocks[i] = p.rocks[p.rockCount]
+			p.rocks = without(p.rocks, i)
 			p.shatter(rand, &r)
 			p.sound(p.game.sounds.rocks[r.tier], r.position)
 		}
 	}
-	for i := p.shotCount - 1; i >= 0; i-- {
+	for i := len(p.shots) - 1; i >= 0; i-- {
 		if p.shots[i].isGone() {
-			p.shotCount--
-			p.shots[i] = p.shots[p.shotCount]
+			p.shots = without(p.shots, i)
 		}
 	}
-	for i := p.crystalCount - 1; i >= 0; i-- {
+	for i := len(p.crystals) - 1; i >= 0; i-- {
 		if p.crystals[i].isGone() {
-			p.crystalCount--
-			p.crystals[i] = p.crystals[p.crystalCount]
+			p.crystals = without(p.crystals, i)
 		}
 	}
 }
@@ -212,15 +210,13 @@ func (p *play) clear(rand *random.Rand) {
 func (p *play) shatter(rand *random.Rand, r *rock) {
 	if children, ok := r.split(rand); ok {
 		for _, child := range children {
-			if p.rockCount < mostRocks {
-				p.rocks[p.rockCount] = child
-				p.rockCount++
+			if len(p.rocks) < mostRocks {
+				p.rocks = append(p.rocks, child)
 			}
 		}
 	}
-	if rand.IntN(crystalChance) == 0 && p.crystalCount < mostCrystals {
-		p.crystals[p.crystalCount] = newCrystal(r.position, r.velocity)
-		p.crystalCount++
+	if rand.IntN(crystalChance) == 0 && len(p.crystals) < mostCrystals {
+		p.crystals = append(p.crystals, newCrystal(r.position, r.velocity))
 	}
 }
 
@@ -234,7 +230,7 @@ func (p *play) progress(context *engine.Context) {
 		p.end(context, fmt.Sprintf("SCORE %d - WAVE %d", p.score, p.wave))
 	}
 
-	if p.rockCount > 0 {
+	if len(p.rocks) > 0 {
 		return
 	}
 	if p.calm == 0 {
@@ -255,8 +251,7 @@ func (p *play) progress(context *engine.Context) {
 // the ship.
 func (p *play) spawnWave(rand *random.Rand) {
 	for range firstRocks + p.wave - 1 {
-		p.rocks[p.rockCount] = newRock(rand, tierLarge, p.clearPoint(rand), geom.Vector[float64]{})
-		p.rockCount++
+		p.rocks = append(p.rocks, newRock(rand, tierLarge, p.clearPoint(rand), geom.Vector[float64]{}))
 	}
 }
 
@@ -279,13 +274,22 @@ func (p *play) end(context *engine.Context, result string) {
 // settle shows every body where the tick left it.
 func (p *play) settle() {
 	p.ship.settle()
-	for i := range p.rockCount {
+	for i := range p.rocks {
 		p.rocks[i].settle()
 	}
-	for i := range p.shotCount {
+	for i := range p.shots {
 		p.shots[i].settle()
 	}
-	for i := range p.crystalCount {
+	for i := range p.crystals {
 		p.crystals[i].settle()
 	}
+}
+
+// without returns the list without the element at the index, the last element moved into its
+// place.
+func without[E any](list []E, index int) []E {
+	last := len(list) - 1
+	list[index] = list[last]
+
+	return list[:last]
 }

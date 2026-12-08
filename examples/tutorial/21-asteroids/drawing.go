@@ -40,7 +40,7 @@ func (p *play) Draw(screen *engine.Screen, alpha float64) {
 // drawCrystals fills the crystals, each copy the sight shows.
 func (p *play) drawCrystals(view engine.View, sight geom.Box[float64], alpha float64) {
 	p.path.Reset()
-	for i := range p.crystalCount {
+	for i := range p.crystals {
 		c := &p.crystals[i]
 		if !c.isShown() {
 			continue
@@ -56,7 +56,7 @@ func (p *play) drawCrystals(view engine.View, sight geom.Box[float64], alpha flo
 // drawRocks fills and strokes the outline of every rock, turned and at its size, each copy the
 // sight shows.
 func (p *play) drawRocks(view engine.View, sight geom.Box[float64], alpha float64) {
-	for i := range p.rockCount {
+	for i := range p.rocks {
 		r := &p.rocks[i]
 		p.path.Reset()
 		r.outline(&p.path)
@@ -74,7 +74,7 @@ func (p *play) drawRocks(view engine.View, sight geom.Box[float64], alpha float6
 // drawShots fills the shots, each copy the sight shows.
 func (p *play) drawShots(view engine.View, sight geom.Box[float64], alpha float64) {
 	p.path.Reset()
-	for i := range p.shotCount {
+	for i := range p.shots {
 		p.copies = world.appendCopies(p.copies[:0], p.shots[i].positionAt(alpha), shotRadius, sight)
 		for _, at := range p.copies {
 			p.path.Circle(geom.Circ(at, shotRadius))

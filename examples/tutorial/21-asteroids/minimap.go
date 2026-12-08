@@ -54,14 +54,14 @@ func (m *minimap) Draw(screen *engine.Screen, alpha float64) {
 	screen.Stroke(&m.path, draw.Stroke{Width: 1}, geom.IdentityMatrix[float64](), draw.Style{Order: orderMapBody, Tint: muted})
 
 	m.path.Reset()
-	for i := range p.rockCount {
+	for i := range p.rocks {
 		r := &p.rocks[i]
 		m.path.Circle(geom.Circ(world.nearest(r.positionAt(alpha), ship), r.radius()))
 	}
 	screen.Fill(&m.path, mapping, draw.Style{Order: orderMapBody, Tint: ash})
 
 	m.path.Reset()
-	for i := range p.crystalCount {
+	for i := range p.crystals {
 		m.path.Circle(geom.Circ(world.nearest(p.crystals[i].positionAt(alpha), ship), mapDot/scale))
 	}
 	screen.Fill(&m.path, mapping, draw.Style{Order: orderMapBody, Tint: teal})

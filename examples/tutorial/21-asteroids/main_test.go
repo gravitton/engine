@@ -89,7 +89,7 @@ func scattered(t *testing.T, seed uint64) []rock {
 	seeded.Seed = seed
 	_, p := playingWith(t, seeded)
 
-	return slices.Clone(p.rocks[:p.rockCount])
+	return slices.Clone(p.rocks)
 }
 
 // playing returns a game started on a play, a frame into it, and the play.

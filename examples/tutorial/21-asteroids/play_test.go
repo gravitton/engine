@@ -16,8 +16,8 @@ func TestPlay(t *testing.T) {
 	t.Run("scatters the rocks of the first wave beyond the clearance from the ship", func(t *testing.T) {
 		_, p := playing(t)
 
-		assert.Equal(t, p.rockCount, firstRocks)
-		for _, r := range p.rocks[:p.rockCount] {
+		assert.Length(t, p.rocks, firstRocks)
+		for _, r := range p.rocks {
 			assert.Greater(t, distance(r.position, p.ship.position), float64(clearance))
 		}
 	})
@@ -62,9 +62,9 @@ func TestPlay(t *testing.T) {
 		clearRocks(p)
 
 		g.Hold(input.KeySpace, 2*fireTicks+1)
-		assert.Equal(t, p.shotCount, 3)
+		assert.Length(t, p.shots, 3)
 		g.Step(shotTicks)
-		assert.Equal(t, p.shotCount, 0)
+		assert.Length(t, p.shots, 0)
 	})
 	t.Run("shoots a rock apart into two of the next tier, scoring it", func(t *testing.T) {
 		g, p := playing(t)
@@ -74,8 +74,8 @@ func TestPlay(t *testing.T) {
 		g.Press(input.KeySpace)
 		g.Step(20)
 		assert.Equal(t, p.score, tiers[tierLarge].points)
-		assert.Equal(t, p.rockCount, 2)
-		for _, r := range p.rocks[:p.rockCount] {
+		assert.Length(t, p.rocks, 2)
+		for _, r := range p.rocks {
 			assert.Equal(t, r.tier, tierMedium)
 		}
 	})
@@ -83,11 +83,10 @@ func TestPlay(t *testing.T) {
 		g, p := playing(t)
 		clearRocks(p)
 		addRock(p, tierSmall, geom.Pt(8.0, 300.0))
-		p.shots[0] = newShot(geom.Pt(2390.0, 300.0), geom.Vec(float64(shotSpeed), 0))
-		p.shotCount = 1
+		p.shots = append(p.shots[:0], newShot(geom.Pt(2390.0, 300.0), geom.Vec(float64(shotSpeed), 0)))
 
 		g.Step(3)
-		assert.Equal(t, p.rockCount, 0)
+		assert.Length(t, p.rocks, 0)
 		assert.Equal(t, p.score, tiers[tierSmall].points)
 	})
 	t.Run("bounces two rocks off each other as their weights would, the lighter thrown back", func(t *testing.T) {
@@ -110,7 +109,7 @@ func TestPlay(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, p.lives, lives-1)
 		assert.False(t, p.ship.isFlying())
-		assert.Equal(t, p.rockCount, 2)
+		assert.Length(t, p.rocks, 2)
 		g.Step(downTicks)
 		assert.True(t, p.ship.isFlying())
 		assert.Greater(t, p.ship.shielded, 0)
@@ -147,24 +146,22 @@ func TestPlay(t *testing.T) {
 	t.Run("collects a crystal the ship meets, scoring it", func(t *testing.T) {
 		g, p := playing(t)
 		clearRocks(p)
-		p.crystals[0] = newCrystal(p.ship.position, geom.Vector[float64]{})
-		p.crystalCount = 1
+		p.crystals = append(p.crystals[:0], newCrystal(p.ship.position, geom.Vector[float64]{}))
 
 		g.Step(1)
 		assert.Equal(t, p.score, crystalPoints)
 		assert.Equal(t, p.collected, 1)
-		assert.Equal(t, p.crystalCount, 0)
+		assert.Length(t, p.crystals, 0)
 	})
 	t.Run("lets a crystal no ship collects run out, blinking at the end", func(t *testing.T) {
 		g, p := playing(t)
 		clearRocks(p)
-		p.crystals[0] = newCrystal(geom.Pt(100.0, 100.0), geom.Vector[float64]{})
-		p.crystalCount = 1
+		p.crystals = append(p.crystals[:0], newCrystal(geom.Pt(100.0, 100.0), geom.Vector[float64]{}))
 
 		g.Step(crystalTicks - 5)
 		assert.Empty(t, g.CommandsOfOrder(orderCrystal))
 		g.Step(5)
-		assert.Equal(t, p.crystalCount, 0)
+		assert.Length(t, p.crystals, 0)
 	})
 	t.Run("starts the next wave a calm after the last rock, a rock more", func(t *testing.T) {
 		g, p := playing(t)
@@ -174,7 +171,7 @@ func TestPlay(t *testing.T) {
 		assert.Equal(t, p.wave, 2)
 		assert.Contains(t, texts(g, p.game.font), "WAVE 2")
 		g.Step(calmTicks)
-		assert.Equal(t, p.rockCount, firstRocks+1)
+		assert.Length(t, p.rocks, firstRocks+1)
 	})
 	t.Run("shows the map while Tab is held, the play going on beneath it", func(t *testing.T) {
 		g, p := playing(t)
@@ -198,8 +195,7 @@ func TestPlay(t *testing.T) {
 		g, p := playing(t)
 		clearRocks(p)
 		addRock(p, tierSmall, p.ship.position.Add(geom.Vec(300.0, 0)))
-		p.shots[0] = newShot(p.ship.position.Add(geom.Vec(250.0, 0)), geom.Vec(float64(shotSpeed), 0))
-		p.shotCount = 1
+		p.shots = append(p.shots[:0], newShot(p.ship.position.Add(geom.Vec(250.0, 0)), geom.Vec(float64(shotSpeed), 0)))
 
 		g.Step(3)
 		played := playOf(t, g, p.game.sounds.rocks[tierSmall].clip)
@@ -211,11 +207,10 @@ func TestPlay(t *testing.T) {
 		clearRocks(p)
 		at := p.ship.position.Add(geom.Vec(hearing+100, 0.0))
 		addRock(p, tierSmall, at)
-		p.shots[0] = newShot(at.Add(geom.Vec(-30.0, 0)), geom.Vec(float64(shotSpeed), 0))
-		p.shotCount = 1
+		p.shots = append(p.shots[:0], newShot(at.Add(geom.Vec(-30.0, 0)), geom.Vec(float64(shotSpeed), 0)))
 
 		g.Step(3)
-		assert.Equal(t, p.rockCount, 0)
+		assert.Length(t, p.rocks, 0)
 		assert.NotContains(t, clips(g), p.game.sounds.rocks[tierSmall].clip)
 	})
 	t.Run("sounds the ship hit, a crystal collected and a wave coming", func(t *testing.T) {
@@ -223,8 +218,7 @@ func TestPlay(t *testing.T) {
 		clearRocks(p)
 		p.ship.shielded = 0
 		addRock(p, tierSmall, p.ship.position)
-		p.crystals[0] = newCrystal(p.ship.position, geom.Vector[float64]{})
-		p.crystalCount = 1
+		p.crystals = append(p.crystals[:0], newCrystal(p.ship.position, geom.Vector[float64]{}))
 
 		g.Step(1)
 		assert.Contains(t, clips(g), p.game.sounds.crash.clip)
@@ -297,7 +291,7 @@ func distance(a, b geom.Point[float64]) float64 {
 
 // clearRocks takes every rock out of the play.
 func clearRocks(p *play) {
-	p.rockCount = 0
+	p.rocks = p.rocks[:0]
 }
 
 // place puts the ship and the camera at the point, moving at the velocity.
@@ -308,6 +302,5 @@ func place(p *play, position geom.Point[float64], velocity geom.Vector[float64])
 
 // addRock adds a rock of the tier at the point, still and unturning.
 func addRock(p *play, t tier, position geom.Point[float64]) {
-	p.rocks[p.rockCount] = rock{motion: newMotion(position, geom.Vector[float64]{}), tier: t}
-	p.rockCount++
+	p.rocks = append(p.rocks, rock{motion: newMotion(position, geom.Vector[float64]{}), tier: t})
 }

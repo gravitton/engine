@@ -151,6 +151,123 @@ func TestStream_Value(t *testing.T) {
 	})
 }
 
+func TestStream_Slice(t *testing.T) {
+	t.Run("restores the length and the elements captured", func(t *testing.T) {
+		values := []state{{Count: 1, Speed: 1.5}, {Count: 2, flag: true, Cells: [3]int16{4, 5, 6}}}
+		capture := captureOfSlice(values)
+
+		restoredValues := []state{{Count: 9}}
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Slice(&restoredValues)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredValues, values)
+	})
+	t.Run("restores within the capacity, in the memory the slice has", func(t *testing.T) {
+		capture := captureOfSlice([]int32{1, 2})
+
+		memory := make([]int32, 0, 4)
+		values := memory[:3]
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Slice(&values)
+		assert.Equal(t, values, []int32{1, 2})
+		assert.Same(t, &values[0], &memory[:1][0])
+	})
+	t.Run("restores past the capacity, in new memory", func(t *testing.T) {
+		capture := captureOfSlice([]int32{1, 2, 3})
+
+		values := make([]int32, 1)
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Slice(&values)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, values, []int32{1, 2, 3})
+	})
+	t.Run("restores an empty slice, leaving a nil one nil", func(t *testing.T) {
+		capture := captureOfSlice([]int32{})
+
+		emptied := []int32{7}
+		var none []int32
+		for _, values := range []*[]int32{&emptied, &none} {
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Slice(values)
+			assert.NoError(t, restored.Err())
+		}
+		assert.Empty(t, emptied)
+		assert.Nil(t, none)
+	})
+	t.Run("hashes the elements as values", func(t *testing.T) {
+		assert.NotEqual(t, sumOfSlice([]int32{1, 2}), sumOfSlice([]int32{1, 3}))
+		assert.NotEqual(t, sumOfSlice([]int32{1, 2}), sumOfSlice([]int32{2, 1}))
+	})
+	t.Run("hashes the length", func(t *testing.T) {
+		var first, second snapshot.Stream
+		one, none := []uint8{1}, []uint8(nil)
+		first.Slice(&one)
+		first.Slice(&none)
+		second.Slice(&none)
+		second.Slice(&one)
+
+		assert.NotEqual(t, first.Sum(), second.Sum())
+		assert.NotEqual(t, sumOfSlice([]struct{}{{}}), sumOfSlice([]struct{}{}))
+	})
+	t.Run("hashes a nil slice as an empty one", func(t *testing.T) {
+		assert.Equal(t, sumOfSlice([]int32(nil)), sumOfSlice([]int32{}))
+	})
+	t.Run("hashes the length as a 64-bit number before the elements", func(t *testing.T) {
+		assert.Equal(t, sumOfSlice([]uint8{5, 6}), sum(struct {
+			Length   uint64
+			Elements [2]uint8
+		}{2, [2]uint8{5, 6}}))
+	})
+	t.Run("fails a restore into a value of the slice's elements, and a slice from a value", func(t *testing.T) {
+		fromSlice := captureOfSlice([]int64{1})
+		value := int64(9)
+		restored := snapshot.RestoreFrom(&fromSlice)
+		restored.Value(&value)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, value, int64(9))
+
+		fromValue := captureOf(int64(1))
+		values := []int64{9}
+		restored = snapshot.RestoreFrom(&fromValue)
+		restored.Slice(&values)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, values, []int64{9})
+	})
+	t.Run("panics for elements that are not plain data, naming the field", func(t *testing.T) {
+		var stream snapshot.Stream
+		values := []withString{{}}
+		errorstest.AssertPanicsWith(t, func() {
+			stream.Slice(&values)
+		}, snapshot.ErrNotPlain, map[string]any{"path": "snapshot_test.withString.S", "kind": "string"})
+	})
+	t.Run("allocates nothing as it hashes", func(t *testing.T) {
+		values := []state{{Count: 1}, {Count: 2}}
+		assert.Allocates(t, func() {
+			var stream snapshot.Stream
+			stream.Slice(&values)
+			sumSink = stream.Sum()
+		}, 0)
+	})
+	t.Run("allocates nothing as it captures once the capture has room", func(t *testing.T) {
+		values := []state{{Count: 1}, {Count: 2}}
+		capture := captureOfSlice(values)
+		assert.Allocates(t, func() {
+			captured := snapshot.CaptureTo(&capture)
+			captured.Slice(&values)
+			errSink = captured.Err()
+		}, 0)
+	})
+	t.Run("allocates nothing as it restores within the capacity", func(t *testing.T) {
+		values := []state{{Count: 1}, {Count: 2}}
+		capture := captureOfSlice(values)
+		assert.Allocates(t, func() {
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Slice(&values)
+			errSink = restored.Err()
+		}, 0)
+	})
+}
+
 func TestStream_Sum(t *testing.T) {
 	t.Run("is the same for equal values", func(t *testing.T) {
 		assert.Equal(t, sum(state{Count: 3, Speed: 1.5}), sum(state{Count: 3, Speed: 1.5}))
@@ -271,11 +388,28 @@ func sum[T any](value T) uint64 {
 	return stream.Sum()
 }
 
+// sumOfSlice returns the hash of the slice alone.
+func sumOfSlice[E any](values []E) uint64 {
+	var stream snapshot.Stream
+	stream.Slice(&values)
+
+	return stream.Sum()
+}
+
 // captureOf returns the capture of the value alone.
 func captureOf[T any](value T) snapshot.Capture {
 	var capture snapshot.Capture
 	captured := snapshot.CaptureTo(&capture)
 	captured.Value(&value)
+
+	return capture
+}
+
+// captureOfSlice returns the capture of the slice alone.
+func captureOfSlice[E any](values []E) snapshot.Capture {
+	var capture snapshot.Capture
+	captured := snapshot.CaptureTo(&capture)
+	captured.Slice(&values)
 
 	return capture
 }

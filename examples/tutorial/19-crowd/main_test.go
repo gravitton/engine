@@ -28,7 +28,7 @@ func TestCrowd(t *testing.T) {
 
 		for range 10 {
 			g.Step(30)
-			for _, c := range s.circles[:s.count] {
+			for _, c := range s.circles {
 				assert.True(t, field.ContainsBox(c.circle().Bounds()))
 			}
 		}
@@ -60,11 +60,11 @@ func TestCrowd(t *testing.T) {
 		g, s := started(t)
 
 		g.Press(input.KeySpace)
-		assert.Equal(t, s.count, crowd+burst)
+		assert.Length(t, s.circles, crowd+burst)
 		for range (most - crowd) / burst {
 			g.Press(input.KeySpace)
 		}
-		assert.Equal(t, s.count, most)
+		assert.Length(t, s.circles, most)
 	})
 	t.Run("shows the broad phase on H and hides it again", func(t *testing.T) {
 		g, _ := started(t)
@@ -94,11 +94,11 @@ func TestCrowd(t *testing.T) {
 		g.Step(grown)
 
 		assert.Allocates(t, func() {
-			for i := range s.count {
+			for i := range s.circles {
 				s.circles[i].advance()
 			}
 			s.separate()
-			for i := range s.count {
+			for i := range s.circles {
 				s.circles[i].settle()
 			}
 		}, 0)
@@ -116,8 +116,8 @@ func scattered(t *testing.T, seed uint64) []geom.Circle[float64] {
 	seeded.Seed = seed
 	_, s := startedWith(t, seeded)
 
-	circles := make([]geom.Circle[float64], s.count)
-	for i, c := range s.circles[:s.count] {
+	circles := make([]geom.Circle[float64], len(s.circles))
+	for i, c := range s.circles {
 		circles[i] = c.circle()
 	}
 
@@ -147,8 +147,8 @@ func texts(g *enginetest.Game, s *scene) []string {
 // deepest returns how far the two circles that overlap most overlap.
 func deepest(s *scene) float64 {
 	depth := 0.0
-	for i := range s.count {
-		for j := i + 1; j < s.count; j++ {
+	for i := range s.circles {
+		for j := i + 1; j < len(s.circles); j++ {
 			if contact, ok := s.circles[i].circle().CollideCircle(s.circles[j].circle()); ok {
 				depth = max(depth, contact.Depth)
 			}
@@ -161,7 +161,7 @@ func deepest(s *scene) float64 {
 // touching returns how many circles the last tick marked as touching another.
 func touching(s *scene) int {
 	count := 0
-	for _, c := range s.circles[:s.count] {
+	for _, c := range s.circles {
 		if c.touching {
 			count++
 		}

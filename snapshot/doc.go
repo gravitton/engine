@@ -3,8 +3,9 @@
 // values, captures them, or restores a capture into them.
 //
 // State is plain data: booleans and numbers, and arrays and structs of them, with no pointer,
-// slice, string, map, interface, channel or function anywhere within. [Stream.Value] panics with
-// [ErrNotPlain] for any other, naming the field that is not.
+// slice, string, map, interface, channel or function anywhere within. [Stream.Value] visits one
+// value of it and [Stream.Slice] a slice of such values, its length with its elements; both panic
+// with [ErrNotPlain] for any other, naming the field that is not.
 //
 // The hash reads every number in little-endian order, an int or a uint as 64 bits whatever its
 // size, never the bytes between the fields of a struct, so equal state hashes the same on every
@@ -12,6 +13,6 @@
 // process alone, and the type of every value, so a restore into other values than were captured
 // fails with [ErrMismatch].
 //
-// A stream allocates nothing as it hashes or restores, nor as it captures once its capture has
-// room.
+// A stream allocates nothing as it hashes, nor as it captures once its capture has room, nor as it
+// restores, unless it restores a slice longer than its capacity.
 package snapshot

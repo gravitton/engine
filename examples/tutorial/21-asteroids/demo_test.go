@@ -61,7 +61,7 @@ func pilot(g *enginetest.Game, p *play, frames int, held input.Set[input.Key]) {
 // rock is left.
 func nearestRock(p *play) (geom.Point[float64], float64) {
 	nearest, distance := p.ship.position, math.Inf(1)
-	for _, r := range p.rocks[:p.rockCount] {
+	for _, r := range p.rocks {
 		position := world.nearest(r.position, p.ship.position)
 		if d := p.ship.position.DistanceTo(position); !r.isGone() && d < distance {
 			nearest, distance = position, d
@@ -74,7 +74,7 @@ func nearestRock(p *play) (geom.Point[float64], float64) {
 // nearestCrystal returns the copy of the crystal nearest the ship, and false where none is left.
 func nearestCrystal(p *play) (geom.Point[float64], bool) {
 	nearest, distance := geom.Point[float64]{}, math.Inf(1)
-	for _, c := range p.crystals[:p.crystalCount] {
+	for _, c := range p.crystals {
 		position := world.nearest(c.position, p.ship.position)
 		if d := p.ship.position.DistanceTo(position); d < distance {
 			nearest, distance = position, d

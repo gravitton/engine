@@ -5,6 +5,7 @@ package snapshot
 import (
 	"encoding/binary"
 	"reflect"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -61,17 +62,26 @@ func RestoreFrom(capture *Capture) Stream {
 func (s *Stream) Value[T any](value *T) {
 	t := reflect.TypeFor[T]()
 	layout := layoutOf(t)
-	memory := unsafe.Slice((*byte)(unsafe.Pointer(value)), unsafe.Sizeof(*value))
+	if s.begin(t) {
+		s.visit(layout, memoryOf(value))
+	}
+}
 
-	switch s.mode {
-	case modeHash:
-		for _, leaf := range layout.leaves {
-			s.mix(leaf, memory)
-		}
-	case modeCapture:
-		s.capture.append(t, layout, memory)
-	case modeRestore:
-		s.restore(t, layout, memory)
+// Slice visits a slice of the state: its length and its elements. A restore sets the length,
+// within the capacity where it fits and in new memory past it. It panics with ErrNotPlain for an E
+// that is not plain data.
+func (s *Stream) Slice[E any](slice *[]E) {
+	t := reflect.TypeFor[[]E]()
+	layout := layoutOf(t.Elem())
+	if !s.begin(t) {
+		return
+	}
+
+	length := uint64(len(*slice))
+	s.visit(lengthLayout, memoryOf(&length))
+	*slice = slices.Grow((*slice)[:0], int(length))[:length]
+	for i := range *slice {
+		s.visit(layout, memoryOf(&(*slice)[i]))
 	}
 }
 
@@ -92,6 +102,43 @@ func (s *Stream) Err() error {
 	return nil
 }
 
+// begin starts the visit of a value of the type: a capturing stream records the type, and a
+// restoring stream reports whether the capture holds a value of the type next, failing for good
+// once it does not.
+func (s *Stream) begin(t reflect.Type) bool {
+	switch s.mode {
+	case modeHash:
+	case modeCapture:
+		s.capture.types = append(s.capture.types, t)
+	case modeRestore:
+		if s.failed || s.restored == len(s.capture.types) || s.capture.types[s.restored] != t {
+			s.failed = true
+			return false
+		}
+		s.restored++
+	}
+
+	return true
+}
+
+// visit hashes, captures or restores the numbers of memory, a value laid out by the layout.
+func (s *Stream) visit(layout layout, memory []byte) {
+	switch s.mode {
+	case modeHash:
+		for _, leaf := range layout.leaves {
+			s.mix(leaf, memory)
+		}
+	case modeCapture:
+		for _, run := range layout.runs {
+			s.capture.data = append(s.capture.data, run.of(memory)...)
+		}
+	case modeRestore:
+		for _, run := range layout.runs {
+			s.offset += copy(run.of(memory), s.capture.data[s.offset:])
+		}
+	}
+}
+
 // mix mixes the number of the leaf within memory into the hash, a byte at a time.
 func (s *Stream) mix(leaf leaf, memory []byte) {
 	bytes, size := leaf.littleEndian(memory)
@@ -103,18 +150,9 @@ func (s *Stream) mix(leaf leaf, memory []byte) {
 	s.hash = hash ^ hashOffset
 }
 
-// restore puts the next value of the capture back into memory, a value of the type laid out by
-// the layout, unless the capture holds no such value next.
-func (s *Stream) restore(t reflect.Type, layout layout, memory []byte) {
-	if s.failed || s.restored == len(s.capture.types) || s.capture.types[s.restored] != t {
-		s.failed = true
-		return
-	}
-
-	for _, run := range layout.runs {
-		s.offset += copy(run.of(memory), s.capture.data[s.offset:])
-	}
-	s.restored++
+// memoryOf returns the bytes of the value.
+func memoryOf[T any](value *T) []byte {
+	return unsafe.Slice((*byte)(unsafe.Pointer(value)), unsafe.Sizeof(*value))
 }
 
 // Capture is the state a stream captured, to be restored by the same process: the numbers of
@@ -128,14 +166,6 @@ type Capture struct {
 	types []reflect.Type
 }
 
-// append appends the value held in memory, of the type laid out by the layout.
-func (c *Capture) append(t reflect.Type, layout layout, memory []byte) {
-	c.types = append(c.types, t)
-	for _, run := range layout.runs {
-		c.data = append(c.data, run.of(memory)...)
-	}
-}
-
 // layout is where the numbers within a value of a type lie: each number, in the order of its
 // fields, and the runs of numbers with no byte between them.
 type layout struct {
@@ -146,6 +176,9 @@ type layout struct {
 // layoutsByType holds the layout of every type of plain data a stream has visited. It holds no
 // state of a simulation, so it changes no hash.
 var layoutsByType sync.Map
+
+// lengthLayout is the layout of the length of a slice, visited as a 64-bit number.
+var lengthLayout = layoutOf(reflect.TypeFor[uint64]())
 
 // layoutOf returns the layout of a value of the type, and panics with ErrNotPlain for a type that
 // is not plain data.

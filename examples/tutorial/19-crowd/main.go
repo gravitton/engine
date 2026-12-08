@@ -70,7 +70,11 @@ func main() {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	s := &scene{font: text.BasicFont(services.Textures), hash: spatial.NewHash[int](float64(cellSize))}
+	s := &scene{
+		font:    text.BasicFont(services.Textures),
+		hash:    spatial.NewHash[int](float64(cellSize)),
+		circles: make([]circle, 0, most),
+	}
 	s.bindings.BindKeys(addCircles, input.KeySpace)
 	s.bindings.BindKeys(showBroadPhase, input.KeyH)
 
@@ -84,8 +88,7 @@ type scene struct {
 	font     text.Font
 	bindings input.Bindings
 	hash     *spatial.Hash[int, float64]
-	circles  [most]circle
-	count    int
+	circles  []circle
 	shown    bool
 	pairs    []spatial.Pair[int]
 	contacts []spatial.Pair[int]
@@ -98,8 +101,7 @@ func (s *scene) Bindings() *input.Bindings {
 
 //engine:simulation
 func (s *scene) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.circles)
-	stream.Value(&s.count)
+	stream.Slice(&s.circles)
 	stream.Value(&s.shown)
 }
 
@@ -122,11 +124,11 @@ func (s *scene) Tick(context *engine.Context) {
 		s.shown = !s.shown
 	}
 
-	for i := range s.count {
+	for i := range s.circles {
 		s.circles[i].advance()
 	}
 	s.separate()
-	for i := range s.count {
+	for i := range s.circles {
 		s.circles[i].settle()
 	}
 }
@@ -159,15 +161,14 @@ func (s *scene) burst(rand *random.Rand) {
 //
 //engine:simulation
 func (s *scene) spawn(rand *random.Rand, at geom.Point[float64]) {
-	if s.count == most {
+	if len(s.circles) == most {
 		return
 	}
 
 	direction := geom.Vec(rand.Range(-1, 1), rand.Range(-1, 1)).Normalize()
 	c := circle{at: at, radius: rand.Range(minRadius, maxRadius), velocity: direction.Multiply(rand.Range(minSpeed, maxSpeed))}
 	c.shown.Reset(at)
-	s.circles[s.count] = c
-	s.count++
+	s.circles = append(s.circles, c)
 }
 
 // separate pushes apart the circles that overlap, by half the depth each, and bounces those of
@@ -177,7 +178,7 @@ func (s *scene) spawn(rand *random.Rand, at geom.Point[float64]) {
 //engine:simulation
 func (s *scene) separate() {
 	s.hash.Clear()
-	for i := range s.count {
+	for i := range s.circles {
 		s.hash.Set(i, s.circles[i].circle().Bounds())
 	}
 	s.pairs = s.hash.AppendPairs(s.pairs[:0])
@@ -204,7 +205,7 @@ func (s *scene) separate() {
 // drawCircles fills the circles that touched another in the last tick, or those that did not.
 func (s *scene) drawCircles(world engine.View, alpha float64, touching bool, order int32, tint draw.Color) {
 	s.path.Reset()
-	for i := range s.count {
+	for i := range s.circles {
 		if c := &s.circles[i]; c.touching == touching {
 			s.path.Circle(c.circleAt(alpha))
 		}
@@ -239,7 +240,7 @@ func (s *scene) drawLines(world engine.View, alpha float64, pairs []spatial.Pair
 // drawCount draws the number of circles, of the pairs the hash gave and of those that touch in
 // the top left corner, and a line of help in the bottom left one.
 func (s *scene) drawCount(screen *engine.Screen) {
-	count := fmt.Sprintf("%d circles   %d pairs   %d contacts", s.count, len(s.pairs), len(s.contacts))
+	count := fmt.Sprintf("%d circles   %d pairs   %d contacts", len(s.circles), len(s.pairs), len(s.contacts))
 	s.font.Draw(screen, count, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
 	bottom := float64(screen.Size().Height) - margin - s.font.LineHeight()
