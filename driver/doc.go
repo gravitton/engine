@@ -24,7 +24,9 @@
 //     the previous one, in the values of package input, the key at a position named the same
 //     whatever the layout of the keyboard.
 //   - A driver with audio plays a [Mixer] it runs, pulling its sound on a goroutine of its own as
-//     the device needs it, interleaved stereo float32 at [SampleRate].
+//     the device needs it, interleaved stereo float32 at [SampleRate]. On a machine with no
+//     audio device it either plays the mixer silent or returns an error from Run, as its own
+//     documentation says.
 //   - The driver alone reads the wall clock, into [Input.Elapsed]; a handler counts on nothing
 //     else for time.
 package driver

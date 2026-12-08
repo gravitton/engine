@@ -12,4 +12,4 @@ jobs:
       packages: >-
         pkg-config libgl1-mesa-dev libegl-dev libgbm-dev libdrm-dev libx11-dev libxext-dev
         libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libxkbcommon-dev
-        libwayland-dev libasound2-dev xvfb
+        libwayland-dev libasound2-dev pulseaudio xvfb

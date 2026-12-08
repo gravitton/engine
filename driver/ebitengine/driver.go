@@ -29,8 +29,8 @@ func (d *Driver) Features() driver.Features {
 }
 
 // Run opens the window and runs the handler until it quits or Ebitengine fails, playing a handler
-// that is a driver.Mixer as long. It returns the error of Ebitengine's player when it cannot play
-// it.
+// that is a driver.Mixer as long. It returns the audio error of Ebitengine when the mixer cannot
+// be played, on a machine with no audio device too.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	if mixer, ok := handler.(driver.Mixer); ok {
 		player, err := d.speaker.play(mixer)
