@@ -23,7 +23,7 @@ import (
 
 var (
 	_ demo.Encoder = demo.Screenshot{}
-	_ demo.Encoder = (*demo.Animation)(nil)
+	_ demo.Encoder = (*demo.Screencast)(nil)
 )
 
 func TestSkip(t *testing.T) {
@@ -93,111 +93,111 @@ func TestScreenshot_Encode(t *testing.T) {
 	})
 }
 
-func TestNewAnimation(t *testing.T) {
+func TestNewScreencast(t *testing.T) {
 	t.Run("keeps every other frame the game runs", func(t *testing.T) {
 		g, s := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 
 		g.Step(5)
 		assert.Equal(t, s.ticks, 5)
-		assert.Length(t, decodeGIF(t, encode(t, a)).Image, 2)
+		assert.Length(t, decodeGIF(t, encode(t, screencast)).Image, 2)
 	})
 	t.Run("keeps the frames of the game's gestures", func(t *testing.T) {
 		g, _ := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 
 		g.Hold(input.KeySpace, 3)
-		assert.Length(t, decodeGIF(t, encode(t, a)).Image, 2)
+		assert.Length(t, decodeGIF(t, encode(t, screencast)).Image, 2)
 	})
 	t.Run("keeps no frame of a game that ended", func(t *testing.T) {
 		g, _ := start(t, true)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 
 		g.Step(4)
-		assert.ErrorIs(t, a.Encode(&bytes.Buffer{}), demo.ErrEnded)
+		assert.ErrorIs(t, screencast.Encode(&bytes.Buffer{}), demo.ErrEnded)
 	})
 }
 
-func TestAnimation_Glide(t *testing.T) {
+func TestScreencast_Glide(t *testing.T) {
 	g, s := start(t, false)
 	g.Input.Cursor = geom.Pt(2.0, 2.0)
 
-	demo.NewAnimation(g).Glide(geom.Pt(8.0, 6.0), 2)
+	demo.NewScreencast(g).Glide(geom.Pt(8.0, 6.0), 2)
 	assert.Equal(t, s.cursors, []geom.Point[float64]{geom.Pt(5.0, 4.0), geom.Pt(8.0, 6.0)})
 }
 
-func TestAnimation_Drag(t *testing.T) {
+func TestScreencast_Drag(t *testing.T) {
 	g, s := start(t, false)
 
-	demo.NewAnimation(g).Drag(input.MouseButtonLeft, geom.Pt(4.0, 0.0), 2)
+	demo.NewScreencast(g).Drag(input.MouseButtonLeft, geom.Pt(4.0, 0.0), 2)
 	assert.Equal(t, s.holding, []geom.Point[float64]{geom.Pt(2.0, 0.0), geom.Pt(4.0, 0.0)})
 	assert.Equal(t, s.ticks, 3)
 }
 
-func TestAnimation_Encode(t *testing.T) {
+func TestScreencast_Encode(t *testing.T) {
 	t.Run("writes the whole first frame and the part of each after it that changed", func(t *testing.T) {
 		g, _ := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(4)
 
-		animation := decodeGIF(t, encode(t, a))
-		assert.Equal(t, animation.Image[0].Bounds(), image.Rect(0, 0, 32, 24))
-		assert.Equal(t, animation.Image[1].Bounds(), image.Rect(8, 2, 14, 6))
-		assert.Equal(t, animation.Disposal, []byte{gif.DisposalNone, gif.DisposalNone})
-		assert.Equal(t, animation.LoopCount, 0)
+		decoded := decodeGIF(t, encode(t, screencast))
+		assert.Equal(t, decoded.Image[0].Bounds(), image.Rect(0, 0, 32, 24))
+		assert.Equal(t, decoded.Image[1].Bounds(), image.Rect(8, 2, 14, 6))
+		assert.Equal(t, decoded.Disposal, []byte{gif.DisposalNone, gif.DisposalNone})
+		assert.Equal(t, decoded.LoopCount, 0)
 	})
 	t.Run("leaves a pixel the frame before shows unchanged transparent", func(t *testing.T) {
 		g, _ := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(4)
 
-		frame := decodeGIF(t, encode(t, a)).Image[1]
+		frame := decodeGIF(t, encode(t, screencast)).Image[1]
 		assert.Equal(t, frame.At(11, 3), color.Color(color.RGBA{}))
 		assert.Equal(t, frame.At(13, 3), color.Color(color.RGBA{R: 255, G: 255, B: 255, A: 255}))
 	})
 	t.Run("draws a pixel nothing is drawn on black in a scene that does not clear", func(t *testing.T) {
 		g, s := start(t, false)
 		s.dark = true
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(4)
 
-		frame := decodeGIF(t, encode(t, a)).Image[1]
+		frame := decodeGIF(t, encode(t, screencast)).Image[1]
 		assert.Equal(t, frame.At(9, 4), color.Color(color.RGBA{A: 255}))
 		assert.Equal(t, frame.At(11, 4), color.Color(color.RGBA{}))
 	})
 	t.Run("shows each frame for as long as its frames of the game last, rounded so they add up", func(t *testing.T) {
 		g, _ := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(6)
 
-		assert.Equal(t, decodeGIF(t, encode(t, a)).Delay, []int{3, 4, 3})
+		assert.Equal(t, decodeGIF(t, encode(t, screencast)).Delay, []int{3, 4, 3})
 	})
 	t.Run("shows a frame equal to the one before longer in its place", func(t *testing.T) {
 		g, s := start(t, false)
 		s.still = true
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(6)
 
-		animation := decodeGIF(t, encode(t, a))
-		assert.Length(t, animation.Image, 1)
-		assert.Equal(t, animation.Delay, []int{10})
+		decoded := decodeGIF(t, encode(t, screencast))
+		assert.Length(t, decoded.Image, 1)
+		assert.Equal(t, decoded.Delay, []int{10})
 	})
-	t.Run("draws in the colors the animation shows", func(t *testing.T) {
+	t.Run("draws in the colors the screencast shows", func(t *testing.T) {
 		g, _ := start(t, false)
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(2)
 
-		frame := decodeGIF(t, encode(t, a)).Image[0]
+		frame := decodeGIF(t, encode(t, screencast)).Image[0]
 		assert.Equal(t, frame.At(0, 0), color.Color(color.RGBA{R: 10, G: 20, B: 30, A: 255}))
 		assert.Equal(t, frame.At(8, 4), color.Color(color.RGBA{R: 255, G: 255, B: 255, A: 255}))
 	})
 	t.Run("keeps the most shown of more colors than a GIF holds", func(t *testing.T) {
 		g, s := start(t, false)
 		s.colors = 300
-		a := demo.NewAnimation(g)
+		screencast := demo.NewScreencast(g)
 		g.Step(2)
 
-		frame := decodeGIF(t, encode(t, a)).Image[0]
+		frame := decodeGIF(t, encode(t, screencast)).Image[0]
 		assert.Equal(t, frame.At(0, 0), color.Color(color.RGBA{R: 10, G: 20, B: 30, A: 255}))
 		assert.Equal(t, frame.At(8, 4), color.Color(color.RGBA{R: 255, G: 255, B: 255, A: 255}))
 		assert.Equal(t, frame.At(8, 18), color.Color(color.RGBA{R: 208, B: 99, A: 255}))

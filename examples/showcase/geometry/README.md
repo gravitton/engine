@@ -23,7 +23,7 @@ camera closes in. The shapes are held as `geom.Shape` values, which is what lets
 collide and sweep against all of them; a call through the interface allocates, so a game that
 knows its shapes calls the method of each kind instead.
 
-![Geometry](animation.gif)
+![Geometry](screencast.gif)
 
 ## Run
 

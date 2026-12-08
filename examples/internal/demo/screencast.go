@@ -17,68 +17,68 @@ import (
 )
 
 const (
-	// frameTicks is how many frames of the game make one frame of an animation.
+	// frameTicks is how many frames of the game make one frame of a screencast.
 	frameTicks = 2
 	// paletteColors is how many colors a GIF holds beside the one left transparent.
 	paletteColors = 255
 )
 
-// Animation is the frames of a scripted run of a game, written as a looping GIF: one of every two
+// Screencast is the frames of a scripted run of a game, written as a looping GIF: one of every two
 // frames the game runs, shown for as long as the two last. It watches the game, so the script runs
-// the frames through the game, its steps and gestures, and through the glides of the animation.
-type Animation struct {
+// the frames through the game, its steps and gestures, and through the glides of the screencast.
+type Screencast struct {
 	game   *enginetest.Game
 	frames []*image.RGBA
 	ticks  int
 }
 
-// NewAnimation returns an empty animation watching the game, in place of any watch it had.
-func NewAnimation(g *enginetest.Game) *Animation {
-	a := &Animation{game: g}
-	g.Watch = a.keep
+// NewScreencast returns an empty screencast watching the game, in place of any watch it had.
+func NewScreencast(g *enginetest.Game) *Screencast {
+	s := &Screencast{game: g}
+	g.Watch = s.keep
 
-	return a
+	return s
 }
 
 // Glide moves the cursor from where it is to the point in a straight line over the given number of
 // frames.
-func (a *Animation) Glide(to geom.Point[float64], frames int) {
-	from := a.game.Input.Cursor
+func (s *Screencast) Glide(to geom.Point[float64], frames int) {
+	from := s.game.Input.Cursor
 	for i := range frames {
-		a.game.Input.Cursor = from.Lerp(to, float64(i+1)/float64(frames))
-		a.game.Step(1)
+		s.game.Input.Cursor = from.Lerp(to, float64(i+1)/float64(frames))
+		s.game.Step(1)
 	}
 }
 
 // Drag holds the mouse button where the cursor is, glides the cursor to the point over the given
 // number of frames and lets the button go for the next.
-func (a *Animation) Drag(button input.MouseButton, to geom.Point[float64], frames int) {
-	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Add(button)
-	a.Glide(to, frames)
-	a.game.Input.MouseButtons = a.game.Input.MouseButtons.Difference(input.SetOf(button))
-	a.game.Step(1)
+func (s *Screencast) Drag(button input.MouseButton, to geom.Point[float64], frames int) {
+	s.game.Input.MouseButtons = s.game.Input.MouseButtons.Add(button)
+	s.Glide(to, frames)
+	s.game.Input.MouseButtons = s.game.Input.MouseButtons.Difference(input.SetOf(button))
+	s.game.Step(1)
 }
 
-// Encode writes the animation to the writer as a GIF looping forever, in the colors it shows most,
-// a frame equal to the one before it shown longer in its place, or returns ErrEnded for an
-// animation of no frame.
-func (a *Animation) Encode(w io.Writer) error {
-	if len(a.frames) == 0 {
+// Encode writes the screencast to the writer as a GIF looping forever, in the colors it shows most,
+// a frame equal to the one before it shown longer in its place, or returns ErrEnded for a
+// screencast of no frame.
+func (s *Screencast) Encode(w io.Writer) error {
+	if len(s.frames) == 0 {
 		return ErrEnded
 	}
 
-	changes := a.changes()
-	palette := a.palette(changes)
+	changes := s.changes()
+	palette := s.palette(changes)
 	picture := &gif.GIF{}
-	for i, frame := range a.frames {
+	for i, frame := range s.frames {
 		if changes[i].Empty() {
-			picture.Delay[len(picture.Delay)-1] += a.delay(i)
+			picture.Delay[len(picture.Delay)-1] += s.delay(i)
 
 			continue
 		}
 
-		picture.Image = append(picture.Image, palette.paletted(frame, a.previous(i), changes[i]))
-		picture.Delay = append(picture.Delay, a.delay(i))
+		picture.Image = append(picture.Image, palette.paletted(frame, s.previous(i), changes[i]))
+		picture.Delay = append(picture.Delay, s.delay(i))
 		picture.Disposal = append(picture.Disposal, gif.DisposalNone)
 	}
 
@@ -86,34 +86,34 @@ func (a *Animation) Encode(w io.Writer) error {
 }
 
 // keep keeps the picture of every other frame the game runs.
-func (a *Animation) keep(picture *image.RGBA) {
-	a.ticks++
-	if a.ticks%frameTicks == 0 {
-		a.frames = append(a.frames, picture)
+func (s *Screencast) keep(picture *image.RGBA) {
+	s.ticks++
+	if s.ticks%frameTicks == 0 {
+		s.frames = append(s.frames, picture)
 	}
 }
 
 // previous returns the frame before the one at the index, nil before the first.
-func (a *Animation) previous(index int) *image.RGBA {
+func (s *Screencast) previous(index int) *image.RGBA {
 	if index == 0 {
 		return nil
 	}
 
-	return a.frames[index-1]
+	return s.frames[index-1]
 }
 
 // changes returns the part of each frame that differs from the frame before it, the whole of the
 // first.
-func (a *Animation) changes() []image.Rectangle {
-	changes := make([]image.Rectangle, len(a.frames))
-	for i, frame := range a.frames {
+func (s *Screencast) changes() []image.Rectangle {
+	changes := make([]image.Rectangle, len(s.frames))
+	for i, frame := range s.frames {
 		if i == 0 {
 			changes[i] = frame.Bounds()
 
 			continue
 		}
 
-		changes[i] = a.changed(a.frames[i-1], frame)
+		changes[i] = s.changed(s.frames[i-1], frame)
 	}
 
 	return changes
@@ -121,7 +121,7 @@ func (a *Animation) changes() []image.Rectangle {
 
 // changed returns the smallest rectangle holding every pixel the frames differ in, empty where
 // they differ in none.
-func (a *Animation) changed(before, after *image.RGBA) image.Rectangle {
+func (s *Screencast) changed(before, after *image.RGBA) image.Rectangle {
 	var changed image.Rectangle
 	bounds := after.Bounds()
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
@@ -146,9 +146,9 @@ func (a *Animation) changed(before, after *image.RGBA) image.Rectangle {
 
 // palette returns the palette of the colors the changes show most, most first, a color shown as
 // often as another after it by its value, as many as a GIF holds but the one left transparent.
-func (a *Animation) palette(changes []image.Rectangle) palette {
+func (s *Screencast) palette(changes []image.Rectangle) palette {
 	counts := map[color.RGBA]int{}
-	for i, frame := range a.frames {
+	for i, frame := range s.frames {
 		for y := changes[i].Min.Y; y < changes[i].Max.Y; y++ {
 			for x := changes[i].Min.X; x < changes[i].Max.X; x++ {
 				counts[frame.RGBAAt(x, y)]++
@@ -157,7 +157,7 @@ func (a *Animation) palette(changes []image.Rectangle) palette {
 	}
 
 	shown := slices.SortedFunc(maps.Keys(counts), func(first, second color.RGBA) int {
-		return cmp.Or(cmp.Compare(counts[second], counts[first]), cmp.Compare(a.value(first), a.value(second)))
+		return cmp.Or(cmp.Compare(counts[second], counts[first]), cmp.Compare(s.value(first), s.value(second)))
 	})
 	colors := make(color.Palette, 0, min(len(shown), paletteColors))
 	for _, c := range shown[:min(len(shown), paletteColors)] {
@@ -168,19 +168,19 @@ func (a *Animation) palette(changes []image.Rectangle) palette {
 }
 
 // value returns the color packed into one number, which orders colors shown as often.
-func (a *Animation) value(c color.RGBA) uint32 {
+func (s *Screencast) value(c color.RGBA) uint32 {
 	return uint32(c.R)<<24 | uint32(c.G)<<16 | uint32(c.B)<<8 | uint32(c.A)
 }
 
 // delay returns how long the frame at the index is shown, in hundredths of a second: from where
 // the frame before it ends to where it ends, each rounded, so the delays add up to the time the
 // frames last.
-func (a *Animation) delay(index int) int {
-	return a.end(index) - a.end(index-1)
+func (s *Screencast) delay(index int) int {
+	return s.end(index) - s.end(index-1)
 }
 
 // end returns the hundredth of a second the frame at the index ends at, rounded.
-func (a *Animation) end(index int) int {
+func (s *Screencast) end(index int) int {
 	return ((index+1)*frameTicks*100 + engine.TickRate/2) / engine.TickRate
 }
 

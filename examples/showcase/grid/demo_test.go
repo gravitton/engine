@@ -19,7 +19,7 @@ func TestDemo(t *testing.T) {
 
 		return first, err
 	})
-	a := demo.NewAnimation(g)
+	screencast := demo.NewScreencast(g)
 
 	g.Step(20)
 	g.Click(input.MouseButtonLeft, geom.Pt(150.0, 480.0))
@@ -39,7 +39,7 @@ func TestDemo(t *testing.T) {
 	g.Press(input.KeyDigit1)
 	walkTo(g, s, 1)
 	g.Step(21)
-	demo.Write(t, "animation.gif", a)
+	demo.Write(t, "screencast.gif", screencast)
 }
 
 // walkTo runs the game until the scout has come the share of the way along its path, or the

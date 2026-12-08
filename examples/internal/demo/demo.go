@@ -1,5 +1,5 @@
 // Package demo writes the pictures the READMEs of the examples show: a screenshot of a game and
-// an animation of a scripted run of it, both from the frames the headless driver draws in software.
+// a screencast of a scripted run of it, both from the frames the headless driver draws in software.
 // A test writes them only where the environment variable named by Variable is set, and skips
 // otherwise.
 package demo
