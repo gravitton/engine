@@ -209,7 +209,7 @@ func readBoxes(d *save.Decoder) ([]box, error) {
 
 // area returns the part of the screen the box covers.
 func (b box) area() geom.Box[float64] {
-	return geom.BoxFromSize(geom.SzU[float64](side)).MoveTo(b.center)
+	return geom.BoxFromCenter(b.center, geom.SzU[float64](side))
 }
 
 // palette returns the colors the boxes are placed in, in turn.

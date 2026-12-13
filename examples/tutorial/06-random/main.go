@@ -72,7 +72,7 @@ func (s *scene) scatter(rand *random.Rand, screen geom.Size[int]) []box {
 		side := float64(minSide + rand.IntN(maxSide-minSide+1))
 		center := geom.Pt(rand.Range(0, float64(screen.Width)), rand.Range(0, float64(screen.Height)))
 		tint := draw.RGB(s.shade(rand), s.shade(rand), s.shade(rand))
-		boxes[i] = box{bounds: geom.BoxFromSize(geom.SzU(side)).MoveTo(center), tint: tint}
+		boxes[i] = box{bounds: geom.BoxFromCenter(center, geom.SzU(side)), tint: tint}
 	}
 
 	return boxes

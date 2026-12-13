@@ -96,6 +96,6 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {
-	corner := geom.BoxFromSize(font.Measure(line)).MoveTo(center).Min.Round()
+	corner := geom.BoxFromCenter(center, font.Measure(line)).Min.Round()
 	font.Draw(screen, line, geom.TranslationMatrix(corner.XY()), draw.Style{Tint: tint})
 }

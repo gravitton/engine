@@ -99,7 +99,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 
 	m := modes[s.mode]
-	clip := geom.BoxFromSize(stage).MoveTo(geom.BoxFromSize(screen.Size()).Center())
+	clip := geom.BoxFromCenter(geom.BoxFromSize(screen.Size()).Center(), stage)
 	center := clip.Center().Float()
 	effect := draw.Effect{Desaturation: s.gray.At(alpha, geom.Lerp)}
 	screen.Draw(draw.SolidSprite(stage), geom.TranslationMatrix(center.XY()), draw.Style{Tint: m.paper, Effect: effect})

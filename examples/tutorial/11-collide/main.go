@@ -67,7 +67,7 @@ type scene struct {
 func (s *scene) Tick(context *engine.Context) {
 	mouse := context.Input.Mouse
 	if mouse.Pressed.Contains(input.MouseButtonLeft) {
-		s.boxes = append(s.boxes, geom.BoxFromSize(geom.SzU(boxSide)).MoveTo(mouse.Cursor))
+		s.boxes = append(s.boxes, geom.BoxFromCenter(mouse.Cursor, geom.SzU(boxSide)))
 	}
 
 	ball := s.ball.Current().Translate(s.velocity)

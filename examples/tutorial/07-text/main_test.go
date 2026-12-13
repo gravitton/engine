@@ -84,5 +84,5 @@ func union(commands []draw.Command) geom.Box[float32] {
 func bounds(command draw.Command) geom.Box[float32] {
 	region := command.Sprite.Region.Size()
 
-	return geom.BoxFromSize(geom.Sz(float32(region.Width), float32(region.Height))).MoveTo(enginetest.Center(command))
+	return geom.BoxFromCenter(enginetest.Center(command), geom.Sz(float32(region.Width), float32(region.Height)))
 }

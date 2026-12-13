@@ -184,5 +184,5 @@ func (s *scene) box(target engine.Target, at geom.Point[float64], order int32, t
 //
 //engine:simulation
 func boxAt(center geom.Point[float64]) geom.Box[float64] {
-	return geom.BoxFromSize(geom.SzU[float64](side)).MoveTo(center)
+	return geom.BoxFromCenter(center, geom.SzU[float64](side))
 }

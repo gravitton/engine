@@ -32,7 +32,7 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 
 		for _, light := range lights(g) {
-			assert.Equal(t, light.Style.Clip, geom.BoxFromSize(stage).MoveTo(geom.Pt(320, 180)))
+			assert.Equal(t, light.Style.Clip, geom.BoxFromCenter(geom.Pt(320, 180), stage))
 		}
 		assert.Equal(t, g.Capture().RGBAAt(298, 285), opaque(background))
 	})

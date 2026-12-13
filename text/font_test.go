@@ -313,7 +313,7 @@ func box(command draw.Command) geom.Box[float32] {
 	size := command.Transform.Scaling()
 	region := command.Sprite.Region.Size()
 
-	return geom.BoxFromSize(geom.Sz(size.X*float32(region.Width), size.Y*float32(region.Height))).MoveTo(enginetest.Center(command))
+	return geom.BoxFromCenter(enginetest.Center(command), geom.Sz(size.X*float32(region.Width), size.Y*float32(region.Height)))
 }
 
 func bake(t *testing.T, face font.Face, runes string) text.Font {

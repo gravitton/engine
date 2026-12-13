@@ -69,7 +69,7 @@ var (
 	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), Rewind: 10 * time.Second}
 	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
 	floor      = geom.BoxFromMinMax(geom.Pt(0, floorY), geom.Pt(field.Max.X, floorY+8))
-	bell       = geom.BoxFromSize(geom.SzU(bellSide)).MoveTo(geom.Pt(bellX, floorY-bellSide/2))
+	bell       = geom.BoxFromCenter(geom.Pt(bellX, floorY-bellSide/2), geom.SzU(bellSide))
 	bar        = geom.BoxFromMinMax(geom.Pt(float64(margin), field.Max.Y-margin-barHeight), geom.Pt(field.Max.X-margin, field.Max.Y-margin))
 	background = draw.RGB(24, 24, 40)
 	rewinding  = draw.RGB(40, 24, 56)
@@ -321,7 +321,7 @@ func (s *scene) drawSlots(target engine.Target) {
 			tint = empty
 		}
 		at := geom.Pt(field.Max.X-margin-float64(marker*(2*(slots-i)-1)), margin+marker/2)
-		s.fill(target, geom.BoxFromSize(geom.SzU[float64](marker)).MoveTo(at), orderSlot, tint)
+		s.fill(target, geom.BoxFromCenter(at, geom.SzU[float64](marker)), orderSlot, tint)
 	}
 }
 

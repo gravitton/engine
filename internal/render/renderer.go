@@ -312,7 +312,7 @@ func (r *Renderer) continues(last, run driver.Draw) bool {
 // vertices and returns the extended slice.
 func (r *Renderer) appendQuad(vertices []driver.Vertex, command *draw.Command) []driver.Vertex {
 	region := command.Sprite.Region.Cast[float32]()
-	quad := geom.BoxFromSize(region.Size()).MoveTo(command.Sprite.Origin.Cast[float32]().Vector().Negate().Point())
+	quad := geom.BoxFromCenter(command.Sprite.Origin.Cast[float32]().Vector().Negate().Point(), region.Size())
 	transform := r.transform(command)
 	tint := r.premultiplied(command.Style.Tint)
 

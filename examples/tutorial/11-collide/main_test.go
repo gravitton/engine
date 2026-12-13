@@ -84,5 +84,5 @@ func boxes(g *enginetest.Game) []geom.Box[float32] {
 func bounds(command draw.Command) geom.Box[float32] {
 	size := command.Transform.Scaling()
 
-	return geom.BoxFromSize(geom.Sz(size.X, size.Y)).MoveTo(enginetest.Center(command))
+	return geom.BoxFromCenter(enginetest.Center(command), geom.Sz(size.X, size.Y))
 }
