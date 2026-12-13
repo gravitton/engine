@@ -12,6 +12,7 @@ replace (
 require (
 	github.com/gravitton/assert v1.9.0
 	github.com/gravitton/container v1.1.1
+	github.com/gravitton/ecs v0.1.1
 	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
 	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
