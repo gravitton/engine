@@ -4,8 +4,10 @@
 //
 // State is plain data: booleans and numbers, and arrays and structs of them, with no pointer,
 // slice, string, map, interface, channel or function anywhere within. [Stream.Value] visits one
-// value of it and [Stream.Slice] a slice of such values, its length with its elements; both panic
-// with [ErrNotPlain] for any other, naming the field that is not.
+// value of it and [Stream.Slice] a slice of such values, its length with its elements, and
+// [Stream.Visit] either through a pointer held as any, so a stream is passed to code that names no
+// type of this package. Each panics with [ErrNotPlain] for any other, naming the field that is
+// not, and Visit with [ErrNotPointer] for anything but a pointer.
 //
 // The hash reads every number in little-endian order, an int or a uint as 64 bits whatever its
 // size, never the bytes between the fields of a struct, so equal state hashes the same on every

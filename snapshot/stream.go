@@ -60,11 +60,7 @@ func RestoreFrom(capture *Capture) Stream {
 
 // Value visits one value of the state. It panics with ErrNotPlain for a T that is not plain data.
 func (s *Stream) Value[T any](value *T) {
-	t := reflect.TypeFor[T]()
-	layout := layoutOf(t)
-	if s.begin(t) {
-		s.visit(layout, memoryOf(value))
-	}
+	s.value(reflect.TypeFor[T](), unsafe.Pointer(value))
 }
 
 // Slice visits a slice of the state: its length and its elements. A restore sets the length,
@@ -73,16 +69,40 @@ func (s *Stream) Value[T any](value *T) {
 func (s *Stream) Slice[E any](slice *[]E) {
 	t := reflect.TypeFor[[]E]()
 	layout := layoutOf(t.Elem())
-	if !s.begin(t) {
+	length, ok := s.length(t, len(*slice))
+	if !ok {
 		return
 	}
 
-	length := uint64(len(*slice))
-	s.visit(lengthLayout, memoryOf(&length))
-	*slice = slices.Grow((*slice)[:0], int(length))[:length]
-	for i := range *slice {
-		s.visit(layout, memoryOf(&(*slice)[i]))
+	*slice = slices.Grow((*slice)[:0], length)[:length]
+	s.elements(layout, unsafe.Pointer(unsafe.SliceData(*slice)), length)
+}
+
+// Visit visits the value the pointer points to, a slice as Slice does and any other as Value
+// does, so a value visited by one is restored by the other. It panics with ErrNotPointer for
+// anything but a pointer, and with ErrNotPlain for a value that is not plain data.
+func (s *Stream) Visit(pointer any) {
+	value := reflect.ValueOf(pointer)
+	if value.Kind() != reflect.Pointer {
+		panic(errors.Wrap(ErrNotPointer).WithField("kind", value.Kind().String()))
 	}
+
+	target := value.Elem()
+	if target.Kind() != reflect.Slice {
+		s.value(target.Type(), value.UnsafePointer())
+		return
+	}
+
+	layout := layoutOf(target.Type().Elem())
+	length, ok := s.length(target.Type(), target.Len())
+	if !ok {
+		return
+	}
+
+	target.SetLen(0)
+	target.Grow(length)
+	target.SetLen(length)
+	s.elements(layout, target.UnsafePointer(), length)
 }
 
 // Sum returns the hash of the values a hashing stream visited, and the hash of nothing for a
@@ -121,8 +141,38 @@ func (s *Stream) begin(t reflect.Type) bool {
 	return true
 }
 
-// visit hashes, captures or restores the numbers of memory, a value laid out by the layout.
-func (s *Stream) visit(layout layout, memory []byte) {
+// value visits the value of the type at the pointer.
+func (s *Stream) value(t reflect.Type, pointer unsafe.Pointer) {
+	layout := layoutOf(t)
+	if s.begin(t) {
+		s.visit(layout, pointer)
+	}
+}
+
+// length begins the visit of a slice of the type and visits its length, and returns the length a
+// restore put back, or the one given, and false where a restore holds no such slice next.
+func (s *Stream) length(t reflect.Type, length int) (int, bool) {
+	if !s.begin(t) {
+		return 0, false
+	}
+
+	visited := uint64(length)
+	s.visit(lengthLayout, unsafe.Pointer(&visited))
+
+	return int(visited), true
+}
+
+// elements visits the number of elements laid out by the layout, one after another from data.
+func (s *Stream) elements(layout layout, data unsafe.Pointer, length int) {
+	for i := range length {
+		s.visit(layout, unsafe.Add(data, uintptr(i)*layout.size))
+	}
+}
+
+// visit hashes, captures or restores the numbers of the value at the pointer, laid out by the
+// layout.
+func (s *Stream) visit(layout layout, pointer unsafe.Pointer) {
+	memory := unsafe.Slice((*byte)(pointer), layout.size)
 	switch s.mode {
 	case modeHash:
 		for _, leaf := range layout.leaves {
@@ -150,11 +200,6 @@ func (s *Stream) mix(leaf leaf, memory []byte) {
 	s.hash = hash ^ hashOffset
 }
 
-// memoryOf returns the bytes of the value.
-func memoryOf[T any](value *T) []byte {
-	return unsafe.Slice((*byte)(unsafe.Pointer(value)), unsafe.Sizeof(*value))
-}
-
 // Capture is the state a stream captured, to be restored by the same process: the numbers of
 // every value visited, none of the bytes between them, so two captures of equal state hold the
 // same, and the type of each. A copy shares the memory of the capture it copies. The zero value
@@ -166,9 +211,10 @@ type Capture struct {
 	types []reflect.Type
 }
 
-// layout is where the numbers within a value of a type lie: each number, in the order of its
-// fields, and the runs of numbers with no byte between them.
+// layout is where the numbers within a value of a type lie: the size of the value, each number,
+// in the order of its fields, and the runs of numbers with no byte between them.
 type layout struct {
+	size   uintptr
 	leaves []leaf
 	runs   []leaf
 }
@@ -188,7 +234,7 @@ func layoutOf(t reflect.Type) layout {
 	}
 
 	leaves := appendLeaves(nil, t, 0, t.String())
-	found := layout{leaves: leaves, runs: runsOf(leaves)}
+	found := layout{size: t.Size(), leaves: leaves, runs: runsOf(leaves)}
 	layoutsByType.Store(t, found)
 
 	return found

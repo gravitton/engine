@@ -268,6 +268,136 @@ func TestStream_Slice(t *testing.T) {
 	})
 }
 
+func TestStream_Visit(t *testing.T) {
+	t.Run("hashes a value as Value does and a slice as Slice does", func(t *testing.T) {
+		value, values := state{Count: 1, Speed: 1.5}, []int32{1, 2}
+		var visited snapshot.Stream
+		visited.Visit(&value)
+		visited.Visit(&values)
+
+		var typed snapshot.Stream
+		typed.Value(&value)
+		typed.Slice(&values)
+		assert.Equal(t, visited.Sum(), typed.Sum())
+	})
+	t.Run("restores what Value and Slice captured, and they what it captured", func(t *testing.T) {
+		value, values := state{Count: 1, flag: true}, []int32{1, 2}
+		var typed snapshot.Capture
+		captured := snapshot.CaptureTo(&typed)
+		captured.Value(&value)
+		captured.Slice(&values)
+		var visited snapshot.Capture
+		captured = snapshot.CaptureTo(&visited)
+		captured.Visit(&value)
+		captured.Visit(&values)
+
+		var restoredValue state
+		restoredValues := []int32{9, 9, 9}
+		restored := snapshot.RestoreFrom(&typed)
+		restored.Visit(&restoredValue)
+		restored.Visit(&restoredValues)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredValue, value)
+		assert.Equal(t, restoredValues, values)
+
+		restoredValue, restoredValues = state{}, nil
+		restored = snapshot.RestoreFrom(&visited)
+		restored.Value(&restoredValue)
+		restored.Slice(&restoredValues)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredValue, value)
+		assert.Equal(t, restoredValues, values)
+	})
+	t.Run("restores within the capacity, in the memory the slice has", func(t *testing.T) {
+		capture := captureOfSlice([]int32{1, 2})
+
+		memory := make([]int32, 0, 4)
+		values := memory[:3]
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&values)
+		assert.Equal(t, values, []int32{1, 2})
+		assert.Same(t, &values[0], &memory[:1][0])
+	})
+	t.Run("restores past the capacity, in new memory", func(t *testing.T) {
+		capture := captureOfSlice([]int32{1, 2, 3})
+
+		values := make([]int32, 1)
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&values)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, values, []int32{1, 2, 3})
+	})
+	t.Run("fails a restore into a slice from a value, leaving it as it was", func(t *testing.T) {
+		capture := captureOf(int64(1))
+
+		values := []int64{9}
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&values)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, values, []int64{9})
+	})
+	t.Run("panics for anything but a pointer, naming its kind", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			value any
+			kind  string
+		}{
+			{"a value", int32(1), "int32"},
+			{"a slice", []int32{1}, "slice"},
+			{"nil", nil, "invalid"},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				var stream snapshot.Stream
+				errorstest.AssertPanicsWith(t, func() {
+					stream.Visit(c.value)
+				}, snapshot.ErrNotPointer, map[string]any{"kind": c.kind})
+			})
+		}
+	})
+	t.Run("panics for a value or elements that are not plain data, naming the field", func(t *testing.T) {
+		var stream snapshot.Stream
+		value, values := withString{}, []withMap{{}}
+		errorstest.AssertPanicsWith(t, func() {
+			stream.Visit(&value)
+		}, snapshot.ErrNotPlain, map[string]any{"path": "snapshot_test.withString.S", "kind": "string"})
+		errorstest.AssertPanicsWith(t, func() {
+			stream.Visit(&values)
+		}, snapshot.ErrNotPlain, map[string]any{"path": "snapshot_test.withMap.M", "kind": "map"})
+	})
+	t.Run("allocates nothing as it hashes", func(t *testing.T) {
+		value, values := state{Count: 1}, []state{{Count: 1}, {Count: 2}}
+		assert.Allocates(t, func() {
+			var stream snapshot.Stream
+			stream.Visit(&value)
+			stream.Visit(&values)
+			sumSink = stream.Sum()
+		}, 0)
+	})
+	t.Run("allocates nothing as it captures once the capture has room", func(t *testing.T) {
+		value, values := state{Count: 1}, []state{{Count: 1}, {Count: 2}}
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Visit(&value)
+		captured.Visit(&values)
+		assert.Allocates(t, func() {
+			captured := snapshot.CaptureTo(&capture)
+			captured.Visit(&value)
+			captured.Visit(&values)
+			errSink = captured.Err()
+		}, 0)
+	})
+	t.Run("allocates nothing as it restores within the capacity", func(t *testing.T) {
+		values := []state{{Count: 1}, {Count: 2}}
+		capture := captureOfSlice(values)
+		assert.Allocates(t, func() {
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Visit(&values)
+			errSink = restored.Err()
+		}, 0)
+	})
+}
+
 func TestStream_Sum(t *testing.T) {
 	t.Run("is the same for equal values", func(t *testing.T) {
 		assert.Equal(t, sum(state{Count: 3, Speed: 1.5}), sum(state{Count: 3, Speed: 1.5}))
