@@ -23,6 +23,8 @@ type Theme struct {
 	Slider SliderStyle
 	// ProgressBar is the style of a progress bar.
 	ProgressBar ProgressBarStyle
+	// TextField is the style of a text field.
+	TextField TextFieldStyle
 	// Scroll is the style of a scroll.
 	Scroll ScrollStyle
 	// Focus is how the widget with the focus is marked.
@@ -111,6 +113,21 @@ type ProgressBarStyle struct {
 	Fill NineSlice
 	// Thickness is the thickness of the bar across its axis, in points.
 	Thickness float64
+}
+
+// TextFieldStyle is how a text field looks, in each state the pointer and the focus leave it in and
+// disabled.
+type TextFieldStyle struct {
+	// Font is the font of the text.
+	Font text.Font
+	// Padding is the space kept between the edges of the field and its text.
+	Padding geom.Padding[float64]
+	// Background is drawn over the bounds of the field.
+	Background States[NineSlice]
+	// Text is the color of the text.
+	Text States[draw.Color]
+	// Caret is the color of the caret, drawn while the field has the focus.
+	Caret draw.Color
 }
 
 // ScrollStyle is how a scroll looks and how far its wheel moves it.

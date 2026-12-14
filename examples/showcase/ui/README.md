@@ -13,7 +13,8 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   a `Slider` set by pressing and dragging it, and a disabled one; and `ProgressBar`s filling along
   and up, animated by the tick.
 - **Text** – a paragraph a `Label` wraps to three widths and aligns at the start, the center and
-  the end, and a longer text in a `Scroll`, clipped to it and scrolled by the wheel.
+  the end, a longer text in a `Scroll`, clipped to it and scrolled by the wheel, and a
+  `TextField` a press gives the focus to, typed into and edited by its keys.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
 - **Assets** – sprites of a sheet `atlas` reads, white so a style tints them in the palette: a

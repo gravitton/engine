@@ -1,8 +1,8 @@
 package ui
 
-// State is how a widget is drawn at a tick, the flags it holds: those the pointer leaves it in,
-// which the root gives, and checked and disabled, which the widget adds of its own. The zero state
-// is a widget the pointer is not over.
+// State is how a widget is drawn at a tick, the flags it holds: those the pointer and the focus
+// leave it in, which the root gives, and checked and disabled, which the widget adds of its own.
+// The zero state is a widget the pointer is not over, without the focus.
 type State uint8
 
 const (
@@ -15,6 +15,8 @@ const (
 	StateDisabled
 	// StateChecked is a widget toggled on, drawn as pressed.
 	StateChecked
+	// StateFocused is a widget with the focus.
+	StateFocused
 )
 
 // IsHovered reports whether the state holds StateHovered.
@@ -35,6 +37,11 @@ func (s State) IsDisabled() bool {
 // IsChecked reports whether the state holds StateChecked.
 func (s State) IsChecked() bool {
 	return s&StateChecked != 0
+}
+
+// IsFocused reports whether the state holds StateFocused.
+func (s State) IsFocused() bool {
+	return s&StateFocused != 0
 }
 
 // States is a value of a style for each state a widget is drawn in.

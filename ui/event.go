@@ -26,6 +26,8 @@ type Event struct {
 	Bounds geom.Box[float64]
 	// Key is the key pressed for a key event; KeyNone for any other.
 	Key input.Key
+	// Text is the text typed for a text event; no text for any other.
+	Text input.Text
 	// Wheel is how far the wheel scrolled for a scroll event, in notches, with positive Y scrolling
 	// up; nothing for any other.
 	Wheel geom.Vector[float64]
@@ -94,6 +96,8 @@ const (
 	EventBlur
 	// EventKey is the event of a key pressed while the target has the focus.
 	EventKey
+	// EventText is the event of the text typed while the target has the focus.
+	EventText
 )
 
 // String returns the name of the kind.
@@ -119,6 +123,8 @@ func (k EventKind) String() string {
 		return "blur"
 	case EventKey:
 		return "key"
+	case EventText:
+		return "text"
 	default:
 		return "unknown"
 	}

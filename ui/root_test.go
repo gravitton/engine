@@ -497,6 +497,14 @@ func TestRoot_Draw(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, target.state, ui.State(0))
 	})
+	t.Run("draws the widget with the focus focused", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		g, root := start(t, centered(target))
+
+		root.Focus(target)
+		g.Step(1)
+		assert.Equal(t, target.state, ui.StateFocused)
+	})
 	t.Run("draws a widget pressed with the left button alone", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
 		g, root := start(t, centered(target))
@@ -728,6 +736,13 @@ func newTheme(textures *engine.Textures) ui.Theme {
 			Track:     ui.FlatBox{Fill: panelFill}.NineSlice(textures),
 			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
 			Thickness: 10,
+		},
+		TextField: ui.TextFieldStyle{
+			Font:       font,
+			Padding:    geom.PadU(4.0),
+			Background: ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: panelFill}.NineSlice(textures)},
+			Text:       ui.States[draw.Color]{Normal: normalText, Disabled: disabledText},
+			Caret:      outlineColor,
 		},
 		Scroll: ui.ScrollStyle{
 			Bar:   ui.FlatBox{Fill: panelFill}.NineSlice(textures),

@@ -150,6 +150,18 @@ func TestShowcase(t *testing.T) {
 		}
 		assert.Greater(t, tinted, len(iconNames))
 	})
+	t.Run("greets whoever is typed into the name field", func(t *testing.T) {
+		g, f := start(t)
+		openPage(t, g, f, 3)
+
+		click(t, g, f, &f.showcase.name)
+		g.Type("Ada")
+		assert.Equal(t, f.showcase.greeting.Text, "Hello, Ada")
+		g.Press(input.KeyBackspace)
+		g.Press(input.KeyBackspace)
+		g.Press(input.KeyBackspace)
+		assert.Equal(t, f.showcase.greeting.Text, "Hello, stranger")
+	})
 	t.Run("allocates nothing to tick", func(t *testing.T) {
 		g, f := start(t)
 

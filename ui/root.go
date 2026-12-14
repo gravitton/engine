@@ -78,6 +78,7 @@ func (r *Root) Tick(context *engine.Context) {
 
 	if !r.Unfocusable {
 		r.pressKeys(context)
+		r.typeText(context)
 	}
 	r.tellFocus(context)
 }
@@ -182,7 +183,7 @@ func (r *Root) tickButton(context *engine.Context, button input.MouseButton, pre
 
 	if mouse.Pressed.Contains(button) {
 		r.pressed[button] = r.widgetOf(pressed)
-		r.focused = nil
+		r.focusPressed(r.pressed[button])
 		r.dispatch(pressed, Event{Kind: EventPress, Button: button, Cursor: mouse.PressedAt, context: context})
 	}
 
@@ -234,6 +235,31 @@ func (r *Root) releasedOf(button input.MouseButton, target int) int {
 	}
 
 	return r.layout.indexOf(r.pressed[button])
+}
+
+// focusPressed gives the focus to the widget pressed where it takes the focus from a press, and
+// takes it from every widget otherwise.
+//
+//engine:simulation
+func (r *Root) focusPressed(pressed Widget) {
+	if focusing, ok := pressed.(PressFocusable); ok && focusing.FocusesOnPress() && r.layout.isFocusable(pressed) {
+		r.focused = pressed
+		return
+	}
+
+	r.focused = nil
+}
+
+// typeText hands the widget with the focus the text typed in the tick.
+//
+//engine:simulation
+func (r *Root) typeText(context *engine.Context) {
+	if r.focused == nil || context.Input.Text.IsEmpty() {
+		return
+	}
+
+	event := Event{Kind: EventText, Text: context.Input.Text, Cursor: context.Input.Mouse.Cursor, context: context}
+	r.dispatch(r.layout.indexOf(r.focused), event)
 }
 
 // pressKeys hands the widget with the focus each key pressed in the tick, and each button of a
@@ -379,16 +405,20 @@ func (r *Root) observe(event *Event) {
 	}
 }
 
-// stateOf returns the state the pointer leaves the widget in.
+// stateOf returns the state the pointer and the focus leave the widget in.
 func (r *Root) stateOf(widget Widget) State {
+	var state State
+	if widget == r.focused {
+		state |= StateFocused
+	}
 	if widget != r.hovered {
-		return 0
+		return state
 	}
 	if widget == r.pressed[input.MouseButtonLeft] {
-		return StateHovered | StatePressed
+		return state | StateHovered | StatePressed
 	}
 
-	return StateHovered
+	return state | StateHovered
 }
 
 // gamepadKey is a button of a gamepad and the key the interface takes it for.
@@ -397,8 +427,8 @@ type gamepadKey struct {
 	key    input.Key
 }
 
-// gamepadKeys are the buttons of a gamepad the interface takes for keys: the directional pad for the
-// arrows, and the south button for Enter.
+// gamepadKeys are the buttons of a gamepad the interface takes for keys: the directional pad for
+// the arrows, and the south button for Enter.
 var gamepadKeys = [...]gamepadKey{
 	{input.GamepadButtonDpadUp, input.KeyArrowUp},
 	{input.GamepadButtonDpadDown, input.KeyArrowDown},

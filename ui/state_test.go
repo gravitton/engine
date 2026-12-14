@@ -43,6 +43,15 @@ func TestState_IsChecked(t *testing.T) {
 	})
 }
 
+func TestState_IsFocused(t *testing.T) {
+	t.Run("true for a state holding it", func(t *testing.T) {
+		assert.True(t, (ui.StateHovered | ui.StateFocused).IsFocused())
+	})
+	t.Run("false for a state not holding it", func(t *testing.T) {
+		assert.False(t, ui.StateHovered.IsFocused())
+	})
+}
+
 func TestStates_In(t *testing.T) {
 	states := ui.States[string]{Normal: "normal", Hovered: "hovered", Pressed: "pressed", Disabled: "disabled"}
 	cases := []struct {

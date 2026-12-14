@@ -25,6 +25,10 @@ func (s *showcase) texts() ui.Widget {
 	}
 
 	s.story = ui.Scroll{Child: &ui.Label{Text: story, Align: ui.AlignStart, Wrap: true}, Size: geom.Sz(280.0, 200)}
+	s.greeting = ui.Label{Text: "Hello, stranger", Align: ui.AlignStart, Wrap: true, Style: &s.theme.muted}
+	s.name = ui.TextField{Width: 200, OnChange: func(*ui.Event) {
+		s.greet()
+	}}
 
 	return &ui.Column{
 		Children: []ui.Widget{
@@ -34,8 +38,24 @@ func (s *showcase) texts() ui.Widget {
 				Spacing:  spacing,
 				Align:    ui.AlignStart,
 			},
+			s.card("a TextField a press gives the focus to, typed into", &ui.Row{
+				Children: []ui.Widget{&s.name, &ui.Sized{Child: &s.greeting, Size: geom.Sz(220.0, 0)}},
+				Spacing:  spacing,
+			}),
 		},
 		Spacing: spacing,
 		Align:   ui.AlignStart,
 	}
+}
+
+// greet greets whoever the name field names.
+//
+//engine:simulation
+func (s *showcase) greet() {
+	if s.name.Text == "" {
+		s.greeting.Text = "Hello, stranger"
+		return
+	}
+
+	s.greeting.Text = "Hello, " + s.name.Text
 }

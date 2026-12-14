@@ -23,6 +23,8 @@ type showcase struct {
 	listened ui.Listener
 	controls controls
 	story    ui.Scroll
+	name     ui.TextField
+	greeting ui.Label
 }
 
 // page is a page of the showcase and the name of its tab.

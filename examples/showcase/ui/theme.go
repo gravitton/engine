@@ -94,6 +94,7 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded
 	selected.Hovered = button(palette.accent, palette.text)
 	text := ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.background, Disabled: palette.muted}
 	chip := ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures)
+	field := ui.FlatBox{Fill: palette.background, Border: palette.edge, Width: 1, Radius: 6}.NineSlice(textures)
 	mark := ui.FlatBox{Fill: palette.accent, Border: palette.surface, Width: 4, Radius: 5}.NineSlice(textures)
 	thumb := ui.FlatBox{Fill: palette.text, Border: palette.accent, Width: 2, Radius: 9}.NineSlice(textures)
 	hovered := ui.FlatBox{Fill: palette.accent, Border: palette.text, Width: 2, Radius: 9}.NineSlice(textures)
@@ -125,6 +126,13 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded
 				Track:     ui.FlatBox{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 4}.NineSlice(textures),
 				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures),
 				Thickness: 14,
+			},
+			TextField: ui.TextFieldStyle{
+				Font:       font,
+				Padding:    geom.PadXY(10.0, 6),
+				Background: ui.States[ui.NineSlice]{Normal: field, Hovered: field, Pressed: field, Disabled: button(palette.surface, palette.card)},
+				Text:       ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.text, Disabled: palette.muted},
+				Caret:      palette.accent,
 			},
 			Scroll: ui.ScrollStyle{
 				Bar:   ui.FlatBox{Fill: palette.card, Radius: 3}.NineSlice(textures),

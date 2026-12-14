@@ -31,3 +31,10 @@ type Focusable interface {
 	// IsFocusable reports whether the widget takes the focus now, false for one disabled.
 	IsFocusable() bool
 }
+
+// PressFocusable is a focusable widget a press gives the focus to, as a text field takes it to be
+// typed into; a press takes the focus from every other widget.
+type PressFocusable interface {
+	// FocusesOnPress reports whether a press gives the widget the focus.
+	FocusesOnPress() bool
+}
