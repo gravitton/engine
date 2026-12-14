@@ -16,7 +16,7 @@ sparks are made there too: the world queues what a range asks and makes it, in o
 range ends, so no row goes stale under the loop. The scene snapshots its world as it would any
 value, so its replay and rewind tests hold, and once grown its systems allocate nothing.
 
-![ECS](screenshot.png)
+![ECS](screencast.gif)
 
 ## Run
 

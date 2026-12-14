@@ -13,8 +13,25 @@ import (
 func TestDemo(t *testing.T) {
 	demo.Skip(t)
 	g := enginetest.Start(t, engine.Config{}, setup)
+	screencast := demo.NewScreencast(g)
 
-	g.Hold(input.KeyE, 20)
+	g.Step(20)
 	g.Click(input.MouseButtonLeft, geom.Pt(400.0, 200.0))
-	demo.Write(t, "screenshot.png", demo.ScreenshotFromGame(g))
+	g.Step(10)
+	for range 3 {
+		g.Scroll(1, g.Input.Cursor)
+		g.Step(8)
+	}
+	g.Hold(input.KeyE, 45)
+	screencast.Drag(input.MouseButtonRight, geom.Pt(240.0, 280.0), 40)
+	g.Step(10)
+	for range 4 {
+		g.Scroll(-1, g.Input.Cursor)
+		g.Step(8)
+	}
+	g.Hold(input.KeyQ, 45)
+	g.Step(20)
+	g.Press(input.KeyR)
+	g.Step(10)
+	demo.Write(t, "screencast.gif", screencast)
 }

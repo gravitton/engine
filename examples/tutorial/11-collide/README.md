@@ -12,7 +12,7 @@ twice. The edges of the screen are four more boxes just outside it. The ball is 
 is, from an embedded PNG of a white disc on a transparent square, which the tint colors: only the
 circle it collides as knows it is round.
 
-![Collide](screenshot.png)
+![Collide](screencast.gif)
 
 ## Run
 

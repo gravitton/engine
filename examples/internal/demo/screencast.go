@@ -17,24 +17,33 @@ import (
 )
 
 const (
-	// frameTicks is how many frames of the game make one frame of a screencast.
+	// frameTicks is how many frames of the game make one frame of a screencast by default.
 	frameTicks = 2
 	// paletteColors is how many colors a GIF holds beside the one left transparent.
 	paletteColors = 255
 )
 
-// Screencast is the frames of a scripted run of a game, written as a looping GIF: one of every two
-// frames the game runs, shown for as long as the two last. It watches the game, so the script runs
-// the frames through the game, its steps and gestures, and through the glides of the screencast.
+// Screencast is the frames of a scripted run of a game, written as a looping GIF: one of every few
+// frames the game runs, each shown for as long as they last. It watches the game, so the script
+// runs the frames through the game, its steps and gestures, and through the glides of the
+// screencast.
 type Screencast struct {
 	game   *enginetest.Game
+	every  int
 	frames []*image.RGBA
 	ticks  int
 }
 
-// NewScreencast returns an empty screencast watching the game, in place of any watch it had.
+// NewScreencast returns an empty screencast watching the game, in place of any watch it had, that
+// keeps one of every two frames the game runs.
 func NewScreencast(g *enginetest.Game) *Screencast {
-	s := &Screencast{game: g}
+	return NewScreencastEvery(g, frameTicks)
+}
+
+// NewScreencastEvery returns an empty screencast watching the game, in place of any watch it had,
+// that keeps one of every given number of frames the game runs, every frame for a number below one.
+func NewScreencastEvery(g *enginetest.Game, frames int) *Screencast {
+	s := &Screencast{game: g, every: max(frames, 1)}
 	g.Watch = s.keep
 
 	return s
@@ -85,10 +94,10 @@ func (s *Screencast) Encode(w io.Writer) error {
 	return gif.EncodeAll(w, picture)
 }
 
-// keep keeps the picture of every other frame the game runs.
+// keep keeps the picture of one of every few frames the game runs.
 func (s *Screencast) keep(picture *image.RGBA) {
 	s.ticks++
-	if s.ticks%frameTicks == 0 {
+	if s.ticks%s.every == 0 {
 		s.frames = append(s.frames, picture)
 	}
 }
@@ -181,7 +190,7 @@ func (s *Screencast) delay(index int) int {
 
 // end returns the hundredth of a second the frame at the index ends at, rounded.
 func (s *Screencast) end(index int) int {
-	return ((index+1)*frameTicks*100 + engine.TickRate/2) / engine.TickRate
+	return ((index+1)*s.every*100 + engine.TickRate/2) / engine.TickRate
 }
 
 // palette is the colors of a GIF and the index of every color met, of the palette color nearest it.

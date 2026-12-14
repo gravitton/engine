@@ -11,10 +11,12 @@ import (
 func TestDemo(t *testing.T) {
 	demo.Skip(t)
 	g := enginetest.Start(t, config, setup)
+	screencast := demo.NewScreencastEvery(g, 4)
 
-	g.Step(60)
+	g.Step(20)
 	g.Press(input.KeySpace)
-	g.Step(6)
+	g.Step(70)
 	g.Press(input.KeyH)
-	demo.Write(t, "screenshot.png", demo.ScreenshotFromGame(g))
+	g.Step(70)
+	demo.Write(t, "screencast.gif", screencast)
 }

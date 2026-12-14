@@ -18,7 +18,7 @@ another. What a pushed scene keeps of the one below is in its flags:
   it, and the minimap draws the play's box again in its corner, through the matrix that shrinks the
   screen into it. It pops itself once Tab is no longer held.
 
-![Scenes](screenshot.png)
+![Scenes](screencast.gif)
 
 ## Run
 

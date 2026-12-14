@@ -95,8 +95,8 @@ What the engine draws with the `gravitton` libraries.
 ## Pictures
 
 The picture in the README of every example is drawn by its `TestDemo` on the headless driver, from
-a scripted run: a screenshot of a step of the tutorial, a looping screencast of a game or a
-showcase. The tests skip unless `DEMO` is set; with it, they write the pictures again:
+a scripted run: a looping screencast of a game, a showcase or a step whose idea moves, and a
+screenshot of a step one frame shows whole. The tests skip unless `DEMO` is set; with it, they write the pictures again:
 
 ```shell
 DEMO=1 go -C examples test -run TestDemo ./...

@@ -38,7 +38,7 @@ The test checks the snapshot with `enginetest.CheckRewind`, which restores a cap
 steps again and names any value of the scene no snapshot holds, and a run that rewinds with
 `enginetest.CheckReplay`, since a run that rewinds replays as it ran.
 
-![Rewind](screenshot.png)
+![Rewind](screencast.gif)
 
 ## Run
 

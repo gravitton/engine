@@ -13,7 +13,9 @@ func TestDemo(t *testing.T) {
 	g := enginetest.Start(t, config, setup)
 
 	g.Step(2 * maxFuse)
+	screencast := demo.NewScreencast(g)
+	g.Step(60)
 	g.Press(input.KeySpace)
-	g.Step(maxFuse + 6)
-	demo.Write(t, "screenshot.png", demo.ScreenshotFromGame(g))
+	g.Step(2 * maxFuse)
+	demo.Write(t, "screencast.gif", screencast)
 }

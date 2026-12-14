@@ -118,6 +118,25 @@ func TestNewScreencast(t *testing.T) {
 	})
 }
 
+func TestNewScreencastEvery(t *testing.T) {
+	t.Run("keeps one of every given number of frames, each shown for as long as they last", func(t *testing.T) {
+		g, _ := start(t, false)
+		screencast := demo.NewScreencastEvery(g, 3)
+
+		g.Step(7)
+		decoded := decodeGIF(t, encode(t, screencast))
+		assert.Length(t, decoded.Image, 2)
+		assert.Equal(t, decoded.Delay, []int{5, 5})
+	})
+	t.Run("keeps every frame for a number below one", func(t *testing.T) {
+		g, _ := start(t, false)
+		screencast := demo.NewScreencastEvery(g, 0)
+
+		g.Step(3)
+		assert.Length(t, decodeGIF(t, encode(t, screencast)).Image, 3)
+	})
+}
+
 func TestScreencast_Glide(t *testing.T) {
 	g, s := start(t, false)
 	g.Input.Cursor = geom.Pt(2.0, 2.0)
