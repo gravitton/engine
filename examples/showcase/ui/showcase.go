@@ -32,7 +32,7 @@ type page struct {
 }
 
 // newShowcase returns the showcase in the first of the themes, showing its first page.
-func newShowcase(themes []*theme, samples samples) *showcase {
+func newShowcase(themes []*theme, samples samples, loaded sprites) *showcase {
 	s := &showcase{themes: themes, theme: &theme{}}
 	*s.theme = *themes[0]
 
@@ -42,6 +42,7 @@ func newShowcase(themes []*theme, samples samples) *showcase {
 		{name: "Controls", content: s.controlsPage()},
 		{name: "Text", content: s.texts()},
 		{name: "Nine-slice", content: s.nineSlices(samples)},
+		{name: "Assets", content: s.assetsPage(loaded)},
 		{name: "Events", content: s.events()},
 	}
 	tabs := &ui.Row{Spacing: 6}

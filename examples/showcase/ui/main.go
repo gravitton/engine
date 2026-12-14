@@ -22,7 +22,7 @@ var goRegular []byte
 // fontSize is the size of the text, in points.
 const fontSize = 16
 
-var config = engine.Config{Title: "UI", Size: geom.Sz(960, 540)}
+var config = engine.Config{Title: "UI", Size: geom.Sz(960, 540), Files: files()}
 
 func main() {
 	if err := engine.Run(config, setup, window.New()); err != nil {
@@ -41,11 +41,17 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
+	sheet, err := engine.Load(services.Assets, "kenney.json", loadSprites)
+	if err != nil {
+		return nil, err
+	}
+	loaded := sheet.Get(services.Assets)
+
 	typeface := text.FontFromFace(face, services.Textures, text.ASCII)
 	themes := make([]*theme, len(palettes))
 	for i, palette := range palettes {
-		themes[i] = newTheme(services.Textures, typeface, palette)
+		themes[i] = newTheme(services.Textures, typeface, palette, loaded)
 	}
 
-	return newField(newShowcase(themes, newSamples(services.Textures))), nil
+	return newField(newShowcase(themes, newSamples(services.Textures), loaded)), nil
 }

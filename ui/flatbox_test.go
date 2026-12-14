@@ -70,7 +70,7 @@ func startWith(t *testing.T, call func(textures *engine.Textures)) {
 func captured(t *testing.T, box ui.FlatBox) *image.RGBA {
 	t.Helper()
 	g, _ := start(t, func(textures *engine.Textures) ui.Widget {
-		return &ui.Anchor{Child: &ui.Image{NineSlice: box.NineSlice(textures), Size: geom.SzU(40.0)}}
+		return &ui.Anchor{Child: &ui.Image{NineSlice: box.NineSlice(textures), Size: geom.SzU(40.0), Style: &ui.ImageStyle{}}}
 	})
 	g.Step(1)
 

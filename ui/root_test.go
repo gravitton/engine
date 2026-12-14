@@ -664,9 +664,12 @@ func newTheme(textures *engine.Textures) ui.Theme {
 	return ui.Theme{
 		Label: ui.LabelStyle{Font: font, Tint: labelText},
 		Panel: ui.PanelStyle{Background: ui.FlatBox{Fill: panelFill}.NineSlice(textures), Padding: geom.PadU(4.0)},
+		Image: ui.ImageStyle{Tint: imageTint, Filter: draw.FilterNearest},
 		Button: ui.ButtonStyle{
-			Font:    font,
-			Padding: geom.PadXY(8.0, 4),
+			Font:     font,
+			Padding:  geom.PadXY(8.0, 4),
+			IconSize: 10,
+			Spacing:  4,
 			Background: ui.States[ui.NineSlice]{
 				Normal:   ui.FlatBox{Fill: draw.RGB(50, 50, 50)}.NineSlice(textures),
 				Hovered:  ui.FlatBox{Fill: draw.RGB(60, 60, 60)}.NineSlice(textures),
@@ -714,6 +717,7 @@ var (
 	background   = draw.RGB(0, 0, 0)
 	panelFill    = draw.RGB(40, 40, 40)
 	markFill     = draw.RGB(220, 120, 0)
+	imageTint    = draw.RGB(250, 200, 150)
 	outlineColor = draw.RGB(250, 250, 0)
 	labelText    = draw.RGB(200, 200, 200)
 

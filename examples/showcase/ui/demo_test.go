@@ -37,9 +37,11 @@ func TestDemo(t *testing.T) {
 		g.Scroll(-1, g.Input.Cursor)
 		g.Step(6)
 	}
+	visit(f.showcase.tabs[5])
+	g.Step(20)
 	visit(f.showcase.tabs[1])
 	visit(f.showcase.palettes[1])
-	visit(f.showcase.tabs[5])
+	visit(f.showcase.tabs[6])
 	visit(&f.showcase.listened)
 	for range 3 {
 		g.Press(input.KeyTab)

@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"github.com/gravitton/engine/draw"
-	geom "github.com/gravitton/geometry"
-)
+import geom "github.com/gravitton/geometry"
 
 // Image is a picture, a nine-slice stretched over its bounds.
 type Image struct {
@@ -11,6 +8,8 @@ type Image struct {
 	NineSlice NineSlice
 	// Size is the size the image asks for; the zero size asks for the size of the sprite.
 	Size geom.Size[float64]
+	// Style replaces the image style of the theme where it is not nil.
+	Style *ImageStyle
 }
 
 // Measure returns the size of the image.
@@ -24,7 +23,21 @@ func (i *Image) Measure(*Layout, geom.Size[float64]) geom.Size[float64] {
 	return i.Size
 }
 
-// Draw records the picture stretched over the bounds.
+// Draw records the picture stretched over the bounds, tinted and read through the filter of the
+// style.
 func (i *Image) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
-	painter.NineSlice(i.NineSlice, bounds, painter.Style(draw.Color{}))
+	style := i.style(painter.Theme())
+	drawn := painter.Style(style.Tint)
+	drawn.Filter = style.Filter
+
+	painter.NineSlice(i.NineSlice, bounds, drawn)
+}
+
+// style returns the style of the image, its own or the theme's.
+func (i *Image) style(theme *Theme) *ImageStyle {
+	if i.Style != nil {
+		return i.Style
+	}
+
+	return &theme.Image
 }

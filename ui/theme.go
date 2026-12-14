@@ -13,6 +13,8 @@ type Theme struct {
 	Label LabelStyle
 	// Panel is the style of a panel.
 	Panel PanelStyle
+	// Image is the style of an image.
+	Image ImageStyle
 	// Button is the style of a button.
 	Button ButtonStyle
 	// Checkbox is the style of a checkbox.
@@ -45,16 +47,29 @@ type PanelStyle struct {
 	Padding geom.Padding[float64]
 }
 
+// ImageStyle is how an image looks.
+type ImageStyle struct {
+	// Tint multiplies the colors of the picture; the zero tint leaves them.
+	Tint draw.Color
+	// Filter is how the picture reads its texels where it is stretched: smooth by default, or each
+	// texel whole for pixel art.
+	Filter draw.Filter
+}
+
 // ButtonStyle is how a button looks, in each state it is drawn in.
 type ButtonStyle struct {
 	// Font is the font of the text.
 	Font text.Font
-	// Padding is the space kept between the edges of the button and its text.
+	// Padding is the space kept between the edges of the button and what it shows.
 	Padding geom.Padding[float64]
+	// IconSize is the side of the icon, in points.
+	IconSize float64
+	// Spacing is the space between the icon and the text.
+	Spacing float64
 	// Background is drawn over the bounds of the button; its normal insets are the least size of
 	// the button.
 	Background States[NineSlice]
-	// Text is the color of the text.
+	// Text is the color of the text, and the tint of the icon.
 	Text States[draw.Color]
 }
 

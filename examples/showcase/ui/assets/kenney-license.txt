@@ -1,0 +1,3 @@
+The sprites of kenney.png are cut from the UI and icon packs of Kenney (www.kenney.nl), released
+into the public domain under Creative Commons Zero, CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/

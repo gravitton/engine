@@ -1,0 +1,211 @@
+{
+ "frames": {
+  "award": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 256,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "book_open": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 320,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "crown_a": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 192,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "dice_skull": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 128,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "dice_sword": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 384,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "divider_000": {
+   "frame": {
+    "h": 22,
+    "w": 96,
+    "x": 96,
+    "y": 0
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 22,
+    "w": 96
+   },
+   "spriteSourceSize": {
+    "h": 22,
+    "w": 96,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "panel_000": {
+   "frame": {
+    "h": 48,
+    "w": 48,
+    "x": 48,
+    "y": 0
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 48,
+    "w": 48
+   },
+   "spriteSourceSize": {
+    "h": 48,
+    "w": 48,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "panel_017": {
+   "frame": {
+    "h": 48,
+    "w": 48,
+    "x": 0,
+    "y": 0
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 48,
+    "w": 48
+   },
+   "spriteSourceSize": {
+    "h": 48,
+    "w": 48,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "shield": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  },
+  "sword": {
+   "frame": {
+    "h": 64,
+    "w": 64,
+    "x": 64,
+    "y": 48
+   },
+   "rotated": false,
+   "sourceSize": {
+    "h": 64,
+    "w": 64
+   },
+   "spriteSourceSize": {
+    "h": 64,
+    "w": 64,
+    "x": 0,
+    "y": 0
+   },
+   "trimmed": false
+  }
+ },
+ "meta": {
+  "image": "kenney.png",
+  "size": {
+   "h": 112,
+   "w": 448
+  }
+ }
+}

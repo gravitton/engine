@@ -70,11 +70,16 @@ type theme struct {
 	tall ui.PanelStyle
 	// selected is the style of the button of the tab or the palette shown.
 	selected ui.ButtonStyle
+	// kenney is the style of a panel of the Kenney sheet, tinted by the palette.
+	kenney ui.PanelStyle
+	// icon is the style of an icon of the Kenney sheet, tinted by the palette and read texel by
+	// texel.
+	icon ui.ImageStyle
 }
 
 // newTheme returns the theme of the palette with text in the font, its backgrounds drawn once into
 // textures of their own.
-func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme {
+func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded sprites) *theme {
 	button := func(fill, border draw.Color) ui.NineSlice {
 		return ui.FlatBox{Fill: fill, Border: border, Width: 1, Radius: 6}.NineSlice(textures)
 	}
@@ -100,7 +105,7 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme
 				Background: ui.FlatBox{Fill: palette.surface, Border: palette.edge, Width: 2, Radius: 12}.NineSlice(textures),
 				Padding:    geom.PadU(18.0),
 			},
-			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), Background: normal, Text: text},
+			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), IconSize: 24, Spacing: 8, Background: normal, Text: text},
 			Checkbox: ui.CheckboxStyle{
 				Font:    font,
 				Size:    18,
@@ -135,6 +140,8 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme
 		card:     ui.PanelStyle{Background: ui.FlatBox{Fill: palette.card, Radius: 8}.NineSlice(textures), Padding: geom.PadU(12.0)},
 		chip:     ui.PanelStyle{Background: chip, Padding: geom.PadXY(10.0, 4)},
 		tall:     ui.PanelStyle{Background: chip, Padding: geom.PadXY(10.0, 16)},
-		selected: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), Background: selected, Text: text},
+		selected: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), IconSize: 24, Spacing: 8, Background: selected, Text: text},
+		kenney:   ui.PanelStyle{Background: loaded.panel, Tint: palette.edge, Padding: geom.PadU(20.0)},
+		icon:     ui.ImageStyle{Tint: palette.accent, Filter: draw.FilterNearest},
 	}
 }

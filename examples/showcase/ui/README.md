@@ -16,6 +16,9 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   the end, and a longer text in a `Scroll`, clipped to it and scrolled by the wheel.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
+- **Assets** – sprites of a sheet `atlas` reads, white so a style tints them in the palette: a
+  panel stretched as a `NineSlice`, a divider, icons an `ImageStyle` tints and reads texel by
+  texel, and a `Button` with an `Icon` tinted as its text.
 - **Events** – a `Button` stopping its left clicks, a disabled one leaving its clicks to the
   widgets holding it, and a box a `Listener` hears with every mouse button, beside the presses,
   releases and clicks `Root.Observe` was handed, kept in a `Scroll`.
@@ -34,7 +37,8 @@ a click on the panel does not, since the interface is a `Claimer` that takes the
 `Root.Claim` while the pointer is over it.
 
 The font is Go Regular by Bigelow & Holmes, under the license in
-[assets/go-regular-license.txt](assets/go-regular-license.txt).
+[assets/go-regular-license.txt](assets/go-regular-license.txt). The sprites are cut from the packs
+of Kenney, in the public domain as [assets/kenney-license.txt](assets/kenney-license.txt) says.
 
 ![UI](screencast.gif)
 

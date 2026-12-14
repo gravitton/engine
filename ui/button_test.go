@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -23,6 +24,29 @@ func TestButton_Measure(t *testing.T) {
 
 		g.Step(1)
 		assert.Equal(t, boundsOf(t, g, root, button).Size(), root.Theme.Button.Font.Measure("Go").GrowXY(16, 8))
+	})
+	t.Run("the icon and the text, the spacing between them, with the padding around them", func(t *testing.T) {
+		var button *ui.Button
+		g, root := start(t, func(textures *engine.Textures) ui.Widget {
+			button = &ui.Button{Text: "Go", Icon: ui.FlatBox{Fill: markFill}.NineSlice(textures)}
+
+			return &ui.Anchor{Child: button}
+		})
+
+		g.Step(1)
+		text := root.Theme.Button.Font.Measure("Go")
+		assert.Equal(t, boundsOf(t, g, root, button).Size(), geom.Sz(10+4+text.Width+16, max(10, text.Height)+8))
+	})
+	t.Run("the icon alone without a text", func(t *testing.T) {
+		var button *ui.Button
+		g, root := start(t, func(textures *engine.Textures) ui.Widget {
+			button = &ui.Button{Icon: ui.FlatBox{Fill: markFill}.NineSlice(textures)}
+
+			return &ui.Anchor{Child: button}
+		})
+
+		g.Step(1)
+		assert.Equal(t, boundsOf(t, g, root, button).Size(), geom.Sz(26.0, 18))
 	})
 	t.Run("at least the insets of the background", func(t *testing.T) {
 		var button *ui.Button
@@ -62,6 +86,19 @@ func TestButton_Draw(t *testing.T) {
 		g.Step(2)
 		assert.Contains(t, tints(g.Commands()), disabledText)
 		assert.NotContains(t, tints(g.Commands()), pressedText)
+	})
+	t.Run("draws the icon before the text, in the color of the text", func(t *testing.T) {
+		var button *ui.Button
+		g, root := start(t, func(textures *engine.Textures) ui.Widget {
+			button = &ui.Button{Text: "Go", Icon: ui.FlatBox{Fill: draw.RGB(255, 255, 255)}.NineSlice(textures)}
+
+			return &ui.Anchor{Child: button}
+		})
+
+		g.Step(1)
+		bounds := boundsOf(t, g, root, button)
+		assert.Equal(t, g.Capture().RGBAAt(int(bounds.Min.X)+12, int(bounds.Center().Y)), opaque(normalText))
+		assert.Equal(t, slices.Collect(root.Theme.Button.Font.Texts(g.Commands())), []string{"Go"})
 	})
 	t.Run("draws the text as it looks pressed while checked", func(t *testing.T) {
 		g, _ := start(t, centered(&ui.Button{Text: "Go", Checked: true}))
