@@ -657,7 +657,7 @@ func layers(recording *engine.LastFrame) []uint32 {
 // sceneFunc is a scene that draws with the function and does nothing in a tick.
 type sceneFunc func(screen *engine.Screen)
 
-func (s sceneFunc) Tick(_ *engine.Context) {
+func (s sceneFunc) Tick(*engine.Context) {
 }
 
 func (s sceneFunc) Draw(screen *engine.Screen, _ float64) {
