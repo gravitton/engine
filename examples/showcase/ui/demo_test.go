@@ -37,6 +37,17 @@ func TestDemo(t *testing.T) {
 		g.Scroll(-1, g.Input.Cursor)
 		g.Step(6)
 	}
+	visit(&f.showcase.name)
+	for _, letter := range []string{"A", "d", "a"} {
+		g.Type(letter)
+		g.Step(6)
+	}
+	screencast.Glide(boundsOf(t, f, &f.showcase.note).Center(), 20)
+	for range 2 {
+		g.Scroll(-1, g.Input.Cursor)
+		g.Step(10)
+	}
+	g.Step(10)
 	visit(f.showcase.tabs[5])
 	g.Step(20)
 	visit(f.showcase.tabs[1])
