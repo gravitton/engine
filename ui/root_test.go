@@ -286,6 +286,32 @@ func TestRoot_Tick(t *testing.T) {
 		g.Press(input.KeyArrowUp)
 		assert.Equal(t, root.Focused(), buttons[0])
 	})
+	t.Run("moves the focus by the directional pad of any gamepad, as by the arrows", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}, &ui.Button{Text: "C"}, &ui.Button{Text: "D"}}
+		g, root := start(t, centered(&ui.Grid{Children: buttons, Columns: 2, Spacing: 10}))
+
+		g.PressGamepadButton(2, input.GamepadButtonDpadRight)
+		g.PressGamepadButton(2, input.GamepadButtonDpadRight)
+		assert.Equal(t, root.Focused(), buttons[1])
+		g.PressGamepadButton(0, input.GamepadButtonDpadDown)
+		assert.Equal(t, root.Focused(), buttons[3])
+		g.PressGamepadButton(0, input.GamepadButtonDpadLeft)
+		g.PressGamepadButton(0, input.GamepadButtonDpadUp)
+		assert.Equal(t, root.Focused(), buttons[0])
+	})
+	t.Run("presses the widget with the focus by the south button of a gamepad, as by Enter", func(t *testing.T) {
+		clicks := 0
+		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
+			clicks++
+		}}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		g.PressGamepadButton(1, input.GamepadButtonSouth)
+		g.PressGamepadButton(1, input.GamepadButtonEast)
+		assert.Equal(t, clicks, 1)
+	})
 	t.Run("hands the keys to the widget with the focus and up the handlers holding it", func(t *testing.T) {
 		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
 		var keys []input.Key
@@ -339,13 +365,13 @@ func TestRoot_Claim(t *testing.T) {
 		state := input.State{Mouse: input.Mouse{Cursor: boundsOf(t, g, root, target).Center()}}
 		assert.Equal(t, root.Claim(state), input.SetOf(input.DeviceMouse))
 	})
-	t.Run("claims the keyboard while a widget has the focus", func(t *testing.T) {
+	t.Run("claims the keyboard and the gamepads while a widget has the focus", func(t *testing.T) {
 		button := &ui.Button{Text: "One"}
 		g, root := start(t, centered(button))
 
 		root.Focus(button)
 		g.Step(1)
-		assert.Equal(t, root.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1)}}), input.SetOf(input.DeviceKeyboard))
+		assert.Equal(t, root.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1)}}), input.SetOf(input.DeviceKeyboard, input.DeviceGamepad))
 	})
 	t.Run("claims nothing beside the handlers", func(t *testing.T) {
 		g, root := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))

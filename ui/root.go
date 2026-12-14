@@ -83,14 +83,14 @@ func (r *Root) Tick(context *engine.Context) {
 }
 
 // Claim returns the mouse while the cursor of the state is over a handler as the last tick laid the
-// tree out, or a button pressed on one is still held, and the keyboard while a widget has the
-// focus: what the interface takes from the scenes below the one it is in.
+// tree out, or a button pressed on one is still held, and the keyboard and the gamepads while a
+// widget has the focus: what the interface takes from the scenes below the one it is in.
 //
 //engine:simulation
 func (r *Root) Claim(state input.State) input.Set[input.Device] {
 	var claim input.Set[input.Device]
 	if r.focused != nil {
-		claim = claim.Add(input.DeviceKeyboard)
+		claim = claim.Add(input.DeviceKeyboard).Add(input.DeviceGamepad)
 	}
 
 	if r.layout.handlerAt(state.Mouse.Cursor) >= 0 || r.isPressing(state.Mouse) {
@@ -236,33 +236,48 @@ func (r *Root) releasedOf(button input.MouseButton, target int) int {
 	return r.layout.indexOf(r.pressed[button])
 }
 
-// pressKeys hands the widget with the focus each key pressed in the tick, and moves the focus by
-// those it does not stop: Tab to the next widget that takes it, back with Shift, and an arrow to
-// the nearest that way. With no focus, a key that moves it gives it to the first.
+// pressKeys hands the widget with the focus each key pressed in the tick, and each button of a
+// gamepad as the key it stands for, and moves the focus by those it does not stop: Tab to the next
+// widget that takes it, back with Shift, and an arrow or the directional pad to the nearest that
+// way. With no focus, a key that moves it gives it to the first.
 //
 //engine:simulation
 func (r *Root) pressKeys(context *engine.Context) {
 	keys := context.Input.Keys
-	if keys.Pressed.IsEmpty() {
-		return
-	}
+	shifted := keys.Held.ContainsAny(input.KeyShiftLeft, input.KeyShiftRight)
 
-	for _, key := range input.Keys() {
-		if !keys.Pressed.Contains(key) {
-			continue
-		}
-
-		if r.focused != nil {
-			event := Event{Kind: EventKey, Key: key, Cursor: context.Input.Mouse.Cursor, context: context}
-			r.dispatch(r.layout.indexOf(r.focused), event)
-
-			if r.event.stopped {
-				continue
+	if !keys.Pressed.IsEmpty() {
+		for _, key := range input.Keys() {
+			if keys.Pressed.Contains(key) {
+				r.pressKey(context, key, shifted)
 			}
 		}
-
-		r.navigate(key, keys.Held.ContainsAny(input.KeyShiftLeft, input.KeyShiftRight))
 	}
+
+	for _, gamepad := range context.Input.Gamepads {
+		for _, button := range gamepadKeys {
+			if gamepad.Pressed.Contains(button.button) {
+				r.pressKey(context, button.key, false)
+			}
+		}
+	}
+}
+
+// pressKey hands the widget with the focus the key, and moves the focus by it where the widget does
+// not stop it.
+//
+//engine:simulation
+func (r *Root) pressKey(context *engine.Context, key input.Key, shifted bool) {
+	if r.focused != nil {
+		event := Event{Kind: EventKey, Key: key, Cursor: context.Input.Mouse.Cursor, context: context}
+		r.dispatch(r.layout.indexOf(r.focused), event)
+
+		if r.event.stopped {
+			return
+		}
+	}
+
+	r.navigate(key, shifted)
 }
 
 // navigate moves the focus by the key, backward through Tab with the shift.
@@ -374,4 +389,20 @@ func (r *Root) stateOf(widget Widget) State {
 	}
 
 	return StateHovered
+}
+
+// gamepadKey is a button of a gamepad and the key the interface takes it for.
+type gamepadKey struct {
+	button input.GamepadButton
+	key    input.Key
+}
+
+// gamepadKeys are the buttons of a gamepad the interface takes for keys: the directional pad for the
+// arrows, and the south button for Enter.
+var gamepadKeys = [...]gamepadKey{
+	{input.GamepadButtonDpadUp, input.KeyArrowUp},
+	{input.GamepadButtonDpadDown, input.KeyArrowDown},
+	{input.GamepadButtonDpadLeft, input.KeyArrowLeft},
+	{input.GamepadButtonDpadRight, input.KeyArrowRight},
+	{input.GamepadButtonSouth, input.KeyEnter},
 }

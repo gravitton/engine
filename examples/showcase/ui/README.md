@@ -50,14 +50,16 @@ go -C examples run ./showcase/ui
 
 ## Input
 
-| Input                       | Action                                                   |
-|-----------------------------|----------------------------------------------------------|
-| Left mouse button dragged   | Drags the thumb of a slider                              |
-| Left mouse button on a tab  | Shows its page                                           |
-| Left mouse button elsewhere | Presses the widget under it, or lights a spark beside it |
-| Any mouse button on the box | Is logged on the Events page                             |
-| Mouse wheel                 | Scrolls the text or the log under it                     |
-| Tab, Shift and Tab          | Moves the focus to the next control, or back             |
-| Arrow keys                  | Moves the focus that way, or steps the slider it is on   |
-| Enter or Space              | Presses the button or the checkbox with the focus        |
-| Closing the window          | Quits                                                    |
+| Input                        | Action                                                   |
+|------------------------------|----------------------------------------------------------|
+| Left mouse button dragged    | Drags the thumb of a slider                              |
+| Left mouse button on a tab   | Shows its page                                           |
+| Left mouse button elsewhere  | Presses the widget under it, or lights a spark beside it |
+| Any mouse button on the box  | Is logged on the Events page                             |
+| Mouse wheel                  | Scrolls the text or the log under it                     |
+| Tab, Shift and Tab           | Moves the focus to the next control, or back             |
+| Arrow keys                   | Moves the focus that way, or steps the slider it is on   |
+| Enter or Space               | Presses the button or the checkbox with the focus        |
+| Directional pad of a gamepad | Moves the focus that way, or steps the slider it is on   |
+| South button of a gamepad    | Presses the button or the checkbox with the focus        |
+| Closing the window           | Quits                                                    |
