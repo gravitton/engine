@@ -100,12 +100,12 @@ func (f Font) Measure(text string) geom.Size[float64] {
 	return size
 }
 
-// Lines returns an iterator over the lines of the text, each broken at its spaces to fit the width,
-// a word wider than the width alone on its line, and the spaces where a line breaks dropped; an
-// infinite width breaks none. An empty text has no line, and a trailing newline starts none, as
-// Measure counts them.
-func (f Font) Lines(text string, width float64) iter.Seq[string] {
-	return func(yield func(string) bool) {
+// Lines returns an iterator over the lines of the text and the index of the byte each starts at,
+// each broken at its spaces to fit the width, a word wider than the width alone on its line, and
+// the spaces where a line breaks dropped; an infinite width breaks none. An empty text has no line,
+// and a trailing newline starts none, as Measure counts them.
+func (f Font) Lines(text string, width float64) iter.Seq2[int, string] {
+	return func(yield func(int, string) bool) {
 		for start := 0; start < len(text); {
 			paragraph := text[start:]
 			end := strings.IndexByte(paragraph, '\n')
@@ -114,7 +114,7 @@ func (f Font) Lines(text string, width float64) iter.Seq[string] {
 			}
 
 			cut := f.fit(paragraph[:end], width)
-			if !yield(paragraph[:cut]) {
+			if !yield(start, paragraph[:cut]) {
 				return
 			}
 

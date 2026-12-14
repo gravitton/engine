@@ -152,20 +152,35 @@ func TestFont_Lines(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			assert.Equal(t, slices.Collect(font.Lines(c.text, c.width)), c.lines)
+			var lines []string
+			for _, line := range font.Lines(c.text, c.width) {
+				lines = append(lines, line)
+			}
+			assert.Equal(t, lines, c.lines)
 		})
 	}
 	t.Run("stops where the range stops", func(t *testing.T) {
 		var first string
-		for line := range font.Lines("one\ntwo", math.Inf(1)) {
+		for _, line := range font.Lines("one\ntwo", math.Inf(1)) {
 			first = line
 			break
 		}
 		assert.Equal(t, first, "one")
 	})
+	t.Run("gives the index of the byte each line starts at", func(t *testing.T) {
+		var starts []int
+		for start, line := range font.Lines("one two\n\n  three four", 30) {
+			starts = append(starts, start)
+			assert.Equal(t, "one two\n\n  three four"[start:start+len(line)], line)
+		}
+		assert.Equal(t, starts, []int{0, 4, 8, 9, 17})
+	})
 	t.Run("counts as many lines as Measure does", func(t *testing.T) {
 		for _, each := range []string{"one", "one\ntwo\n", "a\n\nb", ""} {
-			count := len(slices.Collect(font.Lines(each, math.Inf(1))))
+			count := 0
+			for range font.Lines(each, math.Inf(1)) {
+				count++
+			}
 			assert.Equal(t, float64(count)*font.LineHeight(), font.Measure(each).Height, each)
 		}
 	})

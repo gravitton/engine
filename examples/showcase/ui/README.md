@@ -13,8 +13,9 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   a `Slider` set by pressing and dragging it, and a disabled one; and `ProgressBar`s filling along
   and up, animated by the tick.
 - **Text** – a paragraph a `Label` wraps to three widths and aligns at the start, the center and
-  the end, a longer text in a `Scroll`, clipped to it and scrolled by the wheel, and a
-  `TextField` a press gives the focus to, typed into and edited by its keys.
+  the end, a longer text in a `Scroll`, clipped to it and scrolled by the wheel, a `TextField` a
+  press gives the focus to, typed into and edited by its keys, and a `TextArea` of lines wrapped to
+  its width, broken by Enter, walked by the arrows and scrolled by the wheel.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
 - **Assets** – sprites of a sheet `atlas` reads, white so a style tints them in the palette: a
@@ -57,10 +58,12 @@ go -C examples run ./showcase/ui
 | Left mouse button on a tab   | Shows its page                                           |
 | Left mouse button elsewhere  | Presses the widget under it, or lights a spark beside it |
 | Any mouse button on the box  | Is logged on the Events page                             |
-| Mouse wheel                  | Scrolls the text or the log under it                     |
+| Mouse wheel                  | Scrolls the text, the text area or the log under it      |
 | Tab, Shift and Tab           | Moves the focus to the next control, or back             |
 | Arrow keys                   | Moves the focus that way, or steps the slider it is on   |
 | Enter or Space               | Presses the button or the checkbox with the focus        |
+| Typing                       | Types into the text field or the area with the focus     |
+| Enter in the text area       | Breaks the line at the caret                             |
 | Directional pad of a gamepad | Moves the focus that way, or steps the slider it is on   |
 | South button of a gamepad    | Presses the button or the checkbox with the focus        |
 | Closing the window           | Quits                                                    |

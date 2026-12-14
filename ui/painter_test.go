@@ -40,6 +40,43 @@ func TestPainter_Style(t *testing.T) {
 	assert.Equal(t, style, draw.Style{Order: 5, Tint: draw.RGB(1, 2, 3)})
 }
 
+func TestPainter_StyleWithin(t *testing.T) {
+	t.Run("clips to the bounds in no scroll", func(t *testing.T) {
+		var style draw.Style
+		inside := geom.BoxFromMin(geom.Pt(10.0, 20), geom.Sz(30.0, 40))
+		g, _ := start(t, centered(&painted{paint: func(painter *ui.Painter, _ geom.Box[float64]) {
+			style = painter.StyleWithin(draw.RGB(1, 2, 3), inside)
+		}}))
+
+		g.Step(1)
+		assert.Equal(t, style, draw.Style{Tint: draw.RGB(1, 2, 3), Clip: inside.Int()})
+	})
+	t.Run("clips to what the bounds share with the scroll", func(t *testing.T) {
+		var style draw.Style
+		var bounds geom.Box[float64]
+		widget := &painted{paint: func(painter *ui.Painter, drawn geom.Box[float64]) {
+			bounds = drawn.Translate(geom.Vec(0.0, 15))
+			style = painter.StyleWithin(draw.RGB(1, 2, 3), bounds)
+		}}
+		scroll := &ui.Scroll{Child: widget, Size: geom.Sz(41.0, 30)}
+		g, root := start(t, centered(scroll))
+
+		g.Step(1)
+		clip := boundsOf(t, g, root, scroll).Int()
+		assert.Equal(t, style.Clip, geom.BoxFromMinMax(bounds.Int().Min, geom.Pt(bounds.Int().Max.X, clip.Max.Y)))
+	})
+	t.Run("hides all where the bounds share nothing with the scroll", func(t *testing.T) {
+		var style draw.Style
+		widget := &painted{paint: func(painter *ui.Painter, drawn geom.Box[float64]) {
+			style = painter.StyleWithin(draw.RGB(1, 2, 3), drawn.Translate(geom.Vec(0.0, 100)))
+		}}
+		g, _ := start(t, centered(&ui.Scroll{Child: widget, Size: geom.Sz(41.0, 30)}))
+
+		g.Step(1)
+		assert.Equal(t, style.Clip.Size(), geom.Size[int]{})
+	})
+}
+
 func TestPainter_NineSlice(t *testing.T) {
 	g, root := start(t, centered(&painted{paint: func(painter *ui.Painter, bounds geom.Box[float64]) {
 		painter.NineSlice(painter.Theme().Panel.Background, bounds, painter.Style(draw.RGB(1, 2, 3)))

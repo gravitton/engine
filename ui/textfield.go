@@ -55,8 +55,7 @@ func (t *TextField) Draw(painter *Painter, bounds geom.Box[float64], state State
 	caret := style.Font.Measure(t.Text[:t.byteAt(t.caretIn())]).Width
 	left := inner.Min.X - max(caret-inner.Width(), 0)
 	top := inner.Center().Y - style.Font.LineHeight()/2
-	clipped := painter.Style(style.Text.In(state))
-	clipped.Clip = t.clipOf(clipped.Clip, inner.Int())
+	clipped := painter.StyleWithin(style.Text.In(state), inner)
 
 	painter.NineSlice(style.Background.In(state), bounds, painter.Style(draw.Color{}))
 	style.Font.Draw(painter.Target(), t.Text, geom.TranslationMatrix(geom.Pt(left, top).Round().XY()), clipped)
@@ -195,21 +194,6 @@ func (t *TextField) byteAt(index int) int {
 	}
 
 	return len(t.Text)
-}
-
-// clipOf returns the inside of the field within the clip the field is drawn in, an empty box away
-// from the origin where they share nothing, and the inside alone for no clip.
-func (t *TextField) clipOf(clip, inside geom.Box[int]) geom.Box[int] {
-	if clip.IsZero() {
-		return inside
-	}
-
-	common, ok := clip.ClipBox(inside)
-	if !ok {
-		return geom.BoxFromMin(inside.Min.AddXY(1, 1), geom.Size[int]{})
-	}
-
-	return common
 }
 
 // nearest returns the index of the rune whose start lies nearest the offset from the start of the

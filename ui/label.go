@@ -29,7 +29,7 @@ func (l *Label) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	font := l.style(layout.Theme()).Font
 
 	var size geom.Size[float64]
-	for line := range font.Lines(l.Text, l.widthOf(available.Width)) {
+	for _, line := range font.Lines(l.Text, l.widthOf(available.Width)) {
 		size.Width = max(size.Width, font.Measure(line).Width)
 		size.Height += font.LineHeight()
 	}
@@ -50,7 +50,7 @@ func (l *Label) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
 	}
 	top := bounds.Center().Y - float64(float64(count)*font.LineHeight())/2
 
-	for line := range font.Lines(l.Text, width) {
+	for _, line := range font.Lines(l.Text, width) {
 		size := geom.Sz(font.Measure(line).Width, font.LineHeight())
 		left, _ := l.Align.place(bounds.Min.X, bounds.Width(), size.Width)
 		painter.Text(font, line, geom.BoxFromMin(geom.Pt(left, top), size), painter.Style(style.Tint))

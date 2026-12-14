@@ -31,6 +31,29 @@ func (p *Painter) Style(tint draw.Color) draw.Style {
 	return draw.Style{Order: p.order, Tint: tint, Clip: p.clip}
 }
 
+// StyleWithin returns the style of the root with the tint, clipped to the bounds within the scroll
+// the widget drawn is in, which hides all where they share nothing.
+func (p *Painter) StyleWithin(tint draw.Color, bounds geom.Box[float64]) draw.Style {
+	style := p.Style(tint)
+	inside := bounds.Int()
+	if p.clip.IsZero() {
+		style.Clip = inside
+
+		return style
+	}
+
+	common, ok := p.clip.ClipBox(inside)
+	if !ok {
+		style.Clip = geom.BoxFromMin(inside.Min.AddXY(1, 1), geom.Size[int]{})
+
+		return style
+	}
+
+	style.Clip = common
+
+	return style
+}
+
 // NineSlice records the nine-slice stretched over the bounds in the style.
 func (p *Painter) NineSlice(image NineSlice, bounds geom.Box[float64], style draw.Style) {
 	image.Draw(p.target, bounds, style)

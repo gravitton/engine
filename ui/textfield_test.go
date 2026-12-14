@@ -51,7 +51,7 @@ func TestTextField_Draw(t *testing.T) {
 		field := &ui.TextField{Text: "a long line of text", Width: 30}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 1)
+		focusAt(t, g, root, field, 1, 6)
 		g.Press(input.KeyEnd)
 		inner := boundsOf(t, g, root, field).Inset(geom.PadU(4.0))
 		first := g.Commands()[1]
@@ -101,7 +101,7 @@ func TestTextField_Handle(t *testing.T) {
 		}}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 0)
+		focusAt(t, g, root, field, 0, 6)
 		g.Type("hé")
 		g.Type("llo")
 		assert.Equal(t, field.Text, "héllo")
@@ -111,7 +111,7 @@ func TestTextField_Handle(t *testing.T) {
 		field := &ui.TextField{Text: "abcd", Width: 100}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 15)
+		focusAt(t, g, root, field, 15, 6)
 		g.Type("X")
 		assert.Equal(t, field.Text, "abXcd")
 	})
@@ -119,7 +119,7 @@ func TestTextField_Handle(t *testing.T) {
 		field := &ui.TextField{Text: "ab", Width: 100}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 90)
+		focusAt(t, g, root, field, 90, 6)
 		g.Type("X")
 		assert.Equal(t, field.Text, "abX")
 	})
@@ -127,7 +127,7 @@ func TestTextField_Handle(t *testing.T) {
 		field := &ui.TextField{Text: "abcd", Width: 100}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 90)
+		focusAt(t, g, root, field, 90, 6)
 		g.Press(input.KeyBackspace)
 		g.Press(input.KeyHome)
 		g.Press(input.KeyDelete)
@@ -144,7 +144,7 @@ func TestTextField_Handle(t *testing.T) {
 		field := &ui.TextField{Text: "ab", Width: 100}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 0)
+		focusAt(t, g, root, field, 0, 6)
 		g.Press(input.KeyBackspace)
 		g.Press(input.KeyArrowLeft)
 		g.Press(input.KeyEnd)
@@ -156,7 +156,7 @@ func TestTextField_Handle(t *testing.T) {
 		field := &ui.TextField{Text: "abcd", Width: 100}
 		g, root := start(t, centered(field))
 
-		focusAt(t, g, root, field, 90)
+		focusAt(t, g, root, field, 90, 6)
 		field.Text = "a"
 		g.Type("X")
 		assert.Equal(t, field.Text, "aX")
@@ -166,7 +166,7 @@ func TestTextField_Handle(t *testing.T) {
 		below := &ui.Button{Text: "Below"}
 		g, root := start(t, centered(&ui.Column{Children: []ui.Widget{field, below}}))
 
-		focusAt(t, g, root, field, 0)
+		focusAt(t, g, root, field, 0, 6)
 		g.Press(input.KeyArrowLeft)
 		assert.Equal[ui.Widget](t, root.Focused(), field)
 		g.Press(input.KeyArrowDown)
@@ -207,10 +207,11 @@ func TestTextField_FocusesOnPress(t *testing.T) {
 	assert.True(t, (&ui.TextField{}).FocusesOnPress())
 }
 
-// focusAt clicks the field the offset into its text, giving it the focus there.
-func focusAt(t *testing.T, g *enginetest.Game, root *ui.Root, field *ui.TextField, offset float64) {
+// focusAt clicks the widget at the offsets from the corner of its inside, within its padding, giving
+// it the focus there.
+func focusAt(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget, x, y float64) {
 	t.Helper()
-	inner := boundsOf(t, g, root, field).Inset(geom.PadU(4.0))
-	g.Click(input.MouseButtonLeft, geom.Pt(inner.Min.X+offset, inner.Center().Y))
-	assert.Equal[ui.Widget](t, root.Focused(), field)
+	inner := boundsOf(t, g, root, widget).Inset(geom.PadU(4.0))
+	g.Click(input.MouseButtonLeft, inner.Min.AddXY(x, y))
+	assert.Equal[ui.Widget](t, root.Focused(), widget)
 }

@@ -25,6 +25,7 @@ type showcase struct {
 	story    ui.Scroll
 	name     ui.TextField
 	greeting ui.Label
+	note     ui.TextArea
 }
 
 // page is a page of the showcase and the name of its tab.

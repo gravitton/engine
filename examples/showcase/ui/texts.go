@@ -15,8 +15,8 @@ A scroll shows its child through a window of its own size, clipped there, and th
 
 Nothing here allocates in a tick: the lines are slices of the text, and the clip is a box each widget is drawn within.`
 
-// texts returns the page of the text: a paragraph wrapped in three widths and alignments, and a
-// longer text in a scroll.
+// texts returns the page of the text: a paragraph wrapped in three widths and alignments, a longer
+// text in a scroll, a field that greets the name typed into it, and an area of lines to type.
 func (s *showcase) texts() ui.Widget {
 	aligned := &ui.Row{Spacing: spacing, Align: ui.AlignStart}
 	for _, align := range []ui.Align{ui.AlignStart, ui.AlignCenter, ui.AlignEnd} {
@@ -29,6 +29,7 @@ func (s *showcase) texts() ui.Widget {
 	s.name = ui.TextField{Width: 200, OnChange: func(*ui.Event) {
 		s.greet()
 	}}
+	s.note = ui.TextArea{Text: "Enter breaks a line here; a long one wraps to the width.\nThe wheel scrolls the lines past the bottom, and the caret moving brings its line back.", Size: geom.Sz(220.0, 60)}
 
 	return &ui.Column{
 		Children: []ui.Widget{
@@ -38,10 +39,17 @@ func (s *showcase) texts() ui.Widget {
 				Spacing:  spacing,
 				Align:    ui.AlignStart,
 			},
-			s.card("a TextField a press gives the focus to, typed into", &ui.Row{
-				Children: []ui.Widget{&s.name, &ui.Sized{Child: &s.greeting, Size: geom.Sz(220.0, 0)}},
-				Spacing:  spacing,
-			}),
+			&ui.Row{
+				Children: []ui.Widget{
+					s.card("a TextField a press gives the focus to, typed into", &ui.Row{
+						Children: []ui.Widget{&s.name, &ui.Sized{Child: &s.greeting, Size: geom.Sz(160.0, 0)}},
+						Spacing:  spacing,
+					}),
+					s.card("a TextArea of lines, broken by Enter, scrolled by the wheel", &s.note),
+				},
+				Spacing: spacing,
+				Align:   ui.AlignStart,
+			},
 		},
 		Spacing: spacing,
 		Align:   ui.AlignStart,
