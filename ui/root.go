@@ -1,0 +1,196 @@
+package ui
+
+import (
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
+)
+
+// Root is the host of a tree of widgets on the screen: it holds the top widget, laid out over the
+// whole screen and acted on by the pointer of a tick, and drawn as it was last laid out. The zero
+// value lays out nothing until Child is set.
+type Root struct {
+	// Theme is how the widgets look where they have no style of their own.
+	Theme Theme
+	// Child is the top widget, given the whole screen.
+	Child Widget
+	// Order is the order of the style everything of the interface is drawn in.
+	Order int32
+	// Observe is given every event once the handlers are done with it, so IsStopped tells whether
+	// one stopped it; nil observes nothing. The event is the root's own, filled anew for the next,
+	// so it is read during the call alone.
+	Observe func(event *Event)
+
+	layout  Layout
+	painter Painter
+	event   Event
+	hovered Widget
+	pressed [input.MouseButtonMax + 1]Widget
+}
+
+// Tick lays the tree out over the screen of the context and hands the handlers the events of the
+// pointer in the tick: the handler under the cursor is entered and the one it leaves left, and for
+// each mouse button, the handler under where it went down is pressed, the one pressed released, or
+// the one under the cursor where none was, and the one under the cursor clicked where it is the one
+// pressed. A press whose button went up in a tick the root did not see is forgotten.
+//
+//engine:simulation
+func (r *Root) Tick(context *engine.Context) {
+	r.layout.reset(&r.Theme)
+	if r.Child != nil {
+		r.layout.Arrange(r.Child, geom.BoxFromSize(context.Screen.Float()))
+	}
+
+	mouse := context.Input.Mouse
+	r.forgetReleased(mouse)
+
+	target := r.layout.handlerAt(mouse.Cursor)
+	hovered := r.widgetOf(target)
+	if hovered != r.hovered {
+		r.dispatchTo(r.hovered, Event{Kind: EventLeave, Cursor: mouse.Cursor, context: context})
+		r.hovered = hovered
+		r.dispatchTo(hovered, Event{Kind: EventEnter, Cursor: mouse.Cursor, context: context})
+	}
+
+	if !mouse.Pressed.IsEmpty() {
+		pressed := r.layout.handlerAt(mouse.PressedAt)
+		for _, button := range input.MouseButtons() {
+			if mouse.Pressed.Contains(button) {
+				r.pressed[button] = r.widgetOf(pressed)
+				event := Event{Kind: EventPress, Button: button, Cursor: mouse.PressedAt, context: context}
+				r.dispatch(pressed, event)
+			}
+		}
+	}
+
+	for _, button := range input.MouseButtons() {
+		if mouse.Released.Contains(button) {
+			event := Event{Kind: EventRelease, Button: button, Cursor: mouse.Cursor, context: context}
+			r.dispatch(r.releasedOf(button, target), event)
+			if r.pressed[button] != nil && r.pressed[button] == hovered {
+				event.Kind = EventClick
+				r.dispatch(target, event)
+			}
+			r.pressed[button] = nil
+		}
+	}
+}
+
+// Hovered returns the handler the pointer was over at the last tick, or nil where it was over none.
+func (r *Root) Hovered() Widget {
+	return r.hovered
+}
+
+// Bounds returns the bounds the last tick gave the widget, and false where it laid out no such
+// widget.
+func (r *Root) Bounds(widget Widget) (geom.Box[float64], bool) {
+	index := r.layout.indexOf(widget)
+	if index < 0 {
+		return geom.Box[float64]{}, false
+	}
+
+	return r.layout.entries[index].bounds, true
+}
+
+// Draw records the tree onto the target as the last tick laid it out, each widget after the one
+// that holds it.
+func (r *Root) Draw(target engine.Target) {
+	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order}
+
+	for _, entry := range r.layout.entries {
+		entry.widget.Draw(&r.painter, entry.bounds, r.stateOf(entry.widget))
+	}
+}
+
+// forgetReleased forgets the press of each button that went up while the root did not tick, so a
+// handler is not left pressed.
+//
+//engine:simulation
+func (r *Root) forgetReleased(mouse input.Mouse) {
+	for _, button := range input.MouseButtons() {
+		if !mouse.Held.Contains(button) && !mouse.Pressed.Contains(button) && !mouse.Released.Contains(button) {
+			r.pressed[button] = nil
+		}
+	}
+}
+
+// releasedOf returns the index of the entry the release of the button goes to: the handler pressed,
+// -1 where it is no longer laid out, or the target where none was.
+//
+//engine:simulation
+func (r *Root) releasedOf(button input.MouseButton, target int) int {
+	if r.pressed[button] == nil {
+		return target
+	}
+
+	return r.layout.indexOf(r.pressed[button])
+}
+
+// widgetOf returns the widget of the entry at the index, or nil for -1.
+//
+//engine:simulation
+func (r *Root) widgetOf(index int) Widget {
+	if index < 0 {
+		return nil
+	}
+
+	return r.layout.entries[index].widget
+}
+
+// dispatchTo hands the event to the widget alone, where it is one.
+//
+//engine:simulation
+func (r *Root) dispatchTo(widget Widget, event Event) {
+	if widget == nil {
+		return
+	}
+
+	r.event = event
+	r.event.Target = widget
+	if handler, ok := widget.(Handler); ok {
+		handler.Handle(&r.event)
+	}
+
+	r.observe(&r.event)
+}
+
+// dispatch hands the event to the handler of the entry at the index, and then to each handler
+// holding it until one stops it, where the index is not -1.
+//
+//engine:simulation
+func (r *Root) dispatch(index int, event Event) {
+	if index < 0 {
+		return
+	}
+
+	r.event = event
+	r.event.Target = r.layout.entries[index].widget
+	for i := index; i >= 0 && !r.event.stopped; i = r.layout.entries[i].parent {
+		if handler, ok := r.layout.entries[i].widget.(Handler); ok {
+			handler.Handle(&r.event)
+		}
+	}
+
+	r.observe(&r.event)
+}
+
+// observe hands the event to Observe, where it is set.
+//
+//engine:simulation
+func (r *Root) observe(event *Event) {
+	if r.Observe != nil {
+		r.Observe(event)
+	}
+}
+
+// stateOf returns the state the pointer leaves the widget in.
+func (r *Root) stateOf(widget Widget) State {
+	if widget != r.hovered {
+		return 0
+	}
+	if widget == r.pressed[input.MouseButtonLeft] {
+		return StateHovered | StatePressed
+	}
+
+	return StateHovered
+}

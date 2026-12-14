@@ -117,6 +117,7 @@ var (
 		"text":              "layers",
 		"atlas":             "layers",
 		"enginetest":        "layers",
+		"ui":                "layers",
 	}
 	allowed = map[string][]string{
 		"io":         {"io"},
@@ -125,6 +126,6 @@ var (
 		"drivers":    {"driver", "io"},
 		"internal":   {"io", "simulation", "driver"},
 		"engine":     {"io", "simulation", "driver", "internal"},
-		"layers":     {"engine", "io", "simulation", "driver", "drivers"},
+		"layers":     {"engine", "io", "simulation", "driver", "drivers", "layers"},
 	}
 )

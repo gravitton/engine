@@ -1,0 +1,424 @@
+package ui_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/enginetest"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/text"
+	"github.com/gravitton/engine/ui"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestRoot_Tick(t *testing.T) {
+	t.Run("lays out nothing without a child", func(t *testing.T) {
+		g, root := start(t, func(*engine.Textures) ui.Widget {
+			return nil
+		})
+
+		g.Click(input.MouseButtonLeft, geom.Pt(10.0, 10))
+		assert.Nil(t, root.Hovered())
+	})
+	t.Run("enters the handler under the cursor and leaves it", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.Cursor = geom.Pt(1.0, 1)
+		g.Step(1)
+		assert.Equal(t, target.events, []string{"enter None", "leave None"})
+	})
+	t.Run("presses the handler under where the press went down, and releases and clicks it", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Click(input.MouseButtonRight, boundsOf(t, g, root, target).Center())
+		assert.Equal(t, target.events, []string{"enter None", "press Right", "release Right", "click Right"})
+	})
+	t.Run("presses at where the button went down, though the cursor moved on in the same frame", func(t *testing.T) {
+		first, second := &probe{size: geom.Sz(40.0, 20)}, &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, row(first, second))
+
+		g.Step(1)
+		g.Input.Cursor = boundsOf(t, g, root, first).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Input.Cursor = boundsOf(t, g, root, second).Center()
+		g.Step(1)
+		assert.Equal(t, first.events, []string{"enter None", "leave None", "press Left"})
+		assert.Equal(t, second.events, []string{"enter None"})
+	})
+	t.Run("releases the handler pressed, and clicks none, where the button goes up over another", func(t *testing.T) {
+		first, second := &probe{size: geom.Sz(40.0, 20)}, &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, row(first, second))
+
+		g.Step(1)
+		g.Drag(input.MouseButtonLeft, boundsOf(t, g, root, first).Center(), boundsOf(t, g, root, second).Center())
+		assert.Equal(t, first.events, []string{"enter None", "press Left", "leave None", "release Left"})
+		assert.Equal(t, second.events, []string{"enter None"})
+	})
+	t.Run("releases the handler under the cursor where the button went down over none", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Step(1)
+		g.Drag(input.MouseButtonLeft, geom.Pt(1.0, 1), boundsOf(t, g, root, target).Center())
+		assert.Equal(t, target.events, []string{"enter None", "release Left"})
+	})
+	t.Run("drops the release of a handler no longer laid out", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Step(1)
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		root.Child = nil
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		g.Step(1)
+		assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None"})
+	})
+	t.Run("forgets a press whose button went up while the root did not tick", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, scene := startHost(t, centered(target))
+		root := scene.root
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		scene.paused = true
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		g.Step(1)
+		scene.paused = false
+		g.Step(2)
+		assert.Equal(t, target.state, ui.StateHovered)
+		assert.Equal(t, target.events, []string{"enter None", "press Left"})
+	})
+	t.Run("hands the events up the handlers holding the target until one stops them", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		var held []string
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			held = append(held, event.Kind.String())
+		}}
+		g, root := start(t, centered(holder))
+
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
+		target.stop = true
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
+		assert.Equal(t, held, []string{"press", "release", "click"})
+	})
+	t.Run("hands an enter and a leave to their target alone", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		var held []string
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			held = append(held, event.Kind.String())
+		}}
+		g, root := start(t, centered(holder))
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.Cursor = geom.Pt(1.0, 1)
+		g.Step(1)
+		assert.Empty(t, held)
+	})
+	t.Run("hands the event its target, button and cursor", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		var events []ui.Event
+		g, root := start(t, centered(target))
+		root.Observe = func(event *ui.Event) {
+			events = append(events, *event)
+		}
+
+		center := boundsOf(t, g, root, target).Center()
+		g.Click(input.MouseButtonMiddle, center)
+		assert.Length(t, events, 4)
+		for _, event := range events[1:] {
+			assert.Equal[ui.Widget](t, event.Target, target)
+			assert.Equal(t, event.Button, input.MouseButtonMiddle)
+			assert.Equal(t, event.Cursor, center)
+		}
+	})
+	t.Run("observes every event once the handlers are done with it", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20), stop: true}
+		var observed []string
+		g, root := start(t, centered(target))
+		root.Observe = func(event *ui.Event) {
+			observed = append(observed, event.Kind.String()+" "+strconv.FormatBool(event.IsStopped()))
+		}
+
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
+		g.Input.Cursor = geom.Pt(1.0, 1)
+		g.Step(1)
+		assert.Equal(t, observed, []string{"enter true", "press true", "release true", "click true", "leave true"})
+	})
+	t.Run("allocates nothing to click a button", func(t *testing.T) {
+		button := &ui.Button{Text: "Go"}
+		g, root := start(t, centered(button))
+
+		center := boundsOf(t, g, root, button).Center()
+		g.Click(input.MouseButtonLeft, center)
+		assert.Allocates(t, func() {
+			g.Click(input.MouseButtonLeft, center)
+		}, 0)
+	})
+}
+
+func TestRoot_Hovered(t *testing.T) {
+	t.Run("the handler the pointer is over", func(t *testing.T) {
+		panel := &ui.Panel{Child: &ui.Label{Text: "Hi"}}
+		g, root := start(t, centered(panel))
+
+		g.Input.Cursor = boundsOf(t, g, root, panel).Min.AddXY(1, 1)
+		g.Step(1)
+		assert.Equal[ui.Widget](t, root.Hovered(), panel)
+	})
+	t.Run("nil over a widget that is no handler", func(t *testing.T) {
+		label := &ui.Label{Text: "Hi"}
+		g, root := start(t, centered(label))
+
+		g.Input.Cursor = boundsOf(t, g, root, label).Center()
+		g.Step(1)
+		assert.Nil(t, root.Hovered())
+	})
+}
+
+func TestRoot_Bounds(t *testing.T) {
+	t.Run("the bounds the last tick gave the widget", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Step(1)
+		bounds, ok := root.Bounds(target)
+		assert.True(t, ok)
+		assert.Equal(t, bounds, geom.BoxFromMin(geom.Pt(300.0, 170), geom.Sz(40.0, 20)))
+	})
+	t.Run("false for a widget not laid out", func(t *testing.T) {
+		g, root := start(t, centered(&probe{}))
+
+		g.Step(1)
+		_, ok := root.Bounds(&probe{})
+		assert.False(t, ok)
+	})
+}
+
+func TestRoot_Draw(t *testing.T) {
+	t.Run("draws each widget in its bounds, after the one holding it", func(t *testing.T) {
+		var order []string
+		inner := &probe{size: geom.Sz(40.0, 20), name: "inner", order: &order}
+		outer := &holder{probe: probe{name: "outer", order: &order}, child: inner}
+		g, root := start(t, centered(outer))
+
+		g.Step(1)
+		assert.Equal(t, order, []string{"outer", "inner"})
+		assert.Equal(t, inner.bounds, boundsOf(t, g, root, inner))
+	})
+	t.Run("draws a widget in the state the pointer leaves it in", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Step(1)
+		assert.Equal(t, target.state, ui.State(0))
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		assert.Equal(t, target.state, ui.StateHovered)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		assert.Equal(t, target.state, ui.StateHovered|ui.StatePressed)
+		g.Input.Cursor = geom.Pt(1.0, 1)
+		g.Step(1)
+		assert.Equal(t, target.state, ui.State(0))
+	})
+	t.Run("draws a widget pressed with the left button alone", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonRight)
+		g.Step(2)
+		assert.Equal(t, target.state, ui.StateHovered)
+	})
+	t.Run("draws in the order of the root", func(t *testing.T) {
+		g, root := start(t, centered(&ui.Label{Text: "Hi"}))
+		root.Order = 7
+
+		g.Step(1)
+		assert.NotEmpty(t, g.Commands())
+		for _, command := range g.Commands() {
+			assert.Equal(t, command.Style.Order, int32(7))
+		}
+	})
+}
+
+// host is a scene of a root, whose tick the test may pause.
+type host struct {
+	root   *ui.Root
+	paused bool
+}
+
+func (h *host) Tick(context *engine.Context) {
+	if h.paused {
+		return
+	}
+
+	h.root.Tick(context)
+}
+
+func (h *host) Draw(screen *engine.Screen, _ float64) {
+	screen.Clear(background)
+	h.root.Draw(screen)
+}
+
+// probe is a handler of a fixed size that keeps the events, the state and the bounds it is given.
+type probe struct {
+	size      geom.Size[float64]
+	stop      bool
+	name      string
+	order     *[]string
+	events    []string
+	state     ui.State
+	bounds    geom.Box[float64]
+	theme     *ui.Theme
+	available geom.Size[float64]
+}
+
+func (p *probe) Measure(layout *ui.Layout, available geom.Size[float64]) geom.Size[float64] {
+	p.theme, p.available = layout.Theme(), available
+
+	return p.size
+}
+
+func (p *probe) Draw(_ *ui.Painter, bounds geom.Box[float64], state ui.State) {
+	p.bounds, p.state = bounds, state
+	if p.order != nil {
+		*p.order = append(*p.order, p.name)
+	}
+}
+
+func (p *probe) Handle(event *ui.Event) {
+	p.events = append(p.events, event.Kind.String()+" "+event.Button.String())
+	if p.stop {
+		event.Stop()
+	}
+}
+
+// holder is a probe holding one child over its whole bounds.
+type holder struct {
+	probe
+	child ui.Widget
+}
+
+func (h *holder) Measure(layout *ui.Layout, available geom.Size[float64]) geom.Size[float64] {
+	return layout.Measure(h.child, available)
+}
+
+func (h *holder) Arrange(layout *ui.Layout, bounds geom.Box[float64]) {
+	layout.Arrange(h.child, bounds)
+}
+
+// block is a widget of a fixed size that is no handler.
+type block struct {
+	size geom.Size[float64]
+}
+
+func (b *block) Measure(*ui.Layout, geom.Size[float64]) geom.Size[float64] {
+	return b.size
+}
+
+func (b *block) Draw(*ui.Painter, geom.Box[float64], ui.State) {
+}
+
+// start returns a game of a root over the widget the tree builds, in the test theme.
+func start(t *testing.T, tree func(textures *engine.Textures) ui.Widget) (*enginetest.Game, *ui.Root) {
+	t.Helper()
+	g, scene := startHost(t, tree)
+
+	return g, scene.root
+}
+
+// startHost returns a game of a root over the widget the tree builds, in the test theme, and the
+// scene that holds it.
+func startHost(t *testing.T, tree func(textures *engine.Textures) ui.Widget) (*enginetest.Game, *host) {
+	t.Helper()
+	scene := &host{root: &ui.Root{}}
+	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		scene.root.Theme = newTheme(services.Textures)
+		scene.root.Child = tree(services.Textures)
+
+		return scene, nil
+	})
+
+	return g, scene
+}
+
+// centered returns a tree of the widget centered on the screen.
+func centered(widget ui.Widget) func(*engine.Textures) ui.Widget {
+	return func(*engine.Textures) ui.Widget {
+		return &ui.Anchor{Child: widget}
+	}
+}
+
+// row returns a tree of the widgets in a row centered on the screen.
+func row(widgets ...ui.Widget) func(*engine.Textures) ui.Widget {
+	return func(*engine.Textures) ui.Widget {
+		return &ui.Anchor{Child: &ui.Row{Children: widgets}}
+	}
+}
+
+// boundsOf returns the bounds the root gave the widget, laying the tree out first where it has not
+// yet.
+func boundsOf(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget) geom.Box[float64] {
+	t.Helper()
+	bounds, ok := root.Bounds(widget)
+	if !ok {
+		g.Step(1)
+		bounds, ok = root.Bounds(widget)
+	}
+	assert.True(t, ok, "the widget is laid out: ")
+
+	return bounds
+}
+
+// newTheme returns the theme of the tests: the basic font, and a button whose text has a color of
+// its own in every state.
+func newTheme(textures *engine.Textures) ui.Theme {
+	font := text.BasicFont(textures)
+
+	return ui.Theme{
+		Label: ui.LabelStyle{Font: font, Tint: labelText},
+		Panel: ui.PanelStyle{Background: ui.FlatBox{Fill: panelFill}.NineSlice(textures), Padding: geom.PadU(4.0)},
+		Button: ui.ButtonStyle{
+			Font:    font,
+			Padding: geom.PadXY(8.0, 4),
+			Background: ui.States[ui.NineSlice]{
+				Normal:   ui.FlatBox{Fill: draw.RGB(50, 50, 50)}.NineSlice(textures),
+				Hovered:  ui.FlatBox{Fill: draw.RGB(60, 60, 60)}.NineSlice(textures),
+				Pressed:  ui.FlatBox{Fill: draw.RGB(70, 70, 70)}.NineSlice(textures),
+				Disabled: ui.FlatBox{Fill: draw.RGB(80, 80, 80)}.NineSlice(textures),
+			},
+			Text: ui.States[draw.Color]{
+				Normal:   normalText,
+				Hovered:  hoveredText,
+				Pressed:  pressedText,
+				Disabled: disabledText,
+			},
+		},
+	}
+}
+
+var (
+	background = draw.RGB(0, 0, 0)
+	panelFill  = draw.RGB(40, 40, 40)
+	labelText  = draw.RGB(200, 200, 200)
+
+	normalText   = draw.RGB(210, 0, 0)
+	hoveredText  = draw.RGB(0, 210, 0)
+	pressedText  = draw.RGB(0, 0, 210)
+	disabledText = draw.RGB(90, 90, 90)
+)

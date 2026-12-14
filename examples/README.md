@@ -80,6 +80,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
 26. [ecs](tutorial/26-ecs) – fireworks: rockets rising and bursting into rings of sparks that fall
     and burn out: entities of components, systems that range queries of them, and entities ended
     and made while ranged.
+27. [ui](tutorial/27-ui) – a menu of a title, a crate, a count and buttons, and a popup to confirm:
+    widgets laid out in a tree, pressed by the mouse and drawn with a theme.
 
 ## Showcase
 

@@ -1,0 +1,57 @@
+package ui
+
+// State is how a widget is drawn at a tick, the flags it holds: those the pointer leaves it in,
+// which the root gives, and disabled, which the widget adds of its own. The zero state is a widget
+// the pointer is not over.
+type State uint8
+
+const (
+	// StateHovered is a handler the pointer is over.
+	StateHovered State = 1 << iota
+	// StatePressed is a handler pressed with the left button and not yet released, while the pointer
+	// is over it.
+	StatePressed
+	// StateDisabled is a widget that ignores the pointer.
+	StateDisabled
+)
+
+// IsHovered reports whether the state holds StateHovered.
+func (s State) IsHovered() bool {
+	return s&StateHovered != 0
+}
+
+// IsPressed reports whether the state holds StatePressed.
+func (s State) IsPressed() bool {
+	return s&StatePressed != 0
+}
+
+// IsDisabled reports whether the state holds StateDisabled.
+func (s State) IsDisabled() bool {
+	return s&StateDisabled != 0
+}
+
+// States is a value of a style for each state a widget is drawn in.
+type States[T any] struct {
+	// Normal is the value of a widget the pointer is not over.
+	Normal T
+	// Hovered is the value of a widget the pointer is over.
+	Hovered T
+	// Pressed is the value of a widget pressed.
+	Pressed T
+	// Disabled is the value of a disabled widget.
+	Disabled T
+}
+
+// In returns the value for the state, disabled before pressed before hovered.
+func (s States[T]) In(state State) T {
+	switch {
+	case state.IsDisabled():
+		return s.Disabled
+	case state.IsPressed():
+		return s.Pressed
+	case state.IsHovered():
+		return s.Hovered
+	default:
+		return s.Normal
+	}
+}
