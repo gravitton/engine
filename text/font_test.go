@@ -132,6 +132,45 @@ func TestFont_Measure(t *testing.T) {
 	})
 }
 
+func TestFont_Lines(t *testing.T) {
+	font := text.BasicFont(textures(t))
+	cases := []struct {
+		name  string
+		text  string
+		width float64
+		lines []string
+	}{
+		{"breaks at the spaces to fit the width", "one two three", 50, []string{"one two", "three"}},
+		{"breaks none for an infinite width", "one two three", math.Inf(1), []string{"one two three"}},
+		{"keeps the lines of the newlines, an empty one between two", "one\n\ntwo", math.Inf(1), []string{"one", "", "two"}},
+		{"starts no line after a trailing newline", "one\n", math.Inf(1), []string{"one"}},
+		{"has no line for an empty text", "", math.Inf(1), nil},
+		{"puts a word wider than the width alone on its line", "extraordinary x", 20, []string{"extraordinary", "x"}},
+		{"drops the spaces where a line breaks", "one   two", 30, []string{"one", "two"}},
+		{"keeps the spaces that lead a paragraph", "  one", math.Inf(1), []string{"  one"}},
+		{"keeps a paragraph of spaces", "   ", math.Inf(1), []string{"   "}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Equal(t, slices.Collect(font.Lines(c.text, c.width)), c.lines)
+		})
+	}
+	t.Run("stops where the range stops", func(t *testing.T) {
+		var first string
+		for line := range font.Lines("one\ntwo", math.Inf(1)) {
+			first = line
+			break
+		}
+		assert.Equal(t, first, "one")
+	})
+	t.Run("counts as many lines as Measure does", func(t *testing.T) {
+		for _, each := range []string{"one", "one\ntwo\n", "a\n\nb", ""} {
+			count := len(slices.Collect(font.Lines(each, math.Inf(1))))
+			assert.Equal(t, float64(count)*font.LineHeight(), font.Measure(each).Height, each)
+		}
+	})
+}
+
 func TestFont_Draw(t *testing.T) {
 	font := text.BasicFont(textures(t))
 

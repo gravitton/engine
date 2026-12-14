@@ -100,6 +100,34 @@ func (f Font) Measure(text string) geom.Size[float64] {
 	return size
 }
 
+// Lines returns an iterator over the lines of the text, each broken at its spaces to fit the width,
+// a word wider than the width alone on its line, and the spaces where a line breaks dropped; an
+// infinite width breaks none. An empty text has no line, and a trailing newline starts none, as
+// Measure counts them.
+func (f Font) Lines(text string, width float64) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for start := 0; start < len(text); {
+			paragraph := text[start:]
+			end := strings.IndexByte(paragraph, '\n')
+			if end < 0 {
+				end = len(paragraph)
+			}
+
+			cut := f.fit(paragraph[:end], width)
+			if !yield(paragraph[:cut]) {
+				return
+			}
+
+			next := cut + len(paragraph[cut:end]) - len(strings.TrimLeft(paragraph[cut:end], " "))
+			if next == end {
+				next = end + 1
+			}
+
+			start += next
+		}
+	}
+}
+
 // Draw records the glyphs of the text onto the target, placed by the transform in the style. Each
 // glyph sits on a whole unit, so text drawn through a transform that keeps pixels whole stays
 // sharp.
@@ -205,6 +233,25 @@ func (f *Font) kern(face font.Face) {
 // float returns the value of a 26.6 fixed-point number.
 func (f *Font) float(value fixed.Int26_6) float64 {
 	return float64(value) / 64
+}
+
+// fit returns how much of the paragraph its first line takes: the words that fit the width, the
+// first of them whatever its width, up to the end of the last of them.
+func (f Font) fit(paragraph string, width float64) int {
+	cut := 0
+	for i := 0; i <= len(paragraph); i++ {
+		if i < len(paragraph) && (paragraph[i] != ' ' || i > 0 && paragraph[i-1] == ' ') {
+			continue
+		}
+
+		if cut > 0 && f.Measure(paragraph[:i]).Width > width {
+			break
+		}
+
+		cut = i
+	}
+
+	return cut
 }
 
 // kerning returns how far the pair moves the pen, nothing after the start of a line.

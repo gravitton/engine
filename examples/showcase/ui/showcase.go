@@ -39,6 +39,7 @@ func newShowcase(themes []*theme, samples samples) *showcase {
 		{name: "Columns & rows", content: s.lines()},
 		{name: "Grids & overlays", content: s.layouts()},
 		{name: "Controls", content: s.controlsPage()},
+		{name: "Text", content: s.texts()},
 		{name: "Nine-slice", content: s.nineSlices(samples)},
 		{name: "Events", content: s.events()},
 	}

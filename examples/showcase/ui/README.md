@@ -12,6 +12,8 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   a `Checkbox` and the status it sets; radio buttons made of checkboxes over one value of the game;
   a `Slider` set by pressing and dragging it, and a disabled one; and `ProgressBar`s filling along
   and up, animated by the tick.
+- **Text** – a paragraph a `Label` wraps to three widths and aligns at the start, the center and
+  the end.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
 - **Events** – a `Button` stopping its left clicks, a disabled one leaving its clicks to the

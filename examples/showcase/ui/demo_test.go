@@ -33,7 +33,7 @@ func TestDemo(t *testing.T) {
 	screencast.Drag(input.MouseButtonLeft, geom.Pt(volume.Max.X-10, volume.Center().Y), 30)
 	visit(f.showcase.tabs[1])
 	visit(f.showcase.palettes[1])
-	visit(f.showcase.tabs[4])
+	visit(f.showcase.tabs[5])
 	visit(&f.showcase.listened)
 	for range 3 {
 		g.Press(input.KeyTab)

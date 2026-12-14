@@ -23,10 +23,10 @@ func TestShowcase(t *testing.T) {
 	t.Run("shows the page of the tab clicked, its tab alone selected", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[4])
-		assert.Equal(t, f.showcase.pages.Index, 4)
+		click(t, g, f, f.showcase.tabs[5])
+		assert.Equal(t, f.showcase.pages.Index, 5)
 		assert.Nil(t, f.showcase.tabs[0].Style)
-		assert.Same(t, f.showcase.tabs[4].Style, &f.showcase.theme.selected)
+		assert.Same(t, f.showcase.tabs[5].Style, &f.showcase.theme.selected)
 	})
 	t.Run("restyles the interface and the field in the palette clicked", func(t *testing.T) {
 		g, f := start(t)
@@ -58,7 +58,7 @@ func TestShowcase(t *testing.T) {
 	t.Run("logs the presses, releases and clicks, and whether a handler stopped them", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[4])
+		click(t, g, f, f.showcase.tabs[5])
 		assert.Equal(t, f.showcase.log.lines[0].Text, "click Left, stopped")
 		assert.Equal(t, f.showcase.log.lines[1].Text, "release Left")
 		assert.Equal(t, f.showcase.log.lines[2].Text, "press Left")
@@ -66,7 +66,7 @@ func TestShowcase(t *testing.T) {
 	t.Run("stops a click of another button on the box a listener hears", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[4])
+		click(t, g, f, f.showcase.tabs[5])
 		g.Step(1)
 		g.Click(input.MouseButtonRight, boundsOf(t, f, &f.showcase.listened).Center())
 		assert.Equal(t, f.showcase.log.lines[0].Text, "click Right, stopped")

@@ -20,8 +20,9 @@ func TestSized_Measure(t *testing.T) {
 		size  geom.Size[float64]
 	}{
 		{"its size without a child", &ui.Sized{Size: geom.Sz(40.0, 20)}, geom.Sz(40.0, 20)},
-		{"its size around a smaller child", &ui.Sized{Child: &block{size: geom.Sz(10.0, 10)}, Size: geom.Sz(40.0, 20)}, geom.Sz(40.0, 20)},
-		{"the child's size on each axis it passes the size", &ui.Sized{Child: &block{size: geom.Sz(60.0, 10)}, Size: geom.Sz(40.0, 20)}, geom.Sz(60.0, 20)},
+		{"its size whatever the child asks for", &ui.Sized{Child: &block{size: geom.Sz(60.0, 10)}, Size: geom.Sz(40.0, 20)}, geom.Sz(40.0, 20)},
+		{"the child's size on an axis of zero", &ui.Sized{Child: &block{size: geom.Sz(60.0, 10)}, Size: geom.Sz(40.0, 0)}, geom.Sz(40.0, 10)},
+		{"nothing on an axis of zero without a child", &ui.Sized{Size: geom.Sz(0.0, 20)}, geom.Sz(0.0, 20)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -31,6 +32,13 @@ func TestSized_Measure(t *testing.T) {
 			assert.Equal(t, boundsOf(t, g, root, c.sized).Size(), c.size)
 		})
 	}
+	t.Run("offers the child its size on each axis where it is positive", func(t *testing.T) {
+		child := &probe{size: geom.Sz(10.0, 10)}
+		g, _ := start(t, centered(&ui.Sized{Child: child, Size: geom.Sz(40.0, 0)}))
+
+		g.Step(1)
+		assert.Equal(t, child.available, geom.Sz(40.0, 360))
+	})
 }
 
 func TestSized_Arrange(t *testing.T) {
