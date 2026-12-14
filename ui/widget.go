@@ -24,3 +24,10 @@ type Handler interface {
 	// alone.
 	Handle(event *Event)
 }
+
+// Focusable is a handler the keys can give the focus to, which is handed the keys pressed while it
+// has it. A widget that is no Handler takes no focus.
+type Focusable interface {
+	// IsFocusable reports whether the widget takes the focus now, false for one disabled.
+	IsFocusable() bool
+}

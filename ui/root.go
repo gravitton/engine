@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
@@ -16,6 +17,9 @@ type Root struct {
 	Child Widget
 	// Order is the order of the style everything of the interface is drawn in.
 	Order int32
+	// Unfocusable is whether the interface takes no focus: the keys move none and Focus gives none,
+	// so the root never claims the keyboard; for a HUD over a scene that keeps the keys.
+	Unfocusable bool
 	// Observe is given every event once the handlers are done with it, so IsStopped tells whether
 	// one stopped it; nil observes nothing. The event is the root's own, filled anew for the next,
 	// so it is read during the call alone.
@@ -26,6 +30,8 @@ type Root struct {
 	event   Event
 	hovered Widget
 	pressed [input.MouseButtonMax + 1]Widget
+	focused Widget
+	told    Widget
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
@@ -61,30 +67,60 @@ func (r *Root) Tick(context *engine.Context) {
 	for _, button := range input.MouseButtons() {
 		r.tickButton(context, button, pressed, target)
 	}
+
+	if _, laid := r.Bounds(r.focused); !laid || r.Unfocusable {
+		r.focused = nil
+	}
+
+	if !r.Unfocusable {
+		r.pressKeys(context)
+	}
+	r.tellFocus(context)
 }
 
 // Claim returns the mouse while the cursor of the state is over a handler as the last tick laid the
-// tree out, or a button pressed on one is still held, and nothing otherwise: what the interface
-// takes from the scenes below the one it is in.
+// tree out, or a button pressed on one is still held, and the keyboard while a widget has the
+// focus: what the interface takes from the scenes below the one it is in.
 //
 //engine:simulation
 func (r *Root) Claim(state input.State) input.Set[input.Device] {
-	if r.layout.handlerAt(state.Mouse.Cursor) >= 0 || r.isPressing(state.Mouse) {
-		return input.SetOf(input.DeviceMouse)
+	var claim input.Set[input.Device]
+	if r.focused != nil {
+		claim = claim.Add(input.DeviceKeyboard)
 	}
 
-	return input.Set[input.Device]{}
+	if r.layout.handlerAt(state.Mouse.Cursor) >= 0 || r.isPressing(state.Mouse) {
+		claim = claim.Add(input.DeviceMouse)
+	}
+
+	return claim
 }
 
-// Leave hands the hovered handler a leave and forgets the presses, as if the pointer left the
-// interface, so it is not drawn hovered or pressed while its scene does not tick; a scene calls it
-// as it pauses.
+// Leave hands the hovered handler a leave, forgets the presses and takes the focus away, as if the
+// pointer and the keys left the interface, so it is not drawn hovered, pressed or focused while its
+// scene does not tick; a scene calls it as it pauses.
 //
 //engine:simulation
 func (r *Root) Leave(context *engine.Context) {
 	r.dispatchTo(r.hovered, Event{Kind: EventLeave, Cursor: context.Input.Mouse.Cursor, context: context})
 	r.hovered = nil
 	r.pressed = [input.MouseButtonMax + 1]Widget{}
+	r.focused = nil
+
+	r.tellFocus(context)
+}
+
+// Focus gives the focus to the widget, from the next tick on, unless the root is unfocusable; nil
+// takes it from every widget.
+//
+//engine:simulation
+func (r *Root) Focus(widget Widget) {
+	r.focused = widget
+}
+
+// Focused returns the widget with the focus, or nil where none has it.
+func (r *Root) Focused() Widget {
+	return r.focused
 }
 
 // Hovered returns the handler the pointer was over at the last tick, or nil where it was over none.
@@ -104,12 +140,17 @@ func (r *Root) Bounds(widget Widget) (geom.Box[float64], bool) {
 }
 
 // Draw records the tree onto the target as the last tick laid it out, each widget after the one
-// that holds it.
+// that holds it, and the focus outline around the widget with the focus above them all.
 func (r *Root) Draw(target engine.Target) {
 	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order}
 
 	for _, entry := range r.layout.entries {
 		entry.widget.Draw(&r.painter, entry.bounds, r.stateOf(entry.widget))
+	}
+
+	if bounds, laid := r.Bounds(r.focused); laid {
+		focus := r.Theme.Focus
+		r.painter.NineSlice(focus.Outline, bounds.Outset(geom.PadU(focus.Offset)), r.painter.Style(draw.Color{}))
 	}
 }
 
@@ -130,6 +171,7 @@ func (r *Root) tickButton(context *engine.Context, button input.MouseButton, pre
 
 	if mouse.Pressed.Contains(button) {
 		r.pressed[button] = r.widgetOf(pressed)
+		r.focused = nil
 		r.dispatch(pressed, Event{Kind: EventPress, Button: button, Cursor: mouse.PressedAt, context: context})
 	}
 
@@ -183,6 +225,69 @@ func (r *Root) releasedOf(button input.MouseButton, target int) int {
 	return r.layout.indexOf(r.pressed[button])
 }
 
+// pressKeys hands the widget with the focus each key pressed in the tick, and moves the focus by
+// those it does not stop: Tab to the next widget that takes it, back with Shift, and an arrow to
+// the nearest that way. With no focus, a key that moves it gives it to the first.
+//
+//engine:simulation
+func (r *Root) pressKeys(context *engine.Context) {
+	keys := context.Input.Keys
+	if keys.Pressed.IsEmpty() {
+		return
+	}
+
+	for _, key := range input.Keys() {
+		if !keys.Pressed.Contains(key) {
+			continue
+		}
+
+		if r.focused != nil {
+			event := Event{Kind: EventKey, Key: key, Cursor: context.Input.Mouse.Cursor, context: context}
+			r.dispatch(r.layout.indexOf(r.focused), event)
+
+			if r.event.stopped {
+				continue
+			}
+		}
+
+		r.navigate(key, keys.Held.ContainsAny(input.KeyShiftLeft, input.KeyShiftRight))
+	}
+}
+
+// navigate moves the focus by the key, backward through Tab with the shift.
+//
+//engine:simulation
+func (r *Root) navigate(key input.Key, shifted bool) {
+	switch key {
+	case input.KeyTab:
+		r.focused = r.layout.focusableAfter(r.focused, shifted)
+	case input.KeyArrowUp:
+		r.focused = r.layout.focusableToward(r.focused, geom.Vec(0.0, -1))
+	case input.KeyArrowDown:
+		r.focused = r.layout.focusableToward(r.focused, geom.Vec(0.0, 1))
+	case input.KeyArrowLeft:
+		r.focused = r.layout.focusableToward(r.focused, geom.Vec(-1.0, 0))
+	case input.KeyArrowRight:
+		r.focused = r.layout.focusableToward(r.focused, geom.Vec(1.0, 0))
+	}
+}
+
+// tellFocus hands the widget told it has the focus a blur and the one with it a focus, where the
+// focus moved since it was last told.
+//
+//engine:simulation
+func (r *Root) tellFocus(context *engine.Context) {
+	if r.focused == r.told {
+		return
+	}
+
+	cursor := context.Input.Mouse.Cursor
+
+	r.dispatchTo(r.told, Event{Kind: EventBlur, Cursor: cursor, context: context})
+	r.told = r.focused
+	r.dispatchTo(r.focused, Event{Kind: EventFocus, Cursor: cursor, context: context})
+}
+
 // widgetOf returns the widget of the entry at the index, or nil for -1.
 //
 //engine:simulation
@@ -208,6 +313,7 @@ func (r *Root) dispatchTo(widget Widget, event Event) {
 	if index := r.layout.indexOf(widget); index >= 0 {
 		r.event.Bounds = r.layout.entries[index].bounds
 	}
+
 	if handler, ok := widget.(Handler); ok {
 		handler.Handle(&r.event)
 	}
@@ -228,6 +334,7 @@ func (r *Root) dispatch(index int, event Event) {
 	r.event.Target = r.layout.entries[index].widget
 	r.event.theme = &r.Theme
 	r.event.Bounds = r.layout.entries[index].bounds
+
 	for i := index; i >= 0 && !r.event.stopped; i = r.layout.entries[i].parent {
 		if handler, ok := r.layout.entries[i].widget.(Handler); ok {
 			handler.Handle(&r.event)

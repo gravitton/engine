@@ -29,6 +29,7 @@ func (g *Grid) Measure(layout *Layout, available geom.Size[float64]) geom.Size[f
 	for column := range columns {
 		size.Width += layout.lengths[base+column]
 	}
+
 	for row := range rows {
 		size.Height += layout.lengths[base+columns+row]
 	}
@@ -50,6 +51,7 @@ func (g *Grid) Arrange(layout *Layout, bounds geom.Box[float64]) {
 		if column == 0 && row > 0 {
 			top += layout.lengths[base+columns+row-1] + g.Spacing
 		}
+
 		if child == nil {
 			continue
 		}
@@ -58,10 +60,12 @@ func (g *Grid) Arrange(layout *Layout, bounds geom.Box[float64]) {
 		for before := range column {
 			left += layout.lengths[base+before]
 		}
+
 		width, height := layout.lengths[base+column], layout.lengths[base+columns+row]
 		size := layout.Measure(child, bounds.Size())
 		x, w := g.Align.place(left, width, size.Width)
 		y, h := g.Align.place(top, height, size.Height)
+
 		layout.Arrange(child, geom.BoxFromMin(bounds.Min.AddXY(x, y).Round(), geom.Sz(w, h)))
 	}
 }
@@ -97,6 +101,7 @@ func (g *Grid) spacing(count int) float64 {
 func (g *Grid) lengthsOf(layout *Layout, available geom.Size[float64]) int {
 	columns, rows := g.shape()
 	base := layout.reserve(columns + rows)
+
 	for i, child := range g.Children {
 		if child == nil {
 			continue

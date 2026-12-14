@@ -70,6 +70,9 @@ func TestEventKind_String(t *testing.T) {
 		{ui.EventDrag, "drag"},
 		{ui.EventRelease, "release"},
 		{ui.EventClick, "click"},
+		{ui.EventFocus, "focus"},
+		{ui.EventBlur, "blur"},
+		{ui.EventKey, "key"},
 		{ui.EventKind(99), "unknown"},
 	}
 	for _, c := range cases {

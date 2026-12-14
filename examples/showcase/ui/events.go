@@ -13,11 +13,11 @@ type eventLog struct {
 	lines [logLines]ui.Label
 }
 
-// observe puts the event at the top of the log, unless it is an enter or a leave.
+// observe puts the event at the top of the log where it is a press, a release or a click.
 //
 //engine:simulation
 func (l *eventLog) observe(event *ui.Event) {
-	if event.Kind == ui.EventEnter || event.Kind == ui.EventLeave {
+	if event.Kind != ui.EventPress && event.Kind != ui.EventRelease && event.Kind != ui.EventClick {
 		return
 	}
 

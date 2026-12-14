@@ -34,6 +34,7 @@ func (f flex) measure(layout *Layout, available geom.Size[float64]) geom.Size[fl
 		if count > 0 {
 			along += f.spacing
 		}
+
 		size := layout.Measure(child, available)
 		along += f.axis.Along(size)
 		across = max(across, f.axis.Across(size))
@@ -59,8 +60,10 @@ func (f flex) arrange(layout *Layout, bounds geom.Box[float64]) {
 		if grower, ok := child.(grower); ok {
 			along = float64(leftover*grower.weight()) / weights
 		}
+
 		start, across := f.align.place(0, f.axis.Across(bounds.Size()), f.axis.Across(size))
 		corner := bounds.Min.Add(f.axis.Vector(offset, start)).Round()
+
 		layout.Arrange(child, geom.BoxFromMin(corner, f.axis.Size(along, across)))
 		offset += along + f.spacing
 	}
@@ -81,10 +84,12 @@ func (f flex) leftover(layout *Layout, available geom.Size[float64]) (float64, f
 			length -= f.spacing
 		}
 		count++
+
 		if grower, ok := child.(grower); ok {
 			weights += grower.weight()
 			continue
 		}
+
 		length -= f.axis.Along(layout.Measure(child, available))
 	}
 

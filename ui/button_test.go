@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	_ ui.Widget  = (*ui.Button)(nil)
-	_ ui.Handler = (*ui.Button)(nil)
+	_ ui.Widget    = (*ui.Button)(nil)
+	_ ui.Focusable = (*ui.Button)(nil)
 )
 
 func TestButton_Measure(t *testing.T) {
@@ -116,10 +116,33 @@ func TestButton_Handle(t *testing.T) {
 		assert.Equal(t, clicks, 0)
 		assert.Equal(t, held, []string{"press", "release", "click"})
 	})
+	t.Run("calls OnClick on Enter or Space pressed while it has the focus", func(t *testing.T) {
+		clicks := 0
+		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
+			clicks++
+		}}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		g.Press(input.KeyEnter)
+		g.Press(input.KeySpace)
+		g.Press(input.KeyA)
+		assert.Equal(t, clicks, 2)
+	})
 	t.Run("stops a click with no OnClick", func(t *testing.T) {
 		held := heard(t, &ui.Button{Text: "Go"}, input.MouseButtonLeft)
 
 		assert.Equal(t, held, []string{"press", "release"})
+	})
+}
+
+func TestButton_IsFocusable(t *testing.T) {
+	t.Run("true while not disabled", func(t *testing.T) {
+		assert.True(t, (&ui.Button{}).IsFocusable())
+	})
+	t.Run("false while disabled", func(t *testing.T) {
+		assert.False(t, (&ui.Button{Disabled: true}).IsFocusable())
 	})
 }
 

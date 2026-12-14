@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"math"
 	"slices"
 
 	geom "github.com/gravitton/geometry"
@@ -46,6 +47,70 @@ func (l *Layout) reset(theme *Theme) {
 	l.theme = theme
 	l.entries = l.entries[:0]
 	l.parent = -1
+}
+
+// focusableAfter returns the widget that takes the focus after the given one in the order laid out,
+// or before it backward, round from the end to the start: the first, or the last backward, for a
+// widget not laid out, and nil where none takes it.
+func (l *Layout) focusableAfter(widget Widget, backward bool) Widget {
+	count := len(l.entries)
+	start, step := l.indexOf(widget), 1
+
+	if backward {
+		step = -1
+		if start < 0 {
+			start = count
+		}
+	}
+
+	for n := 1; n <= count; n++ {
+		entry := l.entries[((start+step*n)%count+count)%count]
+
+		if l.isFocusable(entry.widget) {
+			return entry.widget
+		}
+	}
+
+	return nil
+}
+
+// focusableToward returns the widget that takes the focus nearest the given one in the direction,
+// counting how far it lies off that way twice: the first that takes it for a widget not laid out,
+// and the given one where none lies that way.
+func (l *Layout) focusableToward(widget Widget, direction geom.Vector[float64]) Widget {
+	from := l.indexOf(widget)
+	if from < 0 {
+		return l.focusableAfter(nil, false)
+	}
+
+	center := l.entries[from].bounds.Center()
+	nearest, cost := widget, math.Inf(1)
+
+	for i, entry := range l.entries {
+		if i == from || !l.isFocusable(entry.widget) {
+			continue
+		}
+
+		offset := entry.bounds.Center().Subtract(center)
+		along := offset.Dot(direction)
+		if along <= 0 {
+			continue
+		}
+
+		if each := along + float64(2*math.Abs(offset.Cross(direction))); each < cost {
+			nearest, cost = entry.widget, each
+		}
+	}
+
+	return nearest
+}
+
+// isFocusable reports whether the widget takes the focus now: a handler that is focusable.
+func (l *Layout) isFocusable(widget Widget) bool {
+	focusable, ok := widget.(Focusable)
+	_, handles := widget.(Handler)
+
+	return ok && handles && focusable.IsFocusable()
 }
 
 // reserve returns the index of the first of the given number of lengths of zero put at the end of

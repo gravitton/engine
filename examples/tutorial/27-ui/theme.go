@@ -28,6 +28,7 @@ func newTheme(textures *engine.Textures, font text.Font) *theme {
 				Background: ui.FlatBox{Fill: draw.NRGBA(22, 26, 40, 232), Border: draw.RGB(60, 68, 96), Width: 2, Radius: 10}.NineSlice(textures),
 				Padding:    geom.PadU(16.0),
 			},
+			Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: draw.RGB(120, 150, 230), Width: 2, Radius: 8}.NineSlice(textures), Offset: 3},
 			Button: ui.ButtonStyle{
 				Font:    font,
 				Padding: geom.PadXY(16.0, 8),

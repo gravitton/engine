@@ -121,6 +121,7 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme
 				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures),
 				Thickness: 14,
 			},
+			Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: palette.accent, Width: 2, Radius: 9}.NineSlice(textures), Offset: 3},
 		},
 		palette:  palette,
 		title:    ui.LabelStyle{Font: font, Tint: palette.accent},

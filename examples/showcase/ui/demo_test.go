@@ -35,6 +35,14 @@ func TestDemo(t *testing.T) {
 	visit(f.showcase.palettes[1])
 	visit(f.showcase.tabs[4])
 	visit(&f.showcase.listened)
+	for range 3 {
+		g.Press(input.KeyTab)
+		g.Step(12)
+	}
+	g.Press(input.KeyArrowDown)
+	g.Step(12)
+	g.Press(input.KeyEnter)
+	g.Step(20)
 	visit(f.showcase.palettes[2])
 	visit(f.showcase.tabs[0])
 	demo.Write(t, "screencast.gif", screencast)

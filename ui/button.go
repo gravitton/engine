@@ -2,7 +2,6 @@ package ui
 
 import (
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -52,19 +51,26 @@ func (b *Button) Draw(painter *Painter, bounds geom.Box[float64], state State) {
 	painter.Text(style.Font, b.Text, bounds, painter.Style(color))
 }
 
-// Handle stops every click of the left button and calls OnClick with it, while the button is not
-// disabled; a disabled button leaves its clicks to the handlers holding it.
+// Handle stops every click of the left button, and Enter, Numpad Enter or Space pressed while the
+// button has the focus, and calls OnClick with it, while the button is not disabled; a disabled
+// button leaves its clicks to the handlers holding it.
 //
 //engine:simulation
 func (b *Button) Handle(event *Event) {
-	if b.Disabled || event.Kind != EventClick || event.Button != input.MouseButtonLeft {
+	if b.Disabled || !event.isActivation() {
 		return
 	}
 
 	event.Stop()
+
 	if b.OnClick != nil {
 		b.OnClick(event)
 	}
+}
+
+// IsFocusable reports whether the button takes the focus: while it is not disabled.
+func (b *Button) IsFocusable() bool {
+	return !b.Disabled
 }
 
 // style returns the style of the button, its own or the theme's.

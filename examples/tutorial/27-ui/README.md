@@ -38,8 +38,11 @@ go -C examples run ./tutorial/27-ui
 
 ## Input
 
-| Input              | Action                                |
-|--------------------|---------------------------------------|
-| Left mouse button  | Presses the button under it           |
-| Right mouse button | Takes a crate away over the big crate |
-| Closing the window | Quits                                 |
+| Input              | Action                                      |
+|--------------------|---------------------------------------------|
+| Left mouse button  | Presses the button under it                 |
+| Right mouse button | Takes a crate away over the big crate       |
+| Tab, Shift and Tab | Moves the focus to the next button, or back |
+| Arrow keys         | Moves the focus that way                    |
+| Enter or Space     | Presses the button with the focus           |
+| Closing the window | Quits                                       |

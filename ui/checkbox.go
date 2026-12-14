@@ -2,7 +2,6 @@ package ui
 
 import (
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -29,6 +28,7 @@ type Checkbox struct {
 func (c *Checkbox) Measure(layout *Layout, _ geom.Size[float64]) geom.Size[float64] {
 	style := c.style(layout.Theme())
 	text := style.Font.Measure(c.Text)
+
 	if text.Width == 0 {
 		return geom.SzU(style.Size)
 	}
@@ -48,27 +48,36 @@ func (c *Checkbox) Draw(painter *Painter, bounds geom.Box[float64], state State)
 	text := geom.BoxFromMin(geom.Pt(box.Max.X+style.Spacing, bounds.Min.Y), geom.Sz(style.Font.Measure(c.Text).Width, bounds.Height()))
 
 	painter.NineSlice(style.Box.In(state), box, painter.Style(draw.Color{}))
+
 	if c.Checked {
 		painter.NineSlice(style.Mark.In(state), box, painter.Style(draw.Color{}))
 	}
+
 	painter.Text(style.Font, c.Text, text, painter.Style(style.Text.In(state)))
 }
 
-// Handle flips Checked on every click of the left button, stops it and calls OnChange with it,
-// while the checkbox is not disabled; a disabled checkbox leaves its clicks to the handlers holding
-// it.
+// Handle flips Checked on every click of the left button, and on Enter, Numpad Enter or Space
+// pressed while the checkbox has the focus, stops it and calls OnChange with it, while the checkbox
+// is not disabled; a disabled checkbox leaves its clicks to the handlers holding it.
 //
 //engine:simulation
 func (c *Checkbox) Handle(event *Event) {
-	if c.Disabled || event.Kind != EventClick || event.Button != input.MouseButtonLeft {
+	if c.Disabled || !event.isActivation() {
 		return
 	}
 
 	event.Stop()
+
 	c.Checked = !c.Checked
+
 	if c.OnChange != nil {
 		c.OnChange(event)
 	}
+}
+
+// IsFocusable reports whether the checkbox takes the focus: while it is not disabled.
+func (c *Checkbox) IsFocusable() bool {
+	return !c.Disabled
 }
 
 // style returns the style of the checkbox, its own or the theme's.

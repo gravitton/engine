@@ -18,6 +18,11 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   widgets holding it, and a box a `Listener` hears with every mouse button, beside the presses,
   releases and clicks `Root.Observe` was handed.
 
+Every control takes the focus from Tab and from the arrows, never from a press, which takes it away,
+and is pressed by Enter or Space; a `Slider` with the focus steps by its arrows. The root draws the
+outline of the theme's `FocusStyle` around the control with the focus, and claims the keyboard while
+one has it.
+
 The pages are the children of a `Stack`, which shows one at a time, switched by a `Row` of buttons
 whose selected one is drawn in a variant of the theme. A palette switches the theme: every palette's
 theme is drawn into textures in the setup, and the one chosen is copied into the theme the widgets
@@ -45,4 +50,7 @@ go -C examples run ./showcase/ui
 | Left mouse button on a tab  | Shows its page                                           |
 | Left mouse button elsewhere | Presses the widget under it, or lights a spark beside it |
 | Any mouse button on the box | Is logged on the Events page                             |
+| Tab, Shift and Tab          | Moves the focus to the next control, or back             |
+| Arrow keys                  | Moves the focus that way, or steps the slider it is on   |
+| Enter or Space              | Presses the button or the checkbox with the focus        |
 | Closing the window          | Quits                                                    |

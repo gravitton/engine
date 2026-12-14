@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	_ ui.Widget  = (*ui.Slider)(nil)
-	_ ui.Handler = (*ui.Slider)(nil)
+	_ ui.Widget    = (*ui.Slider)(nil)
+	_ ui.Focusable = (*ui.Slider)(nil)
 )
 
 func TestSlider_Measure(t *testing.T) {
@@ -122,6 +122,51 @@ func TestSlider_Handle(t *testing.T) {
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, slider).Center())
 		assert.Equal(t, slider.Value, 1.0)
 	})
+	t.Run("steps the value by the arrows of its axis while it has the focus", func(t *testing.T) {
+		cases := []struct {
+			name           string
+			slider         *ui.Slider
+			toward, away   input.Key
+			stepped, after float64
+		}{
+			{"right and left along a horizontal slider, by its step", &ui.Slider{Value: 50, Max: 100, Step: 10, Length: 110}, input.KeyArrowRight, input.KeyArrowLeft, 60, 50},
+			{"up and down a vertical slider, a twentieth without a step", &ui.Slider{Value: 50, Max: 100, Axis: geom.AxisVertical, Length: 110}, input.KeyArrowUp, input.KeyArrowDown, 55, 50},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				g, root := start(t, centered(c.slider))
+
+				root.Focus(c.slider)
+				g.Step(1)
+				g.Press(c.toward)
+				assert.Equal(t, c.slider.Value, c.stepped)
+				g.Press(c.away)
+				assert.Equal(t, c.slider.Value, c.after)
+			})
+		}
+	})
+	t.Run("keeps the value stepped within the least and the most", func(t *testing.T) {
+		slider := &ui.Slider{Value: 95, Max: 100, Step: 10, Length: 110}
+		g, root := start(t, centered(slider))
+
+		root.Focus(slider)
+		g.Step(1)
+		g.Press(input.KeyArrowRight)
+		assert.Equal(t, slider.Value, 100.0)
+	})
+	t.Run("leaves the other keys to the root, which moves the focus by them", func(t *testing.T) {
+		slider := &ui.Slider{Value: 50, Max: 100, Length: 110}
+		other := &ui.Button{Text: "Below"}
+		g, root := start(t, func(*engine.Textures) ui.Widget {
+			return &ui.Anchor{Child: &ui.Column{Children: []ui.Widget{slider, other}}}
+		})
+
+		root.Focus(slider)
+		g.Step(1)
+		g.Press(input.KeyArrowDown)
+		assert.Equal(t, slider.Value, 50.0)
+		assert.Equal[ui.Widget](t, root.Focused(), other)
+	})
 	t.Run("stops every event of the left button", func(t *testing.T) {
 		held := heardOver(t, &ui.Slider{Max: 100, Length: 110}, input.MouseButtonLeft)
 
@@ -138,6 +183,15 @@ func TestSlider_Handle(t *testing.T) {
 
 		assert.Equal(t, slider.Value, 0.0)
 		assert.Equal(t, held, []string{"press", "release", "click"})
+	})
+}
+
+func TestSlider_IsFocusable(t *testing.T) {
+	t.Run("true while not disabled", func(t *testing.T) {
+		assert.True(t, (&ui.Slider{}).IsFocusable())
+	})
+	t.Run("false while disabled", func(t *testing.T) {
+		assert.False(t, (&ui.Slider{Disabled: true}).IsFocusable())
 	})
 }
 

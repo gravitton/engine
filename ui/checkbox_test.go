@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	_ ui.Widget  = (*ui.Checkbox)(nil)
-	_ ui.Handler = (*ui.Checkbox)(nil)
+	_ ui.Widget    = (*ui.Checkbox)(nil)
+	_ ui.Focusable = (*ui.Checkbox)(nil)
 )
 
 func TestCheckbox_Measure(t *testing.T) {
@@ -86,6 +86,15 @@ func TestCheckbox_Handle(t *testing.T) {
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, checkbox).Center())
 		assert.Equal(t, changes, []bool{true, false})
 	})
+	t.Run("flips its check on Space pressed while it has the focus", func(t *testing.T) {
+		checkbox := &ui.Checkbox{Text: "Sound"}
+		g, root := start(t, centered(checkbox))
+
+		root.Focus(checkbox)
+		g.Step(1)
+		g.Press(input.KeySpace)
+		assert.True(t, checkbox.Checked)
+	})
 	t.Run("flips its check with no OnChange", func(t *testing.T) {
 		checkbox := &ui.Checkbox{Text: "Sound"}
 		g, root := start(t, centered(checkbox))
@@ -106,6 +115,15 @@ func TestCheckbox_Handle(t *testing.T) {
 
 		assert.False(t, checkbox.Checked)
 		assert.Equal(t, held, []string{"press", "release", "click"})
+	})
+}
+
+func TestCheckbox_IsFocusable(t *testing.T) {
+	t.Run("true while not disabled", func(t *testing.T) {
+		assert.True(t, (&ui.Checkbox{}).IsFocusable())
+	})
+	t.Run("false while disabled", func(t *testing.T) {
+		assert.False(t, (&ui.Checkbox{Disabled: true}).IsFocusable())
 	})
 }
 

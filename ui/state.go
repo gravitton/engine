@@ -8,8 +8,8 @@ type State uint8
 const (
 	// StateHovered is a handler the pointer is over.
 	StateHovered State = 1 << iota
-	// StatePressed is a handler pressed with the left button and not yet released, while the pointer
-	// is over it.
+	// StatePressed is a handler pressed with the left button and not yet released, while the
+	// pointer is over it.
 	StatePressed
 	// StateDisabled is a widget that ignores the pointer.
 	StateDisabled

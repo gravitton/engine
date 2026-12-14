@@ -185,6 +185,139 @@ func TestRoot_Tick(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, observed, []string{"enter true", "press true", "release true", "click true", "leave true"})
 	})
+	t.Run("gives no focus to a widget pressed, and takes it from the one with it", func(t *testing.T) {
+		first, second := &ui.Button{Text: "One"}, &ui.Button{Text: "Two"}
+		g, root := start(t, row(first, second))
+
+		root.Focus(first)
+		g.Step(1)
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, second).Center())
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("takes the focus away by a press over a handler that takes none", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		panel := &ui.Panel{Child: &ui.Column{Children: []ui.Widget{button, &block{size: geom.Sz(40.0, 40)}}}}
+		g, root := start(t, centered(panel))
+
+		root.Focus(button)
+		g.Step(1)
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, panel).Max.AddXY(-2, -2))
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("tells the widgets the focus moved", func(t *testing.T) {
+		first, second := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}, &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		g, root := start(t, row(first, second))
+
+		root.Focus(first)
+		g.Step(1)
+		root.Focus(second)
+		g.Step(1)
+		assert.Equal(t, first.events, []string{"focus None", "blur None"})
+		assert.Equal(t, second.events, []string{"focus None"})
+	})
+	t.Run("moves the focus by Tab in the order laid out, back with Shift, round the ends", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "One"}, &ui.Button{Text: "Off", Disabled: true}, &ui.Button{Text: "Two"}}
+		g, root := start(t, row(buttons...))
+
+		g.Press(input.KeyTab)
+		assert.Equal(t, root.Focused(), buttons[0])
+		g.Press(input.KeyTab)
+		assert.Equal(t, root.Focused(), buttons[2])
+		g.Press(input.KeyTab)
+		assert.Equal(t, root.Focused(), buttons[0])
+		g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		g.Press(input.KeyTab)
+		assert.Equal(t, root.Focused(), buttons[2])
+	})
+	t.Run("gives the focus to no widget that is focusable but no handler", func(t *testing.T) {
+		g, root := start(t, centered(&unhandled{block: block{size: geom.Sz(40.0, 20)}}))
+
+		g.Press(input.KeyTab)
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("gives the focus to none by Tab where no widget takes it", func(t *testing.T) {
+		g, root := start(t, row(&ui.Button{Text: "Off", Disabled: true}, &ui.Label{Text: "Text"}))
+
+		g.Press(input.KeyTab)
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("gives no focus by the keys on an unfocusable root, nor hands them the keys", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		g, root := start(t, centered(target))
+		root.Unfocusable = true
+
+		g.Press(input.KeyTab)
+		g.Press(input.KeyArrowDown)
+		assert.Nil(t, root.Focused())
+		assert.Empty(t, target.events)
+	})
+	t.Run("gives no focus by Focus on an unfocusable root", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+		root.Unfocusable = true
+
+		root.Focus(button)
+		g.Step(1)
+		assert.Nil(t, root.Focused())
+		assert.True(t, root.Claim(input.State{}).IsEmpty())
+	})
+	t.Run("moves the focus back by Shift and Tab from none to the last", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "One"}, &ui.Button{Text: "Two"}}
+		g, root := start(t, row(buttons...))
+
+		g.Input.Keys = input.SetOf(input.KeyShiftRight)
+		g.Press(input.KeyTab)
+		assert.Equal(t, root.Focused(), buttons[1])
+	})
+	t.Run("moves the focus by an arrow to the nearest widget that way", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}, &ui.Button{Text: "C"}, &ui.Button{Text: "D"}}
+		g, root := start(t, centered(&ui.Grid{Children: buttons, Columns: 2, Spacing: 10}))
+
+		g.Press(input.KeyArrowRight)
+		assert.Equal(t, root.Focused(), buttons[0])
+		g.Press(input.KeyArrowRight)
+		assert.Equal(t, root.Focused(), buttons[1])
+		g.Press(input.KeyArrowDown)
+		assert.Equal(t, root.Focused(), buttons[3])
+		g.Press(input.KeyArrowLeft)
+		assert.Equal(t, root.Focused(), buttons[2])
+		g.Press(input.KeyArrowUp)
+		assert.Equal(t, root.Focused(), buttons[0])
+		g.Press(input.KeyArrowUp)
+		assert.Equal(t, root.Focused(), buttons[0])
+	})
+	t.Run("hands the keys to the widget with the focus and up the handlers holding it", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		var keys []input.Key
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			keys = append(keys, event.Key)
+		}}
+		g, root := start(t, centered(holder))
+
+		root.Focus(target)
+		g.Step(1)
+		g.Press(input.KeyA)
+		assert.Equal(t, keys, []input.Key{input.KeyA})
+	})
+	t.Run("moves no focus by a key the widget with it stops", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20), stop: true}}
+		g, root := start(t, row(target, &ui.Button{Text: "Two"}))
+
+		root.Focus(target)
+		g.Step(1)
+		g.Press(input.KeyTab)
+		assert.Equal[ui.Widget](t, root.Focused(), target)
+	})
+	t.Run("takes the focus from a widget no longer laid out", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		root.Child = nil
+		g.Step(1)
+		assert.Nil(t, root.Focused())
+	})
 	t.Run("allocates nothing to click a button", func(t *testing.T) {
 		button := &ui.Button{Text: "Go"}
 		g, root := start(t, centered(button))
@@ -205,6 +338,14 @@ func TestRoot_Claim(t *testing.T) {
 		g.Step(1)
 		state := input.State{Mouse: input.Mouse{Cursor: boundsOf(t, g, root, target).Center()}}
 		assert.Equal(t, root.Claim(state), input.SetOf(input.DeviceMouse))
+	})
+	t.Run("claims the keyboard while a widget has the focus", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		assert.Equal(t, root.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1)}}), input.SetOf(input.DeviceKeyboard))
 	})
 	t.Run("claims nothing beside the handlers", func(t *testing.T) {
 		g, root := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))
@@ -227,19 +368,42 @@ func TestRoot_Claim(t *testing.T) {
 }
 
 func TestRoot_Leave(t *testing.T) {
-	target := &probe{size: geom.Sz(40.0, 20)}
+	target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
 	g, scene := startHost(t, centered(target))
 	root := scene.root
+	root.Focus(target)
 	g.Input.Cursor = boundsOf(t, g, root, target).Center()
 	g.Step(1)
 	g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
 	g.Step(1)
+	root.Focus(target)
+	g.Step(1)
 
 	scene.leave = true
 	g.Step(1)
-	assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None"})
+	assert.Equal(t, target.events, []string{"focus None", "enter None", "press Left", "blur None", "focus None", "leave None", "blur None"})
 	assert.Nil(t, root.Hovered())
+	assert.Nil(t, root.Focused())
 	assert.Equal(t, target.state, ui.State(0))
+}
+
+func TestRoot_Focus(t *testing.T) {
+	button := &ui.Button{Text: "One"}
+	g, root := start(t, centered(button))
+
+	root.Focus(button)
+	g.Step(1)
+	assert.Equal[ui.Widget](t, root.Focused(), button)
+	root.Focus(nil)
+	g.Step(1)
+	assert.Nil(t, root.Focused())
+}
+
+func TestRoot_Focused(t *testing.T) {
+	g, root := start(t, centered(&ui.Button{Text: "One"}))
+
+	g.Step(1)
+	assert.Nil(t, root.Focused())
 }
 
 func TestRoot_Hovered(t *testing.T) {
@@ -316,6 +480,18 @@ func TestRoot_Draw(t *testing.T) {
 		g.Step(2)
 		assert.Equal(t, target.state, ui.StateHovered)
 	})
+	t.Run("draws the focus outline around the widget with the focus, above every widget", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		bounds := boundsOf(t, g, root, button)
+		outline := bounds.Outset(geom.PadU(3.0))
+		picture := g.Capture()
+		assert.Equal(t, picture.RGBAAt(int(outline.Min.X), int(outline.Center().Y)), opaque(outlineColor))
+		assert.Equal(t, picture.RGBAAt(int(bounds.Min.X)+2, int(bounds.Min.Y)+2), opaque(draw.RGB(50, 50, 50)))
+	})
 	t.Run("draws in the order of the root", func(t *testing.T) {
 		g, root := start(t, centered(&ui.Label{Text: "Hi"}))
 		root.Order = 7
@@ -383,6 +559,24 @@ func (p *probe) Handle(event *ui.Event) {
 	if p.stop {
 		event.Stop()
 	}
+}
+
+// probeFocus is a probe that takes the focus.
+type probeFocus struct {
+	probe
+}
+
+func (p *probeFocus) IsFocusable() bool {
+	return true
+}
+
+// unhandled is a block that is focusable but no handler.
+type unhandled struct {
+	block
+}
+
+func (u *unhandled) IsFocusable() bool {
+	return true
 }
 
 // holder is a probe holding one child over its whole bounds.
@@ -506,14 +700,16 @@ func newTheme(textures *engine.Textures) ui.Theme {
 			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
 			Thickness: 10,
 		},
+		Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: outlineColor, Width: 2}.NineSlice(textures), Offset: 3},
 	}
 }
 
 var (
-	background = draw.RGB(0, 0, 0)
-	panelFill  = draw.RGB(40, 40, 40)
-	markFill   = draw.RGB(220, 120, 0)
-	labelText  = draw.RGB(200, 200, 200)
+	background   = draw.RGB(0, 0, 0)
+	panelFill    = draw.RGB(40, 40, 40)
+	markFill     = draw.RGB(220, 120, 0)
+	outlineColor = draw.RGB(250, 250, 0)
+	labelText    = draw.RGB(200, 200, 200)
 
 	normalText   = draw.RGB(210, 0, 0)
 	hoveredText  = draw.RGB(0, 210, 0)

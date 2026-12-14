@@ -28,8 +28,8 @@ func (s *Stack) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	return size
 }
 
-// Arrange gives the child shown the bounds of the stack, and the others nothing, so they are neither
-// drawn nor hit.
+// Arrange gives the child shown the bounds of the stack, and the others nothing, so they are
+// neither drawn nor hit.
 //
 //engine:simulation
 func (s *Stack) Arrange(layout *Layout, bounds geom.Box[float64]) {

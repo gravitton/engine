@@ -99,6 +99,13 @@ func TestMenu(t *testing.T) {
 		click(t, g, &m.root, &m.add)
 		assert.Equal(t, m.count.Text, "Crates: 1")
 	})
+	t.Run("adds a crate by the keys alone", func(t *testing.T) {
+		g, m := start(t)
+
+		g.Press(input.KeyTab)
+		g.Press(input.KeyEnter)
+		assert.Equal(t, m.count.Text, "Crates: 1")
+	})
 	t.Run("ends the game on quit", func(t *testing.T) {
 		g, m := start(t)
 

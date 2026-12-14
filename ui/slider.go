@@ -60,27 +60,75 @@ func (s *Slider) Draw(painter *Painter, bounds geom.Box[float64], state State) {
 	painter.NineSlice(style.Thumb.In(state), geom.BoxFromCenter(thumb, geom.SzU(style.ThumbSize)), painter.Style(draw.Color{}))
 }
 
-// Handle sets the value from where a press or a drag of the left button is, calls OnChange where
-// that changed it, and stops every event of the left button, while the slider is not disabled; a
-// disabled slider leaves its events to the handlers holding it.
+// Handle sets the value from where a press or a drag of the left button is, and steps it by the
+// arrow keys of its axis pressed while it has the focus, the right and the up arrow toward Max,
+// calls OnChange where that changed it, and stops every event of the left button and those keys,
+// while the slider is not disabled; a disabled slider leaves its events to the handlers holding it.
 //
 //engine:simulation
 func (s *Slider) Handle(event *Event) {
-	if s.Disabled || event.Button != input.MouseButtonLeft {
+	if s.Disabled {
+		return
+	}
+
+	if event.Kind == EventKey {
+		s.pressKey(event)
+		return
+	}
+
+	if event.Button != input.MouseButtonLeft {
 		return
 	}
 
 	event.Stop()
-	if event.Kind != EventPress && event.Kind != EventDrag {
+
+	if event.Kind == EventPress || event.Kind == EventDrag {
+		s.change(event, s.valueAt(event.Bounds, event.Cursor, s.style(event.Theme()).ThumbSize))
+	}
+}
+
+// IsFocusable reports whether the slider takes the focus: while it is not disabled.
+func (s *Slider) IsFocusable() bool {
+	return !s.Disabled
+}
+
+// pressKey steps the value by the arrow key of the event, toward Max by the right and the up arrow,
+// a step or a twentieth of the range without one, and stops the key; any other key it leaves.
+//
+//engine:simulation
+func (s *Slider) pressKey(event *Event) {
+	toward, away := input.KeyArrowRight, input.KeyArrowLeft
+	if s.Axis == geom.AxisVertical {
+		toward, away = input.KeyArrowUp, input.KeyArrowDown
+	}
+
+	if event.Key != toward && event.Key != away {
 		return
 	}
 
-	value := s.valueAt(event.Bounds, event.Cursor, s.style(event.Theme()).ThumbSize)
+	event.Stop()
+
+	step := s.Step
+	if step <= 0 {
+		step = (s.Max - s.Min) / 20
+	}
+	if event.Key == away {
+		step = -step
+	}
+
+	s.change(event, min(max(s.Value+step, s.Min), s.Max))
+}
+
+// change sets the value and calls OnChange with the event, where the value is a new one.
+//
+//engine:simulation
+func (s *Slider) change(event *Event, value float64) {
 	if value == s.Value {
 		return
 	}
 
 	s.Value = value
+
 	if s.OnChange != nil {
 		s.OnChange(event)
 	}
@@ -102,6 +150,7 @@ func (s *Slider) style(theme *Theme) *SliderStyle {
 func (s *Slider) thumbAt(bounds geom.Box[float64], thumb float64) geom.Point[float64] {
 	travel := max(s.Axis.Along(bounds.Size())-thumb, 0)
 	offset := float64(s.fraction()*travel) + thumb/2
+
 	if s.Axis == geom.AxisVertical {
 		return geom.Pt(bounds.Center().X, bounds.Max.Y-offset)
 	}
@@ -133,6 +182,7 @@ func (s *Slider) valueAt(bounds geom.Box[float64], point geom.Point[float64], th
 	if s.Axis == geom.AxisVertical {
 		offset = bounds.Max.Y - point.Y - thumb/2
 	}
+
 	value := s.Min + float64(min(max(offset/travel, 0), 1)*(s.Max-s.Min))
 	if s.Step > 0 {
 		value = min(s.Min+float64(math.Round((value-s.Min)/s.Step)*s.Step), s.Max)

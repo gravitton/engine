@@ -21,6 +21,8 @@ type Theme struct {
 	Slider SliderStyle
 	// ProgressBar is the style of a progress bar.
 	ProgressBar ProgressBarStyle
+	// Focus is how the widget with the focus is marked.
+	Focus FocusStyle
 }
 
 // LabelStyle is how a label looks.
@@ -92,4 +94,13 @@ type ProgressBarStyle struct {
 	Fill NineSlice
 	// Thickness is the thickness of the bar across its axis, in points.
 	Thickness float64
+}
+
+// FocusStyle is how the widget with the focus is marked: an outline drawn around it, above every
+// widget.
+type FocusStyle struct {
+	// Outline is drawn over the bounds of the widget grown by the offset.
+	Outline NineSlice
+	// Offset is how far the outline lies outside the bounds of the widget, in points.
+	Offset float64
 }

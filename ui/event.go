@@ -8,8 +8,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Event is what the pointer did to a handler in a tick, handed to its target and then to each
-// handler holding it, until one stops it, but for an enter or a leave, handed to its target alone.
+// Event is what the pointer or the keys did to a handler in a tick, handed to its target and then
+// to each handler holding it, until one stops it, but for an enter, a leave, a focus or a blur,
+// handed to its target alone.
 type Event struct {
 	// Kind is what the pointer did.
 	Kind EventKind
@@ -23,6 +24,8 @@ type Event struct {
 	Cursor geom.Point[float64]
 	// Bounds are the bounds the tick gave the target, or the zero box for one no longer laid out.
 	Bounds geom.Box[float64]
+	// Key is the key pressed for a key event; KeyNone for any other.
+	Key input.Key
 
 	context *engine.Context
 	theme   *Theme
@@ -49,6 +52,19 @@ func (e *Event) IsStopped() bool {
 	return e.stopped
 }
 
+// isActivation reports whether the event activates its target: a click of the left button, or
+// Enter, Numpad Enter or Space pressed while the target has the focus.
+func (e *Event) isActivation() bool {
+	switch e.Kind {
+	case EventClick:
+		return e.Button == input.MouseButtonLeft
+	case EventKey:
+		return e.Key == input.KeyEnter || e.Key == input.KeyNumpadEnter || e.Key == input.KeySpace
+	default:
+		return false
+	}
+}
+
 // EventKind is what the pointer did to a handler.
 type EventKind uint8
 
@@ -67,6 +83,12 @@ const (
 	EventRelease
 	// EventClick is the event of a button going up over the target it went down over.
 	EventClick
+	// EventFocus is the event of the target taking the focus, handed to it alone.
+	EventFocus
+	// EventBlur is the event of the target losing the focus, handed to it alone.
+	EventBlur
+	// EventKey is the event of a key pressed while the target has the focus.
+	EventKey
 )
 
 // String returns the name of the kind.
@@ -84,6 +106,12 @@ func (k EventKind) String() string {
 		return "release"
 	case EventClick:
 		return "click"
+	case EventFocus:
+		return "focus"
+	case EventBlur:
+		return "blur"
+	case EventKey:
+		return "key"
 	default:
 		return "unknown"
 	}

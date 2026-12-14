@@ -120,6 +120,16 @@ func TestShowcase(t *testing.T) {
 		g.Step(progressPeriod / 4)
 		assert.Equal(t, controls.bars[1].Value, 0.5)
 	})
+	t.Run("moves the focus by Tab and presses the button with it by Enter", func(t *testing.T) {
+		g, f := start(t)
+
+		g.Press(input.KeyTab)
+		g.Press(input.KeyTab)
+		g.Press(input.KeyTab)
+		assert.Same(t, f.showcase.root.Focused(), ui.Widget(f.showcase.palettes[2]))
+		g.Press(input.KeyEnter)
+		assert.Equal(t, f.showcase.theme.palette.name, "Moss")
+	})
 	t.Run("allocates nothing to tick", func(t *testing.T) {
 		g, f := start(t)
 
