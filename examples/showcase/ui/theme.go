@@ -89,6 +89,9 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme
 	selected.Hovered = button(palette.accent, palette.text)
 	text := ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.background, Disabled: palette.muted}
 	chip := ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures)
+	mark := ui.FlatBox{Fill: palette.accent, Border: palette.surface, Width: 4, Radius: 5}.NineSlice(textures)
+	thumb := ui.FlatBox{Fill: palette.text, Border: palette.accent, Width: 2, Radius: 9}.NineSlice(textures)
+	hovered := ui.FlatBox{Fill: palette.accent, Border: palette.text, Width: 2, Radius: 9}.NineSlice(textures)
 
 	return &theme{
 		Theme: ui.Theme{
@@ -98,6 +101,26 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette) *theme
 				Padding:    geom.PadU(18.0),
 			},
 			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), Background: normal, Text: text},
+			Checkbox: ui.CheckboxStyle{
+				Font:    font,
+				Size:    18,
+				Spacing: 8,
+				Box:     normal,
+				Mark:    ui.States[ui.NineSlice]{Normal: mark, Hovered: mark, Pressed: mark, Disabled: ui.FlatBox{Fill: palette.edge, Radius: 3}.NineSlice(textures)},
+				Text:    ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.text, Disabled: palette.muted},
+			},
+			Slider: ui.SliderStyle{
+				Track:     ui.FlatBox{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 3}.NineSlice(textures),
+				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 3}.NineSlice(textures),
+				Thumb:     ui.States[ui.NineSlice]{Normal: thumb, Hovered: hovered, Pressed: hovered, Disabled: button(palette.card, palette.edge)},
+				Thickness: 6,
+				ThumbSize: 18,
+			},
+			ProgressBar: ui.ProgressBarStyle{
+				Track:     ui.FlatBox{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 4}.NineSlice(textures),
+				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures),
+				Thickness: 14,
+			},
 		},
 		palette:  palette,
 		title:    ui.LabelStyle{Font: font, Tint: palette.accent},

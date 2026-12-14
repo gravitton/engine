@@ -21,6 +21,7 @@ type showcase struct {
 	pages    ui.Stack
 	log      eventLog
 	listened ui.Listener
+	controls controls
 }
 
 // page is a page of the showcase and the name of its tab.
@@ -37,6 +38,7 @@ func newShowcase(themes []*theme, samples samples) *showcase {
 	pages := []page{
 		{name: "Columns & rows", content: s.lines()},
 		{name: "Grids & overlays", content: s.layouts()},
+		{name: "Controls", content: s.controlsPage()},
 		{name: "Nine-slice", content: s.nineSlices(samples)},
 		{name: "Events", content: s.events()},
 	}
@@ -86,6 +88,7 @@ func (s *showcase) Claim(state input.State) input.Set[input.Device] {
 
 //engine:simulation
 func (s *showcase) Tick(context *engine.Context) {
+	s.controls.tick()
 	s.root.Tick(context)
 }
 

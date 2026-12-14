@@ -16,19 +16,27 @@ type Event struct {
 	// Target is the handler the event is about, the first handed it: the one entered, left,
 	// pressed or clicked, and the one released, which is the one pressed where there was one.
 	Target Widget
-	// Button is the mouse button pressed, released or clicked; MouseButtonNone for an enter or a
-	// leave.
+	// Button is the mouse button pressed, dragged, released or clicked; MouseButtonNone for an
+	// enter or a leave.
 	Button input.MouseButton
 	// Cursor is where the pointer is, or where the button went down for a press.
 	Cursor geom.Point[float64]
+	// Bounds are the bounds the tick gave the target, or the zero box for one no longer laid out.
+	Bounds geom.Box[float64]
 
 	context *engine.Context
+	theme   *Theme
 	stopped bool
 }
 
 // Context returns the context of the tick the event happens in.
 func (e *Event) Context() *engine.Context {
 	return e.context
+}
+
+// Theme returns the theme of the root.
+func (e *Event) Theme() *Theme {
+	return e.theme
 }
 
 // Stop keeps the event from the handlers holding the one handling it.
@@ -51,6 +59,9 @@ const (
 	EventLeave
 	// EventPress is the event of a button going down over the target.
 	EventPress
+	// EventDrag is the event of the cursor moving while a button pressed on the target in a tick
+	// before is held, handed to it wherever the cursor is.
+	EventDrag
 	// EventRelease is the event of a button going up, handed to the target it went down over, or
 	// to the one under the cursor where it went down over none.
 	EventRelease
@@ -67,6 +78,8 @@ func (k EventKind) String() string {
 		return "leave"
 	case EventPress:
 		return "press"
+	case EventDrag:
+		return "drag"
 	case EventRelease:
 		return "release"
 	case EventClick:

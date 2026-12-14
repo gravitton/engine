@@ -23,10 +23,10 @@ func TestShowcase(t *testing.T) {
 	t.Run("shows the page of the tab clicked, its tab alone selected", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[3])
-		assert.Equal(t, f.showcase.pages.Index, 3)
+		click(t, g, f, f.showcase.tabs[4])
+		assert.Equal(t, f.showcase.pages.Index, 4)
 		assert.Nil(t, f.showcase.tabs[0].Style)
-		assert.Same(t, f.showcase.tabs[3].Style, &f.showcase.theme.selected)
+		assert.Same(t, f.showcase.tabs[4].Style, &f.showcase.theme.selected)
 	})
 	t.Run("restyles the interface and the field in the palette clicked", func(t *testing.T) {
 		g, f := start(t)
@@ -58,7 +58,7 @@ func TestShowcase(t *testing.T) {
 	t.Run("logs the presses, releases and clicks, and whether a handler stopped them", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[3])
+		click(t, g, f, f.showcase.tabs[4])
 		assert.Equal(t, f.showcase.log.lines[0].Text, "click Left, stopped")
 		assert.Equal(t, f.showcase.log.lines[1].Text, "release Left")
 		assert.Equal(t, f.showcase.log.lines[2].Text, "press Left")
@@ -66,10 +66,59 @@ func TestShowcase(t *testing.T) {
 	t.Run("stops a click of another button on the box a listener hears", func(t *testing.T) {
 		g, f := start(t)
 
-		click(t, g, f, f.showcase.tabs[3])
+		click(t, g, f, f.showcase.tabs[4])
 		g.Step(1)
 		g.Click(input.MouseButtonRight, boundsOf(t, f, &f.showcase.listened).Center())
 		assert.Equal(t, f.showcase.log.lines[0].Text, "click Right, stopped")
+	})
+	t.Run("flips the toggle and counts the clicks of the counter", func(t *testing.T) {
+		g, f := start(t)
+		controls := &f.showcase.controls
+		openPage(t, g, f, 2)
+
+		click(t, g, f, &controls.toggle)
+		click(t, g, f, &controls.counter)
+		click(t, g, f, &controls.counter)
+		assert.True(t, controls.toggle.Checked)
+		assert.Equal(t, controls.counter.Text, "Clicked 2 times")
+	})
+	t.Run("tells whether the sound is on as its checkbox flips", func(t *testing.T) {
+		g, f := start(t)
+		controls := &f.showcase.controls
+		openPage(t, g, f, 2)
+
+		click(t, g, f, &controls.sound)
+		assert.Equal(t, controls.status.Text, "Sound is off")
+	})
+	t.Run("checks one level alone, as radio buttons do", func(t *testing.T) {
+		g, f := start(t)
+		controls := &f.showcase.controls
+		openPage(t, g, f, 2)
+
+		click(t, g, f, &controls.levels[2])
+		click(t, g, f, &controls.levels[2])
+		assert.Equal(t, controls.difficulty, 2)
+		assert.Equal(t, []bool{controls.levels[0].Checked, controls.levels[1].Checked, controls.levels[2].Checked}, []bool{false, false, true})
+		assert.Equal(t, controls.level.Text, "Difficulty: Hard")
+	})
+	t.Run("sets the volume by the slider dragged", func(t *testing.T) {
+		g, f := start(t)
+		controls := &f.showcase.controls
+		openPage(t, g, f, 2)
+
+		bounds := boundsOf(t, f, &controls.volume)
+		g.Drag(input.MouseButtonLeft, bounds.Center(), geom.Pt(bounds.Max.X, bounds.Center().Y))
+		assert.Equal(t, controls.volume.Value, 100.0)
+		assert.Equal(t, controls.value.Text, "Volume 100")
+	})
+	t.Run("fills the progress bars and empties them again", func(t *testing.T) {
+		g, f := start(t)
+		controls := &f.showcase.controls
+
+		g.Step(progressPeriod/2 - controls.ticks)
+		assert.Equal(t, controls.bars[0].Value, 1.0)
+		g.Step(progressPeriod / 4)
+		assert.Equal(t, controls.bars[1].Value, 0.5)
 	})
 	t.Run("allocates nothing to tick", func(t *testing.T) {
 		g, f := start(t)
@@ -96,6 +145,13 @@ func start(t *testing.T) (*enginetest.Game, *field) {
 	g.Step(2)
 
 	return g, f
+}
+
+// openPage clicks the tab of the page at the index, and lays the page out.
+func openPage(t *testing.T, g *enginetest.Game, f *field, index int) {
+	t.Helper()
+	click(t, g, f, f.showcase.tabs[index])
+	g.Step(1)
 }
 
 // click clicks the left mouse button on the middle of the widget.

@@ -23,6 +23,18 @@ func TestEvent_Context(t *testing.T) {
 	assert.Equal(t, context.Screen, geom.Sz(640, 360))
 }
 
+func TestEvent_Theme(t *testing.T) {
+	var theme *ui.Theme
+	target := &ui.Listener{Child: &block{size: geom.Sz(40.0, 20)}, OnEvent: func(event *ui.Event) {
+		theme = event.Theme()
+	}}
+	g, root := start(t, centered(target))
+
+	g.Input.Cursor = boundsOf(t, g, root, target).Center()
+	g.Step(1)
+	assert.Same(t, theme, &root.Theme)
+}
+
 func TestEvent_Stop(t *testing.T) {
 	target := &probe{size: geom.Sz(40.0, 20), stop: true}
 	var stopped []bool
@@ -55,6 +67,7 @@ func TestEventKind_String(t *testing.T) {
 		{ui.EventEnter, "enter"},
 		{ui.EventLeave, "leave"},
 		{ui.EventPress, "press"},
+		{ui.EventDrag, "drag"},
 		{ui.EventRelease, "release"},
 		{ui.EventClick, "click"},
 		{ui.EventKind(99), "unknown"},

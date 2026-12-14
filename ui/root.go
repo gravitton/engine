@@ -30,49 +30,36 @@ type Root struct {
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
 // pointer in the tick: the handler under the cursor is entered and the one it leaves left, and for
-// each mouse button, the handler under where it went down is pressed, the one pressed released, or
-// the one under the cursor where none was, and the one under the cursor clicked where it is the one
-// pressed. A press whose button went up in a tick the root did not see is forgotten.
+// each mouse button, the handler under where it went down is pressed, the one pressed dragged while
+// the cursor moves with the button held, released, or the one under the cursor where none was, and
+// the one under the cursor clicked where it is the one pressed. A press whose button went up in a
+// tick the root did not see is forgotten.
 //
 //engine:simulation
 func (r *Root) Tick(context *engine.Context) {
 	r.layout.reset(&r.Theme)
+
 	if r.Child != nil {
 		r.layout.Arrange(r.Child, geom.BoxFromSize(context.Screen.Float()))
 	}
 
 	mouse := context.Input.Mouse
-	r.forgetReleased(mouse)
-
 	target := r.layout.handlerAt(mouse.Cursor)
 	hovered := r.widgetOf(target)
+
 	if hovered != r.hovered {
 		r.dispatchTo(r.hovered, Event{Kind: EventLeave, Cursor: mouse.Cursor, context: context})
 		r.hovered = hovered
 		r.dispatchTo(hovered, Event{Kind: EventEnter, Cursor: mouse.Cursor, context: context})
 	}
 
+	pressed := -1
 	if !mouse.Pressed.IsEmpty() {
-		pressed := r.layout.handlerAt(mouse.PressedAt)
-		for _, button := range input.MouseButtons() {
-			if mouse.Pressed.Contains(button) {
-				r.pressed[button] = r.widgetOf(pressed)
-				event := Event{Kind: EventPress, Button: button, Cursor: mouse.PressedAt, context: context}
-				r.dispatch(pressed, event)
-			}
-		}
+		pressed = r.layout.handlerAt(mouse.PressedAt)
 	}
 
 	for _, button := range input.MouseButtons() {
-		if mouse.Released.Contains(button) {
-			event := Event{Kind: EventRelease, Button: button, Cursor: mouse.Cursor, context: context}
-			r.dispatch(r.releasedOf(button, target), event)
-			if r.pressed[button] != nil && r.pressed[button] == hovered {
-				event.Kind = EventClick
-				r.dispatch(target, event)
-			}
-			r.pressed[button] = nil
-		}
+		r.tickButton(context, button, pressed, target)
 	}
 }
 
@@ -126,15 +113,40 @@ func (r *Root) Draw(target engine.Target) {
 	}
 }
 
-// forgetReleased forgets the press of each button that went up while the root did not tick, so a
-// handler is not left pressed.
+// tickButton hands the handlers the events of the mouse button in the tick, given the index of the
+// handler under where a press went down and of the one under the cursor: it forgets a press whose
+// button went up while the root did not tick, presses the first, drags the handler pressed while
+// the cursor moves with the button held, and releases it, or the second where none was pressed,
+// clicking the second where it is the one pressed.
 //
 //engine:simulation
-func (r *Root) forgetReleased(mouse input.Mouse) {
-	for _, button := range input.MouseButtons() {
-		if !mouse.Held.Contains(button) && !mouse.Pressed.Contains(button) && !mouse.Released.Contains(button) {
-			r.pressed[button] = nil
+func (r *Root) tickButton(context *engine.Context, button input.MouseButton, pressed, target int) {
+	mouse := context.Input.Mouse
+
+	if !mouse.Held.Contains(button) && !mouse.Pressed.Contains(button) && !mouse.Released.Contains(button) {
+		r.pressed[button] = nil
+		return
+	}
+
+	if mouse.Pressed.Contains(button) {
+		r.pressed[button] = r.widgetOf(pressed)
+		r.dispatch(pressed, Event{Kind: EventPress, Button: button, Cursor: mouse.PressedAt, context: context})
+	}
+
+	if r.isDragged(mouse, button) {
+		r.dispatch(r.layout.indexOf(r.pressed[button]), Event{Kind: EventDrag, Button: button, Cursor: mouse.Cursor, context: context})
+	}
+
+	if mouse.Released.Contains(button) {
+		event := Event{Kind: EventRelease, Button: button, Cursor: mouse.Cursor, context: context}
+		r.dispatch(r.releasedOf(button, target), event)
+
+		if r.pressed[button] != nil && r.pressed[button] == r.hovered {
+			event.Kind = EventClick
+			r.dispatch(target, event)
 		}
+
+		r.pressed[button] = nil
 	}
 }
 
@@ -149,6 +161,14 @@ func (r *Root) isPressing(mouse input.Mouse) bool {
 	}
 
 	return false
+}
+
+// isDragged reports whether the cursor moved while the button pressed on a handler in a tick before
+// is held.
+//
+//engine:simulation
+func (r *Root) isDragged(mouse input.Mouse, button input.MouseButton) bool {
+	return r.pressed[button] != nil && mouse.Held.Contains(button) && !mouse.Pressed.Contains(button) && !mouse.Delta.IsZero()
 }
 
 // releasedOf returns the index of the entry the release of the button goes to: the handler pressed,
@@ -184,6 +204,10 @@ func (r *Root) dispatchTo(widget Widget, event Event) {
 
 	r.event = event
 	r.event.Target = widget
+	r.event.theme = &r.Theme
+	if index := r.layout.indexOf(widget); index >= 0 {
+		r.event.Bounds = r.layout.entries[index].bounds
+	}
 	if handler, ok := widget.(Handler); ok {
 		handler.Handle(&r.event)
 	}
@@ -202,6 +226,8 @@ func (r *Root) dispatch(index int, event Event) {
 
 	r.event = event
 	r.event.Target = r.layout.entries[index].widget
+	r.event.theme = &r.Theme
+	r.event.Bounds = r.layout.entries[index].bounds
 	for i := index; i >= 0 && !r.event.stopped; i = r.layout.entries[i].parent {
 		if handler, ok := r.layout.entries[i].widget.(Handler); ok {
 			handler.Handle(&r.event)

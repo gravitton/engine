@@ -1,8 +1,8 @@
 package ui
 
 // State is how a widget is drawn at a tick, the flags it holds: those the pointer leaves it in,
-// which the root gives, and disabled, which the widget adds of its own. The zero state is a widget
-// the pointer is not over.
+// which the root gives, and checked and disabled, which the widget adds of its own. The zero state
+// is a widget the pointer is not over.
 type State uint8
 
 const (
@@ -13,6 +13,8 @@ const (
 	StatePressed
 	// StateDisabled is a widget that ignores the pointer.
 	StateDisabled
+	// StateChecked is a widget toggled on, drawn as pressed.
+	StateChecked
 )
 
 // IsHovered reports whether the state holds StateHovered.
@@ -30,24 +32,29 @@ func (s State) IsDisabled() bool {
 	return s&StateDisabled != 0
 }
 
+// IsChecked reports whether the state holds StateChecked.
+func (s State) IsChecked() bool {
+	return s&StateChecked != 0
+}
+
 // States is a value of a style for each state a widget is drawn in.
 type States[T any] struct {
 	// Normal is the value of a widget the pointer is not over.
 	Normal T
 	// Hovered is the value of a widget the pointer is over.
 	Hovered T
-	// Pressed is the value of a widget pressed.
+	// Pressed is the value of a widget pressed, or checked.
 	Pressed T
 	// Disabled is the value of a disabled widget.
 	Disabled T
 }
 
-// In returns the value for the state, disabled before pressed before hovered.
+// In returns the value for the state, disabled before pressed or checked before hovered.
 func (s States[T]) In(state State) T {
 	switch {
 	case state.IsDisabled():
 		return s.Disabled
-	case state.IsPressed():
+	case state.IsPressed() || state.IsChecked():
 		return s.Pressed
 	case state.IsHovered():
 		return s.Hovered

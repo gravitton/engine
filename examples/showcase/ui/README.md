@@ -8,6 +8,10 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
 - **Grids & overlays** – a `Grid` lining its children up in columns and rows, chips anchored over
   one area by an `Overlay` within a `Sized` space, and `Expanded` chips sharing what a row leaves by
   their weights; a `Spacer` pushes the palettes to the end of the header.
+- **Controls** – a `Button` toggled through `Checked`, one counting its clicks and a disabled one;
+  a `Checkbox` and the status it sets; radio buttons made of checkboxes over one value of the game;
+  a `Slider` set by pressing and dragging it, and a disabled one; and `ProgressBar`s filling along
+  and up, animated by the tick.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
 - **Events** – a `Button` stopping its left clicks, a disabled one leaving its clicks to the
@@ -37,6 +41,7 @@ go -C examples run ./showcase/ui
 
 | Input                       | Action                                                   |
 |-----------------------------|----------------------------------------------------------|
+| Left mouse button dragged   | Drags the thumb of a slider                              |
 | Left mouse button on a tab  | Shows its page                                           |
 | Left mouse button elsewhere | Presses the widget under it, or lights a spark beside it |
 | Any mouse button on the box | Is logged on the Events page                             |

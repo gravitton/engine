@@ -59,8 +59,21 @@ func TestRoot_Tick(t *testing.T) {
 
 		g.Step(1)
 		g.Drag(input.MouseButtonLeft, boundsOf(t, g, root, first).Center(), boundsOf(t, g, root, second).Center())
-		assert.Equal(t, first.events, []string{"enter None", "press Left", "leave None", "release Left"})
+		assert.Equal(t, first.events, []string{"enter None", "press Left", "leave None", "drag Left", "release Left"})
 		assert.Equal(t, second.events, []string{"enter None"})
+	})
+	t.Run("drags the handler pressed while the cursor moves with the button held, wherever it is", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		g.Step(1)
+		g.Input.Cursor = geom.Pt(1.0, 1)
+		g.Step(1)
+		assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None", "drag Left"})
 	})
 	t.Run("releases the handler under the cursor where the button went down over none", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -143,6 +156,20 @@ func TestRoot_Tick(t *testing.T) {
 			assert.Equal[ui.Widget](t, event.Target, target)
 			assert.Equal(t, event.Button, input.MouseButtonMiddle)
 			assert.Equal(t, event.Cursor, center)
+		}
+	})
+	t.Run("hands the event the bounds of its target", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		var bounds []geom.Box[float64]
+		g, root := start(t, centered(target))
+		root.Observe = func(event *ui.Event) {
+			bounds = append(bounds, event.Bounds)
+		}
+
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
+		assert.Length(t, bounds, 4)
+		for _, each := range bounds {
+			assert.Equal(t, each, boundsOf(t, g, root, target))
 		}
 	})
 	t.Run("observes every event once the handlers are done with it", func(t *testing.T) {
@@ -459,12 +486,33 @@ func newTheme(textures *engine.Textures) ui.Theme {
 				Disabled: disabledText,
 			},
 		},
+		Checkbox: ui.CheckboxStyle{
+			Font:    font,
+			Size:    12,
+			Spacing: 6,
+			Box:     ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: panelFill}.NineSlice(textures)},
+			Mark:    ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: markFill}.NineSlice(textures)},
+			Text:    ui.States[draw.Color]{Normal: normalText, Hovered: hoveredText, Pressed: pressedText, Disabled: disabledText},
+		},
+		Slider: ui.SliderStyle{
+			Track:     ui.FlatBox{Fill: panelFill}.NineSlice(textures),
+			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
+			Thumb:     ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: labelText}.NineSlice(textures)},
+			Thickness: 4,
+			ThumbSize: 10,
+		},
+		ProgressBar: ui.ProgressBarStyle{
+			Track:     ui.FlatBox{Fill: panelFill}.NineSlice(textures),
+			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
+			Thickness: 10,
+		},
 	}
 }
 
 var (
 	background = draw.RGB(0, 0, 0)
 	panelFill  = draw.RGB(40, 40, 40)
+	markFill   = draw.RGB(220, 120, 0)
 	labelText  = draw.RGB(200, 200, 200)
 
 	normalText   = draw.RGB(210, 0, 0)

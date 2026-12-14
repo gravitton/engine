@@ -63,6 +63,12 @@ func TestButton_Draw(t *testing.T) {
 		assert.Contains(t, tints(g.Commands()), disabledText)
 		assert.NotContains(t, tints(g.Commands()), pressedText)
 	})
+	t.Run("draws the text as it looks pressed while checked", func(t *testing.T) {
+		g, _ := start(t, centered(&ui.Button{Text: "Go", Checked: true}))
+
+		g.Step(1)
+		assert.Contains(t, tints(g.Commands()), pressedText)
+	})
 	t.Run("draws in a style of its own", func(t *testing.T) {
 		var button *ui.Button
 		tint := draw.RGB(1, 2, 3)

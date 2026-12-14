@@ -11,6 +11,8 @@ import (
 type Button struct {
 	// Text is the line drawn on the button.
 	Text string
+	// Checked is whether the button is toggled on, drawn as pressed; the game flips it.
+	Checked bool
 	// Disabled is whether the button ignores its clicks, leaving them to the handlers holding it,
 	// drawn in a state of its own.
 	Disabled bool
@@ -33,8 +35,11 @@ func (b *Button) Measure(layout *Layout, _ geom.Size[float64]) geom.Size[float64
 }
 
 // Draw records the background over the bounds and the text centered in them, as they look in the
-// state, or disabled.
+// state, checked or disabled.
 func (b *Button) Draw(painter *Painter, bounds geom.Box[float64], state State) {
+	if b.Checked {
+		state |= StateChecked
+	}
 	if b.Disabled {
 		state |= StateDisabled
 	}

@@ -15,6 +15,12 @@ type Theme struct {
 	Panel PanelStyle
 	// Button is the style of a button.
 	Button ButtonStyle
+	// Checkbox is the style of a checkbox.
+	Checkbox CheckboxStyle
+	// Slider is the style of a slider.
+	Slider SliderStyle
+	// ProgressBar is the style of a progress bar.
+	ProgressBar ProgressBarStyle
 }
 
 // LabelStyle is how a label looks.
@@ -46,4 +52,44 @@ type ButtonStyle struct {
 	Background States[NineSlice]
 	// Text is the color of the text.
 	Text States[draw.Color]
+}
+
+// CheckboxStyle is how a checkbox looks, in each state the pointer leaves it in and disabled.
+type CheckboxStyle struct {
+	// Font is the font of the text.
+	Font text.Font
+	// Size is the side of the box, in points.
+	Size float64
+	// Spacing is the space between the box and the text.
+	Spacing float64
+	// Box is drawn over the box.
+	Box States[NineSlice]
+	// Mark is drawn over the box while the checkbox is checked.
+	Mark States[NineSlice]
+	// Text is the color of the text.
+	Text States[draw.Color]
+}
+
+// SliderStyle is how a slider looks, in each state the pointer leaves it in and disabled.
+type SliderStyle struct {
+	// Track is drawn along the whole slider.
+	Track NineSlice
+	// Fill is drawn along the track from its start to the thumb.
+	Fill NineSlice
+	// Thumb is drawn over the thumb, which sits at the value.
+	Thumb States[NineSlice]
+	// Thickness is the thickness of the track across the slider, in points.
+	Thickness float64
+	// ThumbSize is the side of the thumb, and the thickness of the slider, in points.
+	ThumbSize float64
+}
+
+// ProgressBarStyle is how a progress bar looks.
+type ProgressBarStyle struct {
+	// Track is drawn over the whole bar.
+	Track NineSlice
+	// Fill is drawn over the part of the bar the value fills.
+	Fill NineSlice
+	// Thickness is the thickness of the bar across its axis, in points.
+	Thickness float64
 }
