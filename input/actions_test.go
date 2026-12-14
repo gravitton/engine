@@ -33,7 +33,7 @@ func TestActions_Next(t *testing.T) {
 	t.Run("reads the mouse buttons beside the keys", func(t *testing.T) {
 		var bindings input.Bindings
 		bindings.BindKeys(jump, input.KeySpace)
-		bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		bindings.BindMouse(fire, input.MouseButtonLeft)
 		state := down(input.KeySpace)
 		state.Mouse.Buttons = buttonsDown(input.MouseButtonLeft)
 
@@ -73,9 +73,9 @@ func TestActions_Next(t *testing.T) {
 		var play, menu input.Bindings
 		play.BindKeys(jump, input.KeySpace)
 		play.BindKeys(pause, input.KeyEscape)
-		play.BindMouseButtons(fire, input.MouseButtonLeft)
+		play.BindMouse(fire, input.MouseButtonLeft)
 		menu.BindKeys(back, input.KeyEscape)
-		menu.BindMouseButtons(confirm, input.MouseButtonLeft)
+		menu.BindMouse(confirm, input.MouseButtonLeft)
 		state := down(input.KeySpace, input.KeyEscape)
 		state.Mouse.Buttons = buttonsDown(input.MouseButtonLeft)
 
@@ -108,7 +108,7 @@ func TestActions_Next(t *testing.T) {
 	t.Run("hides the devices a claim takes from the levels after it", func(t *testing.T) {
 		var bindings input.Bindings
 		bindings.BindKeys(jump, input.KeySpace)
-		bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		bindings.BindMouse(fire, input.MouseButtonLeft)
 		state := down(input.KeySpace)
 		state.Mouse.Buttons = buttonsDown(input.MouseButtonLeft)
 
@@ -148,9 +148,9 @@ func TestActions_Next(t *testing.T) {
 	t.Run("allocates nothing", func(t *testing.T) {
 		var play, menu input.Bindings
 		play.BindKeys(jump, input.KeySpace, input.KeyW)
-		play.BindMouseButtons(fire, input.MouseButtonLeft)
+		play.BindMouse(fire, input.MouseButtonLeft)
 		play.BindModifiedKeys(shifted, input.ModifierShift, input.KeySpace)
-		play.BindModifiedMouseButtons(controlled, input.ModifierControl, input.MouseButtonLeft)
+		play.BindModifiedMouse(controlled, input.ModifierControl, input.MouseButtonLeft)
 		menu.BindKeys(back, input.KeyEscape)
 		state := down(input.KeySpace, input.KeyEscape, input.KeyShiftLeft)
 

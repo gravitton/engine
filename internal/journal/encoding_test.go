@@ -83,7 +83,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				runOf(e, 1, state)
 				e.Uint64(0)
 				e.Bool(true)
-			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 143, "size": 1}},
+			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 493, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {

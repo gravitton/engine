@@ -149,6 +149,29 @@ func (g *Game) Scroll(notches float64, point geom.Point[float64]) {
 	g.Step(1)
 }
 
+// Type types the text for a frame, as many of its runes as input.MaxText, and types nothing for the
+// next.
+func (g *Game) Type(text string) {
+	g.Input.Text = input.Text{}
+	for _, r := range text {
+		g.Input.Text = g.Input.Text.Add(r)
+	}
+	g.Step(1)
+	g.Input.Text = input.Text{}
+	g.Step(1)
+}
+
+// PressGamepadButton connects a gamepad in the place where none is, holds its button for a frame
+// and lets it go for the next, beside the buttons the test holds.
+func (g *Game) PressGamepadButton(place int, button input.GamepadButton) {
+	pad := &g.Input.Gamepads[place]
+	pad.Connected = true
+	pad.Buttons = pad.Buttons.Add(button)
+	g.Step(1)
+	pad.Buttons = pad.Buttons.Difference(input.SetOf(button))
+	g.Step(1)
+}
+
 // press adds the mouse button to those held.
 func (g *Game) press(button input.MouseButton) {
 	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)

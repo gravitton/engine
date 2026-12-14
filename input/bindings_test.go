@@ -158,10 +158,10 @@ func TestBindings_BindModifiedKeys(t *testing.T) {
 	})
 }
 
-func TestBindings_BindMouseButtons(t *testing.T) {
+func TestBindings_BindMouse(t *testing.T) {
 	t.Run("holds the action while any of the buttons is held", func(t *testing.T) {
 		var bindings input.Bindings
-		bindings.BindMouseButtons(fire, input.MouseButtonLeft, input.MouseButtonRight)
+		bindings.BindMouse(fire, input.MouseButtonLeft, input.MouseButtonRight)
 
 		for _, button := range []input.MouseButton{input.MouseButtonLeft, input.MouseButtonRight} {
 			state := input.State{Mouse: input.Mouse{Buttons: buttonsDown(button)}}
@@ -170,16 +170,16 @@ func TestBindings_BindMouseButtons(t *testing.T) {
 	})
 	t.Run("reads no key of the same number", func(t *testing.T) {
 		var bindings input.Bindings
-		bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		bindings.BindMouse(fire, input.MouseButtonLeft)
 
 		assert.True(t, input.Actions{}.Next(held(input.Key(input.MouseButtonLeft)), &bindings).Held.IsEmpty())
 	})
 }
 
-func TestBindings_BindModifiedMouseButtons(t *testing.T) {
+func TestBindings_BindModifiedMouse(t *testing.T) {
 	var bindings input.Bindings
-	bindings.BindMouseButtons(alone, input.MouseButtonLeft)
-	bindings.BindModifiedMouseButtons(controlled, input.ModifierControl, input.MouseButtonLeft, input.MouseButtonRight)
+	bindings.BindMouse(alone, input.MouseButtonLeft)
+	bindings.BindModifiedMouse(controlled, input.ModifierControl, input.MouseButtonLeft, input.MouseButtonRight)
 	clicked := func(button input.MouseButton, keys ...input.Key) input.State {
 		state := held(keys...)
 		state.Mouse.Buttons = buttonsDown(button)
@@ -196,10 +196,10 @@ func TestBindings_BindModifiedMouseButtons(t *testing.T) {
 		assert.Equal(t, input.Actions{}.Next(clicked(input.MouseButtonLeft), &bindings).Held, input.SetOf(alone))
 		assert.Equal(t, input.Actions{}.Next(clicked(input.MouseButtonLeft, input.KeyControlLeft), &bindings).Held, input.SetOf(controlled))
 	})
-	t.Run("agrees with BindMouseButtons for no modifiers", func(t *testing.T) {
+	t.Run("agrees with BindMouse for no modifiers", func(t *testing.T) {
 		var modified, plain input.Bindings
-		modified.BindModifiedMouseButtons(fire, 0, input.MouseButtonLeft)
-		plain.BindMouseButtons(fire, input.MouseButtonLeft)
+		modified.BindModifiedMouse(fire, 0, input.MouseButtonLeft)
+		plain.BindMouse(fire, input.MouseButtonLeft)
 
 		for _, state := range []input.State{held(), clicked(input.MouseButtonLeft), clicked(input.MouseButtonLeft, input.KeyShiftLeft)} {
 			assert.Equal(t, input.Actions{}.Next(state, &modified), input.Actions{}.Next(state, &plain))
@@ -214,8 +214,30 @@ func TestBindings_BindModifiedMouseButtons(t *testing.T) {
 		var bindings input.Bindings
 
 		errorstest.AssertPanicsWith(t, func() {
-			bindings.BindModifiedMouseButtons(controlled, input.ModifierMeta<<1, input.MouseButtonLeft)
+			bindings.BindModifiedMouse(controlled, input.ModifierMeta<<1, input.MouseButtonLeft)
 		}, input.ErrUnknownModifier, map[string]any{"modifiers": uint8(input.ModifierMeta << 1)})
+	})
+}
+
+func TestBindings_BindGamepad(t *testing.T) {
+	t.Run("holds the action while any of the buttons is held on any gamepad", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindGamepad(jump, input.GamepadButtonSouth, input.GamepadButtonEast)
+
+		for place, button := range []input.GamepadButton{input.GamepadButtonSouth, input.GamepadButtonEast} {
+			var state input.State
+			state.Gamepads[place+1] = input.Gamepad{Connected: true, Buttons: input.Buttons[input.GamepadButton]{Held: input.SetOf(button)}}
+			assert.Equal(t, input.Actions{}.Next(state, &bindings).Held, input.SetOf(jump))
+		}
+	})
+	t.Run("hides the buttons it binds from the bindings after it", func(t *testing.T) {
+		var menu, play input.Bindings
+		menu.BindGamepad(confirm, input.GamepadButtonSouth)
+		play.BindGamepad(jump, input.GamepadButtonSouth)
+		var state input.State
+		state.Gamepads[0] = input.Gamepad{Connected: true, Buttons: input.Buttons[input.GamepadButton]{Held: input.SetOf(input.GamepadButtonSouth)}}
+
+		assert.Equal(t, input.Actions{}.Next(state, &menu, &play).Held, input.SetOf(confirm))
 	})
 }
 

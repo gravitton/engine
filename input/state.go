@@ -2,6 +2,9 @@ package input
 
 import geom "github.com/gravitton/geometry"
 
+// MaxGamepads is how many gamepads the state of a tick holds, in the places the driver gives them.
+const MaxGamepads = 4
+
 // State is the input of one tick, by device. The zero value is nothing held, pressed, moved or
 // scrolled, with the cursor at the origin.
 type State struct {
@@ -9,18 +12,31 @@ type State struct {
 	Keys Buttons[Key]
 	// Mouse is the state of the mouse.
 	Mouse Mouse
+	// Gamepads are the gamepads, in the places the driver gives them.
+	Gamepads [MaxGamepads]Gamepad
+	// Text is the text typed since the tick before.
+	Text Text
 }
 
-// Without returns the state with the devices taken away: the keys of the keyboard and the buttons
-// and the wheel of the mouse neither held, pressed nor released. Where the cursor is stays.
+// Without returns the state with the devices taken away: the keys of the keyboard neither held,
+// pressed nor released and no text typed, the buttons and the wheel of the mouse neither held,
+// pressed, released nor scrolled, and the buttons of every gamepad neither held, pressed nor
+// released and its sticks and triggers let go. Where the cursor is, and which gamepads are
+// connected, stay.
 func (s State) Without(devices Set[Device]) State {
 	if devices.Contains(DeviceKeyboard) {
 		s.Keys = Buttons[Key]{}
+		s.Text = Text{}
 	}
 	if devices.Contains(DeviceMouse) {
 		s.Mouse.Buttons = Buttons[MouseButton]{}
 		s.Mouse.PressedAt = geom.Point[float64]{}
 		s.Mouse.Wheel = geom.Vector[float64]{}
+	}
+	if devices.Contains(DeviceGamepad) {
+		for i := range s.Gamepads {
+			s.Gamepads[i] = Gamepad{Connected: s.Gamepads[i].Connected}
+		}
 	}
 
 	return s
@@ -45,6 +61,17 @@ type Mouse struct {
 	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a
 	// trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]
+}
+
+// Gamepad is the state of a gamepad at a tick. The zero value is no gamepad connected.
+type Gamepad struct {
+	// Connected is whether a gamepad is in this place.
+	Connected bool
+	// Buttons are the buttons held, pressed and released, embedded so that their sets read as the
+	// gamepad's own.
+	Buttons[GamepadButton]
+	// Axes are where the sticks and the triggers are, by GamepadAxis.
+	Axes [GamepadAxisMax + 1]float64
 }
 
 // Buttons is the state of one kind of button at a tick. A button pressed and released between two

@@ -16,7 +16,7 @@ func TestState_AppendBinary(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.Equal(t, data[0], byte(7))
-		assert.Length(t, data, 110)
+		assert.Length(t, data, 459)
 	})
 	t.Run("encodes the keys and the buttons a bit each and the numbers little-endian", func(t *testing.T) {
 		state := input.State{
@@ -25,18 +25,19 @@ func TestState_AppendBinary(t *testing.T) {
 		}
 		data, _ := state.AppendBinary(nil)
 
-		want := make([]byte, 109)
+		want := make([]byte, 458)
 		want[0] = 1 << input.KeyA
 		want[44] = 1 << input.MouseButtonLeft
 		want[51], want[52] = 0xf0, 0x3f
 		want[76] = 0x40
 		assert.Equal(t, data, want)
 	})
-	t.Run("is the same length for every state", func(t *testing.T) {
+	t.Run("is StateSize long for every state", func(t *testing.T) {
 		empty, _ := input.State{}.AppendBinary(nil)
 		full, _ := everything().AppendBinary(nil)
 
-		assert.Length(t, full, len(empty))
+		assert.Length(t, empty, input.StateSize)
+		assert.Length(t, full, input.StateSize)
 	})
 }
 
@@ -52,6 +53,10 @@ func TestState_UnmarshalBinary(t *testing.T) {
 		assert.Equal(t, math.Float64bits(read.Mouse.Cursor.X), math.Float64bits(state.Mouse.Cursor.X))
 		assert.Equal(t, read.Mouse.PressedAt, state.Mouse.PressedAt)
 		assert.True(t, math.IsNaN(read.Mouse.Wheel.Y))
+		assert.Equal(t, read.Gamepads[1].Buttons, state.Gamepads[1].Buttons)
+		assert.Equal(t, read.Gamepads[2].Axes, state.Gamepads[2].Axes)
+		assert.False(t, read.Gamepads[3].Connected)
+		assert.Equal(t, read.Text.String(), state.Text.String())
 		again, _ := read.AppendBinary(nil)
 		assert.Equal(t, again, data)
 	})
@@ -62,11 +67,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 			fields map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
-				return data[:108]
-			}, map[string]any{"reason": "of another length", "size": 108}},
+				return data[:457]
+			}, map[string]any{"reason": "of another length", "size": 457}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, map[string]any{"reason": "of another length", "size": 110}},
+			}, map[string]any{"reason": "of another length", "size": 459}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
@@ -79,6 +84,18 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				data[42] |= 0x40
 				return data
 			}, map[string]any{"reason": "a key or a button that is none"}},
+			{"a gamepad neither connected nor not", func(data []byte) []byte {
+				data[109] = 2
+				return data
+			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
+			{"the none of the buttons of a gamepad", func(data []byte) []byte {
+				data[110] |= 1
+				return data
+			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
+			{"a text of more runes than it holds", func(data []byte) []byte {
+				data[329] = input.MaxText + 1
+				return data
+			}, map[string]any{"reason": "a text of more runes than it holds"}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -111,14 +128,26 @@ func FuzzState_UnmarshalBinary(f *testing.F) {
 	})
 }
 
-// everything returns a state of every key and button held, pressed and released, a negative zero
-// and a NaN among its numbers.
+// everything returns a state of every key and button held, pressed and released, three gamepads
+// connected of every button and their axes set, a negative zero and a NaN among its numbers, and a
+// text of every rune it holds room for.
 func everything() input.State {
-	allKeys, allButtons := input.Keys(), input.MouseButtons()
-	keys, buttons := input.SetOf(allKeys[:]...), input.SetOf(allButtons[:]...)
+	allKeys, allButtons, allPadButtons := input.Keys(), input.MouseButtons(), input.GamepadButtons()
+	keys, buttons, padButtons := input.SetOf(allKeys[:]...), input.SetOf(allButtons[:]...), input.SetOf(allPadButtons[:]...)
+	text := input.Text{}
+	for i := range input.MaxText {
+		text = text.Add(rune('a' + i%26))
+	}
+	pad := input.Gamepad{
+		Connected: true,
+		Buttons:   input.Buttons[input.GamepadButton]{Held: padButtons, Pressed: padButtons, Released: padButtons},
+		Axes:      [input.GamepadAxisMax + 1]float64{-1, 1, 0.5, -0.25, 0, 1},
+	}
 
 	return input.State{
-		Keys: input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},
+		Gamepads: [input.MaxGamepads]input.Gamepad{pad, pad, pad},
+		Text:     text,
+		Keys:     input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},
 		Mouse: input.Mouse{
 			Buttons:   input.Buttons[input.MouseButton]{Held: buttons, Pressed: buttons, Released: buttons},
 			Cursor:    geom.Pt(math.Copysign(0, -1), 12.5),

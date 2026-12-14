@@ -28,6 +28,11 @@ type Input struct {
 	// Wheel is how far the wheel scrolled since the previous display frame, in notches, fractional
 	// on a trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]
+	// Gamepads are the gamepads, each in the place the driver keeps for it while it stays
+	// connected, the first connected in the first place free.
+	Gamepads [input.MaxGamepads]Gamepad
+	// Text is the text typed since the previous display frame, in the order typed.
+	Text input.Text
 
 	// Close is set while the user asks to close the window. The driver forwards the request
 	// instead of acting on it: the window stays open until the handler returns ErrQuit.
@@ -36,6 +41,17 @@ type Input struct {
 	// Screenshot is the screen the Frame.Capture of the previous frame asked for, empty when it
 	// asked for none. It is borrowed until Handler.Frame returns.
 	Screenshot Screenshot
+}
+
+// Gamepad is a gamepad as a display frame finds it.
+type Gamepad struct {
+	// Connected is whether a gamepad is in this place.
+	Connected bool
+	// Buttons are the buttons held.
+	Buttons input.Set[input.GamepadButton]
+	// Axes are where the sticks and the triggers are, by input.GamepadAxis: a stick from minus one
+	// to one, positive right and down, and a trigger from nothing to one.
+	Axes [input.GamepadAxisMax + 1]float64
 }
 
 // Screenshot is the pixels of the screen after the draws of a frame. Their alpha is the driver's

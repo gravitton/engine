@@ -15,6 +15,7 @@ func TestDevice_String(t *testing.T) {
 		{input.DeviceNone, "none"},
 		{input.DeviceKeyboard, "keyboard"},
 		{input.DeviceMouse, "mouse"},
+		{input.DeviceGamepad, "gamepad"},
 		{input.Device(99), "unknown"},
 	}
 	for _, c := range cases {

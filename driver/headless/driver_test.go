@@ -28,8 +28,10 @@ func TestNew(t *testing.T) {
 
 func TestDriver_Features(t *testing.T) {
 	assert.Equal(t, headless.New().Features(), driver.Features{
-		Capture: true,
-		Audio:   true,
+		Capture:  true,
+		Audio:    true,
+		Gamepads: true,
+		Text:     true,
 	})
 }
 

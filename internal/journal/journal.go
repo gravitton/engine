@@ -71,7 +71,7 @@ type Tick struct {
 // input.State encodes it in, so a run never takes a negative zero for a zero and a device added to
 // the state needs nothing here. Both are encoded into arrays on the stack, of room for a state.
 func (t Tick) equal(other Tick) bool {
-	var these, those [256]byte
+	var these, those [input.StateSize]byte
 	a, _ := t.State.AppendBinary(these[:0])
 	b, _ := other.State.AppendBinary(those[:0])
 

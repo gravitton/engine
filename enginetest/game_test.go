@@ -186,6 +186,26 @@ func TestGame_Scroll(t *testing.T) {
 	assert.Equal(t, g.Input.Wheel, geom.Vector[float64]{})
 }
 
+func TestGame_Type(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.Type("héllo")
+	assert.Equal(t, p.typed, "héllo")
+	assert.True(t, g.Input.Text.IsEmpty())
+}
+
+func TestGame_PressGamepadButton(t *testing.T) {
+	p := &probe{}
+	g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+	g.PressGamepadButton(2, input.GamepadButtonSouth)
+	g.PressGamepadButton(2, input.GamepadButtonSouth)
+	assert.Equal(t, p.south, []int{2, 2})
+	assert.True(t, g.Input.Gamepads[2].Connected)
+	assert.True(t, g.Input.Gamepads[2].Buttons.IsEmpty())
+}
+
 func TestGame_Clears(t *testing.T) {
 	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
 
@@ -423,6 +443,8 @@ type probe struct {
 	clicks    []geom.Point[float64]
 	held      []geom.Point[float64]
 	scrolled  float64
+	typed     string
+	south     []int
 }
 
 func (p *probe) Tick(context *engine.Context) {
@@ -444,6 +466,12 @@ func (p *probe) Tick(context *engine.Context) {
 		p.held = append(p.held, mouse.Cursor)
 	}
 	p.scrolled += mouse.Wheel.Y
+	p.typed += context.Input.Text.String()
+	for place, pad := range context.Input.Gamepads {
+		if pad.Pressed.Contains(input.GamepadButtonSouth) {
+			p.south = append(p.south, place)
+		}
+	}
 	if p.quits && p.ticks == 2 {
 		context.Scenes.Pop()
 	}

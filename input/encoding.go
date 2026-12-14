@@ -8,6 +8,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// StateSize is how many bytes AppendBinary appends for a state, whatever it holds.
+const StateSize = stateBytes
+
 const (
 	// keyBytes and mouseButtonBytes are the bytes a set of keys and of mouse buttons is encoded in.
 	keyBytes         = (int(KeyMax+1) + 7) / 8
@@ -17,8 +20,16 @@ const (
 	mouseNumbers = 8
 	// mouseBytes is the bytes a Mouse is encoded in: three sets of mouse buttons and its numbers.
 	mouseBytes = 3*mouseButtonBytes + mouseNumbers*8
-	// stateBytes is the bytes a State is encoded in: three sets of keys and a mouse.
-	stateBytes = 3*keyBytes + mouseBytes
+	// gamepadButtonBytes is the bytes a set of gamepad buttons is encoded in.
+	gamepadButtonBytes = (int(GamepadButtonMax+1) + 7) / 8
+	// gamepadBytes is the bytes a Gamepad is encoded in: whether it is connected, three sets of
+	// its buttons and its axes.
+	gamepadBytes = 1 + 3*gamepadButtonBytes + (int(GamepadAxisMax)+1)*8
+	// textBytes is the bytes a Text is encoded in: its count and every rune it holds room for.
+	textBytes = 1 + MaxText*4
+	// stateBytes is the bytes a State is encoded in: three sets of keys, a mouse, the gamepads and
+	// the text.
+	stateBytes = 3*keyBytes + mouseBytes + MaxGamepads*gamepadBytes + textBytes
 )
 
 // AppendBinary implements encoding.BinaryAppender: the state in a fixed number of bytes, the
@@ -26,13 +37,18 @@ const (
 func (s State) AppendBinary(dst []byte) ([]byte, error) {
 	dst = s.Keys.appendBinary(dst, KeyMax+1)
 	dst = s.Mouse.appendBinary(dst)
+	for _, gamepad := range s.Gamepads {
+		dst = gamepad.appendBinary(dst)
+	}
+	dst = s.Text.appendBinary(dst)
 
 	return dst, nil
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes AppendBinary appends, and
-// fails with ErrNotState, leaving the state as it was, for bytes of another length or holding a
-// key or a button that is none.
+// fails with ErrNotState, leaving the state as it was, for bytes of another length, holding a key
+// or a button that is none, a gamepad neither connected nor not, or a text of more runes than it
+// holds.
 func (s *State) UnmarshalBinary(data []byte) error {
 	if len(data) != stateBytes {
 		return errors.Wrap(ErrNotState).WithField("reason", "of another length").WithField("size", len(data))
@@ -40,9 +56,20 @@ func (s *State) UnmarshalBinary(data []byte) error {
 
 	var state State
 	keys := state.Keys.unmarshalBinary(data[:3*keyBytes], KeyMax+1)
-	buttons := state.Mouse.unmarshalBinary(data[3*keyBytes:])
+	buttons := state.Mouse.unmarshalBinary(data[3*keyBytes : 3*keyBytes+mouseBytes])
 	if !keys || !buttons {
 		return errors.Wrap(ErrNotState).WithField("reason", "a key or a button that is none")
+	}
+
+	gamepads := data[3*keyBytes+mouseBytes:]
+	for i := range state.Gamepads {
+		if !state.Gamepads[i].unmarshalBinary(gamepads[i*gamepadBytes : (i+1)*gamepadBytes]) {
+			return errors.Wrap(ErrNotState).WithField("reason", "a gamepad of an unknown button or connection")
+		}
+	}
+
+	if !state.Text.unmarshalBinary(gamepads[MaxGamepads*gamepadBytes:]) {
+		return errors.Wrap(ErrNotState).WithField("reason", "a text of more runes than it holds")
 	}
 	*s = state
 
@@ -75,6 +102,66 @@ func (m *Mouse) unmarshalBinary(data []byte) bool {
 	m.Wheel = geom.Vec(values[6], values[7])
 
 	return buttons
+}
+
+// appendBinary appends whether the gamepad is connected, its buttons and its axes, each
+// little-endian.
+func (g Gamepad) appendBinary(dst []byte) []byte {
+	connected := byte(0)
+	if g.Connected {
+		connected = 1
+	}
+
+	dst = append(dst, connected)
+	dst = g.Buttons.appendBinary(dst, GamepadButtonMax+1)
+	for _, axis := range g.Axes {
+		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(axis))
+	}
+
+	return dst
+}
+
+// unmarshalBinary reads the gamepad appendBinary appended as data into the zero gamepad, and
+// reports whether it is connected or not, and its buttons are only buttons.
+func (g *Gamepad) unmarshalBinary(data []byte) bool {
+	if data[0] > 1 {
+		return false
+	}
+
+	g.Connected = data[0] == 1
+	buttons := g.Buttons.unmarshalBinary(data[1:1+3*gamepadButtonBytes], GamepadButtonMax+1)
+	axes := data[1+3*gamepadButtonBytes:]
+	for i := range g.Axes {
+		g.Axes[i] = math.Float64frombits(binary.LittleEndian.Uint64(axes[i*8:]))
+	}
+
+	return buttons
+}
+
+// appendBinary appends the count of the runes and every rune it holds room for, the runes past the
+// count zero, each little-endian.
+func (t Text) appendBinary(dst []byte) []byte {
+	dst = append(dst, t.count)
+	for _, r := range t.runes {
+		dst = binary.LittleEndian.AppendUint32(dst, uint32(r))
+	}
+
+	return dst
+}
+
+// unmarshalBinary reads the text appendBinary appended as data into the zero text, and reports
+// whether its count fits the runes it holds room for.
+func (t *Text) unmarshalBinary(data []byte) bool {
+	if int(data[0]) > MaxText {
+		return false
+	}
+
+	t.count = data[0]
+	for i := range t.runes {
+		t.runes[i] = rune(binary.LittleEndian.Uint32(data[1+i*4:]))
+	}
+
+	return true
 }
 
 // appendBinary appends the sets held, pressed and released, each in the bytes of an enum of the

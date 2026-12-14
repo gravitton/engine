@@ -29,12 +29,15 @@ func New() *Driver {
 	return &Driver{Input: driver.Input{Elapsed: time.Second / 60}}
 }
 
-// Features returns the screenshot, drawn in software on a screen of the size of Input.Screen, and
-// the audio, mixed after every frame on the goroutine that runs it.
+// Features returns the screenshot, drawn in software on a screen of the size of Input.Screen, the
+// audio, mixed after every frame on the goroutine that runs it, and the gamepads and the text the
+// caller sets in Input.
 func (d *Driver) Features() driver.Features {
 	return driver.Features{
-		Capture: true,
-		Audio:   true,
+		Capture:  true,
+		Audio:    true,
+		Gamepads: true,
+		Text:     true,
 	}
 }
 

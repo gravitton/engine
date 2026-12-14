@@ -11,6 +11,12 @@ import (
 func TestState_Without(t *testing.T) {
 	state := input.State{
 		Keys: input.Buttons[input.Key]{Held: input.SetOf(input.KeySpace)},
+		Gamepads: [input.MaxGamepads]input.Gamepad{{
+			Connected: true,
+			Buttons:   input.Buttons[input.GamepadButton]{Held: input.SetOf(input.GamepadButtonSouth)},
+			Axes:      [input.GamepadAxisMax + 1]float64{0.5},
+		}},
+		Text: input.Text{}.Add('a'),
 		Mouse: input.Mouse{
 			Buttons:   buttonsDown(input.MouseButtonLeft),
 			Cursor:    geom.Pt(4.0, 2),
@@ -20,10 +26,11 @@ func TestState_Without(t *testing.T) {
 		},
 	}
 
-	t.Run("takes the keys of the keyboard away", func(t *testing.T) {
+	t.Run("takes the keys of the keyboard and the text they typed away", func(t *testing.T) {
 		without := state.Without(input.SetOf(input.DeviceKeyboard))
 
 		assert.Equal(t, without.Keys, input.Buttons[input.Key]{})
+		assert.True(t, without.Text.IsEmpty())
 		assert.Equal(t, without.Mouse, state.Mouse)
 	})
 	t.Run("takes the buttons and the wheel of the mouse away, and keeps where the cursor is", func(t *testing.T) {
@@ -31,6 +38,13 @@ func TestState_Without(t *testing.T) {
 
 		assert.Equal(t, without.Keys, state.Keys)
 		assert.Equal(t, without.Mouse, input.Mouse{Cursor: geom.Pt(4.0, 2), Delta: geom.Vec(1.0, 1)})
+	})
+	t.Run("takes the buttons, the sticks and the triggers of every gamepad away, and keeps which are connected", func(t *testing.T) {
+		without := state.Without(input.SetOf(input.DeviceGamepad))
+
+		assert.Equal(t, without.Gamepads[0], input.Gamepad{Connected: true})
+		assert.Equal(t, without.Gamepads[1], input.Gamepad{})
+		assert.Equal(t, without.Keys, state.Keys)
 	})
 	t.Run("takes nothing for no devices", func(t *testing.T) {
 		assert.Equal(t, state.Without(input.Set[input.Device]{}), state)

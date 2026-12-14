@@ -90,7 +90,7 @@ func newPlay(g *game) *play {
 	p.bindings.BindKeys(turnRight, input.KeyArrowRight, input.KeyD)
 	p.bindings.BindKeys(thrustForward, input.KeyArrowUp, input.KeyW)
 	p.bindings.BindKeys(fire, input.KeySpace)
-	p.bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+	p.bindings.BindMouse(fire, input.MouseButtonLeft)
 	p.bindings.BindKeys(showMap, input.KeyTab)
 	p.bindings.BindKeys(turnView, input.KeyC)
 	p.bindings.BindKeys(leave, input.KeyEscape)

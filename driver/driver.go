@@ -42,6 +42,10 @@ type Features struct {
 	Capture bool
 	// Audio is whether the driver plays a Handler that is a Mixer.
 	Audio bool
+	// Gamepads is whether the driver reports the gamepads in Input.Gamepads.
+	Gamepads bool
+	// Text is whether the driver reports the text typed in Input.Text.
+	Text bool
 }
 
 // Config is the window a driver opens. Its zero value is an untitled window of the default size.

@@ -73,8 +73,8 @@ func newPlay(font text.Font) *play {
 	p := &play{font: font}
 	p.bindings.BindKeys(moveLeft, input.KeyArrowLeft, input.KeyA)
 	p.bindings.BindKeys(moveRight, input.KeyArrowRight, input.KeyD)
-	p.bindings.BindMouseButtons(moveLeft, input.MouseButtonLeft)
-	p.bindings.BindMouseButtons(moveRight, input.MouseButtonRight)
+	p.bindings.BindMouse(moveLeft, input.MouseButtonLeft)
+	p.bindings.BindMouse(moveRight, input.MouseButtonRight)
 	p.bindings.BindKeys(jump, input.KeySpace, input.KeyW, input.KeyArrowUp)
 	p.bindings.BindKeys(openMenu, input.KeyEscape)
 

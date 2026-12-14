@@ -137,6 +137,49 @@ func TestTracker_Sample(t *testing.T) {
 
 		assert.Equal(t, tracking.State().Mouse.Wheel, geom.Vec(0.5, 0.75))
 	})
+	t.Run("presses a button of a gamepad on the frame it goes down, and holds it", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(pad(1, input.GamepadButtonSouth), 1)
+
+		assert.Equal(t, tracking.State().Gamepads[1].Buttons, input.Buttons[input.GamepadButton]{
+			Held:    input.SetOf(input.GamepadButtonSouth),
+			Pressed: input.SetOf(input.GamepadButtonSouth),
+		})
+		assert.True(t, tracking.State().Gamepads[1].Connected)
+		assert.False(t, tracking.State().Gamepads[0].Connected)
+	})
+	t.Run("releases a button of a gamepad on the frame it goes up", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(pad(0, input.GamepadButtonEast), 1)
+		tracking.Clear()
+		tracking.Sample(pad(0), 1)
+
+		assert.Equal(t, tracking.State().Gamepads[0].Buttons, input.Buttons[input.GamepadButton]{Released: input.SetOf(input.GamepadButtonEast)})
+	})
+	t.Run("takes the axes of the latest frame", func(t *testing.T) {
+		var tracking tracker.Tracker
+		report := pad(0)
+		report.Gamepads[0].Axes[input.GamepadAxisLeftX] = -0.5
+		tracking.Sample(report, 1)
+		report.Gamepads[0].Axes[input.GamepadAxisLeftX] = 0.75
+		tracking.Sample(report, 1)
+
+		assert.Equal(t, tracking.State().Gamepads[0].Axes[input.GamepadAxisLeftX], 0.75)
+	})
+	t.Run("adds the text of every frame up to the tick", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Text: input.Text{}.Add('a')}, 1)
+		tracking.Sample(&driver.Input{Text: input.Text{}.Add('b')}, 1)
+
+		assert.Equal(t, tracking.State().Text.String(), "ab")
+	})
+	t.Run("starts the text of the next tick empty", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Text: input.Text{}.Add('a')}, 1)
+		tracking.Clear()
+
+		assert.True(t, tracking.State().Text.IsEmpty())
+	})
 }
 
 func TestTracker_State(t *testing.T) {
@@ -172,4 +215,12 @@ func TestTracker_Clear(t *testing.T) {
 // keys returns the input of a frame with the keys held alone.
 func keys(held ...input.Key) *driver.Input {
 	return &driver.Input{Keys: input.SetOf(held...)}
+}
+
+// pad returns the input of a frame of one gamepad connected in the place, its buttons held.
+func pad(place int, buttons ...input.GamepadButton) *driver.Input {
+	var report driver.Input
+	report.Gamepads[place] = driver.Gamepad{Connected: true, Buttons: input.SetOf(buttons...)}
+
+	return &report
 }

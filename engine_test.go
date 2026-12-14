@@ -347,7 +347,7 @@ func TestEngine_Frame(t *testing.T) {
 	t.Run("hides the devices a scene claims from the bindings of the scenes ticking below", func(t *testing.T) {
 		top := &claiming{scripted: &scripted{}, devices: input.SetOf(input.DeviceMouse)}
 		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowTicking)}}
-		below.bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		below.bindings.BindMouse(fire, input.MouseButtonLeft)
 		g := start(t, below)
 		g.step(1)
 		g.Input.Keys = input.SetOf(input.KeySpace)

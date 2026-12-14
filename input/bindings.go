@@ -12,12 +12,13 @@ import (
 // modifierCount is the number of modifiers.
 const modifierCount = 4
 
-// Bindings is one context of input: the keys and mouse buttons that make each action, alone or
-// with modifiers. A source may make several actions, and an action be made by several sources. Its
-// zero value binds nothing.
+// Bindings is one context of input: the keys, mouse buttons and gamepad buttons that make each
+// action, alone or with modifiers. A source may make several actions, and an action be made by
+// several sources. Its zero value binds nothing.
 type Bindings struct {
-	keys         sourceBindings[Key]
-	mouseButtons sourceBindings[MouseButton]
+	keys    sourceBindings[Key]
+	mouse   sourceBindings[MouseButton]
+	gamepad sourceBindings[GamepadButton]
 }
 
 // BindKeys binds the keys to the action: the action is held while any of them is held.
@@ -35,19 +36,25 @@ func (b *Bindings) BindModifiedKeys(action Action, modifiers Modifiers, keys ...
 	b.keys.hide(modifiers.keys())
 }
 
-// BindMouseButtons binds the mouse buttons to the action: the action is held while any of them is
+// BindMouse binds the mouse buttons to the action: the action is held while any of them is
 // held.
-func (b *Bindings) BindMouseButtons(action Action, buttons ...MouseButton) {
-	b.mouseButtons.bind(action, modifierNone, buttons)
+func (b *Bindings) BindMouse(action Action, buttons ...MouseButton) {
+	b.mouse.bind(action, modifierNone, buttons)
 }
 
-// BindModifiedMouseButtons binds the mouse buttons with the modifiers to the action, as
+// BindModifiedMouse binds the mouse buttons with the modifiers to the action, as
 // BindModifiedKeys binds keys: the action is held while any of the buttons is held with every one
 // of the modifiers, and only the bindings of a button with the most modifiers held make their
 // actions. It panics for an unknown modifier.
-func (b *Bindings) BindModifiedMouseButtons(action Action, modifiers Modifiers, buttons ...MouseButton) {
-	b.mouseButtons.bind(action, modifiers, buttons)
+func (b *Bindings) BindModifiedMouse(action Action, modifiers Modifiers, buttons ...MouseButton) {
+	b.mouse.bind(action, modifiers, buttons)
 	b.keys.hide(modifiers.keys())
+}
+
+// BindGamepad binds the buttons of every gamepad to the action: the action is held while any
+// of them is held on any gamepad.
+func (b *Bindings) BindGamepad(action Action, buttons ...GamepadButton) {
+	b.gamepad.bind(action, modifierNone, buttons)
 }
 
 // read adds to the reading the actions the bindings make of the state, and returns the state the
@@ -60,7 +67,10 @@ func (b *Bindings) read(r reading, state State) (reading, State) {
 
 	modifiers := modifierAll.held(state.Keys.Held)
 	state.Keys = b.keys.read(&r, state.Keys, modifiers)
-	state.Mouse.Buttons = b.mouseButtons.read(&r, state.Mouse.Buttons, modifiers)
+	state.Mouse.Buttons = b.mouse.read(&r, state.Mouse.Buttons, modifiers)
+	for i := range state.Gamepads {
+		state.Gamepads[i].Buttons = b.gamepad.read(&r, state.Gamepads[i].Buttons, modifiers)
+	}
 
 	return r, state
 }

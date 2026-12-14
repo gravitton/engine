@@ -91,7 +91,7 @@ func main() {
 
 func setup(services engine.Services) (engine.Scene, error) {
 	s := &scene{font: text.BasicFont(services.Textures)}
-	s.bindings.BindMouseButtons(click, input.MouseButtonLeft)
+	s.bindings.BindMouse(click, input.MouseButtonLeft)
 	s.bindings.BindKeys(goBack, input.KeyR)
 	s.bindings.BindKeys(goForward, input.KeyF)
 	s.bindings.BindKeys(keep1, input.KeyDigit1)
