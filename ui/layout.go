@@ -16,6 +16,8 @@ type Layout struct {
 	entries []entry
 	parent  int
 	lengths []float64
+	clip    geom.Box[float64]
+	clipped bool
 }
 
 // Theme returns the theme of the root.
@@ -32,7 +34,7 @@ func (l *Layout) Measure(widget Widget, available geom.Size[float64]) geom.Size[
 // widget is drawn in the order it is arranged, so a child above the widget holding it.
 func (l *Layout) Arrange(widget Widget, bounds geom.Box[float64]) {
 	index := len(l.entries)
-	l.entries = append(l.entries, entry{widget: widget, bounds: bounds, parent: l.parent})
+	l.entries = append(l.entries, entry{widget: widget, bounds: bounds, parent: l.parent, clip: l.clip, clipped: l.clipped})
 
 	if arranger, ok := widget.(Arranger); ok {
 		parent := l.parent
@@ -47,6 +49,29 @@ func (l *Layout) reset(theme *Theme) {
 	l.theme = theme
 	l.entries = l.entries[:0]
 	l.parent = -1
+	l.clip, l.clipped = geom.Box[float64]{}, false
+}
+
+// clipTo clips what is arranged from now on to the bounds, within the clip before, and returns the
+// clip before and whether there was one, for restore.
+func (l *Layout) clipTo(bounds geom.Box[float64]) (geom.Box[float64], bool) {
+	clip, clipped := l.clip, l.clipped
+	l.clip, l.clipped = bounds, true
+
+	if clipped {
+		common, ok := clip.ClipBox(bounds)
+		if !ok {
+			common = geom.BoxFromMin(bounds.Min, geom.Size[float64]{})
+		}
+		l.clip = common
+	}
+
+	return clip, clipped
+}
+
+// restore clips what is arranged from now on as clipTo found it.
+func (l *Layout) restore(clip geom.Box[float64], clipped bool) {
+	l.clip, l.clipped = clip, clipped
 }
 
 // focusableAfter returns the widget that takes the focus after the given one in the order laid out,
@@ -132,7 +157,7 @@ func (l *Layout) release(base int) {
 // none is.
 func (l *Layout) handlerAt(point geom.Point[float64]) int {
 	for i, entry := range slices.Backward(l.entries) {
-		if _, ok := entry.widget.(Handler); ok && entry.bounds.Contains(point) {
+		if _, ok := entry.widget.(Handler); ok && entry.bounds.Contains(point) && entry.shows(point) {
 			return i
 		}
 	}
@@ -152,10 +177,32 @@ func (l *Layout) indexOf(widget Widget) int {
 	return -1
 }
 
-// entry is a widget, the bounds it was given, and the index of the entry of the widget holding it,
-// or -1 for the top widget.
+// entry is a widget, the bounds it was given, the index of the entry of the widget holding it, or
+// -1 for the top widget, and the box it is clipped to where a scroll holds it.
 type entry struct {
-	widget Widget
-	bounds geom.Box[float64]
-	parent int
+	widget  Widget
+	bounds  geom.Box[float64]
+	parent  int
+	clip    geom.Box[float64]
+	clipped bool
+}
+
+// shows reports whether the point lies where the entry is shown: anywhere unclipped, and within its
+// clip otherwise.
+func (e entry) shows(point geom.Point[float64]) bool {
+	return !e.clipped || e.clip.Contains(point)
+}
+
+// clipOf returns the clip of the entry in whole points, the zero box for none.
+func (e entry) clipOf() geom.Box[int] {
+	if !e.clipped {
+		return geom.Box[int]{}
+	}
+
+	return e.clip.Int()
+}
+
+// isHidden reports whether the entry is clipped to no area at all.
+func (e entry) isHidden() bool {
+	return e.clipped && (e.clip.Width() <= 0 || e.clip.Height() <= 0)
 }

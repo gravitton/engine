@@ -38,8 +38,8 @@ type Root struct {
 // pointer in the tick: the handler under the cursor is entered and the one it leaves left, and for
 // each mouse button, the handler under where it went down is pressed, the one pressed dragged while
 // the cursor moves with the button held, released, or the one under the cursor where none was, and
-// the one under the cursor clicked where it is the one pressed. A press whose button went up in a
-// tick the root did not see is forgotten.
+// the one under the cursor clicked where it is the one pressed; the handler under the cursor is
+// scrolled by the wheel. A press whose button went up in a tick the root did not see is forgotten.
 //
 //engine:simulation
 func (r *Root) Tick(context *engine.Context) {
@@ -66,6 +66,10 @@ func (r *Root) Tick(context *engine.Context) {
 
 	for _, button := range input.MouseButtons() {
 		r.tickButton(context, button, pressed, target)
+	}
+
+	if !mouse.Wheel.IsZero() {
+		r.dispatch(target, Event{Kind: EventScroll, Cursor: mouse.Cursor, Wheel: mouse.Wheel, context: context})
 	}
 
 	if _, laid := r.Bounds(r.focused); !laid || r.Unfocusable {
@@ -145,12 +149,19 @@ func (r *Root) Draw(target engine.Target) {
 	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order}
 
 	for _, entry := range r.layout.entries {
+		if entry.isHidden() {
+			continue
+		}
+
+		r.painter.clip = entry.clipOf()
 		entry.widget.Draw(&r.painter, entry.bounds, r.stateOf(entry.widget))
 	}
 
-	if bounds, laid := r.Bounds(r.focused); laid {
+	if index := r.layout.indexOf(r.focused); index >= 0 && !r.layout.entries[index].isHidden() {
 		focus := r.Theme.Focus
-		r.painter.NineSlice(focus.Outline, bounds.Outset(geom.PadU(focus.Offset)), r.painter.Style(draw.Color{}))
+		entry := r.layout.entries[index]
+		r.painter.clip = entry.clipOf()
+		r.painter.NineSlice(focus.Outline, entry.bounds.Outset(geom.PadU(focus.Offset)), r.painter.Style(draw.Color{}))
 	}
 }
 

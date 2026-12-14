@@ -22,6 +22,7 @@ type showcase struct {
 	log      eventLog
 	listened ui.Listener
 	controls controls
+	story    ui.Scroll
 }
 
 // page is a page of the showcase and the name of its tab.

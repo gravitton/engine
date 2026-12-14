@@ -31,6 +31,12 @@ func TestDemo(t *testing.T) {
 	volume := boundsOf(t, f, &f.showcase.controls.volume)
 	screencast.Glide(volume.Center(), 20)
 	screencast.Drag(input.MouseButtonLeft, geom.Pt(volume.Max.X-10, volume.Center().Y), 30)
+	visit(f.showcase.tabs[3])
+	screencast.Glide(boundsOf(t, f, &f.showcase.story).Center(), 20)
+	for range 4 {
+		g.Scroll(-1, g.Input.Cursor)
+		g.Step(6)
+	}
 	visit(f.showcase.tabs[1])
 	visit(f.showcase.palettes[1])
 	visit(f.showcase.tabs[5])

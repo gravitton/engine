@@ -7,12 +7,13 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Painter is what a widget draws through: the target of the root, its theme and the order of its
-// style.
+// Painter is what a widget draws through: the target of the root, its theme, and the order of its
+// style and the clip of the widget drawn.
 type Painter struct {
 	target engine.Target
 	theme  *Theme
 	order  int32
+	clip   geom.Box[int]
 }
 
 // Theme returns the theme of the root.
@@ -25,9 +26,9 @@ func (p *Painter) Target() engine.Target {
 	return p.target
 }
 
-// Style returns the style of the root with the tint.
+// Style returns the style of the root with the tint, clipped to the scroll the widget drawn is in.
 func (p *Painter) Style(tint draw.Color) draw.Style {
-	return draw.Style{Order: p.order, Tint: tint}
+	return draw.Style{Order: p.order, Tint: tint, Clip: p.clip}
 }
 
 // NineSlice records the nine-slice stretched over the bounds in the style.

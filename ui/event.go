@@ -26,6 +26,9 @@ type Event struct {
 	Bounds geom.Box[float64]
 	// Key is the key pressed for a key event; KeyNone for any other.
 	Key input.Key
+	// Wheel is how far the wheel scrolled for a scroll event, in notches, with positive Y scrolling
+	// up; nothing for any other.
+	Wheel geom.Vector[float64]
 
 	context *engine.Context
 	theme   *Theme
@@ -83,6 +86,8 @@ const (
 	EventRelease
 	// EventClick is the event of a button going up over the target it went down over.
 	EventClick
+	// EventScroll is the event of the wheel scrolled while the pointer is over the target.
+	EventScroll
 	// EventFocus is the event of the target taking the focus, handed to it alone.
 	EventFocus
 	// EventBlur is the event of the target losing the focus, handed to it alone.
@@ -106,6 +111,8 @@ func (k EventKind) String() string {
 		return "release"
 	case EventClick:
 		return "click"
+	case EventScroll:
+		return "scroll"
 	case EventFocus:
 		return "focus"
 	case EventBlur:

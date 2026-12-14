@@ -13,12 +13,12 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   a `Slider` set by pressing and dragging it, and a disabled one; and `ProgressBar`s filling along
   and up, animated by the tick.
 - **Text** – a paragraph a `Label` wraps to three widths and aligns at the start, the center and
-  the end.
+  the end, and a longer text in a `Scroll`, clipped to it and scrolled by the wheel.
 - **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
   corners and as a sprite stretched whole, distorted.
 - **Events** – a `Button` stopping its left clicks, a disabled one leaving its clicks to the
   widgets holding it, and a box a `Listener` hears with every mouse button, beside the presses,
-  releases and clicks `Root.Observe` was handed.
+  releases and clicks `Root.Observe` was handed, kept in a `Scroll`.
 
 Every control takes the focus from Tab and from the arrows, never from a press, which takes it away,
 and is pressed by Enter or Space; a `Slider` with the focus steps by its arrows. The root draws the
@@ -52,6 +52,7 @@ go -C examples run ./showcase/ui
 | Left mouse button on a tab  | Shows its page                                           |
 | Left mouse button elsewhere | Presses the widget under it, or lights a spark beside it |
 | Any mouse button on the box | Is logged on the Events page                             |
+| Mouse wheel                 | Scrolls the text or the log under it                     |
 | Tab, Shift and Tab          | Moves the focus to the next control, or back             |
 | Arrow keys                  | Moves the focus that way, or steps the slider it is on   |
 | Enter or Space              | Presses the button or the checkbox with the focus        |

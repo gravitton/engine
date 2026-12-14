@@ -70,6 +70,7 @@ func TestEventKind_String(t *testing.T) {
 		{ui.EventDrag, "drag"},
 		{ui.EventRelease, "release"},
 		{ui.EventClick, "click"},
+		{ui.EventScroll, "scroll"},
 		{ui.EventFocus, "focus"},
 		{ui.EventBlur, "blur"},
 		{ui.EventKey, "key"},

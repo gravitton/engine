@@ -3,10 +3,11 @@ package main
 import (
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/ui"
+	geom "github.com/gravitton/geometry"
 )
 
-// logLines is how many events the log shows.
-const logLines = 8
+// logLines is how many events the log keeps.
+const logLines = 40
 
 // eventLog is the presses, releases and clicks the interface saw, the latest first.
 type eventLog struct {
@@ -64,7 +65,7 @@ func (s *showcase) events() ui.Widget {
 				Spacing: spacing,
 				Align:   ui.AlignStart,
 			}),
-			s.card("what the root observed", lines),
+			s.card("what the root observed", &ui.Scroll{Child: lines, Size: geom.Sz(260.0, 190)}),
 		},
 		Spacing: spacing,
 		Align:   ui.AlignStart,

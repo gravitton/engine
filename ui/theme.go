@@ -21,6 +21,8 @@ type Theme struct {
 	Slider SliderStyle
 	// ProgressBar is the style of a progress bar.
 	ProgressBar ProgressBarStyle
+	// Scroll is the style of a scroll.
+	Scroll ScrollStyle
 	// Focus is how the widget with the focus is marked.
 	Focus FocusStyle
 }
@@ -94,6 +96,19 @@ type ProgressBarStyle struct {
 	Fill NineSlice
 	// Thickness is the thickness of the bar across its axis, in points.
 	Thickness float64
+}
+
+// ScrollStyle is how a scroll looks and how far its wheel moves it.
+type ScrollStyle struct {
+	// Bar is drawn along the edge the scroll keeps for it, while the child is longer than the
+	// scroll.
+	Bar NineSlice
+	// Thumb is drawn over the part of the bar the scroll shows of the child.
+	Thumb NineSlice
+	// Width is the width of the bar, in points, kept beside the child whether it is drawn or not.
+	Width float64
+	// Step is how far a notch of the wheel scrolls, in points.
+	Step float64
 }
 
 // FocusStyle is how the widget with the focus is marked: an outline drawn around it, above every

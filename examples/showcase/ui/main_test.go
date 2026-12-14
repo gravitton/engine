@@ -130,6 +130,13 @@ func TestShowcase(t *testing.T) {
 		g.Press(input.KeyEnter)
 		assert.Equal(t, f.showcase.theme.palette.name, "Moss")
 	})
+	t.Run("scrolls the text by the wheel over it", func(t *testing.T) {
+		g, f := start(t)
+		openPage(t, g, f, 3)
+
+		g.Scroll(-2, boundsOf(t, f, &f.showcase.story).Center())
+		assert.Equal(t, f.showcase.story.Offset, 48.0)
+	})
 	t.Run("allocates nothing to tick", func(t *testing.T) {
 		g, f := start(t)
 

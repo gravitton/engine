@@ -700,6 +700,12 @@ func newTheme(textures *engine.Textures) ui.Theme {
 			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
 			Thickness: 10,
 		},
+		Scroll: ui.ScrollStyle{
+			Bar:   ui.FlatBox{Fill: panelFill}.NineSlice(textures),
+			Thumb: ui.FlatBox{Fill: markFill}.NineSlice(textures),
+			Width: 6,
+			Step:  20,
+		},
 		Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: outlineColor, Width: 2}.NineSlice(textures), Offset: 3},
 	}
 }
