@@ -69,15 +69,16 @@ func TestScroll_Arrange(t *testing.T) {
 		first, second := &probe{size: geom.Sz(40.0, 40)}, &probe{size: geom.Sz(40.0, 40)}
 		scroll := &ui.Scroll{Child: &ui.Column{Children: []ui.Widget{first, second}}, Size: geom.Sz(100.0, 50)}
 		g, root := start(t, centered(scroll))
+		hovered := hovering(root)
 
 		g.Step(1)
 		hidden := boundsOf(t, g, root, second).Max.AddXY(-2, -2)
 		g.Input.Cursor = hidden
 		g.Step(1)
-		assert.Nil(t, root.Hovered())
+		assert.Nil(t, *hovered)
 		g.Input.Cursor = boundsOf(t, g, root, second).Min.AddXY(2, 2)
 		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), second)
+		assert.Equal[ui.Widget](t, *hovered, second)
 	})
 	t.Run("clips what its child draws to the scroll", func(t *testing.T) {
 		scroll := &ui.Scroll{Child: &ui.Label{Text: "Hi"}, Size: geom.Sz(100.0, 50)}
@@ -122,7 +123,7 @@ func TestScroll_Draw(t *testing.T) {
 	t.Run("draws in a style of its own", func(t *testing.T) {
 		var scroll *ui.Scroll
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
-			style := ui.ScrollStyle{Bar: ui.FlatBox{Fill: labelText}.NineSlice(textures), Width: 6}
+			style := ui.ScrollStyle{Bar: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: labelText}), Width: 6}
 			scroll = &ui.Scroll{Child: &block{size: geom.Sz(40.0, 200)}, Size: geom.Sz(100.0, 50), Style: &style}
 
 			return &ui.Anchor{Child: scroll}
@@ -162,6 +163,23 @@ func TestScroll_Handle(t *testing.T) {
 		assert.Equal(t, outer.Offset, 0.0)
 		inner.Offset = 250
 		g.Scroll(-1, boundsOf(t, g, root, inner).Center())
+		assert.Equal(t, outer.Offset, 20.0)
+	})
+	t.Run("scrolls within its own height where the wheel goes to a handler it holds", func(t *testing.T) {
+		scroll := &ui.Scroll{Child: &ui.Panel{Child: &block{size: geom.Sz(40.0, 300)}}, Size: geom.Sz(100.0, 50)}
+		g, root := start(t, centered(scroll))
+
+		g.Scroll(-20, boundsOf(t, g, root, scroll).Center())
+		assert.Equal(t, scroll.Offset, 258.0)
+	})
+	t.Run("leaves the wheel at its end to the scrolls holding it, over a handler it holds", func(t *testing.T) {
+		inner := &ui.Scroll{Child: &ui.Panel{Child: &block{size: geom.Sz(40.0, 300)}}, Size: geom.Sz(60.0, 50)}
+		outer := &ui.Scroll{Child: &ui.Column{Children: []ui.Widget{inner, &block{size: geom.Sz(40.0, 300)}}}, Size: geom.Sz(100.0, 80)}
+		g, root := start(t, centered(outer))
+
+		inner.Offset = 258
+		g.Scroll(-1, boundsOf(t, g, root, inner).Center())
+		assert.Equal(t, inner.Offset, 258.0)
 		assert.Equal(t, outer.Offset, 20.0)
 	})
 	t.Run("leaves the events of the pointer to the handlers holding it", func(t *testing.T) {

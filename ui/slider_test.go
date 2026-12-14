@@ -14,6 +14,7 @@ import (
 
 var (
 	_ ui.Widget    = (*ui.Slider)(nil)
+	_ ui.Handler   = (*ui.Slider)(nil)
 	_ ui.Focusable = (*ui.Slider)(nil)
 )
 
@@ -63,7 +64,7 @@ func TestSlider_Draw(t *testing.T) {
 	t.Run("draws as it looks disabled", func(t *testing.T) {
 		g, _ := start(t, func(textures *engine.Textures) ui.Widget {
 			style := newTheme(textures).Slider
-			style.Thumb.Disabled = ui.FlatBox{Fill: markFill}.NineSlice(textures)
+			style.Thumb.Disabled = ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill})
 
 			return &ui.Anchor{Child: &ui.Slider{Max: 100, Length: 110, Disabled: true, Style: &style}}
 		})

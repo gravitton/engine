@@ -5,7 +5,7 @@ import geom "github.com/gravitton/geometry"
 // Anchor places one child within its bounds at the size the child asks for, by an alignment on each
 // axis; the zero anchor centers it.
 type Anchor struct {
-	// Child is the widget placed; nil places nothing.
+	// Child is the widget placed.
 	Child Widget
 	// X is where the child sits across the bounds.
 	X Align
@@ -24,7 +24,7 @@ func (a *Anchor) Measure(layout *Layout, available geom.Size[float64]) geom.Size
 	return layout.Measure(a.Child, available)
 }
 
-// Arrange gives the child its size placed within the bounds on each axis by its alignment, its
+// Arrange places the child at its size within the bounds on each axis by its alignment, its
 // corner on whole points.
 //
 //engine:simulation

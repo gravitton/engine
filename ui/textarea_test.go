@@ -13,6 +13,7 @@ import (
 
 var (
 	_ ui.Widget         = (*ui.TextArea)(nil)
+	_ ui.Handler        = (*ui.TextArea)(nil)
 	_ ui.Focusable      = (*ui.TextArea)(nil)
 	_ ui.PressFocusable = (*ui.TextArea)(nil)
 )
@@ -294,8 +295,8 @@ func TestTextArea_IsFocusable(t *testing.T) {
 	})
 }
 
-func TestTextArea_FocusesOnPress(t *testing.T) {
-	assert.True(t, (&ui.TextArea{}).FocusesOnPress())
+func TestTextArea_IsPressFocusable(t *testing.T) {
+	assert.True(t, (&ui.TextArea{}).IsPressFocusable())
 }
 
 // firstClippedOf returns the first of the commands drawn within a clip, the first glyph of an area

@@ -8,7 +8,7 @@ type Image struct {
 	NineSlice NineSlice
 	// Size is the size the image asks for; the zero size asks for the size of the sprite.
 	Size geom.Size[float64]
-	// Style replaces the image style of the theme where it is not nil.
+	// Style replaces the image style of the theme.
 	Style *ImageStyle
 }
 

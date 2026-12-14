@@ -19,9 +19,10 @@ func TestRoot_Tick(t *testing.T) {
 		g, root := start(t, func(*engine.Textures) ui.Widget {
 			return nil
 		})
+		hovered := hovering(root)
 
 		g.Click(input.MouseButtonLeft, geom.Pt(10.0, 10))
-		assert.Nil(t, root.Hovered())
+		assert.Nil(t, *hovered)
 	})
 	t.Run("enters the handler under the cursor and leaves it", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -408,6 +409,34 @@ func TestRoot_Tick(t *testing.T) {
 		g.Hold(input.KeyEnter, 40)
 		assert.Equal(t, clicks, 1)
 	})
+	t.Run("repeats no key into a widget given the focus by the one it pressed", func(t *testing.T) {
+		area := &ui.TextArea{Size: geom.Sz(100.0, 40)}
+		var root *ui.Root
+		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
+			root.Focus(area)
+		}}
+		g, root := start(t, row(button, area))
+
+		root.Focus(button)
+		g.Step(1)
+		g.Hold(input.KeyEnter, 40)
+		assert.Equal[ui.Widget](t, root.Focused(), area)
+		assert.Equal(t, area.Text, "")
+	})
+	t.Run("repeats no key held once a press moves the focus", func(t *testing.T) {
+		field := &ui.TextField{Text: "abcdef", Width: 100}
+		g, root := start(t, centered(field))
+
+		root.Focus(field)
+		g.Step(1)
+		g.Input.Keys = input.SetOf(input.KeyEnd)
+		g.Step(1)
+		g.Input.Keys = input.SetOf(input.KeyBackspace)
+		g.Step(10)
+		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, field).Center())
+		g.Step(30)
+		assert.Equal(t, field.Text, "abcde")
+	})
 	t.Run("takes the focus from a widget no longer laid out", func(t *testing.T) {
 		button := &ui.Button{Text: "One"}
 		g, root := start(t, centered(button))
@@ -417,6 +446,40 @@ func TestRoot_Tick(t *testing.T) {
 		root.Child = nil
 		g.Step(1)
 		assert.Nil(t, root.Focused())
+	})
+	t.Run("takes the focus from a widget disabled, and the keyboard with it", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		button.Disabled = true
+		g.Step(1)
+		assert.Nil(t, root.Focused())
+		assert.True(t, root.Claim(input.State{}).IsEmpty())
+	})
+	t.Run("allocates nothing to lay out, hand the events to and draw a tree of every kind", func(t *testing.T) {
+		area := &ui.TextArea{Text: "One line\nand another wrapped past the width of the area", Size: geom.Sz(80.0, 30)}
+		scroll := &ui.Scroll{Child: &ui.Label{Text: "A label wrapped in a scroll, longer than it", Wrap: true}, Size: geom.Sz(60.0, 20)}
+		tree := &ui.Column{Children: []ui.Widget{
+			&ui.Row{Children: []ui.Widget{&ui.Button{Text: "Go"}, &ui.Checkbox{Text: "On"}, &ui.Expanded{Child: &ui.Spacer{}}}},
+			&ui.Grid{Children: []ui.Widget{&ui.Slider{Max: 1, Length: 40}, &ui.ProgressBar{Value: 0.5, Length: 40}}, Columns: 2},
+			&ui.Stack{Children: []ui.Widget{&ui.Panel{Child: &ui.Label{Text: "Shown"}}, &ui.Label{Text: "Hidden"}}},
+			&ui.Overlay{Children: []ui.Widget{&ui.Sized{Size: geom.Sz(40.0, 10)}, &ui.Anchor{Child: &ui.Label{Text: "Over"}}}},
+			&ui.Listener{Child: scroll},
+			&ui.TextField{Text: "Name", Width: 60},
+			area,
+		}}
+		g, root := start(t, centered(tree))
+
+		root.Focus(area)
+		center := boundsOf(t, g, root, scroll).Center()
+		g.Scroll(-1, center)
+		g.Press(input.KeyArrowDown)
+		assert.Allocates(t, func() {
+			g.Scroll(-1, center)
+			g.Press(input.KeyArrowDown)
+		}, 0)
 	})
 	t.Run("allocates nothing to click a button", func(t *testing.T) {
 		button := &ui.Button{Text: "Go"}
@@ -482,21 +545,37 @@ func TestRoot_Leave(t *testing.T) {
 	scene.leave = true
 	g.Step(1)
 	assert.Equal(t, target.events, []string{"focus None", "enter None", "press Left", "blur None", "focus None", "leave None", "blur None"})
-	assert.Nil(t, root.Hovered())
 	assert.Nil(t, root.Focused())
 	assert.Equal(t, target.state, ui.State(0))
 }
 
 func TestRoot_Focus(t *testing.T) {
-	button := &ui.Button{Text: "One"}
-	g, root := start(t, centered(button))
+	t.Run("gives the widget the focus from the next tick on", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
 
-	root.Focus(button)
-	g.Step(1)
-	assert.Equal[ui.Widget](t, root.Focused(), button)
-	root.Focus(nil)
-	g.Step(1)
-	assert.Nil(t, root.Focused())
+		root.Focus(button)
+		g.Step(1)
+		assert.Equal[ui.Widget](t, root.Focused(), button)
+	})
+	t.Run("takes the focus from every widget by nil", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		root.Focus(nil)
+		g.Step(1)
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("gives no focus to a widget that takes none", func(t *testing.T) {
+		button := &ui.Button{Text: "Off", Disabled: true}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		assert.Nil(t, root.Focused())
+	})
 }
 
 func TestRoot_Focused(t *testing.T) {
@@ -504,25 +583,6 @@ func TestRoot_Focused(t *testing.T) {
 
 	g.Step(1)
 	assert.Nil(t, root.Focused())
-}
-
-func TestRoot_Hovered(t *testing.T) {
-	t.Run("the handler the pointer is over", func(t *testing.T) {
-		panel := &ui.Panel{Child: &ui.Label{Text: "Hi"}}
-		g, root := start(t, centered(panel))
-
-		g.Input.Cursor = boundsOf(t, g, root, panel).Min.AddXY(1, 1)
-		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), panel)
-	})
-	t.Run("nil over a widget that is no handler", func(t *testing.T) {
-		label := &ui.Label{Text: "Hi"}
-		g, root := start(t, centered(label))
-
-		g.Input.Cursor = boundsOf(t, g, root, label).Center()
-		g.Step(1)
-		assert.Nil(t, root.Hovered())
-	})
 }
 
 func TestRoot_Bounds(t *testing.T) {
@@ -713,6 +773,36 @@ func (b *block) Measure(*ui.Layout, geom.Size[float64]) geom.Size[float64] {
 func (b *block) Draw(*ui.Painter, geom.Box[float64], ui.State) {
 }
 
+// heardOver returns the kinds of the events a listener around the widget hears of a click of the
+// mouse button over it.
+func heardOver(t *testing.T, widget ui.Widget, mouse input.MouseButton) []string {
+	t.Helper()
+	var held []string
+	listener := &ui.Listener{Child: widget, OnEvent: func(event *ui.Event) {
+		held = append(held, event.Kind.String())
+	}}
+	g, root := start(t, centered(listener))
+	g.Click(mouse, boundsOf(t, g, root, widget).Center())
+
+	return held
+}
+
+// hovering returns where the handler the root last entered and has not left since is kept, by
+// observing the root, nil while it is over none.
+func hovering(root *ui.Root) *ui.Widget {
+	hovered := new(ui.Widget)
+	root.Observe = func(event *ui.Event) {
+		if event.Kind == ui.EventEnter {
+			*hovered = event.Target
+		}
+		if event.Kind == ui.EventLeave && event.Target == *hovered {
+			*hovered = nil
+		}
+	}
+
+	return hovered
+}
+
 // start returns a game of a root over the widget the tree builds, in the test theme.
 func start(t *testing.T, tree func(textures *engine.Textures) ui.Widget) (*enginetest.Game, *ui.Root) {
 	t.Helper()
@@ -771,7 +861,7 @@ func newTheme(textures *engine.Textures) ui.Theme {
 
 	return ui.Theme{
 		Label: ui.LabelStyle{Font: font, Tint: labelText},
-		Panel: ui.PanelStyle{Background: ui.FlatBox{Fill: panelFill}.NineSlice(textures), Padding: geom.PadU(4.0)},
+		Panel: ui.PanelStyle{Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill}), Padding: geom.PadU(4.0)},
 		Image: ui.ImageStyle{Tint: imageTint, Filter: draw.FilterNearest},
 		Button: ui.ButtonStyle{
 			Font:     font,
@@ -779,10 +869,10 @@ func newTheme(textures *engine.Textures) ui.Theme {
 			IconSize: 10,
 			Spacing:  4,
 			Background: ui.States[ui.NineSlice]{
-				Normal:   ui.FlatBox{Fill: draw.RGB(50, 50, 50)}.NineSlice(textures),
-				Hovered:  ui.FlatBox{Fill: draw.RGB(60, 60, 60)}.NineSlice(textures),
-				Pressed:  ui.FlatBox{Fill: draw.RGB(70, 70, 70)}.NineSlice(textures),
-				Disabled: ui.FlatBox{Fill: draw.RGB(80, 80, 80)}.NineSlice(textures),
+				Normal:   ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(50, 50, 50)}),
+				Hovered:  ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(60, 60, 60)}),
+				Pressed:  ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(70, 70, 70)}),
+				Disabled: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(80, 80, 80)}),
 			},
 			Text: ui.States[draw.Color]{
 				Normal:   normalText,
@@ -795,36 +885,36 @@ func newTheme(textures *engine.Textures) ui.Theme {
 			Font:    font,
 			Size:    12,
 			Spacing: 6,
-			Box:     ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: panelFill}.NineSlice(textures)},
-			Mark:    ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: markFill}.NineSlice(textures)},
+			Box:     ui.States[ui.NineSlice]{Normal: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill})},
+			Mark:    ui.States[ui.NineSlice]{Normal: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill})},
 			Text:    ui.States[draw.Color]{Normal: normalText, Hovered: hoveredText, Pressed: pressedText, Disabled: disabledText},
 		},
 		Slider: ui.SliderStyle{
-			Track:     ui.FlatBox{Fill: panelFill}.NineSlice(textures),
-			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
-			Thumb:     ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: labelText}.NineSlice(textures)},
+			Track:     ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill}),
+			Fill:      ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill}),
+			Thumb:     ui.States[ui.NineSlice]{Normal: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: labelText})},
 			Thickness: 4,
 			ThumbSize: 10,
 		},
 		ProgressBar: ui.ProgressBarStyle{
-			Track:     ui.FlatBox{Fill: panelFill}.NineSlice(textures),
-			Fill:      ui.FlatBox{Fill: markFill}.NineSlice(textures),
+			Track:     ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill}),
+			Fill:      ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill}),
 			Thickness: 10,
 		},
 		TextField: ui.TextFieldStyle{
 			Font:       font,
 			Padding:    geom.PadU(4.0),
-			Background: ui.States[ui.NineSlice]{Normal: ui.FlatBox{Fill: panelFill}.NineSlice(textures)},
+			Background: ui.States[ui.NineSlice]{Normal: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill})},
 			Text:       ui.States[draw.Color]{Normal: normalText, Disabled: disabledText},
 			Caret:      outlineColor,
 		},
 		Scroll: ui.ScrollStyle{
-			Bar:   ui.FlatBox{Fill: panelFill}.NineSlice(textures),
-			Thumb: ui.FlatBox{Fill: markFill}.NineSlice(textures),
+			Bar:   ui.FlatBox(textures, ui.FlatBoxOptions{Fill: panelFill}),
+			Thumb: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill}),
 			Width: 6,
 			Step:  20,
 		},
-		Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: outlineColor, Width: 2}.NineSlice(textures), Offset: 3},
+		Focus: ui.FocusStyle{Outline: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.Transparent(), Border: outlineColor, Width: 2}), Offset: 3},
 	}
 }
 

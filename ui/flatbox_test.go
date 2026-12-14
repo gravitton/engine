@@ -12,22 +12,22 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-func TestFlatBox_NineSlice(t *testing.T) {
+func TestFlatBox(t *testing.T) {
 	t.Run("insets the corners by the radius, or the width where it is larger", func(t *testing.T) {
 		cases := []struct {
 			name   string
-			box    ui.FlatBox
+			box    ui.FlatBoxOptions
 			insets int
 		}{
-			{"the radius", ui.FlatBox{Radius: 6, Width: 2}, 6},
-			{"the width", ui.FlatBox{Radius: 2, Width: 5}, 5},
-			{"one at least", ui.FlatBox{}, 1},
+			{"the radius", ui.FlatBoxOptions{Radius: 6, Width: 2}, 6},
+			{"the width", ui.FlatBoxOptions{Radius: 2, Width: 5}, 5},
+			{"one at least", ui.FlatBoxOptions{}, 1},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				var nineSlice ui.NineSlice
 				startWith(t, func(textures *engine.Textures) {
-					nineSlice = c.box.NineSlice(textures)
+					nineSlice = ui.FlatBox(textures, c.box)
 				})
 
 				assert.Equal(t, nineSlice.Insets, geom.PadU(c.insets))
@@ -37,14 +37,14 @@ func TestFlatBox_NineSlice(t *testing.T) {
 	})
 	t.Run("fills within the border and leaves the corners beyond the radius empty", func(t *testing.T) {
 		fill, border := draw.RGB(200, 0, 0), draw.RGB(0, 0, 200)
-		picture := captured(t, ui.FlatBox{Fill: fill, Border: border, Width: 2, Radius: 8})
+		picture := captured(t, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 2, Radius: 8})
 
 		assert.Equal(t, picture.RGBAAt(320, 180), opaque(fill))
 		assert.Equal(t, picture.RGBAAt(301, 180), opaque(border))
 		assert.Equal(t, picture.RGBAAt(300, 160), opaque(background))
 	})
 	t.Run("mixes no other color into the edge of a box of no border", func(t *testing.T) {
-		picture := captured(t, ui.FlatBox{Fill: draw.RGB(200, 0, 0), Radius: 8})
+		picture := captured(t, ui.FlatBoxOptions{Fill: draw.RGB(200, 0, 0), Radius: 8})
 
 		for y := 160; y < 200; y++ {
 			for x := 300; x < 340; x++ {
@@ -67,10 +67,10 @@ func startWith(t *testing.T, call func(textures *engine.Textures)) {
 }
 
 // captured returns the screen of the box drawn as an image of forty points a side, centered.
-func captured(t *testing.T, box ui.FlatBox) *image.RGBA {
+func captured(t *testing.T, box ui.FlatBoxOptions) *image.RGBA {
 	t.Helper()
 	g, _ := start(t, func(textures *engine.Textures) ui.Widget {
-		return &ui.Anchor{Child: &ui.Image{NineSlice: box.NineSlice(textures), Size: geom.SzU(40.0), Style: &ui.ImageStyle{}}}
+		return &ui.Anchor{Child: &ui.Image{NineSlice: ui.FlatBox(textures, box), Size: geom.SzU(40.0), Style: &ui.ImageStyle{}}}
 	})
 	g.Step(1)
 

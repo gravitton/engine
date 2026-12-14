@@ -13,12 +13,11 @@ type Checkbox struct {
 	// Checked is whether the box is checked, flipped by every click while the checkbox is not
 	// disabled.
 	Checked bool
-	// Disabled is whether the checkbox ignores its clicks, leaving them to the handlers holding it,
-	// drawn in a state of its own.
+	// Disabled is whether the checkbox ignores its clicks and the keys.
 	Disabled bool
-	// OnChange is called with the click once Checked is flipped; nil calls nothing.
+	// OnChange is called with the click once Checked is flipped.
 	OnChange func(event *Event)
-	// Style replaces the checkbox style of the theme where it is not nil.
+	// Style replaces the checkbox style of the theme.
 	Style *CheckboxStyle
 }
 
@@ -44,7 +43,7 @@ func (c *Checkbox) Draw(painter *Painter, bounds geom.Box[float64], state State)
 	}
 
 	style := c.style(painter.Theme())
-	box := geom.BoxFromMin(geom.Pt(bounds.Min.X, bounds.Center().Y-style.Size/2).Round(), geom.SzU(style.Size))
+	box := geom.BoxFromMin(geom.Pt(bounds.Min.X, bounds.Center().Y-float64(style.Size/2)).Round(), geom.SzU(style.Size))
 	text := geom.BoxFromMin(geom.Pt(box.Max.X+style.Spacing, bounds.Min.Y), geom.Sz(style.Font.Measure(c.Text).Width, bounds.Height()))
 
 	painter.NineSlice(style.Box.In(state), box, painter.Style(draw.Color{}))
@@ -58,7 +57,7 @@ func (c *Checkbox) Draw(painter *Painter, bounds geom.Box[float64], state State)
 
 // Handle flips Checked on every click of the left button, and on Enter, Numpad Enter or Space
 // pressed while the checkbox has the focus, stops it and calls OnChange with it, while the checkbox
-// is not disabled; a disabled checkbox leaves its clicks to the handlers holding it.
+// is not disabled.
 //
 //engine:simulation
 func (c *Checkbox) Handle(event *Event) {
@@ -76,6 +75,8 @@ func (c *Checkbox) Handle(event *Event) {
 }
 
 // IsFocusable reports whether the checkbox takes the focus: while it is not disabled.
+//
+//engine:simulation
 func (c *Checkbox) IsFocusable() bool {
 	return !c.Disabled
 }

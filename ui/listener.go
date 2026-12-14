@@ -5,9 +5,9 @@ import geom "github.com/gravitton/geometry"
 // Listener is one child given the bounds of the listener, whose events, and the presses, releases
 // and clicks its child leaves to it, are handed to a function.
 type Listener struct {
-	// Child is the widget listened over; nil listens over nothing.
+	// Child is the widget listened over.
 	Child Widget
-	// OnEvent is called with every event reaching the listener; nil calls nothing.
+	// OnEvent is called with every event reaching the listener.
 	OnEvent func(event *Event)
 }
 
@@ -22,7 +22,7 @@ func (l *Listener) Measure(layout *Layout, available geom.Size[float64]) geom.Si
 	return layout.Measure(l.Child, available)
 }
 
-// Arrange gives the child the bounds of the listener.
+// Arrange places the child over the bounds of the listener.
 //
 //engine:simulation
 func (l *Listener) Arrange(layout *Layout, bounds geom.Box[float64]) {

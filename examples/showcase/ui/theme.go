@@ -81,7 +81,7 @@ type theme struct {
 // textures of their own.
 func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded sprites) *theme {
 	button := func(fill, border draw.Color) ui.NineSlice {
-		return ui.FlatBox{Fill: fill, Border: border, Width: 1, Radius: 6}.NineSlice(textures)
+		return ui.FlatBox(textures, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 1, Radius: 6})
 	}
 	normal := ui.States[ui.NineSlice]{
 		Normal:   button(palette.card, palette.edge),
@@ -93,17 +93,17 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded
 	selected.Normal = button(palette.accent, palette.accent)
 	selected.Hovered = button(palette.accent, palette.text)
 	text := ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.background, Disabled: palette.muted}
-	chip := ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures)
-	field := ui.FlatBox{Fill: palette.background, Border: palette.edge, Width: 1, Radius: 6}.NineSlice(textures)
-	mark := ui.FlatBox{Fill: palette.accent, Border: palette.surface, Width: 4, Radius: 5}.NineSlice(textures)
-	thumb := ui.FlatBox{Fill: palette.text, Border: palette.accent, Width: 2, Radius: 9}.NineSlice(textures)
-	hovered := ui.FlatBox{Fill: palette.accent, Border: palette.text, Width: 2, Radius: 9}.NineSlice(textures)
+	chip := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.accent, Radius: 4})
+	field := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.background, Border: palette.edge, Width: 1, Radius: 6})
+	mark := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.accent, Border: palette.surface, Width: 4, Radius: 5})
+	thumb := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.text, Border: palette.accent, Width: 2, Radius: 9})
+	hovered := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.accent, Border: palette.text, Width: 2, Radius: 9})
 
 	return &theme{
 		Theme: ui.Theme{
 			Label: ui.LabelStyle{Font: font, Tint: palette.text},
 			Panel: ui.PanelStyle{
-				Background: ui.FlatBox{Fill: palette.surface, Border: palette.edge, Width: 2, Radius: 12}.NineSlice(textures),
+				Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.surface, Border: palette.edge, Width: 2, Radius: 12}),
 				Padding:    geom.PadU(18.0),
 			},
 			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), IconSize: 24, Spacing: 8, Background: normal, Text: text},
@@ -112,19 +112,19 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded
 				Size:    18,
 				Spacing: 8,
 				Box:     normal,
-				Mark:    ui.States[ui.NineSlice]{Normal: mark, Hovered: mark, Pressed: mark, Disabled: ui.FlatBox{Fill: palette.edge, Radius: 3}.NineSlice(textures)},
+				Mark:    ui.States[ui.NineSlice]{Normal: mark, Hovered: mark, Pressed: mark, Disabled: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.edge, Radius: 3})},
 				Text:    ui.States[draw.Color]{Normal: palette.text, Hovered: palette.text, Pressed: palette.text, Disabled: palette.muted},
 			},
 			Slider: ui.SliderStyle{
-				Track:     ui.FlatBox{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 3}.NineSlice(textures),
-				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 3}.NineSlice(textures),
+				Track:     ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 3}),
+				Fill:      ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.accent, Radius: 3}),
 				Thumb:     ui.States[ui.NineSlice]{Normal: thumb, Hovered: hovered, Pressed: hovered, Disabled: button(palette.card, palette.edge)},
 				Thickness: 6,
 				ThumbSize: 18,
 			},
 			ProgressBar: ui.ProgressBarStyle{
-				Track:     ui.FlatBox{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 4}.NineSlice(textures),
-				Fill:      ui.FlatBox{Fill: palette.accent, Radius: 4}.NineSlice(textures),
+				Track:     ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.card, Border: palette.edge, Width: 1, Radius: 4}),
+				Fill:      ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.accent, Radius: 4}),
 				Thickness: 14,
 			},
 			TextField: ui.TextFieldStyle{
@@ -135,17 +135,17 @@ func newTheme(textures *engine.Textures, font text.Font, palette palette, loaded
 				Caret:      palette.accent,
 			},
 			Scroll: ui.ScrollStyle{
-				Bar:   ui.FlatBox{Fill: palette.card, Radius: 3}.NineSlice(textures),
-				Thumb: ui.FlatBox{Fill: palette.edge, Radius: 3}.NineSlice(textures),
+				Bar:   ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.card, Radius: 3}),
+				Thumb: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.edge, Radius: 3}),
 				Width: 8,
 				Step:  24,
 			},
-			Focus: ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: palette.accent, Width: 2, Radius: 9}.NineSlice(textures), Offset: 3},
+			Focus: ui.FocusStyle{Outline: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.Transparent(), Border: palette.accent, Width: 2, Radius: 9}), Offset: 3},
 		},
 		palette:  palette,
 		title:    ui.LabelStyle{Font: font, Tint: palette.accent},
 		muted:    ui.LabelStyle{Font: font, Tint: palette.muted},
-		card:     ui.PanelStyle{Background: ui.FlatBox{Fill: palette.card, Radius: 8}.NineSlice(textures), Padding: geom.PadU(12.0)},
+		card:     ui.PanelStyle{Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: palette.card, Radius: 8}), Padding: geom.PadU(12.0)},
 		chip:     ui.PanelStyle{Background: chip, Padding: geom.PadXY(10.0, 4)},
 		tall:     ui.PanelStyle{Background: chip, Padding: geom.PadXY(10.0, 16)},
 		selected: ui.ButtonStyle{Font: font, Padding: geom.PadXY(14.0, 7), IconSize: 24, Spacing: 8, Background: selected, Text: text},

@@ -58,7 +58,7 @@ type ImageStyle struct {
 	Filter draw.Filter
 }
 
-// ButtonStyle is how a button looks, in each state it is drawn in.
+// ButtonStyle is how a button looks, its background and its text in each state it is drawn in.
 type ButtonStyle struct {
 	// Font is the font of the text.
 	Font text.Font
@@ -75,7 +75,8 @@ type ButtonStyle struct {
 	Text States[draw.Color]
 }
 
-// CheckboxStyle is how a checkbox looks, in each state the pointer leaves it in and disabled.
+// CheckboxStyle is how a checkbox looks, its box, its mark and its text in each state the pointer
+// leaves it in and disabled.
 type CheckboxStyle struct {
 	// Font is the font of the text.
 	Font text.Font
@@ -91,7 +92,7 @@ type CheckboxStyle struct {
 	Text States[draw.Color]
 }
 
-// SliderStyle is how a slider looks, in each state the pointer leaves it in and disabled.
+// SliderStyle is how a slider looks, its thumb in each state the pointer leaves it in and disabled.
 type SliderStyle struct {
 	// Track is drawn along the whole slider.
 	Track NineSlice
@@ -115,8 +116,8 @@ type ProgressBarStyle struct {
 	Thickness float64
 }
 
-// TextFieldStyle is how a text field looks, in each state the pointer and the focus leave it in and
-// disabled.
+// TextFieldStyle is how a text field or a text area looks, its background and its text in each
+// state the pointer and the focus leave it in and disabled.
 type TextFieldStyle struct {
 	// Font is the font of the text.
 	Font text.Font

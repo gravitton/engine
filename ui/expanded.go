@@ -6,7 +6,7 @@ import geom "github.com/gravitton/geometry"
 // Column or the Row holding it, by its weight against those of the other expanded widgets and
 // spacers there, and across it what its child asks for. Elsewhere it is its child alone.
 type Expanded struct {
-	// Child is the widget expanded; nil expands nothing, a space as a Spacer is.
+	// Child is the widget expanded.
 	Child Widget
 	// Weight is the share the expanded takes; zero counts as one.
 	Weight float64
@@ -23,7 +23,7 @@ func (e *Expanded) Measure(layout *Layout, available geom.Size[float64]) geom.Si
 	return layout.Measure(e.Child, available)
 }
 
-// Arrange gives the child the bounds of the expanded.
+// Arrange places the child over the bounds of the expanded.
 //
 //engine:simulation
 func (e *Expanded) Arrange(layout *Layout, bounds geom.Box[float64]) {

@@ -13,6 +13,7 @@ import (
 
 var (
 	_ ui.Widget    = (*ui.Checkbox)(nil)
+	_ ui.Handler   = (*ui.Checkbox)(nil)
 	_ ui.Focusable = (*ui.Checkbox)(nil)
 )
 
@@ -125,18 +126,4 @@ func TestCheckbox_IsFocusable(t *testing.T) {
 	t.Run("false while disabled", func(t *testing.T) {
 		assert.False(t, (&ui.Checkbox{Disabled: true}).IsFocusable())
 	})
-}
-
-// heardOver returns the kinds of the events a listener around the widget hears of a click of the
-// mouse button over it.
-func heardOver(t *testing.T, widget ui.Widget, mouse input.MouseButton) []string {
-	t.Helper()
-	var held []string
-	listener := &ui.Listener{Child: widget, OnEvent: func(event *ui.Event) {
-		held = append(held, event.Kind.String())
-	}}
-	g, root := start(t, centered(listener))
-	g.Click(mouse, boundsOf(t, g, root, widget).Center())
-
-	return held
 }

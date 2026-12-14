@@ -25,8 +25,9 @@ grows with what `ui` can do; each shows what it does with the widgets it names.
   widgets holding it, and a box a `Listener` hears with every mouse button, beside the presses,
   releases and clicks `Root.Observe` was handed, kept in a `Scroll`.
 
-Every control takes the focus from Tab and from the arrows, never from a press, which takes it away,
-and is pressed by Enter or Space; a `Slider` with the focus steps by its arrows. The root draws the
+Every control takes the focus from Tab and from the arrows, and the text field and the text area
+from a press too, which takes it from any other control; a button or a checkbox is pressed by Enter
+or Space, and a `Slider` with the focus steps by its arrows. The root draws the
 outline of the theme's `FocusStyle` around the control with the focus, and claims the keyboard while
 one has it.
 

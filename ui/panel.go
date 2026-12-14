@@ -5,9 +5,9 @@ import geom "github.com/gravitton/geometry"
 // Panel is a background around one child, kept apart from its edges by the padding, which takes the
 // pointer over it from what lies under the interface.
 type Panel struct {
-	// Child is the widget within the panel; nil leaves the panel empty.
+	// Child is the widget within the panel.
 	Child Widget
-	// Style replaces the panel style of the theme where it is not nil.
+	// Style replaces the panel style of the theme.
 	Style *PanelStyle
 }
 
@@ -26,7 +26,7 @@ func (p *Panel) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	return layout.Measure(p.Child, inside).GrowXY(padding.XY())
 }
 
-// Arrange gives the child the bounds of the panel within the padding.
+// Arrange places the child over the bounds of the panel within the padding.
 //
 //engine:simulation
 func (p *Panel) Arrange(layout *Layout, bounds geom.Box[float64]) {

@@ -19,7 +19,7 @@ func (c *Column) Measure(layout *Layout, available geom.Size[float64]) geom.Size
 	return c.flex().measure(layout, available)
 }
 
-// Arrange gives each child its height from the top of the bounds, placed across them by the
+// Arrange places each child at its height from the top of the bounds, and across them by the
 // alignment.
 //
 //engine:simulation

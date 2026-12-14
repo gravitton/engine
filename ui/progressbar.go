@@ -17,7 +17,7 @@ type ProgressBar struct {
 	Axis geom.Axis
 	// Length is the length of the bar along its axis, in points.
 	Length float64
-	// Style replaces the progress bar style of the theme where it is not nil.
+	// Style replaces the progress bar style of the theme.
 	Style *ProgressBarStyle
 }
 

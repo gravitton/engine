@@ -22,11 +22,11 @@ type TextArea struct {
 	Text string
 	// Size is the size of the area within its padding, in points.
 	Size geom.Size[float64]
-	// Disabled is whether the area takes no focus and ignores the keys, drawn in a state of its own.
+	// Disabled is whether the area ignores the pointer and the keys.
 	Disabled bool
-	// OnChange is called with the event that changed the text; nil calls nothing.
+	// OnChange is called with the event that changed the text.
 	OnChange func(event *Event)
-	// Style replaces the text field style of the theme where it is not nil.
+	// Style replaces the text field style of the theme.
 	Style *TextFieldStyle
 
 	caret  int
@@ -98,12 +98,16 @@ func (t *TextArea) Handle(event *Event) {
 }
 
 // IsFocusable reports whether the area takes the focus: while it is not disabled.
+//
+//engine:simulation
 func (t *TextArea) IsFocusable() bool {
 	return !t.Disabled
 }
 
-// FocusesOnPress reports that a press gives the area the focus, to be typed into.
-func (t *TextArea) FocusesOnPress() bool {
+// IsPressFocusable reports whether a press gives the area the focus: always, to be typed into.
+//
+//engine:simulation
+func (t *TextArea) IsPressFocusable() bool {
 	return true
 }
 

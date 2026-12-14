@@ -55,8 +55,9 @@ func TestListener_Handle(t *testing.T) {
 	t.Run("calls nothing without OnEvent", func(t *testing.T) {
 		listener := &ui.Listener{Child: &block{size: geom.Sz(40.0, 20)}}
 		g, root := start(t, centered(listener))
+		hovered := hovering(root)
 
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, listener).Center())
-		assert.Equal[ui.Widget](t, root.Hovered(), listener)
+		assert.Equal[ui.Widget](t, *hovered, listener)
 	})
 }

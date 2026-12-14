@@ -5,7 +5,7 @@ import geom "github.com/gravitton/geometry"
 // Overlay is children one over another, each given the bounds of the overlay and drawn after the
 // one before it, so the last is on top and hit first: badges anchored over a picture.
 type Overlay struct {
-	// Children are the widgets of the overlay, from the bottom; a nil child is left out.
+	// Children are the widgets of the overlay, from the bottom.
 	Children []Widget
 }
 
@@ -25,7 +25,7 @@ func (o *Overlay) Measure(layout *Layout, available geom.Size[float64]) geom.Siz
 	return size
 }
 
-// Arrange gives every child the bounds of the overlay.
+// Arrange places every child over the bounds of the overlay.
 //
 //engine:simulation
 func (o *Overlay) Arrange(layout *Layout, bounds geom.Box[float64]) {

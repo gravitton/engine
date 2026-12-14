@@ -13,12 +13,13 @@ type Widget interface {
 
 // Arranger is a widget of children, which it places within its own bounds.
 type Arranger interface {
-	// Arrange gives each child its bounds through the layout, within the bounds of the widget.
+	// Arrange places each child within the bounds of the widget through the layout.
 	Arrange(layout *Layout, bounds geom.Box[float64])
 }
 
-// Handler is a widget the pointer hits: the events of the pointer over it are handed to it, and
-// then, but for an enter or a leave, to each handler holding it, until one stops them.
+// Handler is a widget handed events: those of the pointer over it, and of the keys and the text
+// typed while it has the focus, each then, but for an enter, a leave, a focus or a blur, handed to
+// every handler holding it, until one stops it.
 type Handler interface {
 	// Handle acts on the event, within the tick it happens in. The event is read during the call
 	// alone.
@@ -35,6 +36,6 @@ type Focusable interface {
 // PressFocusable is a focusable widget a press gives the focus to, as a text field takes it to be
 // typed into; a press takes the focus from every other widget.
 type PressFocusable interface {
-	// FocusesOnPress reports whether a press gives the widget the focus.
-	FocusesOnPress() bool
+	// IsPressFocusable reports whether a press gives the widget the focus.
+	IsPressFocusable() bool
 }

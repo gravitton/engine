@@ -6,7 +6,7 @@ import geom "github.com/gravitton/geometry"
 // widest child and each row as tall as its tallest, the spacing between them, and each child placed
 // in its cell by the alignment on both axes, its corner on whole points.
 type Grid struct {
-	// Children are the widgets of the grid, row by row; a nil child leaves its cell empty.
+	// Children are the widgets of the grid, row by row.
 	Children []Widget
 	// Columns is how many cells a row has; less than one counts as one.
 	Columns int
@@ -22,7 +22,7 @@ type Grid struct {
 //engine:simulation
 func (g *Grid) Measure(layout *Layout, available geom.Size[float64]) geom.Size[float64] {
 	columns, rows := g.shape()
-	base := g.lengthsOf(layout, available)
+	base := g.reserveLengths(layout, available)
 	defer layout.release(base)
 
 	size := geom.Sz(g.spacing(columns), g.spacing(rows))
@@ -37,12 +37,12 @@ func (g *Grid) Measure(layout *Layout, available geom.Size[float64]) geom.Size[f
 	return size
 }
 
-// Arrange gives each child its size placed in its cell by the alignment.
+// Arrange places each child at its size in its cell by the alignment.
 //
 //engine:simulation
 func (g *Grid) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	columns, _ := g.shape()
-	base := g.lengthsOf(layout, bounds.Size())
+	base := g.reserveLengths(layout, bounds.Size())
 	defer layout.release(base)
 
 	var top float64
@@ -94,11 +94,11 @@ func (g *Grid) spacing(count int) float64 {
 	return float64(count-1) * g.Spacing
 }
 
-// lengthsOf reserves the widths of the columns, then the heights of the rows, in the scratch of the
-// layout, and returns the index of the first; the caller releases it.
+// reserveLengths reserves the widths of the columns, then the heights of the rows, in the scratch
+// of the layout, and returns the index of the first; the caller releases it.
 //
 //engine:simulation
-func (g *Grid) lengthsOf(layout *Layout, available geom.Size[float64]) int {
+func (g *Grid) reserveLengths(layout *Layout, available geom.Size[float64]) int {
 	columns, rows := g.shape()
 	base := layout.reserve(columns + rows)
 

@@ -5,7 +5,7 @@ import geom "github.com/gravitton/geometry"
 // Stack is children one over another, of which it shows the one at Index alone, given the bounds of
 // the stack: pages a game switches between. An Index out of range shows none.
 type Stack struct {
-	// Children are the widgets of the stack; a nil child is shown as nothing.
+	// Children are the widgets of the stack.
 	Children []Widget
 	// Index is the index of the child shown.
 	Index int
@@ -28,8 +28,8 @@ func (s *Stack) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	return size
 }
 
-// Arrange gives the child shown the bounds of the stack, and the others nothing, so they are
-// neither drawn nor hit.
+// Arrange places the child shown over the bounds of the stack, and none of the others, so they
+// are neither drawn nor hit.
 //
 //engine:simulation
 func (s *Stack) Arrange(layout *Layout, bounds geom.Box[float64]) {

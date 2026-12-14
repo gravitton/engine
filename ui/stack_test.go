@@ -45,13 +45,14 @@ func TestStack_Arrange(t *testing.T) {
 		first, second := &probe{size: geom.Sz(40.0, 30)}, &probe{size: geom.Sz(40.0, 30)}
 		stack := &ui.Stack{Children: []ui.Widget{first, second}}
 		g, root := start(t, centered(stack))
+		hovered := hovering(root)
 
 		g.Input.Cursor = boundsOf(t, g, root, stack).Center()
 		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), first)
+		assert.Equal[ui.Widget](t, *hovered, first)
 		stack.Index = 1
 		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), second)
+		assert.Equal[ui.Widget](t, *hovered, second)
 	})
 	cases := []struct {
 		name  string

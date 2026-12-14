@@ -44,8 +44,8 @@ func (f flex) measure(layout *Layout, available geom.Size[float64]) geom.Size[fl
 	return f.axis.Size(along, across)
 }
 
-// arrange gives each child its length along the axis from the start of the bounds, a grower its
-// share of what the others leave, placed across them by the alignment.
+// arrange places each child at its length along the axis from the start of the bounds, a grower at
+// its share of what the others leave, and across them by the alignment.
 func (f flex) arrange(layout *Layout, bounds geom.Box[float64]) {
 	leftover, weights := f.leftover(layout, bounds.Size())
 

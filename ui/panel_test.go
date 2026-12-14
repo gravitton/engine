@@ -70,10 +70,11 @@ func TestPanel_Handle(t *testing.T) {
 	t.Run("takes the pointer over it from what lies under the interface", func(t *testing.T) {
 		panel := &ui.Panel{Child: &block{size: geom.Sz(40.0, 20)}}
 		g, root := start(t, centered(panel))
+		hovered := hovering(root)
 
 		g.Input.Cursor = boundsOf(t, g, root, panel).Center()
 		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), panel)
+		assert.Equal[ui.Widget](t, *hovered, panel)
 	})
 	t.Run("leaves every event to the handlers holding it", func(t *testing.T) {
 		var held []string

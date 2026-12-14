@@ -17,7 +17,7 @@ type Label struct {
 	// Wrap is whether a line too wide for the width the label is given breaks at its spaces, a
 	// word wider than that width alone on its line.
 	Wrap bool
-	// Style replaces the label style of the theme where it is not nil.
+	// Style replaces the label style of the theme.
 	Style *LabelStyle
 }
 
@@ -29,7 +29,7 @@ func (l *Label) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	font := l.style(layout.Theme()).Font
 
 	var size geom.Size[float64]
-	for _, line := range font.Lines(l.Text, l.widthOf(available.Width)) {
+	for _, line := range font.Lines(l.Text, l.wrapWidth(available.Width)) {
 		size.Width = max(size.Width, font.Measure(line).Width)
 		size.Height += font.LineHeight()
 	}
@@ -42,13 +42,13 @@ func (l *Label) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 func (l *Label) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
 	style := l.style(painter.Theme())
 	font := style.Font
-	width := l.widthOf(bounds.Width())
+	width := l.wrapWidth(bounds.Width())
 
 	count := 0
 	for range font.Lines(l.Text, width) {
 		count++
 	}
-	top := bounds.Center().Y - float64(float64(count)*font.LineHeight())/2
+	top := bounds.Center().Y - float64(float64(float64(count)*font.LineHeight())/2)
 
 	for _, line := range font.Lines(l.Text, width) {
 		size := geom.Sz(font.Measure(line).Width, font.LineHeight())
@@ -69,11 +69,11 @@ func (l *Label) style(theme *Theme) *LabelStyle {
 	return &theme.Label
 }
 
-// widthOf returns the width the lines break at: the given one where the label wraps, and an
+// wrapWidth returns the width the lines break at: the given one where the label wraps, and an
 // infinite one where it does not.
 //
 //engine:simulation
-func (l *Label) widthOf(width float64) float64 {
+func (l *Label) wrapWidth(width float64) float64 {
 	if l.Wrap {
 		return width
 	}

@@ -35,9 +35,10 @@ func TestOverlay_Arrange(t *testing.T) {
 		bottom, top := &probe{size: geom.Sz(40.0, 20)}, &probe{size: geom.Sz(40.0, 20)}
 		overlay := &ui.Overlay{Children: []ui.Widget{bottom, top}}
 		g, root := start(t, centered(overlay))
+		hovered := hovering(root)
 
 		g.Input.Cursor = boundsOf(t, g, root, overlay).Center()
 		g.Step(1)
-		assert.Equal[ui.Widget](t, root.Hovered(), top)
+		assert.Equal[ui.Widget](t, *hovered, top)
 	})
 }

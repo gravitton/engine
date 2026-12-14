@@ -15,8 +15,8 @@ const (
 )
 
 // Root is the host of a tree of widgets on the screen: it holds the top widget, laid out over the
-// whole screen and acted on by the pointer of a tick, and drawn as it was last laid out. The zero
-// value lays out nothing until Child is set.
+// whole screen and acted on by the pointer and the keys of a tick, and drawn as it was last laid
+// out. The zero value lays out nothing until Child is set.
 type Root struct {
 	// Theme is how the widgets look where they have no style of their own.
 	Theme Theme
@@ -28,8 +28,8 @@ type Root struct {
 	// so the root never claims the keyboard; for a HUD over a scene that keeps the keys.
 	Unfocusable bool
 	// Observe is given every event once the handlers are done with it, so IsStopped tells whether
-	// one stopped it; nil observes nothing. The event is the root's own, filled anew for the next,
-	// so it is read during the call alone.
+	// one stopped it. The event is the root's own, filled anew for the next, so it is read during
+	// the call alone.
 	Observe func(event *Event)
 
 	layout  Layout
@@ -43,11 +43,13 @@ type Root struct {
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
-// pointer in the tick: the handler under the cursor is entered and the one it leaves left, and for
-// each mouse button, the handler under where it went down is pressed, the one pressed dragged while
-// the cursor moves with the button held, released, or the one under the cursor where none was, and
-// the one under the cursor clicked where it is the one pressed; the handler under the cursor is
-// scrolled by the wheel. A press whose button went up in a tick the root did not see is forgotten.
+// tick: the handler under the cursor is entered and the one it leaves left, and for each mouse
+// button, the handler under where it went down is pressed, the one pressed dragged while the cursor
+// moves with the button held, released, or the one under the cursor where none was, and the one
+// under the cursor clicked where it is the one pressed; the handler under the cursor is scrolled by
+// the wheel; and the widget with the focus is handed the keys pressed or repeated and the text
+// typed, and loses the focus where it is no longer laid out or takes it no longer. A press whose
+// button went up in a tick the root did not see is forgotten.
 //
 //engine:simulation
 func (r *Root) Tick(context *engine.Context) {
@@ -80,7 +82,7 @@ func (r *Root) Tick(context *engine.Context) {
 		r.dispatch(target, Event{Kind: EventScroll, Cursor: mouse.Cursor, Wheel: mouse.Wheel, context: context})
 	}
 
-	if _, laid := r.Bounds(r.focused); !laid || r.Unfocusable {
+	if r.Unfocusable || !r.layout.isFocusable(r.focused) || r.layout.indexOf(r.focused) < 0 {
 		r.focused = nil
 	}
 
@@ -124,26 +126,26 @@ func (r *Root) Leave(context *engine.Context) {
 	r.tellFocus(context)
 }
 
-// Focus gives the focus to the widget, from the next tick on, unless the root is unfocusable; nil
-// takes it from every widget.
+// Focus moves the focus to the widget, from the next tick on, unless the root is unfocusable or the
+// widget then takes no focus; nil takes it from every widget. A key held stops repeating.
 //
 //engine:simulation
 func (r *Root) Focus(widget Widget) {
 	r.focused = widget
+	r.held = heldKey{}
 }
 
 // Focused returns the widget with the focus, or nil where none has it.
+//
+//engine:simulation
 func (r *Root) Focused() Widget {
 	return r.focused
 }
 
-// Hovered returns the handler the pointer was over at the last tick, or nil where it was over none.
-func (r *Root) Hovered() Widget {
-	return r.hovered
-}
-
 // Bounds returns the bounds the last tick gave the widget, and false where it laid out no such
 // widget.
+//
+//engine:simulation
 func (r *Root) Bounds(widget Widget) (geom.Box[float64], bool) {
 	index := r.layout.indexOf(widget)
 	if index < 0 {
@@ -246,12 +248,14 @@ func (r *Root) releasedOf(button input.MouseButton, target int) int {
 	return r.layout.indexOf(r.pressed[button])
 }
 
-// focusPressed gives the focus to the widget pressed where it takes the focus from a press, and
-// takes it from every widget otherwise.
+// focusPressed moves the focus to the widget pressed where a press focuses it, and takes it from
+// every widget otherwise; a key held stops repeating.
 //
 //engine:simulation
 func (r *Root) focusPressed(pressed Widget) {
-	if focusing, ok := pressed.(PressFocusable); ok && focusing.FocusesOnPress() && r.layout.isFocusable(pressed) {
+	r.held = heldKey{}
+
+	if focusing, ok := pressed.(PressFocusable); ok && focusing.IsPressFocusable() && r.layout.isFocusable(pressed) {
 		r.focused = pressed
 		return
 	}
@@ -290,18 +294,18 @@ func (r *Root) pressKeys(context *engine.Context) {
 				continue
 			}
 
-			r.pressKey(context, key, shifted, false)
 			if !key.IsModifier() {
 				r.held = heldKey{key: key}
 			}
+			r.pressKey(context, key, shifted, false)
 		}
 	}
 
 	for index, gamepad := range context.Input.Gamepads {
 		for _, button := range gamepadKeys {
 			if gamepad.Pressed.Contains(button.button) {
-				r.pressKey(context, button.key, false, false)
 				r.held = heldKey{key: button.key, gamepad: index, button: button.button}
+				r.pressKey(context, button.key, false, false)
 			}
 		}
 	}
@@ -444,9 +448,11 @@ func (r *Root) stateOf(widget Widget) State {
 	if widget == r.focused {
 		state |= StateFocused
 	}
+
 	if widget != r.hovered {
 		return state
 	}
+
 	if widget == r.pressed[input.MouseButtonLeft] {
 		return state | StateHovered | StatePressed
 	}

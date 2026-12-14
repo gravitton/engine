@@ -24,7 +24,7 @@ type theme struct {
 // popup, their backgrounds drawn once into textures of their own.
 func newTheme(textures *engine.Textures, font text.Font) *theme {
 	box := func(fill, border draw.Color) ui.NineSlice {
-		return ui.FlatBox{Fill: fill, Border: border, Width: 1, Radius: 6}.NineSlice(textures)
+		return ui.FlatBox(textures, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 1, Radius: 6})
 	}
 	boxes := ui.States[ui.NineSlice]{
 		Normal:   box(draw.RGB(52, 60, 84), draw.RGB(72, 82, 112)),
@@ -45,11 +45,11 @@ func newTheme(textures *engine.Textures, font text.Font) *theme {
 		Theme: ui.Theme{
 			Label: ui.LabelStyle{Font: font, Tint: draw.RGB(230, 232, 240)},
 			Panel: ui.PanelStyle{
-				Background: ui.FlatBox{Fill: draw.NRGBA(22, 26, 40, 232), Border: draw.RGB(60, 68, 96), Width: 2, Radius: 10}.NineSlice(textures),
+				Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.NRGBA(22, 26, 40, 232), Border: draw.RGB(60, 68, 96), Width: 2, Radius: 10}),
 				Padding:    geom.PadU(16.0),
 			},
-			Focus:  ui.FocusStyle{Outline: ui.FlatBox{Fill: draw.Transparent(), Border: draw.RGB(120, 150, 230), Width: 2, Radius: 8}.NineSlice(textures), Offset: 3},
-			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(16.0, 8), Background: boxes, Text: texts},
+			Focus:  ui.FocusStyle{Outline: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.Transparent(), Border: draw.RGB(120, 150, 230), Width: 2, Radius: 8}), Offset: 3},
+			Button: ui.ButtonStyle{Font: font, Padding: geom.PadXY(16.0, 8), IconSize: 20, Spacing: 10, Background: boxes, Text: texts},
 			Checkbox: ui.CheckboxStyle{
 				Font:    font,
 				Size:    20,
@@ -74,6 +74,7 @@ func newTheme(textures *engine.Textures, font text.Font) *theme {
 			},
 		},
 		title: ui.LabelStyle{Font: font, Tint: accent},
-		dim:   ui.PanelStyle{Background: ui.FlatBox{Fill: dimming}.NineSlice(textures)},
+		dim:   ui.PanelStyle{Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: dimming})},
+		icons: newIcons(textures),
 	}
 }

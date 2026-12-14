@@ -44,6 +44,6 @@ func (a Align) place(start, length, size float64) (float64, float64) {
 	case AlignFill:
 		return start, length
 	default:
-		return start + (length-size)/2, size
+		return start + float64((length-size)/2), size
 	}
 }

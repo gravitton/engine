@@ -16,7 +16,7 @@ type samples struct {
 
 // newSamples returns the samples, drawn once into a texture of their own.
 func newSamples(textures *engine.Textures) samples {
-	nineSlice := ui.FlatBox{Fill: draw.RGB(70, 96, 180), Border: draw.RGB(236, 200, 90), Width: 3, Radius: 8}.NineSlice(textures)
+	nineSlice := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(70, 96, 180), Border: draw.RGB(236, 200, 90), Width: 3, Radius: 8})
 
 	return samples{nineSlice: nineSlice, stretched: ui.NineSlice{Sprite: nineSlice.Sprite}}
 }

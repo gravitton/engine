@@ -63,7 +63,7 @@ func TestProgressBar_Draw(t *testing.T) {
 	t.Run("draws in a style of its own", func(t *testing.T) {
 		var bar *ui.ProgressBar
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
-			style := ui.ProgressBarStyle{Track: ui.FlatBox{Fill: labelText}.NineSlice(textures), Thickness: 10}
+			style := ui.ProgressBarStyle{Track: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: labelText}), Thickness: 10}
 			bar = &ui.ProgressBar{Length: 100, Style: &style}
 
 			return &ui.Anchor{Child: bar}

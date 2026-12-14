@@ -6,7 +6,7 @@ import geom "github.com/gravitton/geometry"
 // that is positive, offering the child no more, and what the child asks for on an axis of zero: a
 // fixed space without a child, or the width a wrapped label breaks its lines at.
 type Sized struct {
-	// Child is the widget sized; nil leaves the sized empty.
+	// Child is the widget sized.
 	Child Widget
 	// Size is the size of the sized on each axis where it is positive.
 	Size geom.Size[float64]
@@ -27,7 +27,7 @@ func (s *Sized) Measure(layout *Layout, available geom.Size[float64]) geom.Size[
 	return geom.Sz(s.fixed(s.Size.Width, size.Width), s.fixed(s.Size.Height, size.Height))
 }
 
-// Arrange gives the child the bounds of the sized.
+// Arrange places the child over the bounds of the sized.
 //
 //engine:simulation
 func (s *Sized) Arrange(layout *Layout, bounds geom.Box[float64]) {

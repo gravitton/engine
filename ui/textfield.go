@@ -22,12 +22,11 @@ type TextField struct {
 	Text string
 	// Width is the width of the field within its padding, in points.
 	Width float64
-	// Disabled is whether the field takes no focus and ignores the keys, drawn in a state of its
-	// own.
+	// Disabled is whether the field ignores the pointer and the keys.
 	Disabled bool
-	// OnChange is called with the event that changed the text; nil calls nothing.
+	// OnChange is called with the event that changed the text.
 	OnChange func(event *Event)
-	// Style replaces the text field style of the theme where it is not nil.
+	// Style replaces the text field style of the theme.
 	Style *TextFieldStyle
 
 	caret int
@@ -52,9 +51,9 @@ func (t *TextField) Draw(painter *Painter, bounds geom.Box[float64], state State
 
 	style := t.style(painter.Theme())
 	inner := bounds.Inset(style.Padding)
-	caret := style.Font.Measure(t.Text[:t.byteAt(t.caretIn())]).Width
+	caret := style.Font.Measure(t.Text[:t.caretIn()]).Width
 	left := inner.Min.X - max(caret-inner.Width(), 0)
-	top := inner.Center().Y - style.Font.LineHeight()/2
+	top := inner.Center().Y - float64(style.Font.LineHeight()/2)
 	clipped := painter.StyleWithin(style.Text.In(state), inner)
 
 	painter.NineSlice(style.Background.In(state), bounds, painter.Style(draw.Color{}))
@@ -88,12 +87,16 @@ func (t *TextField) Handle(event *Event) {
 }
 
 // IsFocusable reports whether the field takes the focus: while it is not disabled.
+//
+//engine:simulation
 func (t *TextField) IsFocusable() bool {
 	return !t.Disabled
 }
 
-// FocusesOnPress reports that a press gives the field the focus, to be typed into.
-func (t *TextField) FocusesOnPress() bool {
+// IsPressFocusable reports whether a press gives the field the focus: always, to be typed into.
+//
+//engine:simulation
+func (t *TextField) IsPressFocusable() bool {
 	return true
 }
 
@@ -118,7 +121,7 @@ func (t *TextField) press(event *Event) {
 
 	style := t.style(event.Theme())
 	inner := event.Bounds.Inset(style.Padding)
-	caret := style.Font.Measure(t.Text[:t.byteAt(t.caretIn())]).Width
+	caret := style.Font.Measure(t.Text[:t.caretIn()]).Width
 	t.caret = t.nearest(style.Font, event.Cursor.X-inner.Min.X+max(caret-inner.Width(), 0))
 }
 
@@ -126,9 +129,9 @@ func (t *TextField) press(event *Event) {
 //
 //engine:simulation
 func (t *TextField) insert(event *Event, typed string) {
-	at := t.byteAt(t.caretIn())
+	at := t.caretIn()
 	t.Text = t.Text[:at] + typed + t.Text[at:]
-	t.caret = t.caretIn() + utf8.RuneCountInString(typed)
+	t.caret = at + len(typed)
 	t.change(event)
 }
 
@@ -136,28 +139,32 @@ func (t *TextField) insert(event *Event, typed string) {
 //
 //engine:simulation
 func (t *TextField) pressKey(event *Event) {
-	caret, count := t.caretIn(), utf8.RuneCountInString(t.Text)
+	caret := t.caretIn()
 
 	switch event.Key {
 	case input.KeyBackspace:
 		if caret > 0 {
-			t.Text = t.Text[:t.byteAt(caret-1)] + t.Text[t.byteAt(caret):]
-			t.caret = caret - 1
+			_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
+			t.Text = t.Text[:caret-size] + t.Text[caret:]
+			t.caret = caret - size
 			t.change(event)
 		}
 	case input.KeyDelete:
-		if caret < count {
-			t.Text = t.Text[:t.byteAt(caret)] + t.Text[t.byteAt(caret+1):]
+		if caret < len(t.Text) {
+			_, size := utf8.DecodeRuneInString(t.Text[caret:])
+			t.Text = t.Text[:caret] + t.Text[caret+size:]
 			t.change(event)
 		}
 	case input.KeyArrowLeft:
-		t.caret = max(caret-1, 0)
+		_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
+		t.caret = caret - size
 	case input.KeyArrowRight:
-		t.caret = min(caret+1, count)
+		_, size := utf8.DecodeRuneInString(t.Text[caret:])
+		t.caret = caret + size
 	case input.KeyHome:
 		t.caret = 0
 	case input.KeyEnd:
-		t.caret = count
+		t.caret = len(t.Text)
 	default:
 		return
 	}
@@ -174,45 +181,33 @@ func (t *TextField) change(event *Event) {
 	}
 }
 
-// caretIn returns the caret kept within the runes of the text, which the game may have changed.
+// caretIn returns the caret kept within the text, which the game may have changed, at the start of
+// the rune it lies in.
 //
 //engine:simulation
 func (t *TextField) caretIn() int {
-	return min(max(t.caret, 0), utf8.RuneCountInString(t.Text))
-}
-
-// byteAt returns the index of the byte the rune at the index starts at, the length of the text past
-// its last rune.
-//
-//engine:simulation
-func (t *TextField) byteAt(index int) int {
-	for at := range t.Text {
-		if index == 0 {
-			return at
-		}
-		index--
+	caret := min(max(t.caret, 0), len(t.Text))
+	for caret > 0 && caret < len(t.Text) && !utf8.RuneStart(t.Text[caret]) {
+		caret--
 	}
 
-	return len(t.Text)
+	return caret
 }
 
-// nearest returns the index of the rune whose start lies nearest the offset from the start of the
-// text in the font, the count of the runes for the end of the text.
+// nearest returns the index of the byte of the rune whose start lies nearest the offset from the
+// start of the text in the font, the length of the text for its end.
 //
 //engine:simulation
 func (t *TextField) nearest(font text.Font, offset float64) int {
 	best, distance := 0, math.Abs(offset)
-
-	index := 0
 	for at := range t.Text {
 		if gap := math.Abs(offset - font.Measure(t.Text[:at]).Width); gap < distance {
-			best, distance = index, gap
+			best, distance = at, gap
 		}
-		index++
 	}
 
 	if math.Abs(offset-font.Measure(t.Text).Width) < distance {
-		best = index
+		best = len(t.Text)
 	}
 
 	return best

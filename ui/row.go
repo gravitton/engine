@@ -19,7 +19,7 @@ func (r *Row) Measure(layout *Layout, available geom.Size[float64]) geom.Size[fl
 	return r.flex().measure(layout, available)
 }
 
-// Arrange gives each child its width from the left of the bounds, placed down them by the
+// Arrange places each child at its width from the left of the bounds, and down them by the
 // alignment.
 //
 //engine:simulation

@@ -66,8 +66,9 @@ func TestAnchor_Arrange(t *testing.T) {
 		g, root := start(t, func(*engine.Textures) ui.Widget {
 			return &ui.Anchor{}
 		})
+		hovered := hovering(root)
 
 		g.Step(1)
-		assert.Nil(t, root.Hovered())
+		assert.Nil(t, *hovered)
 	})
 }

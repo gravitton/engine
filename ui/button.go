@@ -6,7 +6,7 @@ import (
 )
 
 // Button is a line of text on a background, which calls OnClick when it is clicked with the left
-// button.
+// button, or pressed by Enter or Space while it has the focus.
 type Button struct {
 	// Text is the line drawn on the button.
 	Text string
@@ -15,12 +15,11 @@ type Button struct {
 	Icon NineSlice
 	// Checked is whether the button is toggled on, drawn as pressed; the game flips it.
 	Checked bool
-	// Disabled is whether the button ignores its clicks, leaving them to the handlers holding it,
-	// drawn in a state of its own.
+	// Disabled is whether the button ignores its clicks and the keys.
 	Disabled bool
-	// OnClick is called with the click while the button is not disabled; nil calls nothing.
+	// OnClick is called with the click while the button is not disabled.
 	OnClick func(event *Event)
-	// Style replaces the button style of the theme where it is not nil.
+	// Style replaces the button style of the theme.
 	Style *ButtonStyle
 }
 
@@ -30,7 +29,7 @@ type Button struct {
 //engine:simulation
 func (b *Button) Measure(layout *Layout, _ geom.Size[float64]) geom.Size[float64] {
 	style := b.style(layout.Theme())
-	size := b.contentOf(style).GrowXY(style.Padding.XY())
+	size := b.contentSize(style).GrowXY(style.Padding.XY())
 	insets := style.Background.Normal.Insets
 
 	return size.AtLeast(geom.Sz(insets.Width(), insets.Height()).Float())
@@ -49,12 +48,12 @@ func (b *Button) Draw(painter *Painter, bounds geom.Box[float64], state State) {
 	style := b.style(painter.Theme())
 	background := style.Background.In(state)
 	color := style.Text.In(state)
-	content := geom.BoxFromCenter(bounds.Center(), b.contentOf(style))
+	content := geom.BoxFromCenter(bounds.Center(), b.contentSize(style))
 
 	painter.NineSlice(background, bounds, painter.Style(draw.Color{}))
 
 	if b.hasIcon() {
-		icon := geom.BoxFromMin(geom.Pt(content.Min.X, content.Center().Y-style.IconSize/2).Round(), geom.SzU(style.IconSize))
+		icon := geom.BoxFromMin(geom.Pt(content.Min.X, content.Center().Y-float64(style.IconSize/2)).Round(), geom.SzU(style.IconSize))
 		painter.NineSlice(b.Icon, icon, painter.Style(color))
 		content = geom.BoxFromMinMax(geom.Pt(icon.Max.X+style.Spacing, content.Min.Y), content.Max)
 	}
@@ -80,6 +79,8 @@ func (b *Button) Handle(event *Event) {
 }
 
 // IsFocusable reports whether the button takes the focus: while it is not disabled.
+//
+//engine:simulation
 func (b *Button) IsFocusable() bool {
 	return !b.Disabled
 }
@@ -95,11 +96,11 @@ func (b *Button) style(theme *Theme) *ButtonStyle {
 	return &theme.Button
 }
 
-// contentOf returns the size of what the button shows in the style: the icon and the text, the
+// contentSize returns the size of what the button shows in the style: the icon and the text, the
 // spacing between them where it has both.
 //
 //engine:simulation
-func (b *Button) contentOf(style *ButtonStyle) geom.Size[float64] {
+func (b *Button) contentSize(style *ButtonStyle) geom.Size[float64] {
 	text := style.Font.Measure(b.Text)
 	if !b.hasIcon() {
 		return text

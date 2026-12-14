@@ -14,6 +14,7 @@ import (
 
 var (
 	_ ui.Widget         = (*ui.TextField)(nil)
+	_ ui.Handler        = (*ui.TextField)(nil)
 	_ ui.Focusable      = (*ui.TextField)(nil)
 	_ ui.PressFocusable = (*ui.TextField)(nil)
 )
@@ -152,14 +153,17 @@ func TestTextField_Handle(t *testing.T) {
 		g.Press(input.KeyArrowRight)
 		assert.Equal(t, field.Text, "ab")
 	})
-	t.Run("keeps the caret within a text the game shortened", func(t *testing.T) {
+	t.Run("keeps the caret within a text the game changed, at the start of a rune", func(t *testing.T) {
 		field := &ui.TextField{Text: "abcd", Width: 100}
 		g, root := start(t, centered(field))
 
 		focusAt(t, g, root, field, 90, 6)
-		field.Text = "a"
+		field.Text = "aéé"
 		g.Type("X")
-		assert.Equal(t, field.Text, "aX")
+		assert.Equal(t, field.Text, "aéXé")
+		field.Text = "a"
+		g.Type("Y")
+		assert.Equal(t, field.Text, "aY")
 	})
 	t.Run("leaves the keys it does not edit by to the root, which moves the focus by them", func(t *testing.T) {
 		field := &ui.TextField{Width: 100}
@@ -203,12 +207,12 @@ func TestTextField_IsFocusable(t *testing.T) {
 	})
 }
 
-func TestTextField_FocusesOnPress(t *testing.T) {
-	assert.True(t, (&ui.TextField{}).FocusesOnPress())
+func TestTextField_IsPressFocusable(t *testing.T) {
+	assert.True(t, (&ui.TextField{}).IsPressFocusable())
 }
 
-// focusAt clicks the widget at the offsets from the corner of its inside, within its padding, giving
-// it the focus there.
+// focusAt clicks the widget at the offsets from the corner of its inside, within its padding,
+// giving it the focus there.
 func focusAt(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget, x, y float64) {
 	t.Helper()
 	inner := boundsOf(t, g, root, widget).Inset(geom.PadU(4.0))

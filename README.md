@@ -35,6 +35,7 @@ A 2D game engine above a replaceable driver
 - **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched and played from the frames of a sheet, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
 - **Sound** – clips decoded from WAV or QOA files, played at a volume, panned or looping, mixed together on the driver's own audio thread.
+- **Interface** – menus, panels and HUDs as a tree of plain widgets the game keeps, laid out, hit and focused in the tick, so a replay presses what the game pressed, driven by the mouse, the keys or a gamepad alike and styled by a theme.
 - **Assets** – pictures, sounds and any file of the game's own loaded by path from an `fs.FS`, atlases of sprite packers and Aseprite read into sprites and animations, and a file saved while the game runs loaded again between two ticks.
 - **Tests on data** – a game stepped in a test with the input it sets, asserting the sprites it asked to draw and the clips it asked to play, not pixels and samples.
 
@@ -341,6 +342,41 @@ screen.Draw(animations.Sprite(hero), transform, draw.Style{})
 
 A strip that does not loop stays on its last frame, and `IsDone` reports when it has shown it whole.
 
+### Interface
+
+An interface is a tree of widgets, plain structs the scene keeps, under a `ui.Root` it ticks and
+draws. The root lays the tree out over the screen in the tick, hands the clicks, the keys and the
+text typed to the widgets, and draws them as the last tick laid them out:
+
+```go
+type menu struct {
+	root ui.Root
+	play ui.Button
+}
+
+func newMenu(theme ui.Theme) *menu {
+	m := &menu{play: ui.Button{Text: "Play", OnClick: func(event *ui.Event) {
+		event.Context().Scenes.Push(newPlay(), engine.KeepNone)
+	}}}
+	m.root = ui.Root{Theme: theme, Child: &ui.Anchor{Child: &m.play}}
+
+	return m
+}
+
+func (m *menu) Tick(context *engine.Context) {
+	m.root.Tick(context)
+}
+
+func (m *menu) Draw(screen *engine.Screen, _ float64) {
+	m.root.Draw(screen)
+}
+```
+
+Tab, the arrows and the directional pad of a gamepad move the focus between the controls, and
+Enter, Space or the south button presses the one with it. A menu over a play going on beneath is
+a `Claimer` returning `Root.Claim`, the mouse over its widgets and the keys while one has the
+focus, so the play keeps the rest.
+
 ### Sound
 
 A clip is sound decoded into a buffer from a WAV file, or from a QOA file a fifth of its size,
@@ -606,7 +642,7 @@ Each arrow points from a group of packages to one it builds on:
 
 ```mermaid
 flowchart TD
-    layers["<b>Layers</b><br/>scene, text, atlas, enginetest"]
+    layers["<b>Layers</b><br/>scene, text, atlas, ui, enginetest"]
     engine["<b>Engine</b><br/>the root and its internals"]
     simulation["<b>Simulation</b><br/>snapshot, random, save, animation"]
     driver["<b>Driver</b><br/>the contract"]

@@ -24,12 +24,11 @@ type Slider struct {
 	Axis geom.Axis
 	// Length is the length of the slider along its axis, in points.
 	Length float64
-	// Disabled is whether the slider ignores the pointer, leaving its events to the handlers
-	// holding it, drawn in a state of its own.
+	// Disabled is whether the slider ignores the pointer and the keys.
 	Disabled bool
-	// OnChange is called with the press or the drag that changed the value; nil calls nothing.
+	// OnChange is called with the event that changed the value.
 	OnChange func(event *Event)
-	// Style replaces the slider style of the theme where it is not nil.
+	// Style replaces the slider style of the theme.
 	Style *SliderStyle
 }
 
@@ -63,7 +62,7 @@ func (s *Slider) Draw(painter *Painter, bounds geom.Box[float64], state State) {
 // Handle sets the value from where a press or a drag of the left button is, and steps it by the
 // arrow keys of its axis pressed while it has the focus, the right and the up arrow toward Max,
 // calls OnChange where that changed it, and stops every event of the left button and those keys,
-// while the slider is not disabled; a disabled slider leaves its events to the handlers holding it.
+// while the slider is not disabled.
 //
 //engine:simulation
 func (s *Slider) Handle(event *Event) {
@@ -88,6 +87,8 @@ func (s *Slider) Handle(event *Event) {
 }
 
 // IsFocusable reports whether the slider takes the focus: while it is not disabled.
+//
+//engine:simulation
 func (s *Slider) IsFocusable() bool {
 	return !s.Disabled
 }
@@ -149,7 +150,7 @@ func (s *Slider) style(theme *Theme) *SliderStyle {
 // the bounds.
 func (s *Slider) thumbAt(bounds geom.Box[float64], thumb float64) geom.Point[float64] {
 	travel := max(s.Axis.Along(bounds.Size())-thumb, 0)
-	offset := float64(s.fraction()*travel) + thumb/2
+	offset := float64(s.fraction()*travel) + float64(thumb/2)
 
 	if s.Axis == geom.AxisVertical {
 		return geom.Pt(bounds.Center().X, bounds.Max.Y-offset)
@@ -178,9 +179,9 @@ func (s *Slider) valueAt(bounds geom.Box[float64], point geom.Point[float64], th
 		return s.Min
 	}
 
-	offset := point.X - bounds.Min.X - thumb/2
+	offset := point.X - bounds.Min.X - float64(thumb/2)
 	if s.Axis == geom.AxisVertical {
-		offset = bounds.Max.Y - point.Y - thumb/2
+		offset = bounds.Max.Y - point.Y - float64(thumb/2)
 	}
 
 	value := s.Min + float64(min(max(offset/travel, 0), 1)*(s.Max-s.Min))

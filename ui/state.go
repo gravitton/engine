@@ -1,7 +1,8 @@
 package ui
 
 // State is how a widget is drawn at a tick, the flags it holds: those the pointer and the focus
-// leave it in, which the root gives, and checked and disabled, which the widget adds of its own.
+// leave it in, which the root sets, disabled, which a widget adds of its own, and checked, which a
+// button adds while it is toggled on.
 // The zero state is a widget the pointer is not over, without the focus.
 type State uint8
 

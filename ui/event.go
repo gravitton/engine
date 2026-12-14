@@ -8,22 +8,28 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Event is what the pointer or the keys did to a handler in a tick, handed to its target and then
-// to each handler holding it, until one stops it, but for an enter, a leave, a focus or a blur,
-// handed to its target alone.
+// Event is what the pointer, the keys or the text typed did to a handler in a tick, handed to its
+// target and then to each handler holding it, until one stops it, but for an enter, a leave, a focus
+// or a blur, handed to its target alone.
 type Event struct {
-	// Kind is what the pointer did.
+	// Kind is what happened to the target.
 	Kind EventKind
 	// Target is the handler the event is about, the first handed it: the one entered, left,
-	// pressed or clicked, and the one released, which is the one pressed where there was one.
+	// pressed or clicked, the one released, which is the one pressed where there was one, and the
+	// one with the focus for a key or a text.
 	Target Widget
-	// Button is the mouse button pressed, dragged, released or clicked; MouseButtonNone for an
-	// enter or a leave.
-	Button input.MouseButton
-	// Cursor is where the pointer is, or where the button went down for a press.
-	Cursor geom.Point[float64]
 	// Bounds are the bounds the tick gave the target, or the zero box for one no longer laid out.
 	Bounds geom.Box[float64]
+
+	// Cursor is where the pointer is, or where the button went down for a press.
+	Cursor geom.Point[float64]
+	// Button is the mouse button pressed, dragged, released or clicked; MouseButtonNone for any
+	// other.
+	Button input.MouseButton
+	// Wheel is how far the wheel scrolled for a scroll event, in notches, with positive Y scrolling
+	// up; nothing for any other.
+	Wheel geom.Vector[float64]
+
 	// Key is the key pressed for a key event; KeyNone for any other.
 	Key input.Key
 	// Repeat is whether a key event repeats a key held past a delay rather than pressed, which
@@ -31,9 +37,6 @@ type Event struct {
 	Repeat bool
 	// Text is the text typed for a text event; no text for any other.
 	Text input.Text
-	// Wheel is how far the wheel scrolled for a scroll event, in notches, with positive Y scrolling
-	// up; nothing for any other.
-	Wheel geom.Vector[float64]
 
 	context *engine.Context
 	theme   *Theme
@@ -77,7 +80,7 @@ func (e *Event) isActivation() bool {
 	}
 }
 
-// EventKind is what the pointer did to a handler.
+// EventKind is what happened to a handler: what the pointer, the keys or the focus did.
 type EventKind uint8
 
 const (
@@ -87,14 +90,14 @@ const (
 	EventLeave
 	// EventPress is the event of a button going down over the target.
 	EventPress
-	// EventDrag is the event of the cursor moving while a button pressed on the target in a tick
-	// before is held, handed to it wherever the cursor is.
-	EventDrag
 	// EventRelease is the event of a button going up, handed to the target it went down over, or
 	// to the one under the cursor where it went down over none.
 	EventRelease
 	// EventClick is the event of a button going up over the target it went down over.
 	EventClick
+	// EventDrag is the event of the cursor moving while a button pressed on the target in a tick
+	// before is held, handed to it wherever the cursor is.
+	EventDrag
 	// EventScroll is the event of the wheel scrolled while the pointer is over the target.
 	EventScroll
 	// EventFocus is the event of the target taking the focus, handed to it alone.
@@ -116,12 +119,12 @@ func (k EventKind) String() string {
 		return "leave"
 	case EventPress:
 		return "press"
-	case EventDrag:
-		return "drag"
 	case EventRelease:
 		return "release"
 	case EventClick:
 		return "click"
+	case EventDrag:
+		return "drag"
 	case EventScroll:
 		return "scroll"
 	case EventFocus:

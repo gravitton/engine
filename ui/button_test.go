@@ -14,6 +14,7 @@ import (
 
 var (
 	_ ui.Widget    = (*ui.Button)(nil)
+	_ ui.Handler   = (*ui.Button)(nil)
 	_ ui.Focusable = (*ui.Button)(nil)
 )
 
@@ -28,7 +29,7 @@ func TestButton_Measure(t *testing.T) {
 	t.Run("the icon and the text, the spacing between them, with the padding around them", func(t *testing.T) {
 		var button *ui.Button
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
-			button = &ui.Button{Text: "Go", Icon: ui.FlatBox{Fill: markFill}.NineSlice(textures)}
+			button = &ui.Button{Text: "Go", Icon: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill})}
 
 			return &ui.Anchor{Child: button}
 		})
@@ -40,7 +41,7 @@ func TestButton_Measure(t *testing.T) {
 	t.Run("the icon alone without a text", func(t *testing.T) {
 		var button *ui.Button
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
-			button = &ui.Button{Icon: ui.FlatBox{Fill: markFill}.NineSlice(textures)}
+			button = &ui.Button{Icon: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: markFill})}
 
 			return &ui.Anchor{Child: button}
 		})
@@ -52,7 +53,7 @@ func TestButton_Measure(t *testing.T) {
 		var button *ui.Button
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
 			style := newTheme(textures).Button
-			style.Background.Normal = ui.FlatBox{Radius: 30}.NineSlice(textures)
+			style.Background.Normal = ui.FlatBox(textures, ui.FlatBoxOptions{Radius: 30})
 			button = &ui.Button{Text: "Go", Style: &style}
 
 			return &ui.Anchor{Child: button}
@@ -90,7 +91,7 @@ func TestButton_Draw(t *testing.T) {
 	t.Run("draws the icon before the text, in the color of the text", func(t *testing.T) {
 		var button *ui.Button
 		g, root := start(t, func(textures *engine.Textures) ui.Widget {
-			button = &ui.Button{Text: "Go", Icon: ui.FlatBox{Fill: draw.RGB(255, 255, 255)}.NineSlice(textures)}
+			button = &ui.Button{Text: "Go", Icon: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(255, 255, 255)})}
 
 			return &ui.Anchor{Child: button}
 		})
@@ -128,7 +129,7 @@ func TestButton_Handle(t *testing.T) {
 		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
 			clicks++
 		}}
-		held := heard(t, button, input.MouseButtonLeft)
+		held := heardOver(t, button, input.MouseButtonLeft)
 
 		assert.Equal(t, clicks, 1)
 		assert.Equal(t, held, []string{"press", "release"})
@@ -138,7 +139,7 @@ func TestButton_Handle(t *testing.T) {
 		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
 			clicks++
 		}}
-		held := heard(t, button, input.MouseButtonRight)
+		held := heardOver(t, button, input.MouseButtonRight)
 
 		assert.Equal(t, clicks, 0)
 		assert.Equal(t, held, []string{"press", "release", "click"})
@@ -148,7 +149,7 @@ func TestButton_Handle(t *testing.T) {
 		button := &ui.Button{Text: "Go", Disabled: true, OnClick: func(*ui.Event) {
 			clicks++
 		}}
-		held := heard(t, button, input.MouseButtonLeft)
+		held := heardOver(t, button, input.MouseButtonLeft)
 
 		assert.Equal(t, clicks, 0)
 		assert.Equal(t, held, []string{"press", "release", "click"})
@@ -168,7 +169,7 @@ func TestButton_Handle(t *testing.T) {
 		assert.Equal(t, clicks, 2)
 	})
 	t.Run("stops a click with no OnClick", func(t *testing.T) {
-		held := heard(t, &ui.Button{Text: "Go"}, input.MouseButtonLeft)
+		held := heardOver(t, &ui.Button{Text: "Go"}, input.MouseButtonLeft)
 
 		assert.Equal(t, held, []string{"press", "release"})
 	})
@@ -181,18 +182,4 @@ func TestButton_IsFocusable(t *testing.T) {
 	t.Run("false while disabled", func(t *testing.T) {
 		assert.False(t, (&ui.Button{Disabled: true}).IsFocusable())
 	})
-}
-
-// heard returns the kinds of the events a listener around the button hears of a click of the mouse
-// button over it.
-func heard(t *testing.T, button *ui.Button, mouse input.MouseButton) []string {
-	t.Helper()
-	var held []string
-	listener := &ui.Listener{Child: button, OnEvent: func(event *ui.Event) {
-		held = append(held, event.Kind.String())
-	}}
-	g, root := start(t, centered(listener))
-	g.Click(mouse, boundsOf(t, g, root, button).Center())
-
-	return held
 }
