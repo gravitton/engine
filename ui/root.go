@@ -7,6 +7,13 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+const (
+	// repeatDelay is how many ticks a key is held before it repeats: 400 ms.
+	repeatDelay = engine.TickRate * 2 / 5
+	// repeatInterval is how many ticks a key held past the delay repeats after: 50 ms.
+	repeatInterval = engine.TickRate / 20
+)
+
 // Root is the host of a tree of widgets on the screen: it holds the top widget, laid out over the
 // whole screen and acted on by the pointer of a tick, and drawn as it was last laid out. The zero
 // value lays out nothing until Child is set.
@@ -32,6 +39,7 @@ type Root struct {
 	pressed [input.MouseButtonMax + 1]Widget
 	focused Widget
 	told    Widget
+	held    heldKey
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
@@ -111,6 +119,7 @@ func (r *Root) Leave(context *engine.Context) {
 	r.hovered = nil
 	r.pressed = [input.MouseButtonMax + 1]Widget{}
 	r.focused = nil
+	r.held = heldKey{}
 
 	r.tellFocus(context)
 }
@@ -265,37 +274,61 @@ func (r *Root) typeText(context *engine.Context) {
 // pressKeys hands the widget with the focus each key pressed in the tick, and each button of a
 // gamepad as the key it stands for, and moves the focus by those it does not stop: Tab to the next
 // widget that takes it, back with Shift, and an arrow or the directional pad to the nearest that
-// way. With no focus, a key that moves it gives it to the first.
+// way. With no focus, a key that moves it gives it to the first. The last of them pressed that is
+// no modifier repeats while it is held, after a delay.
 //
 //engine:simulation
 func (r *Root) pressKeys(context *engine.Context) {
 	keys := context.Input.Keys
 	shifted := keys.Held.ContainsAny(input.KeyShiftLeft, input.KeyShiftRight)
 
+	r.repeatKey(context, shifted)
+
 	if !keys.Pressed.IsEmpty() {
 		for _, key := range input.Keys() {
-			if keys.Pressed.Contains(key) {
-				r.pressKey(context, key, shifted)
+			if !keys.Pressed.Contains(key) {
+				continue
+			}
+
+			r.pressKey(context, key, shifted, false)
+			if !key.IsModifier() {
+				r.held = heldKey{key: key}
 			}
 		}
 	}
 
-	for _, gamepad := range context.Input.Gamepads {
+	for index, gamepad := range context.Input.Gamepads {
 		for _, button := range gamepadKeys {
 			if gamepad.Pressed.Contains(button.button) {
-				r.pressKey(context, button.key, false)
+				r.pressKey(context, button.key, false, false)
+				r.held = heldKey{key: button.key, gamepad: index, button: button.button}
 			}
 		}
 	}
 }
 
-// pressKey hands the widget with the focus the key, and moves the focus by it where the widget does
-// not stop it.
+// repeatKey presses the key held again, as a repeat, where it has been held for the delay and then
+// for each interval after it, and forgets it once it is let go.
 //
 //engine:simulation
-func (r *Root) pressKey(context *engine.Context, key input.Key, shifted bool) {
+func (r *Root) repeatKey(context *engine.Context, shifted bool) {
+	if !r.held.isHeld(context.Input) {
+		r.held = heldKey{}
+		return
+	}
+
+	if r.held.tick() {
+		r.pressKey(context, r.held.key, shifted, true)
+	}
+}
+
+// pressKey hands the widget with the focus the key, pressed or repeated, and moves the focus by it
+// where the widget does not stop it.
+//
+//engine:simulation
+func (r *Root) pressKey(context *engine.Context, key input.Key, shifted, repeat bool) {
 	if r.focused != nil {
-		event := Event{Kind: EventKey, Key: key, Cursor: context.Input.Mouse.Cursor, context: context}
+		event := Event{Kind: EventKey, Key: key, Repeat: repeat, Cursor: context.Input.Mouse.Cursor, context: context}
 		r.dispatch(r.layout.indexOf(r.focused), event)
 
 		if r.event.stopped {
@@ -435,4 +468,35 @@ var gamepadKeys = [...]gamepadKey{
 	{input.GamepadButtonDpadLeft, input.KeyArrowLeft},
 	{input.GamepadButtonDpadRight, input.KeyArrowRight},
 	{input.GamepadButtonSouth, input.KeyEnter},
+}
+
+// heldKey is the key the root repeats while it is held, pressed on the keyboard or standing for a
+// button of a gamepad, and how many ticks it has been held since it was pressed. The zero value
+// holds no key.
+type heldKey struct {
+	key     input.Key
+	gamepad int
+	button  input.GamepadButton
+	ticks   int
+}
+
+// isHeld reports whether the key is still held in the state, on its gamepad where it stands for a
+// button.
+//
+//engine:simulation
+func (h *heldKey) isHeld(state input.State) bool {
+	if !h.button.IsNone() {
+		return state.Gamepads[h.gamepad].Held.Contains(h.button)
+	}
+
+	return state.Keys.Held.Contains(h.key)
+}
+
+// tick counts one more tick held, and reports whether the key repeats in it.
+//
+//engine:simulation
+func (h *heldKey) tick() bool {
+	h.ticks++
+
+	return h.ticks >= repeatDelay && (h.ticks-repeatDelay)%repeatInterval == 0
 }

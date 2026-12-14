@@ -334,6 +334,80 @@ func TestRoot_Tick(t *testing.T) {
 		g.Press(input.KeyTab)
 		assert.Equal[ui.Widget](t, root.Focused(), target)
 	})
+	t.Run("repeats a key held past a delay, and after every interval, as repeats", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		var repeats []bool
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			repeats = append(repeats, event.Repeat)
+		}}
+		g, root := start(t, centered(holder))
+
+		root.Focus(target)
+		g.Step(1)
+		g.Hold(input.KeyBackspace, 31)
+		g.Step(10)
+		assert.Equal(t, repeats, []bool{false, true, true, true})
+	})
+	t.Run("repeats no key let go before the delay", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		var keys []input.Key
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			keys = append(keys, event.Key)
+		}}
+		g, root := start(t, centered(holder))
+
+		root.Focus(target)
+		g.Step(1)
+		g.Hold(input.KeyBackspace, 24)
+		g.Step(30)
+		assert.Equal(t, keys, []input.Key{input.KeyBackspace})
+	})
+	t.Run("repeats the last key pressed, kept by a modifier pressed under it", func(t *testing.T) {
+		target := &probeFocus{probe: probe{size: geom.Sz(40.0, 20)}}
+		var keys []input.Key
+		holder := &ui.Listener{Child: target, OnEvent: func(event *ui.Event) {
+			keys = append(keys, event.Key)
+		}}
+		g, root := start(t, centered(holder))
+
+		root.Focus(target)
+		g.Step(1)
+		g.Input.Keys = input.SetOf(input.KeyA)
+		g.Step(5)
+		g.Input.Keys = input.SetOf(input.KeyA, input.KeyB)
+		g.Step(5)
+		g.Input.Keys = input.SetOf(input.KeyA, input.KeyB, input.KeyShiftLeft)
+		g.Step(20)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.Step(1)
+		assert.Equal(t, keys, []input.Key{input.KeyA, input.KeyB, input.KeyShiftLeft, input.KeyB})
+	})
+	t.Run("repeats a button of a gamepad held as the key it stands for", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}, &ui.Button{Text: "C"}, &ui.Button{Text: "D"}}
+		g, root := start(t, centered(&ui.Column{Children: buttons}))
+
+		root.Focus(buttons[0])
+		g.Step(1)
+		pad := &g.Input.Gamepads[1]
+		pad.Connected = true
+		pad.Buttons = input.SetOf(input.GamepadButtonDpadDown)
+		g.Step(28)
+		pad.Buttons = input.Set[input.GamepadButton]{}
+		g.Step(10)
+		assert.Equal(t, root.Focused(), buttons[3])
+	})
+	t.Run("activates nothing by a key repeated", func(t *testing.T) {
+		clicks := 0
+		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
+			clicks++
+		}}
+		g, root := start(t, centered(button))
+
+		root.Focus(button)
+		g.Step(1)
+		g.Hold(input.KeyEnter, 40)
+		assert.Equal(t, clicks, 1)
+	})
 	t.Run("takes the focus from a widget no longer laid out", func(t *testing.T) {
 		button := &ui.Button{Text: "One"}
 		g, root := start(t, centered(button))

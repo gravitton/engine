@@ -26,6 +26,9 @@ type Event struct {
 	Bounds geom.Box[float64]
 	// Key is the key pressed for a key event; KeyNone for any other.
 	Key input.Key
+	// Repeat is whether a key event repeats a key held past a delay rather than pressed, which
+	// activates nothing; false for any other.
+	Repeat bool
 	// Text is the text typed for a text event; no text for any other.
 	Text input.Text
 	// Wheel is how far the wheel scrolled for a scroll event, in notches, with positive Y scrolling
@@ -58,12 +61,16 @@ func (e *Event) IsStopped() bool {
 }
 
 // isActivation reports whether the event activates its target: a click of the left button, or
-// Enter, Numpad Enter or Space pressed while the target has the focus.
+// Enter, Numpad Enter or Space pressed, not repeated, while the target has the focus.
 func (e *Event) isActivation() bool {
 	switch e.Kind {
 	case EventClick:
 		return e.Button == input.MouseButtonLeft
 	case EventKey:
+		if e.Repeat {
+			return false
+		}
+
 		return e.Key == input.KeyEnter || e.Key == input.KeyNumpadEnter || e.Key == input.KeySpace
 	default:
 		return false

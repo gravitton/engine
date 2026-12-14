@@ -149,6 +149,17 @@ func (k Key) IsNone() bool {
 	return k == KeyNone
 }
 
+// IsModifier reports whether the key is a Shift, a Control, an Alt or a Meta key, which change what
+// the keys pressed with them mean.
+func (k Key) IsModifier() bool {
+	switch k {
+	case KeyShiftLeft, KeyShiftRight, KeyControlLeft, KeyControlRight, KeyAltLeft, KeyAltRight, KeyMetaLeft, KeyMetaRight:
+		return true
+	default:
+		return false
+	}
+}
+
 // String returns the name of the key without its Key prefix, such as "Space" or "ShiftLeft", and
 // "Key(n)" for a value that names no key.
 func (k Key) String() string {

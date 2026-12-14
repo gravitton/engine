@@ -65,6 +65,19 @@ func TestKey_IsNone(t *testing.T) {
 	})
 }
 
+func TestKey_IsModifier(t *testing.T) {
+	t.Run("is true for the modifiers", func(t *testing.T) {
+		for _, key := range []input.Key{input.KeyShiftLeft, input.KeyShiftRight, input.KeyControlLeft, input.KeyControlRight, input.KeyAltLeft, input.KeyAltRight, input.KeyMetaLeft, input.KeyMetaRight} {
+			assert.True(t, key.IsModifier())
+		}
+	})
+	t.Run("is false for any other key and for none", func(t *testing.T) {
+		for _, key := range []input.Key{input.KeyNone, input.KeyA, input.KeySpace, input.KeyEnter, input.KeyArrowUp} {
+			assert.False(t, key.IsModifier())
+		}
+	})
+}
+
 func TestKey_String(t *testing.T) {
 	t.Run("names the key without its prefix", func(t *testing.T) {
 		assert.Equal(t, input.KeyA.String(), "A")
