@@ -1,0 +1,43 @@
+# UI
+
+A tour of the widgets of `ui`, in a panel over a field that keeps ticking beneath it. Every page
+grows with what `ui` can do; each shows what it does with the widgets it names.
+
+- **Columns & rows** – a `Column` placing its children down it and across it by each `Align`, and
+  a `Row` placing its children along it and down it.
+- **Grids & overlays** – a `Grid` lining its children up in columns and rows, chips anchored over
+  one area by an `Overlay` within a `Sized` space, and `Expanded` chips sharing what a row leaves by
+  their weights; a `Spacer` pushes the palettes to the end of the header.
+- **Nine-slice** – one source stretched over two sizes by an `Image`, as a `NineSlice` keeping its
+  corners and as a sprite stretched whole, distorted.
+- **Events** – a `Button` stopping its left clicks, a disabled one leaving its clicks to the
+  widgets holding it, and a box a `Listener` hears with every mouse button, beside the presses,
+  releases and clicks `Root.Observe` was handed.
+
+The pages are the children of a `Stack`, which shows one at a time, switched by a `Row` of buttons
+whose selected one is drawn in a variant of the theme. A palette switches the theme: every palette's
+theme is drawn into textures in the setup, and the one chosen is copied into the theme the widgets
+point into, so they are all restyled at once. The interface is a scene of its own pushed above the
+field, which it keeps drawn and ticking: a click beside the panel lights a spark in the field, and
+a click on the panel does not, since the interface is a `Claimer` that takes the mouse through
+`Root.Claim` while the pointer is over it.
+
+The font is Go Regular by Bigelow & Holmes, under the license in
+[assets/go-regular-license.txt](assets/go-regular-license.txt).
+
+![UI](screencast.gif)
+
+## Run
+
+```shell
+go -C examples run ./showcase/ui
+```
+
+## Input
+
+| Input                       | Action                                                   |
+|-----------------------------|----------------------------------------------------------|
+| Left mouse button on a tab  | Shows its page                                           |
+| Left mouse button elsewhere | Presses the widget under it, or lights a spark beside it |
+| Any mouse button on the box | Is logged on the Events page                             |
+| Closing the window          | Quits                                                    |

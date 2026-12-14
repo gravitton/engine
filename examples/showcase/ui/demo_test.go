@@ -1,0 +1,34 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/gravitton/engine/examples/internal/demo"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/ui"
+	geom "github.com/gravitton/geometry"
+)
+
+func TestDemo(t *testing.T) {
+	demo.Skip(t)
+	g, f := start(t)
+	screencast := demo.NewScreencast(g)
+	visit := func(widget ui.Widget) {
+		screencast.Glide(boundsOf(t, f, widget).Center(), 20)
+		g.Click(input.MouseButtonLeft, g.Input.Cursor)
+		g.Step(25)
+	}
+
+	g.Input.Cursor = geom.Pt(80.0, 470)
+	g.Click(input.MouseButtonLeft, g.Input.Cursor)
+	screencast.Glide(geom.Pt(140.0, 440), 10)
+	g.Click(input.MouseButtonLeft, g.Input.Cursor)
+	g.Step(20)
+	visit(f.showcase.tabs[1])
+	visit(f.showcase.palettes[1])
+	visit(f.showcase.tabs[3])
+	visit(&f.showcase.listened)
+	visit(f.showcase.palettes[2])
+	visit(f.showcase.tabs[0])
+	demo.Write(t, "screencast.gif", screencast)
+}

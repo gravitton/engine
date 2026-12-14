@@ -14,6 +14,7 @@ type Layout struct {
 	theme   *Theme
 	entries []entry
 	parent  int
+	lengths []float64
 }
 
 // Theme returns the theme of the root.
@@ -45,6 +46,21 @@ func (l *Layout) reset(theme *Theme) {
 	l.theme = theme
 	l.entries = l.entries[:0]
 	l.parent = -1
+}
+
+// reserve returns the index of the first of the given number of lengths of zero put at the end of
+// the scratch of the layout, kept until the release of that index; a widget measuring or arranging
+// within reserves after it, so the lengths are read by their index.
+func (l *Layout) reserve(count int) int {
+	base := len(l.lengths)
+	l.lengths = append(l.lengths, make([]float64, count)...)
+
+	return base
+}
+
+// release drops the lengths reserved from the index on, keeping their room.
+func (l *Layout) release(base int) {
+	l.lengths = l.lengths[:base]
 }
 
 // handlerAt returns the index of the entry of the handler drawn topmost at the point, or -1 where

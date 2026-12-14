@@ -93,6 +93,8 @@ What the engine draws with the `gravitton` libraries.
 - [grid](showcase/grid) – the map of the libraries on a `gravitton/grid` of each layout, a scout
   walking the cheapest path to a goal and lighting what it sees, among trees and hills drawn back
   to front.
+- [ui](showcase/ui) – the widgets of `ui` on pages switched by tabs and restyled by palettes, in a
+  panel that claims the mouse from the field ticking beneath it.
 
 ## Pictures
 
