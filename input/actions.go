@@ -18,16 +18,16 @@ type Actions struct {
 }
 
 // Next returns the actions of the tick after these, read from the state of input of that tick
-// through the bindings, the top one first: each hides every source it binds, held or not, from the
-// bindings after it, and nil binds nothing. An action is held while a source
-// bound to it is held, pressed on the tick one is pressed while it was not held at the tick
-// before, and released on the tick it stops being held. One pressed and released between two
-// ticks is pressed and released, and not held.
-func (a Actions) Next(state State, bindings ...*Bindings) Actions {
+// through the levels, the top one first: each hides every source it binds or claims, held or not,
+// from the levels after it, and a nil level or Bindings binds nothing. An action is held while a
+// source bound to it is held, pressed on the tick one is pressed while it was not held at the tick
+// before, and released on the tick it stops being held. One pressed and released between two ticks
+// is pressed and released, and not held.
+func (a Actions) Next(state State, levels ...Level) Actions {
 	var r reading
-	for _, b := range bindings {
-		if b != nil {
-			r, state = b.read(r, state)
+	for _, level := range levels {
+		if level != nil {
+			r, state = level.read(r, state)
 		}
 	}
 
@@ -46,6 +46,25 @@ func (a Actions) Next(state State, bindings ...*Bindings) Actions {
 // ticks reports false.
 func (a Actions) PressedWithin(action Action, ticks int) bool {
 	return maxBuffered-int(a.buffered[action]) < min(ticks, maxBuffered)
+}
+
+// Level is what the actions of a tick are read through, the top level first: the Bindings of a
+// scene, or a Claim of devices.
+type Level interface {
+	// read returns the reading with the sources the level binds read from the state, and the state
+	// without the sources it binds or claims.
+	read(r reading, state State) (reading, State)
+}
+
+// Claim is a level that binds nothing and takes devices from the levels after it.
+type Claim struct {
+	// Devices are the devices taken.
+	Devices Set[Device]
+}
+
+// read returns the reading as it is, and the state without the devices of the claim.
+func (c Claim) read(r reading, state State) (reading, State) {
+	return r, state.Without(c.Devices)
 }
 
 // Action is an action of a game, such as a jump or a confirm, made by the sources its bindings

@@ -76,6 +76,30 @@ func (r *Root) Tick(context *engine.Context) {
 	}
 }
 
+// Claim returns the mouse while the cursor of the state is over a handler as the last tick laid the
+// tree out, or a button pressed on one is still held, and nothing otherwise: what the interface
+// takes from the scenes below the one it is in.
+//
+//engine:simulation
+func (r *Root) Claim(state input.State) input.Set[input.Device] {
+	if r.layout.handlerAt(state.Mouse.Cursor) >= 0 || r.isPressing(state.Mouse) {
+		return input.SetOf(input.DeviceMouse)
+	}
+
+	return input.Set[input.Device]{}
+}
+
+// Leave hands the hovered handler a leave and forgets the presses, as if the pointer left the
+// interface, so it is not drawn hovered or pressed while its scene does not tick; a scene calls it
+// as it pauses.
+//
+//engine:simulation
+func (r *Root) Leave(context *engine.Context) {
+	r.dispatchTo(r.hovered, Event{Kind: EventLeave, Cursor: context.Input.Mouse.Cursor, context: context})
+	r.hovered = nil
+	r.pressed = [input.MouseButtonMax + 1]Widget{}
+}
+
 // Hovered returns the handler the pointer was over at the last tick, or nil where it was over none.
 func (r *Root) Hovered() Widget {
 	return r.hovered
@@ -112,6 +136,19 @@ func (r *Root) forgetReleased(mouse input.Mouse) {
 			r.pressed[button] = nil
 		}
 	}
+}
+
+// isPressing reports whether a button pressed on a handler is still held.
+//
+//engine:simulation
+func (r *Root) isPressing(mouse input.Mouse) bool {
+	for _, button := range input.MouseButtons() {
+		if r.pressed[button] != nil && mouse.Held.Contains(button) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // releasedOf returns the index of the entry the release of the button goes to: the handler pressed,

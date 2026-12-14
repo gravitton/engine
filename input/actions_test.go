@@ -105,9 +105,26 @@ func TestActions_Next(t *testing.T) {
 		second := first.Next(held(input.KeyEscape), &menu)
 		assert.Equal(t, second.Buttons, input.Buttons[input.Action]{Held: input.SetOf(back), Released: input.SetOf(pause)})
 	})
+	t.Run("hides the devices a claim takes from the levels after it", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindKeys(jump, input.KeySpace)
+		bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		state := down(input.KeySpace)
+		state.Mouse.Buttons = buttonsDown(input.MouseButtonLeft)
+
+		actions := input.Actions{}.Next(state, input.Claim{Devices: input.SetOf(input.DeviceMouse)}, &bindings)
+		assert.Equal(t, actions.Held, input.SetOf(jump))
+	})
+	t.Run("reads the bindings above a claim", func(t *testing.T) {
+		bindings := keyBindings(jump, input.KeySpace)
+
+		actions := input.Actions{}.Next(down(input.KeySpace), &bindings, input.Claim{Devices: input.SetOf(input.DeviceKeyboard)})
+		assert.Equal(t, actions.Held, input.SetOf(jump))
+	})
 	t.Run("reads nothing through no context or a nil one", func(t *testing.T) {
 		assert.Equal(t, input.Actions{}.Next(down(input.KeySpace)), input.Actions{})
 		assert.Equal(t, input.Actions{}.Next(down(input.KeySpace), nil), input.Actions{})
+		assert.Equal(t, input.Actions{}.Next(down(input.KeySpace), (*input.Bindings)(nil)), input.Actions{})
 	})
 	t.Run("never holds and releases an action at once, and presses only what it holds or releases", func(t *testing.T) {
 		bindings := keyBindings(jump, input.KeySpace, input.KeyW)

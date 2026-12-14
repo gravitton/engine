@@ -170,6 +170,51 @@ func TestRoot_Tick(t *testing.T) {
 	})
 }
 
+func TestRoot_Claim(t *testing.T) {
+	t.Run("claims the mouse over a handler", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Step(1)
+		state := input.State{Mouse: input.Mouse{Cursor: boundsOf(t, g, root, target).Center()}}
+		assert.Equal(t, root.Claim(state), input.SetOf(input.DeviceMouse))
+	})
+	t.Run("claims nothing beside the handlers", func(t *testing.T) {
+		g, root := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))
+
+		g.Step(1)
+		assert.True(t, root.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1)}}).IsEmpty())
+	})
+	t.Run("claims the mouse while a button pressed on a handler is held beside it", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		held := input.Mouse{Buttons: input.Buttons[input.MouseButton]{Held: input.SetOf(input.MouseButtonLeft)}, Cursor: geom.Pt(1.0, 1)}
+		assert.Equal(t, root.Claim(input.State{Mouse: held}), input.SetOf(input.DeviceMouse))
+		assert.True(t, root.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1)}}).IsEmpty())
+	})
+}
+
+func TestRoot_Leave(t *testing.T) {
+	target := &probe{size: geom.Sz(40.0, 20)}
+	g, scene := startHost(t, centered(target))
+	root := scene.root
+	g.Input.Cursor = boundsOf(t, g, root, target).Center()
+	g.Step(1)
+	g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+	g.Step(1)
+
+	scene.leave = true
+	g.Step(1)
+	assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None"})
+	assert.Nil(t, root.Hovered())
+	assert.Equal(t, target.state, ui.State(0))
+}
+
 func TestRoot_Hovered(t *testing.T) {
 	t.Run("the handler the pointer is over", func(t *testing.T) {
 		panel := &ui.Panel{Child: &ui.Label{Text: "Hi"}}
@@ -256,13 +301,18 @@ func TestRoot_Draw(t *testing.T) {
 	})
 }
 
-// host is a scene of a root, whose tick the test may pause.
+// host is a scene of a root, whose tick the test may pause, or have the root left and then pause.
 type host struct {
 	root   *ui.Root
 	paused bool
+	leave  bool
 }
 
 func (h *host) Tick(context *engine.Context) {
+	if h.leave {
+		h.root.Leave(context)
+		h.paused, h.leave = true, false
+	}
 	if h.paused {
 		return
 	}

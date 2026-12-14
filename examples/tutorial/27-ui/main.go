@@ -110,6 +110,14 @@ func (m *menu) Draw(screen *engine.Screen, _ float64) {
 	m.root.Draw(screen)
 }
 
+// Pause leaves the interface of the menu as the popup goes above it, so the button that opened it is
+// not drawn hovered beneath.
+//
+//engine:simulation
+func (m *menu) Pause(context *engine.Context) {
+	m.root.Leave(context)
+}
+
 //engine:simulation
 func (m *menu) addCrate(*ui.Event) {
 	m.crates++

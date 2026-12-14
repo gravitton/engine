@@ -20,7 +20,8 @@ type Context struct {
 	Saves *Saves
 	// Screen is the size of the screen in points, the space of the cursor and of what the scenes draw.
 	Screen geom.Size[int]
-	// Input is the state of input of the tick, device by device.
+	// Input is the state of input of the tick, device by device, without the devices the scenes
+	// ticking above the scene claimed.
 	Input input.State
 	// Actions are the actions of the tick, read from its input through the bindings of the scenes
 	// that tick.

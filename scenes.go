@@ -16,7 +16,7 @@ import (
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
-	bindings []*input.Bindings
+	levels   []input.Level
 }
 
 // Push queues the scene to go on top of the stack, pausing the top scene before it enters. It
@@ -70,23 +70,36 @@ func (s *Scenes) Reset(scene Scene) {
 }
 
 // actions returns the actions of the tick after previous, read from the state through the bindings
-// of the scenes that tick, the top scene's first.
+// and the claims of the scenes that tick, the top scene's first, and gives each of them the state
+// the claims of the scenes above it leave.
 func (s *Scenes) actions(previous input.Actions, state input.State) input.Actions {
-	s.bindings = s.bindings[:0]
+	s.levels = s.levels[:0]
+	left := state
 	lowest := s.lowest(KeepBelowTicking)
 	for i := len(s.entries) - 1; i >= lowest; i-- {
-		s.bindings = append(s.bindings, s.entries[i].bindings)
+		entry := &s.entries[i]
+		entry.input = left
+		s.levels = append(s.levels, entry.bindings)
+		if entry.claimer != nil {
+			entry.claim.Devices = entry.claimer.Claim(left)
+			left = left.Without(entry.claim.Devices)
+			s.levels = append(s.levels, &entry.claim)
+		}
 	}
 
-	return previous.Next(state, s.bindings...)
+	return previous.Next(state, s.levels...)
 }
 
-// tick ticks the top scene and the scenes it keeps ticking below it, bottom first.
+// tick ticks the top scene and the scenes it keeps ticking below it, bottom first, each given the
+// state of input the claims of the scenes above it leave.
 func (s *Scenes) tick(context *Context) {
+	state := context.Input
 	for i := s.lowest(KeepBelowTicking); i < len(s.entries); i++ {
+		context.Input = s.entries[i].input
 		s.entries[i].scene.Tick(context)
 		s.entries[i].frozen = false
 	}
+	context.Input = state
 }
 
 // apply runs the queued commands in order, those the scenes queue as they are told of them
@@ -136,6 +149,7 @@ func (s *Scenes) enter(scene Scene, flags SceneFlags, context *Context) error {
 	if binder, ok := scene.(Binder); ok {
 		entry.bindings = binder.Bindings()
 	}
+	entry.claimer, _ = scene.(Claimer)
 	entry.exiter, _ = scene.(Exiter)
 	entry.pauser, _ = scene.(Pauser)
 	entry.resumer, _ = scene.(Resumer)
@@ -295,12 +309,16 @@ const (
 )
 
 // sceneEntry is a scene on the stack, with the flags it was pushed with, its bindings if it is a
-// Binder, itself as each of the interfaces it is told through and as a Snapshotter, nil where it
-// is not one, and whether it was drawn at its last tick and has not ticked since.
+// Binder, itself as each of the interfaces it is told or asked through and as a Snapshotter, nil
+// where it is not one, what it claimed and the state of input left it at the tick, and whether it
+// was drawn at its last tick and has not ticked since.
 type sceneEntry struct {
 	scene       Scene
 	flags       SceneFlags
 	bindings    *input.Bindings
+	claimer     Claimer
+	claim       input.Claim
+	input       input.State
 	exiter      Exiter
 	pauser      Pauser
 	resumer     Resumer

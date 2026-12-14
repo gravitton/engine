@@ -11,6 +11,21 @@ type State struct {
 	Mouse Mouse
 }
 
+// Without returns the state with the devices taken away: the keys of the keyboard and the buttons
+// and the wheel of the mouse neither held, pressed nor released. Where the cursor is stays.
+func (s State) Without(devices Set[Device]) State {
+	if devices.Contains(DeviceKeyboard) {
+		s.Keys = Buttons[Key]{}
+	}
+	if devices.Contains(DeviceMouse) {
+		s.Mouse.Buttons = Buttons[MouseButton]{}
+		s.Mouse.PressedAt = geom.Point[float64]{}
+		s.Mouse.Wheel = geom.Vector[float64]{}
+	}
+
+	return s
+}
+
 // Mouse is the state of the mouse at a tick.
 type Mouse struct {
 	// Buttons are the mouse buttons held, pressed and released, embedded so that their sets read

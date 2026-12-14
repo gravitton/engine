@@ -19,7 +19,9 @@ it, so a click calls the button's `OnClick` within the tick. The big crate is an
 `Root.Draw` records the tree as it was laid out. The popup is a scene of its own, with a root of its
 own, which the clear button pushes with `engine.KeepBelowDrawn`: the menu is drawn beneath it and
 does not tick, so the pointer reaches the popup alone, and a `Panel` over the whole screen in the
-theme's `dim` variant dims the menu and takes the clicks beside the popup. The crate is a
+theme's `dim` variant dims the menu and takes the clicks beside the popup. The menu is a
+`Pauser`: as the popup goes above it, `Root.Leave` lets go of the pointer, so the clear button is not
+drawn hovered beneath. The crate is a
 `ui.NineSlice` of the picture: its three texels of each edge keep their size and the rest stretches
 over the bounds of the image.
 

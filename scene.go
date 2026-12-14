@@ -6,8 +6,8 @@ import (
 )
 
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
-// presentation. A scene may also be an Enterer, an Exiter, a Pauser, a Resumer, a Binder and a
-// Snapshotter, which are asked once, when it is pushed.
+// presentation. A scene may also be an Enterer, an Exiter, a Pauser, a Resumer, a Binder, a
+// Claimer and a Snapshotter, which are asked once, when it is pushed.
 type Scene interface {
 	// Tick advances the simulation by one tick, while the scene is the top scene or one the scenes
 	// above it keep ticking, after the scenes it keeps ticking below it. It changes the state of
@@ -48,6 +48,15 @@ type Resumer interface {
 	// Resume is called when the scene above this one is popped, after that scene exits; a reset
 	// resumes nothing.
 	Resume(context *Context)
+}
+
+// Claimer is a scene that takes devices of input from the scenes ticking below it, a HUD or a panel
+// over a scene it keeps ticking.
+type Claimer interface {
+	// Claim returns the devices the scene takes for the tick, asked top down before the ticks with
+	// the state of input the scenes above it leave. The scenes below are given the state without
+	// them, in their Context.Input and through their bindings.
+	Claim(state input.State) input.Set[input.Device]
 }
 
 // Binder is a scene that reads its input through actions.

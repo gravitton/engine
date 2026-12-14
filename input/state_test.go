@@ -5,7 +5,37 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
 )
+
+func TestState_Without(t *testing.T) {
+	state := input.State{
+		Keys: input.Buttons[input.Key]{Held: input.SetOf(input.KeySpace)},
+		Mouse: input.Mouse{
+			Buttons:   buttonsDown(input.MouseButtonLeft),
+			Cursor:    geom.Pt(4.0, 2),
+			PressedAt: geom.Pt(3.0, 1),
+			Delta:     geom.Vec(1.0, 1),
+			Wheel:     geom.Vec(0.0, 1),
+		},
+	}
+
+	t.Run("takes the keys of the keyboard away", func(t *testing.T) {
+		without := state.Without(input.SetOf(input.DeviceKeyboard))
+
+		assert.Equal(t, without.Keys, input.Buttons[input.Key]{})
+		assert.Equal(t, without.Mouse, state.Mouse)
+	})
+	t.Run("takes the buttons and the wheel of the mouse away, and keeps where the cursor is", func(t *testing.T) {
+		without := state.Without(input.SetOf(input.DeviceMouse))
+
+		assert.Equal(t, without.Keys, state.Keys)
+		assert.Equal(t, without.Mouse, input.Mouse{Cursor: geom.Pt(4.0, 2), Delta: geom.Vec(1.0, 1)})
+	})
+	t.Run("takes nothing for no devices", func(t *testing.T) {
+		assert.Equal(t, state.Without(input.Set[input.Device]{}), state)
+	})
+}
 
 func TestButtons_HeldBefore(t *testing.T) {
 	cases := []struct {

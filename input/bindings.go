@@ -54,6 +54,10 @@ func (b *Bindings) BindModifiedMouseButtons(action Action, modifiers Modifiers, 
 // contexts below are left: the state without every source the bindings bind. The modifiers are
 // those held in the state as the bindings are given it.
 func (b *Bindings) read(r reading, state State) (reading, State) {
+	if b == nil {
+		return r, state
+	}
+
 	modifiers := modifierAll.held(state.Keys.Held)
 	state.Keys = b.keys.read(&r, state.Keys, modifiers)
 	state.Mouse.Buttons = b.mouseButtons.read(&r, state.Mouse.Buttons, modifiers)

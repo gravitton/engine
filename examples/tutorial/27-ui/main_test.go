@@ -46,6 +46,13 @@ func TestMenu(t *testing.T) {
 		click(t, g, &m.root, &m.add)
 		assert.Equal(t, m.count.Text, "Crates: 2")
 	})
+	t.Run("leaves the menu as the popup goes above it", func(t *testing.T) {
+		g, m := start(t)
+
+		click(t, g, &m.root, &m.add)
+		click(t, g, &m.root, &m.clear)
+		assert.Nil(t, m.root.Hovered())
+	})
 	t.Run("keeps the menu from the pointer under the popup", func(t *testing.T) {
 		g, m := start(t)
 

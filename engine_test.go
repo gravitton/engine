@@ -27,6 +27,7 @@ const (
 	jump
 	pause
 	back
+	fire
 )
 
 var _ driver.Handler = (*engine.Engine)(nil)
@@ -330,6 +331,43 @@ func TestEngine_Frame(t *testing.T) {
 		g.step(1)
 		assert.Equal(t, below.actions[1].Held, input.SetOf(jump, back))
 	})
+	t.Run("gives the scenes ticking below the input without the devices a scene above claims", func(t *testing.T) {
+		top := &claiming{scripted: &scripted{}, devices: input.SetOf(input.DeviceMouse)}
+		below := &scripted{script: script{1: push(top, engine.KeepBelowTicking)}}
+		g := start(t, below)
+		g.step(1)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+
+		g.step(1)
+		assert.Equal(t, top.inputs[0].Mouse.Held, input.SetOf(input.MouseButtonLeft))
+		assert.True(t, below.inputs[1].Mouse.Held.IsEmpty())
+		assert.Equal(t, below.inputs[1].Keys.Held, input.SetOf(input.KeySpace))
+	})
+	t.Run("hides the devices a scene claims from the bindings of the scenes ticking below", func(t *testing.T) {
+		top := &claiming{scripted: &scripted{}, devices: input.SetOf(input.DeviceMouse)}
+		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowTicking)}}
+		below.bindings.BindMouseButtons(fire, input.MouseButtonLeft)
+		g := start(t, below)
+		g.step(1)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+
+		g.step(1)
+		assert.Equal(t, below.actions[1].Held, input.SetOf(jump))
+	})
+	t.Run("asks a scene for its claim with the input the scenes above leave", func(t *testing.T) {
+		top := &claiming{scripted: &scripted{}, devices: input.SetOf(input.DeviceMouse)}
+		middle := &claiming{scripted: &scripted{script: script{1: push(top, engine.KeepBelowTicking)}}}
+		below := &scripted{script: script{1: push(middle, engine.KeepBelowTicking)}}
+		g := start(t, below)
+		g.step(2)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+
+		g.step(1)
+		assert.True(t, middle.asked[len(middle.asked)-1].Mouse.Held.IsEmpty())
+		assert.Equal(t, top.asked[len(top.asked)-1].Mouse.Held, input.SetOf(input.MouseButtonLeft))
+	})
 	t.Run("reads no bindings of a scene that does not tick", func(t *testing.T) {
 		top := &scripted{}
 		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowDrawn)}}
@@ -417,6 +455,19 @@ func ExampleNew() {
 	err = d.Step(e, 1)
 	fmt.Println(err, recording.Clears, d.Frame.Clears)
 	// Output: <nil> [{0 #181828ff}] [{0 {24 24 40 255}}]
+}
+
+// claiming is a scripted scene that claims the devices, and keeps the input it is asked with.
+type claiming struct {
+	*scripted
+	devices input.Set[input.Device]
+	asked   []input.State
+}
+
+func (c *claiming) Claim(state input.State) input.Set[input.Device] {
+	c.asked = append(c.asked, state)
+
+	return c.devices
 }
 
 // action is what a scripted scene does in a tick.
