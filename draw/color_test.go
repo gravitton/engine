@@ -30,9 +30,13 @@ func TestRGB(t *testing.T) {
 	assert.Equal(t, draw.RGB(230, 90, 60), draw.NRGBA(230, 90, 60, 255))
 }
 
+func TestTransparent(t *testing.T) {
+	assert.Equal(t, draw.Transparent().NRGBA(), color.NRGBA{})
+}
+
 func TestParseColor(t *testing.T) {
 	t.Run("round-trips the text String prints", func(t *testing.T) {
-		for _, c := range []draw.Color{{}, draw.RGB(1, 2, 3), draw.NRGBA(230, 90, 60, 128), draw.NRGBA(0, 0, 0, 0)} {
+		for _, c := range []draw.Color{{}, draw.RGB(1, 2, 3), draw.NRGBA(230, 90, 60, 128), draw.Transparent()} {
 			parsed, err := draw.ParseColor(c.String())
 
 			assert.NoError(t, err, c.String()+": ")
@@ -210,7 +214,7 @@ func TestColor_RGBA(t *testing.T) {
 		assert.Equal(t, [4]uint32{r, g, b, a}, [4]uint32{})
 	})
 	t.Run("agrees with the standard library's color", func(t *testing.T) {
-		for _, c := range []draw.Color{{}, draw.RGB(1, 2, 3), draw.NRGBA(230, 90, 60, 128), draw.NRGBA(0, 0, 0, 0)} {
+		for _, c := range []draw.Color{{}, draw.RGB(1, 2, 3), draw.NRGBA(230, 90, 60, 128), draw.Transparent()} {
 			assert.Equal(t, color.NRGBAModel.Convert(c), color.Color(c.NRGBA()), c.String()+": ")
 		}
 	})

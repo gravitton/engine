@@ -27,7 +27,7 @@ var (
 	gallery    = geom.Pt(480.0, 180.0)
 	background = draw.RGB(24, 24, 40)
 	paper      = draw.RGB(48, 48, 72)
-	clean      = draw.NRGBA(0, 0, 0, 0)
+	clean      = draw.Transparent()
 	copies     = []copied{
 		{angle: 0, scale: 1.2, spin: 1, tint: draw.RGB(240, 130, 60)},
 		{angle: math.Pi / 3, scale: 0.6, spin: -2, tint: draw.RGB(60, 200, 190)},

@@ -26,6 +26,12 @@ func RGB(r, g, b uint8) Color {
 	return NRGBA(r, g, b, 255)
 }
 
+// Transparent returns the color of no alpha, which paints nothing: what to name where the zero
+// color, opaque white, is not meant.
+func Transparent() Color {
+	return NRGBA(0, 0, 0, 0)
+}
+
 // ParseColor returns the color String prints, or of six or three digits for an opaque one, each
 // of three digits doubled, in either case, and an error for any other string.
 func ParseColor(name string) (Color, error) {
