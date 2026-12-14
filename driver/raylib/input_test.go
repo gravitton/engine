@@ -1,6 +1,7 @@
 package raylib
 
 import (
+	"slices"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -66,4 +67,68 @@ func TestMouseButtons(t *testing.T) {
 			assert.Equal(t, row.button, all[i], row.button.String()+": ")
 		}
 	})
+}
+
+func TestSampler_Gamepads(t *testing.T) {
+	t.Run("connects the gamepads raylib reports available, each in its place", func(t *testing.T) {
+		gamepads := sampler{}.gamepads(fake(1, 3))
+
+		assert.Equal(t, []bool{gamepads[0].Connected, gamepads[1].Connected, gamepads[2].Connected, gamepads[3].Connected}, []bool{false, true, false, true})
+	})
+	t.Run("reports the buttons held, the sticks, and the triggers from nothing to one", func(t *testing.T) {
+		query := fake(0)
+		query.down = func(_, button int32) bool {
+			return button == rl.GamepadButtonRightFaceDown || button == rl.GamepadButtonLeftFaceUp
+		}
+		query.axis = func(_, axis int32) float32 {
+			if axis == rl.GamepadAxisLeftTrigger {
+				return -1
+			}
+			if axis == rl.GamepadAxisRightTrigger {
+				return 1
+			}
+
+			return float32(axis) + 0.5
+		}
+		gamepad := sampler{}.gamepads(query)[0]
+
+		assert.Equal(t, gamepad.Buttons, input.SetOf(input.GamepadButtonSouth, input.GamepadButtonDpadUp))
+		assert.Equal(t, gamepad.Axes, [input.GamepadAxisMax + 1]float64{0.5, 1.5, 2.5, 3.5, 0, 1})
+	})
+}
+
+func TestGamepadButtons(t *testing.T) {
+	all := input.GamepadButtons()
+	assert.Length(t, gamepadButtons, len(all))
+	for i, row := range gamepadButtons {
+		assert.Equal(t, row.button, all[i], row.button.String()+": ")
+	}
+}
+
+func TestSampler_Text(t *testing.T) {
+	queue := []int32{'h', 'é', 0, 'x'}
+	text := sampler{}.text(func() int32 {
+		next := queue[0]
+		queue = queue[1:]
+
+		return next
+	})
+
+	assert.Equal(t, text.String(), "hé")
+}
+
+// fake returns the query of the gamepads available in the places given, of nothing held and every
+// stick and trigger at rest.
+func fake(available ...int32) pads {
+	return pads{
+		available: func(gamepad int32) bool {
+			return slices.Contains(available, gamepad)
+		},
+		down: func(int32, int32) bool {
+			return false
+		},
+		axis: func(int32, int32) float32 {
+			return 0
+		},
+	}
 }

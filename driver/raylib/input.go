@@ -11,7 +11,8 @@ import (
 type sampler struct{}
 
 // sample sets the size of the screen and its scale, the keys and mouse buttons held, the cursor
-// and the wheel, both in the pixels of the screen, and whether the window is being closed.
+// and the wheel, both in the pixels of the screen, the gamepads, the text typed and whether the
+// window is being closed.
 func (s sampler) sample(report *driver.Input) {
 	scale := rl.GetWindowScaleDPI()
 	position := rl.GetMousePosition()
@@ -23,7 +24,51 @@ func (s sampler) sample(report *driver.Input) {
 	report.MouseButtons = s.held(mouseButtons, rl.IsMouseButtonDown)
 	report.Cursor = geom.Pt(float64(position.X*scale.X), float64(position.Y*scale.Y))
 	report.Wheel = geom.Vec(float64(wheel.X), float64(wheel.Y))
+	report.Gamepads = s.gamepads(raylibPads)
+	report.Text = s.text(rl.GetCharPressed)
 	report.Close = rl.WindowShouldClose()
+}
+
+// gamepads returns the gamepads raylib reports available, each in the place raylib keeps for it.
+func (s sampler) gamepads(query pads) [input.MaxGamepads]driver.Gamepad {
+	var gamepads [input.MaxGamepads]driver.Gamepad
+	for place := range gamepads {
+		if query.available(int32(place)) {
+			gamepads[place] = s.gamepad(int32(place), query)
+		}
+	}
+
+	return gamepads
+}
+
+// gamepad returns the gamepad of the place as the query reports it: its buttons held, its sticks,
+// and its triggers moved from raylib's minus one let go to nothing.
+func (s sampler) gamepad(place int32, query pads) driver.Gamepad {
+	gamepad := driver.Gamepad{Connected: true}
+	for _, row := range gamepadButtons {
+		if query.down(place, row.native) {
+			gamepad.Buttons = gamepad.Buttons.Add(row.button)
+		}
+	}
+
+	gamepad.Axes[input.GamepadAxisLeftX] = float64(query.axis(place, rl.GamepadAxisLeftX))
+	gamepad.Axes[input.GamepadAxisLeftY] = float64(query.axis(place, rl.GamepadAxisLeftY))
+	gamepad.Axes[input.GamepadAxisRightX] = float64(query.axis(place, rl.GamepadAxisRightX))
+	gamepad.Axes[input.GamepadAxisRightY] = float64(query.axis(place, rl.GamepadAxisRightY))
+	gamepad.Axes[input.GamepadAxisLeftTrigger] = (float64(query.axis(place, rl.GamepadAxisLeftTrigger)) + 1) / 2
+	gamepad.Axes[input.GamepadAxisRightTrigger] = (float64(query.axis(place, rl.GamepadAxisRightTrigger)) + 1) / 2
+
+	return gamepad
+}
+
+// text returns the runes the next rune gives until it gives none, as many as the text holds.
+func (s sampler) text(next func() int32) input.Text {
+	var text input.Text
+	for r := next(); r != 0; r = next() {
+		text = text.Add(rune(r))
+	}
+
+	return text
 }
 
 // held returns the buttons of the table whose raylib button down reports held.
@@ -36,6 +81,21 @@ func (s sampler) held[K any, E ~uint8](table []entry[K, E], down func(K) bool) i
 	}
 
 	return set
+}
+
+// pads is what raylib reports of the gamepads, in the places it keeps for them, so the tests ask a
+// fake.
+type pads struct {
+	available func(gamepad int32) bool
+	down      func(gamepad, button int32) bool
+	axis      func(gamepad, axis int32) float32
+}
+
+// raylibPads is what raylib itself reports of the gamepads.
+var raylibPads = pads{
+	available: rl.IsGamepadAvailable,
+	down:      rl.IsGamepadButtonDown,
+	axis:      rl.GetGamepadAxisMovement,
 }
 
 // keys pairs every raylib key with the key at its position, in the order of input.Keys.
@@ -155,6 +215,26 @@ var mouseButtons = []entry[rl.MouseButton, input.MouseButton]{
 	{rl.MouseButtonMiddle, input.MouseButtonMiddle},
 	{rl.MouseButtonSide, input.MouseButtonBack},
 	{rl.MouseButtonExtra, input.MouseButtonForward},
+}
+
+// gamepadButtons pairs every raylib gamepad button with the button at its place, in the order of
+// input.GamepadButtons.
+var gamepadButtons = []entry[int32, input.GamepadButton]{
+	{rl.GamepadButtonRightFaceDown, input.GamepadButtonSouth},
+	{rl.GamepadButtonRightFaceRight, input.GamepadButtonEast},
+	{rl.GamepadButtonRightFaceLeft, input.GamepadButtonWest},
+	{rl.GamepadButtonRightFaceUp, input.GamepadButtonNorth},
+	{rl.GamepadButtonLeftTrigger1, input.GamepadButtonLeftShoulder},
+	{rl.GamepadButtonRightTrigger1, input.GamepadButtonRightShoulder},
+	{rl.GamepadButtonMiddleLeft, input.GamepadButtonBack},
+	{rl.GamepadButtonMiddle, input.GamepadButtonGuide},
+	{rl.GamepadButtonMiddleRight, input.GamepadButtonStart},
+	{rl.GamepadButtonLeftThumb, input.GamepadButtonLeftStick},
+	{rl.GamepadButtonRightThumb, input.GamepadButtonRightStick},
+	{rl.GamepadButtonLeftFaceUp, input.GamepadButtonDpadUp},
+	{rl.GamepadButtonLeftFaceDown, input.GamepadButtonDpadDown},
+	{rl.GamepadButtonLeftFaceLeft, input.GamepadButtonDpadLeft},
+	{rl.GamepadButtonLeftFaceRight, input.GamepadButtonDpadRight},
 }
 
 // entry pairs a button as raylib names it with the button of the engine at its position.
