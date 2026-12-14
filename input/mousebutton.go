@@ -20,13 +20,14 @@ const (
 	MouseButtonBack
 	// MouseButtonForward is the side button that goes forward, the fifth of the mouse.
 	MouseButtonForward
-	// mouseButtonCount is the number of buttons, MouseButtonNone included.
-	mouseButtonCount
+	// MouseButtonMax is the last button, so an array indexed by a button has MouseButtonMax + 1
+	// elements.
+	MouseButtonMax = MouseButtonForward
 )
 
 // MouseButtons returns every button but MouseButtonNone, in increasing order.
-func MouseButtons() [5]MouseButton {
-	var buttons [5]MouseButton
+func MouseButtons() [MouseButtonMax]MouseButton {
+	var buttons [MouseButtonMax]MouseButton
 	for i := range buttons {
 		buttons[i] = MouseButton(i + 1)
 	}
@@ -78,7 +79,7 @@ func (b *MouseButton) UnmarshalText(text []byte) error {
 }
 
 // mouseButtonNames are the names String prints, by button.
-var mouseButtonNames = [mouseButtonCount]string{
+var mouseButtonNames = [MouseButtonMax + 1]string{
 	MouseButtonNone:    "None",
 	MouseButtonLeft:    "Left",
 	MouseButtonRight:   "Right",

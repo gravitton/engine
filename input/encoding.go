@@ -10,8 +10,8 @@ import (
 
 const (
 	// keyBytes and mouseButtonBytes are the bytes a set of keys and of mouse buttons is encoded in.
-	keyBytes         = (int(keyCount) + 7) / 8
-	mouseButtonBytes = (int(mouseButtonCount) + 7) / 8
+	keyBytes         = (int(KeyMax+1) + 7) / 8
+	mouseButtonBytes = (int(MouseButtonMax+1) + 7) / 8
 	// mouseNumbers is the numbers of a Mouse: the cursor, where it was pressed, the delta and the
 	// wheel, each X and Y.
 	mouseNumbers = 8
@@ -24,7 +24,7 @@ const (
 // AppendBinary implements encoding.BinaryAppender: the state in a fixed number of bytes, the
 // same on every architecture. It never fails.
 func (s State) AppendBinary(dst []byte) ([]byte, error) {
-	dst = s.Keys.appendBinary(dst, keyCount)
+	dst = s.Keys.appendBinary(dst, KeyMax+1)
 	dst = s.Mouse.appendBinary(dst)
 
 	return dst, nil
@@ -39,7 +39,7 @@ func (s *State) UnmarshalBinary(data []byte) error {
 	}
 
 	var state State
-	keys := state.Keys.unmarshalBinary(data[:3*keyBytes], keyCount)
+	keys := state.Keys.unmarshalBinary(data[:3*keyBytes], KeyMax+1)
 	buttons := state.Mouse.unmarshalBinary(data[3*keyBytes:])
 	if !keys || !buttons {
 		return errors.Wrap(ErrNotState).WithField("reason", "a key or a button that is none")
@@ -52,7 +52,7 @@ func (s *State) UnmarshalBinary(data []byte) error {
 // appendBinary appends the buttons, and the numbers of where the cursor is and was pressed, how far
 // it moved and how far the wheel scrolled, each X before Y and little-endian.
 func (m Mouse) appendBinary(dst []byte) []byte {
-	dst = m.Buttons.appendBinary(dst, mouseButtonCount)
+	dst = m.Buttons.appendBinary(dst, MouseButtonMax+1)
 	for _, number := range [mouseNumbers]float64{m.Cursor.X, m.Cursor.Y, m.PressedAt.X, m.PressedAt.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y} {
 		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(number))
 	}
@@ -63,7 +63,7 @@ func (m Mouse) appendBinary(dst []byte) []byte {
 // unmarshalBinary reads the mouse appendBinary appended as data into the zero mouse, and reports
 // whether its buttons are only buttons, none excluded.
 func (m *Mouse) unmarshalBinary(data []byte) bool {
-	buttons := m.Buttons.unmarshalBinary(data[:3*mouseButtonBytes], mouseButtonCount)
+	buttons := m.Buttons.unmarshalBinary(data[:3*mouseButtonBytes], MouseButtonMax+1)
 	numbers := data[3*mouseButtonBytes:]
 	var values [mouseNumbers]float64
 	for i := range values {

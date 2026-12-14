@@ -17,12 +17,17 @@ var (
 )
 
 func TestMouseButtons(t *testing.T) {
-	assert.Equal(t, input.MouseButtons(), [5]input.MouseButton{
-		input.MouseButtonLeft,
-		input.MouseButtonRight,
-		input.MouseButtonMiddle,
-		input.MouseButtonBack,
-		input.MouseButtonForward,
+	t.Run("every button but none in increasing order", func(t *testing.T) {
+		assert.Equal(t, input.MouseButtons(), [5]input.MouseButton{
+			input.MouseButtonLeft,
+			input.MouseButtonRight,
+			input.MouseButtonMiddle,
+			input.MouseButtonBack,
+			input.MouseButtonForward,
+		})
+	})
+	t.Run("ends at the last button", func(t *testing.T) {
+		assert.Equal(t, input.MouseButtonMax, input.MouseButtonForward)
 	})
 }
 

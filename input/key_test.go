@@ -24,6 +24,7 @@ func TestKeys(t *testing.T) {
 	})
 	t.Run("ends at the last key", func(t *testing.T) {
 		assert.Equal(t, keys[len(keys)-1], input.KeyNumpadEqual)
+		assert.Equal(t, input.KeyMax, input.KeyNumpadEqual)
 	})
 	t.Run("holds every key once, in increasing order", func(t *testing.T) {
 		for i := 1; i < len(keys); i++ {

@@ -120,13 +120,13 @@ const (
 	KeyNumpadAdd
 	KeyNumpadEnter
 	KeyNumpadEqual
-	// keyCount is the number of keys, KeyNone included.
-	keyCount
+	// KeyMax is the last key, so an array indexed by a key has KeyMax + 1 elements.
+	KeyMax = KeyNumpadEqual
 )
 
 // Keys returns every key but KeyNone, in increasing order.
-func Keys() [105]Key {
-	var keys [105]Key
+func Keys() [KeyMax]Key {
+	var keys [KeyMax]Key
 	for i := range keys {
 		keys[i] = Key(i + 1)
 	}
@@ -177,7 +177,7 @@ func (k *Key) UnmarshalText(text []byte) error {
 }
 
 // keyNames are the names String prints, by key.
-var keyNames = [keyCount]string{
+var keyNames = [KeyMax + 1]string{
 	KeyNone:           "None",
 	KeyA:              "A",
 	KeyB:              "B",
