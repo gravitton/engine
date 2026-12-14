@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"strconv"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -10,188 +9,140 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/ui"
-	geom "github.com/gravitton/geometry"
 )
 
-func TestMenu(t *testing.T) {
-	t.Run("counts no crate and disables clearing at the start", func(t *testing.T) {
-		g, m := start(t)
+func TestTitle(t *testing.T) {
+	t.Run("opens with the play button focused, greeting a stranger", func(t *testing.T) {
+		_, title := start(t)
 
-		g.Step(1)
-		assert.Equal(t, m.count.Text, "Crates: 0")
-		assert.True(t, m.clear.Disabled)
+		assert.Equal[ui.Widget](t, title.root.Focused(), &title.play)
+		assert.Equal(t, title.greeting.Text, "Welcome, stranger")
 	})
-	t.Run("adds a crate on each click of its button", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("plays on Enter, and returns to the title on Escape", func(t *testing.T) {
+		g, title := start(t)
 
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.add)
-		assert.Equal(t, m.count.Text, "Crates: 2")
+		g.Press(input.KeyEnter)
+		assert.True(t, shows(g, title, "The game plays here: Escape returns to the title."))
+		g.Press(input.KeyEscape)
+		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.Equal[ui.Widget](t, title.root.Focused(), &title.play)
 	})
-	t.Run("clears the crates once the popup confirms it", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("greets the player by the name the settings give", func(t *testing.T) {
+		g, title := start(t)
 
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.clear)
-		assert.Equal(t, m.count.Text, "Crates: 1")
-		click(t, g, &m.popup.root, &m.popup.yes)
-		assert.Equal(t, m.count.Text, "Crates: 0")
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		g.Type("Ada")
+		click(t, g, &settings.root, &settings.back)
+		assert.Equal(t, title.greeting.Text, "Welcome, Ada")
 	})
-	t.Run("keeps the crates and closes the popup on no", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("asks before quitting, and stays on no", func(t *testing.T) {
+		g, title := start(t)
 
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.clear)
-		click(t, g, &m.popup.root, &m.popup.no)
-		click(t, g, &m.root, &m.add)
-		assert.Equal(t, m.count.Text, "Crates: 2")
-	})
-	t.Run("leaves the menu as the popup goes above it", func(t *testing.T) {
-		g, m := start(t)
-
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.clear)
-		assert.Nil(t, m.root.Hovered())
-	})
-	t.Run("keeps the menu from the pointer under the popup", func(t *testing.T) {
-		g, m := start(t)
-
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.clear)
-		click(t, g, &m.root, &m.add)
-		assert.Equal(t, m.count.Text, "Crates: 1")
-	})
-	t.Run("takes a crate away on a right click of the crate", func(t *testing.T) {
-		g, m := start(t)
-
-		click(t, g, &m.root, &m.add)
-		click(t, g, &m.root, &m.add)
-		clickWith(t, g, &m.root, &m.crate, input.MouseButtonRight)
-		assert.Equal(t, m.count.Text, "Crates: 1")
-	})
-	t.Run("ignores a right click of a button", func(t *testing.T) {
-		g, m := start(t)
-
-		clickWith(t, g, &m.root, &m.add, input.MouseButtonRight)
-		assert.Equal(t, m.count.Text, "Crates: 0")
-	})
-	t.Run("presses the button under where the press went down", func(t *testing.T) {
-		g, m := start(t)
-		g.Step(1)
-		add, _ := m.root.Bounds(&m.add)
-		quit, _ := m.root.Bounds(&m.quit)
-		g.Input.Cursor = add.Center()
-		g.Step(1)
-
-		g.Input.MouseButtons = g.Input.MouseButtons.Add(input.MouseButtonLeft)
-		g.Input.Cursor = quit.Center()
-		g.Step(1)
-		g.Input.Cursor = add.Center()
-		g.Input.MouseButtons = input.Set[input.MouseButton]{}
-		g.Step(1)
-		assert.Equal(t, m.count.Text, "Crates: 1")
+		click(t, g, &title.root, &title.quit)
+		assert.Equal[ui.Widget](t, title.popup.root.Focused(), &title.popup.no)
+		g.Press(input.KeyEnter)
+		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.False(t, shows(g, title, "Quit the game?"))
 		assert.False(t, g.IsEnded())
 	})
-	t.Run("ignores a click on the disabled button", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("ends the game on yes", func(t *testing.T) {
+		g, title := start(t)
 
-		click(t, g, &m.root, &m.clear)
-		click(t, g, &m.root, &m.add)
-		assert.Equal(t, m.count.Text, "Crates: 1")
-	})
-	t.Run("adds a crate by the keys alone", func(t *testing.T) {
-		g, m := start(t)
-
-		g.Press(input.KeyTab)
-		g.Press(input.KeyEnter)
-		assert.Equal(t, m.count.Text, "Crates: 1")
-	})
-	t.Run("ends the game on quit", func(t *testing.T) {
-		g, m := start(t)
-
-		click(t, g, &m.root, &m.quit)
+		click(t, g, &title.root, &title.quit)
+		click(t, g, &title.popup.root, &title.popup.yes)
 		assert.True(t, g.IsEnded())
 	})
-	t.Run("centers the count down the row beside the icon", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("is driven by a gamepad alone", func(t *testing.T) {
+		g, title := start(t)
 
-		g.Step(1)
-		icon, _ := m.root.Bounds(&m.icon)
-		count, _ := m.root.Bounds(&m.count)
-		assert.Equal(t, count.Center().Y, icon.Center().Y)
-		assert.Less(t, count.Height(), icon.Height())
+		g.PressGamepadButton(0, input.GamepadButtonDpadDown)
+		assert.Equal[ui.Widget](t, title.root.Focused(), &title.settings)
+		g.PressGamepadButton(0, input.GamepadButtonSouth)
+		assert.True(t, shows(g, title, "Settings"))
+		g.PressGamepadButton(0, input.GamepadButtonEast)
+		assert.True(t, shows(g, title, "Crates & Lanterns"))
 	})
-	t.Run("centers the quit button across the column at its own width", func(t *testing.T) {
-		g, m := start(t)
+	t.Run("allocates nothing to tick and draw the title", func(t *testing.T) {
+		g, _ := start(t)
 
-		g.Step(1)
-		crate, _ := m.root.Bounds(&m.crate)
-		quit, _ := m.root.Bounds(&m.quit)
-		assert.Equal(t, quit.Center().X, crate.Center().X)
-		assert.Less(t, quit.Width(), crate.Width())
-	})
-	t.Run("hovers the panel and not the screen around it", func(t *testing.T) {
-		g, m := start(t)
-
-		g.Step(1)
-		crate, _ := m.root.Bounds(&m.crate)
-		g.Input.Cursor = crate.Min.AddXY(-1, -1)
-		g.Step(1)
-		assert.NotNil(t, m.root.Hovered())
-		g.Input.Cursor = geom.Pt(1.0, 1)
-		g.Step(1)
-		assert.Nil(t, m.root.Hovered())
-	})
-	t.Run("observes a click stopped by its button after its press and release", func(t *testing.T) {
-		g, m := start(t)
-		var events []string
-		m.root.Observe = func(event *ui.Event) {
-			events = append(events, event.Kind.String()+" "+strconv.FormatBool(event.IsStopped()))
-		}
-
-		click(t, g, &m.root, &m.add)
-		assert.Equal(t, events, []string{"enter false", "press false", "release false", "click true"})
-	})
-	t.Run("allocates nothing to tick and draw the menu under the pointer", func(t *testing.T) {
-		g, m := start(t)
-		g.Step(1)
-		bounds, _ := m.root.Bounds(&m.add)
-		g.Input.Cursor = bounds.Center()
-		g.Step(1)
-
+		g.Step(2)
 		assert.Allocates(t, func() {
 			g.Step(1)
 		}, 0)
 	})
-	t.Run("draws the texts of the menu", func(t *testing.T) {
-		g, m := start(t)
+}
 
-		g.Step(2)
-		assert.Equal(t, slices.Collect(m.root.Theme.Label.Font.Texts(g.Commands())), []string{"Crates", "Crates: 0", "Add a crate", "Clear", "Quit"})
+func TestSettings(t *testing.T) {
+	t.Run("sets the volume by its slider, in steps of two decibels", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		settings.root.Focus(&settings.volume)
+		g.Step(1)
+		g.Press(input.KeyArrowLeft)
+		assert.Equal(t, title.app.volume, -12.0)
+		assert.Equal(t, settings.decibels.Text, "-12 dB")
+	})
+	t.Run("turns the sound off, which disables the volume", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		click(t, g, &settings.root, &settings.sound)
+		assert.False(t, title.app.sound)
+		assert.True(t, settings.volume.Disabled)
+	})
+	t.Run("plays a sound at the volume set", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		bounds, _ := settings.root.Bounds(&settings.knock)
+		g.Input.Cursor = bounds.Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		g.Step(1)
+		assert.Length(t, g.Plays(), 1)
+		assert.Equal(t, g.Plays()[0].Clip, title.app.knock)
+	})
+	t.Run("returns to the title by Escape, even from the name", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		g.Press(input.KeyEscape)
+		assert.True(t, shows(g, title, "Crates & Lanterns"))
 	})
 }
 
-func start(t *testing.T) (*enginetest.Game, *menu) {
-	var m *menu
+// start returns a game of the title, stepped to its first tick.
+func start(t *testing.T) (*enginetest.Game, *title) {
+	t.Helper()
+	var opened *title
 	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
 		first, err := setup(services)
-		m, _ = first.(*menu)
+		opened, _ = first.(*title)
 
 		return first, err
 	})
+	g.Step(2)
 
-	return g, m
+	return g, opened
 }
 
+// shows reports whether the last frame of the game drew the text.
+func shows(g *enginetest.Game, opened *title, text string) bool {
+	return slices.Contains(slices.Collect(opened.app.theme.Label.Font.Texts(g.Commands())), text)
+}
+
+// click clicks the left mouse button on the middle of the widget of the root.
 func click(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget) {
 	t.Helper()
-	clickWith(t, g, root, widget, input.MouseButtonLeft)
-}
-
-func clickWith(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget, button input.MouseButton) {
-	t.Helper()
-	g.Step(1)
 	bounds, ok := root.Bounds(widget)
-	assert.True(t, ok, "a widget laid out: ")
-	g.Click(button, bounds.Center())
+	assert.True(t, ok, "the widget is laid out: ")
+	g.Click(input.MouseButtonLeft, bounds.Center())
+	g.Step(1)
 }

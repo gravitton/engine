@@ -7,43 +7,38 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/examples/internal/demo"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/ui"
-	geom "github.com/gravitton/geometry"
 )
 
 func TestDemo(t *testing.T) {
 	demo.Skip(t)
-	var m *menu
-	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
-		first, err := setup(services)
-		m, _ = first.(*menu)
-
-		return first, err
-	})
-	g.Step(1)
+	g := enginetest.Start(t, engine.Config{}, setup)
+	g.Step(2)
 	screencast := demo.NewScreencast(g)
-	centerOf := func(root *ui.Root, widget ui.Widget) geom.Point[float64] {
-		bounds, _ := root.Bounds(widget)
-
-		return bounds.Center()
+	press := func(key input.Key) {
+		g.Press(key)
+		g.Step(12)
 	}
 
-	g.Input.Cursor = geom.Pt(320.0, 330)
-	screencast.Glide(centerOf(&m.root, &m.add), 20)
-	g.Click(input.MouseButtonLeft, g.Input.Cursor)
-	g.Step(10)
-	g.Click(input.MouseButtonLeft, g.Input.Cursor)
-	g.Step(10)
-	g.Click(input.MouseButtonLeft, g.Input.Cursor)
-	g.Step(10)
-	screencast.Glide(centerOf(&m.root, &m.crate), 20)
-	g.Click(input.MouseButtonRight, g.Input.Cursor)
-	g.Step(10)
-	screencast.Glide(centerOf(&m.root, &m.clear), 20)
-	g.Click(input.MouseButtonLeft, g.Input.Cursor)
-	g.Step(10)
-	screencast.Glide(centerOf(&m.popup.root, &m.popup.yes), 20)
-	g.Click(input.MouseButtonLeft, g.Input.Cursor)
-	g.Step(30)
+	g.Step(20)
+	press(input.KeyArrowDown)
+	press(input.KeyEnter)
+	for _, r := range "Ada" {
+		g.Type(string(r))
+		g.Step(6)
+	}
+	press(input.KeyArrowDown)
+	press(input.KeyArrowLeft)
+	press(input.KeyArrowLeft)
+	press(input.KeyArrowDown)
+	press(input.KeySpace)
+	press(input.KeySpace)
+	press(input.KeyEscape)
+	g.Step(20)
+	press(input.KeyArrowDown)
+	press(input.KeyArrowDown)
+	press(input.KeyEnter)
+	g.Step(20)
+	press(input.KeyEnter)
+	g.Step(20)
 	demo.Write(t, "screencast.gif", screencast)
 }

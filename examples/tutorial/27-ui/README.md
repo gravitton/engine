@@ -1,29 +1,27 @@
 # UI
 
-A menu in a panel in the middle of the screen: a title, a crate stretched as a nine-slice, which a
-right click takes a crate away with, a count of crates beside a small crate, a row of two buttons,
-which add a crate and take them all away once a popup above the dimmed menu confirms it, and a
-button that quits.
+The menus of a game: a title of Play, Settings and Quit, a settings screen of the name of the
+player, the volume and the sound, and a popup that asks before quitting, driven by the mouse, the
+keys or a gamepad alike.
 
-New: an interface of `ui`. The scene keeps its widgets, plain structs, as fields, and builds its
-tree of pointers to them once: an `Anchor` centering a `Panel` around a `Column` of a `Label`, an
-`Image`, two `Row`s and a `Button`. The column and the rows keep each child at the size it asks for
-and center it across them, so the count sits level with the middle of its icon and the quit button
-in the middle of the column. A `ui.Root` holds the top widget and the theme, which the game builds
-itself in `theme.go`: a `ui.Theme` with a style for each kind of widget, and beside it the styles of
-its own variants, its rounded backgrounds `ui.FlatBox`es drawn once into textures in the setup. Each
-button is given its `OnClick`, a method of the scene. In the tick, `Root.Tick` lays the tree out
-over the screen and hands the events of the mouse to the widget under it and up the widgets holding
-it, so a click calls the button's `OnClick` within the tick. The big crate is an `Image` inside a
-`ui.Listener`, whose `OnEvent` takes a crate away on a click of the right button. In the draw,
-`Root.Draw` records the tree as it was laid out. The popup is a scene of its own, with a root of its
-own, which the clear button pushes with `engine.KeepBelowDrawn`: the menu is drawn beneath it and
-does not tick, so the pointer reaches the popup alone, and a `Panel` over the whole screen in the
-theme's `dim` variant dims the menu and takes the clicks beside the popup. The menu is a
-`Pauser`: as the popup goes above it, `Root.Leave` lets go of the pointer, so the clear button is not
-drawn hovered beneath. The crate is a
-`ui.NineSlice` of the picture: its three texels of each edge keep their size and the rest stretches
-over the bounds of the image.
+New: an interface of `ui`. Each screen is a scene of its own that keeps its widgets, plain structs,
+as fields, and builds its tree of pointers to them once: an `Anchor` centering a `Panel` around a
+`Column` of labels, buttons, a `TextField`, a `Slider` and a `Checkbox`. A `ui.Root` holds the top
+widget and the theme, which the game builds itself in `theme.go`: a `ui.Theme` with a style for each
+kind of widget, and beside it the styles of its own variants, its rounded backgrounds `ui.FlatBox`es
+drawn once into textures in the setup. In the tick, `Root.Tick` lays the tree out, hands the mouse
+to the widget under it, and the keys and the directional pad of a gamepad to the widget with the
+focus, Tab and the arrows moving it; in the draw, `Root.Draw` records the tree as it was laid out.
+
+The title gives its play button the focus as it enters, so Enter or the south button of a gamepad
+plays straight away, and greets the player by the name the settings give once they return. A
+button's `OnClick` pushes the next screen; the settings and the play leave by their own bindings,
+Escape and the east button of a gamepad, which the root leaves alone. The settings change what the
+game keeps of them as the widgets call them back: the volume of the audio, in decibels, and its
+silence with the sound off, which disables the slider. The popup is pushed with
+`engine.KeepBelowDrawn` over the title, which is a `Pauser`: `Root.Leave` lets go of the pointer and
+the focus as the popup goes above it, and a `Panel` over the whole screen in the theme's `dim`
+variant dims it and takes the clicks beside the popup.
 
 The font is Go Regular by Bigelow & Holmes, under the license in
 [assets/go-regular-license.txt](assets/go-regular-license.txt).
@@ -38,11 +36,14 @@ go -C examples run ./tutorial/27-ui
 
 ## Input
 
-| Input              | Action                                      |
-|--------------------|---------------------------------------------|
-| Left mouse button  | Presses the button under it                 |
-| Right mouse button | Takes a crate away over the big crate       |
-| Tab, Shift and Tab | Moves the focus to the next button, or back |
-| Arrow keys         | Moves the focus that way                    |
-| Enter or Space     | Presses the button with the focus           |
-| Closing the window | Quits                                       |
+| Input                        | Action                                                  |
+|------------------------------|---------------------------------------------------------|
+| Left mouse button            | Presses the widget under it                             |
+| Tab, Shift and Tab           | Moves the focus to the next widget, or back             |
+| Arrow keys                   | Moves the focus that way, or steps the slider it is on  |
+| Directional pad of a gamepad | Moves the focus that way, or steps the slider it is on  |
+| Enter or Space               | Presses the button or the checkbox with the focus       |
+| South button of a gamepad    | Presses the button or the checkbox with the focus       |
+| Typing                       | Writes into the name with the focus                     |
+| Escape or east button        | Returns from the settings or the play to the title      |
+| Closing the window           | Quits                                                   |
