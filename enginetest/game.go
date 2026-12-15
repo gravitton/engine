@@ -51,14 +51,14 @@ type Game struct {
 	ended       bool
 }
 
-// Start returns the game of the setup and the config, its recorder replaced by the game's own, on a
-// screen of the size of its window, the setup given the features of the headless driver.
+// Start returns the game of the setup and the config, its frames watched before the game's own
+// watchers, on a screen of the size of its window, the setup given the features of the headless
+// driver.
 func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	t.Helper()
 	g := &Game{t: t, driver: headless.New(), recording: &engine.LastFrame{}}
 	g.Input = &g.driver.Input
 	g.Input.Screen = config.WindowSize()
-	config.FrameRecorder = g.recording
 
 	e, err := engine.New(config, g.keep(setup), g.driver.Features())
 	if err != nil {
@@ -69,9 +69,11 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	return g
 }
 
-// keep returns the setup, keeping the screenshots of the services it is given for Capture.
+// keep returns the setup, watching the frames before the game's own watchers and keeping the
+// screenshots of the services it is given for Capture.
 func (g *Game) keep(setup engine.Setup) engine.Setup {
 	return func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(g.recording)
 		g.screenshots = services.Screenshots
 
 		return setup(services)

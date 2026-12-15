@@ -101,9 +101,10 @@
 // load and Load with [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of
 // no format it loads, and Audio.Play with [ErrUnknownClip] for a clip it did not load.
 //
-// What the scenes drew and played in a frame is read back as plain data through a [FrameRecorder]
-// of the [Config], so a test asserts what was asked to be drawn and played rather than the
-// triangles and samples it became.
+// What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
+// the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to
+// be drawn and played rather than the triangles and samples it became, and the debug tools watch
+// beside it.
 //
 // Once the stack, its queue, the screen, its views and canvases and its copies of paths, the clips
 // played and the history have held the most a frame needs, a frame allocates nothing, and mixing

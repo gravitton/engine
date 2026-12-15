@@ -28,14 +28,18 @@ func TestStart(t *testing.T) {
 
 		assert.Equal(t, g.Input.Screen, geom.Sz(640, 360))
 	})
-	t.Run("records the frames in place of the recorder of the config", func(t *testing.T) {
-		recorded := 0
-		g := enginetest.Start(t, engine.Config{FrameRecorder: recorderFunc(func(engine.Drawing) {
-			recorded++
-		})}, setupOf(&probe{}))
+	t.Run("watches the frames beside the watchers of the game", func(t *testing.T) {
+		watched := 0
+		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			services.Watchers.Add(watcherFunc(func(engine.Drawing) {
+				watched++
+			}))
+
+			return &probe{}, nil
+		})
 
 		g.Step(1)
-		assert.Equal(t, recorded, 0)
+		assert.Equal(t, watched, 1)
 		assert.Length(t, g.Commands(), 2)
 	})
 	t.Run("fails the test on an error of the setup", func(t *testing.T) {
@@ -407,11 +411,11 @@ func setupOf(scene engine.Scene) engine.Setup {
 	}
 }
 
-// recorderFunc is a recorder that calls the function.
-type recorderFunc func(drawing engine.Drawing)
+// watcherFunc is a watcher that calls the function with the drawing.
+type watcherFunc func(drawing engine.Drawing)
 
-func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
-	r(drawing)
+func (w watcherFunc) Watch(drawing engine.Drawing, _ []audio.Play, _ engine.FrameStatistics) {
+	w(drawing)
 }
 
 // tape is a scene of a count it snapshots, raised every tick, and raised once more on its first

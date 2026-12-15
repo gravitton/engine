@@ -39,16 +39,16 @@ func TestClock_Alpha(t *testing.T) {
 func TestClock_Advance(t *testing.T) {
 	t.Run("accumulates", func(t *testing.T) {
 		c := clock.AtRate(50, 4)
-		c.Advance(15 * time.Millisecond)
-		c.Advance(15 * time.Millisecond)
 
+		assert.Equal(t, c.Advance(15*time.Millisecond), time.Duration(0))
+		c.Advance(15 * time.Millisecond)
 		assert.Equal(t, steps(&c), 1)
 		assert.Equal(t, c.Alpha(), 0.5)
 	})
 	t.Run("drops the time beyond the ticks of a frame", func(t *testing.T) {
 		c := clock.AtRate(50, 4)
-		c.Advance(time.Second)
 
+		assert.Equal(t, c.Advance(time.Second), 920*time.Millisecond)
 		assert.Equal(t, steps(&c), 4)
 		assert.Equal(t, c.Alpha(), 0.0)
 	})

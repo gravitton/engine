@@ -20,8 +20,8 @@ func Run(config Config, setup Setup, d driver.Driver) error {
 }
 
 // Config is the configuration of a game. Its zero value is an untitled window of the default size,
-// its random source seeded by zero, no history kept, its run neither recorded nor played back, no
-// files, and its frames recorded by nothing.
+// its random source seeded by zero, no history kept, its run neither recorded nor played back, and
+// no files.
 type Config struct {
 	// Config is the window the driver opens.
 	driver.Config
@@ -49,9 +49,6 @@ type Config struct {
 	// recorded; a picture or a sound loaded again changes nothing a tick reads, and the recording
 	// goes on.
 	HotReload bool
-
-	// FrameRecorder is given what the scenes drew and played in every frame. It may be nil.
-	FrameRecorder FrameRecorder
 }
 
 // Setup returns the scene a game starts with, from the services of the engine, or the error that
@@ -70,6 +67,8 @@ type Services struct {
 	Screenshots *Screenshots
 	// Window asks for the window to fill its display.
 	Window *Window
+	// Watchers are given what every frame drew and played, and how it ran.
+	Watchers *Watchers
 	// Features are what the driver provides beyond the contract, so a game leaves out what it
 	// lacks, a volume where it plays no sound; never read by a tick, which plays the same on every
 	// driver.

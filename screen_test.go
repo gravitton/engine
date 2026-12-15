@@ -617,10 +617,10 @@ func TestView_Annotate(t *testing.T) {
 
 func TestDrawing_Clears(t *testing.T) {
 	var clears []draw.Clear
-	recorder := recorderFunc(func(drawing engine.Drawing) {
+	recorder := watcherFunc(func(drawing engine.Drawing) {
 		clears = append(clears, drawing.Clears()...)
 	})
-	g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+	g := startWatched(t, recorder, sceneFunc(func(screen *engine.Screen) {
 		screen.Clear(dark)
 	}))
 
@@ -630,7 +630,7 @@ func TestDrawing_Clears(t *testing.T) {
 
 func TestDrawing_Commands(t *testing.T) {
 	var seen []uint32
-	recorder := recorderFunc(func(drawing engine.Drawing) {
+	recorder := watcherFunc(func(drawing engine.Drawing) {
 		for _, c := range drawing.Commands() {
 			seen = append(seen, c.Layer)
 		}
@@ -639,7 +639,7 @@ func TestDrawing_Commands(t *testing.T) {
 		screen.Draw(unit, at(1), draw.Style{})
 	})
 	a := &scripted{script: script{1: push(b, engine.KeepBelowDrawn)}}
-	g := startWith(t, engine.Config{FrameRecorder: recorder}, a)
+	g := startWatched(t, recorder, a)
 
 	g.step(1)
 	assert.Equal(t, seen, []uint32{0, 1})
@@ -647,10 +647,10 @@ func TestDrawing_Commands(t *testing.T) {
 
 func TestDrawing_Annotations(t *testing.T) {
 	var annotations []draw.Annotation
-	recorder := recorderFunc(func(drawing engine.Drawing) {
+	recorder := watcherFunc(func(drawing engine.Drawing) {
 		annotations = append(annotations, drawing.Annotations()...)
 	})
-	g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+	g := startWatched(t, recorder, sceneFunc(func(screen *engine.Screen) {
 		screen.Draw(unit, at(1), draw.Style{})
 		screen.Annotate("one", 1)
 	}))

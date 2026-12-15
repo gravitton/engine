@@ -11,9 +11,9 @@ import (
 	"github.com/gravitton/engine/driver/headless"
 )
 
-var _ engine.FrameRecorder = (*engine.LastFrame)(nil)
+var _ engine.FrameWatcher = (*engine.LastFrame)(nil)
 
-func TestLastFrame_Record(t *testing.T) {
+func TestLastFrame_Watch(t *testing.T) {
 	t.Run("keeps what the scenes drew", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
@@ -44,12 +44,12 @@ func TestLastFrame_Record(t *testing.T) {
 	t.Run("keeps a copy the next frame does not write", func(t *testing.T) {
 		var recording engine.LastFrame
 		frames := 0
-		recorder := recorderFunc(func(drawing engine.Drawing) {
+		recorder := watcherFunc(func(drawing engine.Drawing) {
 			if frames == 1 {
-				recording.Record(drawing, nil)
+				recording.Watch(drawing, nil, engine.FrameStatistics{})
 			}
 		})
-		g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+		g := startWatched(t, recorder, sceneFunc(func(screen *engine.Screen) {
 			frames++
 			screen.Draw(unit, at(float64(frames)), draw.Style{})
 		}))
@@ -61,12 +61,12 @@ func TestLastFrame_Record(t *testing.T) {
 		var recording engine.LastFrame
 		var path draw.Path
 		frames := 0
-		recorder := recorderFunc(func(drawing engine.Drawing) {
+		recorder := watcherFunc(func(drawing engine.Drawing) {
 			if frames == 1 {
-				recording.Record(drawing, nil)
+				recording.Watch(drawing, nil, engine.FrameStatistics{})
 			}
 		})
-		g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+		g := startWatched(t, recorder, sceneFunc(func(screen *engine.Screen) {
 			frames++
 			path.Reset()
 			path.PointXY(float64(frames), 0)
@@ -134,7 +134,8 @@ func played(t *testing.T) (*game, audio.Clip) {
 		sounds.Play(clip, audio.Playback{Pan: float32(ticks)})
 	}}
 	recording := &engine.LastFrame{}
-	e, err := engine.New(engine.Config{FrameRecorder: recording}, func(services engine.Services) (engine.Scene, error) {
+	e, err := engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(recording)
 		sounds = services.Audio
 		clip = sounds.Load(mono(0.5))
 

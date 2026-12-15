@@ -447,7 +447,11 @@ func ExampleNew() {
 
 	recording := &engine.LastFrame{}
 
-	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello, driver.Features{})
+	e, err := engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(recording)
+
+		return &scripted{}, nil
+	}, driver.Features{})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -574,8 +578,27 @@ func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
 	return &game{Driver: headless.New(), t: t, engine: e}
 }
 
+// startWatched returns the game that starts with the scene, its frames a tick long and watched by
+// the watcher.
+func startWatched(t *testing.T, watcher engine.FrameWatcher, scene engine.Scene) *game {
+	t.Helper()
+	e, err := engine.New(engine.Config{}, watching(watcher, scene), driver.Features{})
+	assert.NoError(t, err)
+
+	return &game{Driver: headless.New(), t: t, engine: e}
+}
+
 func setup(scene engine.Scene) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
+		return scene, nil
+	}
+}
+
+// watching returns the setup of the scene that adds the watcher to the watchers of the game.
+func watching(watcher engine.FrameWatcher, scene engine.Scene) engine.Setup {
+	return func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(watcher)
+
 		return scene, nil
 	}
 }
@@ -584,7 +607,7 @@ func setup(scene engine.Scene) engine.Setup {
 func start(t *testing.T, scene engine.Scene) *game {
 	t.Helper()
 	recording := &engine.LastFrame{}
-	g := startWith(t, engine.Config{FrameRecorder: recording}, scene)
+	g := startWatched(t, recording, scene)
 	g.recording = recording
 
 	return g
@@ -611,10 +634,6 @@ func (c *crowded) Draw(screen *engine.Screen, _ float64) {
 		screen.Fill(&c.capsule, at(float64(i)), draw.Style{})
 		screen.Stroke(&c.capsule, draw.Stroke{Width: 2, Join: draw.JoinRound}, at(float64(i)), draw.Style{})
 	}
-}
-
-func hello(engine.Services) (engine.Scene, error) {
-	return &scripted{}, nil
 }
 
 func failing(engine.Services) (engine.Scene, error) {
@@ -715,11 +734,11 @@ func (s sceneFunc) Draw(screen *engine.Screen, _ float64) {
 	s(screen)
 }
 
-// recorderFunc is a recorder that calls the function.
-type recorderFunc func(drawing engine.Drawing)
+// watcherFunc is a watcher that calls the function with the drawing.
+type watcherFunc func(drawing engine.Drawing)
 
-func (r recorderFunc) Record(drawing engine.Drawing, _ []audio.Play) {
-	r(drawing)
+func (w watcherFunc) Watch(drawing engine.Drawing, _ []audio.Play, _ engine.FrameStatistics) {
+	w(drawing)
 }
 
 var (

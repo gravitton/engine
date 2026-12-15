@@ -54,7 +54,7 @@ func TestRun(t *testing.T) {
 func ExampleRun() {
 	d := &headless.Driver{Input: driver.Input{Close: true}}
 
-	err := engine.Run(engine.Config{Title: "Hello"}, hello, d)
+	err := engine.Run(engine.Config{Title: "Hello"}, setup(&scripted{}), d)
 	fmt.Println(err)
 	// Output: <nil>
 }

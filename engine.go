@@ -51,8 +51,9 @@ type Engine struct {
 	screen      Screen
 	screenshots Screenshots
 	window      Window
+	watchers    Watchers
+	statistics  FrameStatistics
 	renderer    render.Renderer
-	recorder    FrameRecorder
 }
 
 // New returns the engine of the config with the scene of setup to enter its stack at the start of
@@ -64,7 +65,6 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 		clock:    clock.AtRate(TickRate, maxTicksPerFrame),
 		recordTo: config.RecordTo,
 		playFrom: config.PlayFrom,
-		recorder: config.FrameRecorder,
 	}
 	e.assets = Assets{
 		files:     config.Files,
@@ -81,10 +81,11 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.context.Timeline = &e.timeline
 	e.context.Saves = &e.saves
 	e.textures.ticking = &e.ticking
+	e.watchers.ticking = &e.ticking
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Features: features})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Watchers: &e.watchers, Features: features})
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +101,15 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 // reload on, and then runs the ticks the elapsed time owes, each ticking the scenes with the
 // screen, the input and the actions of the tick and applying the changes of the stack they queued,
 // and fills the frame with the textures created since the last frame and what the scenes draw
-// between the last two ticks, which the recorder of the config is given first with the clips the
-// ticks played, asking for the pixels of the screen where the screenshots were asked for them and
-// keeping those the driver gave for the frame before, and asking for the window the game asked for.
-// It returns driver.ErrQuit, presenting nothing, when the user asks to close the window, the stack
-// is empty or the replay of the config has played, the error of a scene that fails to enter, an
-// error matching ErrDiverged when a tick of the replay leaves another state than it left when
-// recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that visit other
-// values than they captured. Any error ends the game, every scene on the stack exiting, top first.
+// between the last two ticks, which the watchers are then given with the clips the ticks played and
+// the statistics of the frame, asking for the pixels of the screen where the screenshots were asked
+// for them and keeping those the driver gave for the frame before, and asking for the window the
+// game asked for. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
+// window, the stack is empty or the replay of the config has played, the error of a scene that
+// fails to enter, an error matching ErrDiverged when a tick of the replay leaves another state than
+// it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
+// visit other values than they captured. Any error ends the game, every scene on the stack exiting,
+// top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	e.screenshots.receive(input.Screenshot)
@@ -165,9 +167,10 @@ func (e *Engine) simulate(input *driver.Input) error {
 	}
 
 	e.tracker.Sample(input, e.scale(input))
-	e.clock.Advance(input.Elapsed)
+	e.statistics = FrameStatistics{Elapsed: input.Elapsed, Dropped: e.clock.Advance(input.Elapsed)}
 
 	for e.clock.Step() {
+		e.statistics.Ticks++
 		if err := e.step(e.points(input)); err != nil {
 			return err
 		}
@@ -377,17 +380,19 @@ func (e *Engine) isEnded() bool {
 }
 
 // present fills the frame with the textures created since the last frame and what the scenes draw
-// on the screen of the input between the last two ticks, after the recorder of the config is given
-// it with the clips the ticks played.
+// on the screen of the input between the last two ticks, and gives the watchers what they drew, the
+// clips the ticks played and the statistics of the frame.
 func (e *Engine) present(input *driver.Input, frame *driver.Frame) {
 	e.screen.reset(e.points(input), e.scale(input))
 	e.scenes.draw(&e.screen, e.clock.Alpha())
 
 	e.plays = e.audio.played(e.plays)
-	e.record()
 
 	e.textures.flush(frame)
 	e.screen.flush(&e.renderer, frame)
+
+	e.statistics.Draws, e.statistics.Vertices = len(frame.Draws), len(frame.Vertices)
+	e.watchers.watch(e.screen.drawing, e.plays, e.statistics)
 }
 
 // scale returns how many pixels of the screen of the input a point spans, one where the driver
@@ -405,11 +410,4 @@ func (e *Engine) points(input *driver.Input) geom.Size[int] {
 	scale := e.scale(input)
 
 	return geom.Sz(float64(input.Screen.Width)/scale, float64(input.Screen.Height)/scale).Ceil().Int()
-}
-
-// record gives the recorder of the config, if any, what the scenes drew and played in the frame.
-func (e *Engine) record() {
-	if e.recorder != nil {
-		e.recorder.Record(e.screen.drawing, e.plays)
-	}
 }

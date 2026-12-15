@@ -26,10 +26,13 @@ func (c *Clock) Alpha() float64 {
 	return float64(c.accumulated) / float64(c.tick)
 }
 
-// Advance adds elapsed to the time waiting to be ticked, dropping what goes beyond the limit. A
-// negative elapsed adds nothing.
-func (c *Clock) Advance(elapsed time.Duration) {
-	c.accumulated = min(c.accumulated+max(elapsed, 0), c.limit)
+// Advance adds elapsed to the time waiting to be ticked, dropping what goes beyond the limit, and
+// returns the time it dropped. A negative elapsed adds nothing.
+func (c *Clock) Advance(elapsed time.Duration) time.Duration {
+	waiting := c.accumulated + max(elapsed, 0)
+	c.accumulated = min(waiting, c.limit)
+
+	return waiting - c.accumulated
 }
 
 // Step spends one tick of the accumulated time and reports whether there was one to spend.
