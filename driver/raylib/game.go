@@ -14,6 +14,9 @@ type game struct {
 	clock    clock
 	sampler  sampler
 	renderer *renderer
+
+	fullscreen       bool
+	toggleFullscreen func()
 }
 
 // newGame returns the loop of the handler with a renderer whose shader the function compiles, and
@@ -24,12 +27,12 @@ func newGame(handler driver.Handler, compile func(vertex, fragment string) rl.Sh
 		return nil, err
 	}
 
-	return &game{handler: handler, renderer: r}, nil
+	return &game{handler: handler, renderer: r, toggleFullscreen: rl.ToggleBorderlessWindowed}, nil
 }
 
 // update measures the time since the previous frame, none for the first, samples the input with the
-// screenshot the previous draw read, runs the frame and applies its textures. It returns the error
-// of the handler as it is.
+// screenshot the previous draw read, runs the frame and applies its textures and the window it asks
+// for. It returns the error of the handler as it is.
 func (g *game) update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
@@ -40,8 +43,20 @@ func (g *game) update() error {
 	}
 
 	g.renderer.apply(&g.frame)
+	g.fill()
 
 	return nil
+}
+
+// fill makes the window fill its display without changing its resolution, or a window again, where
+// the frame asks for other than the frame before.
+func (g *game) fill() {
+	if g.frame.Fullscreen == g.fullscreen {
+		return
+	}
+
+	g.fullscreen = g.frame.Fullscreen
+	g.toggleFullscreen()
 }
 
 // result returns what Run returns for the error of the handler: nil for an ErrQuit, and any other

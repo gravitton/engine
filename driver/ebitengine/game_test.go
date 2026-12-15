@@ -24,6 +24,21 @@ func TestGame_Result(t *testing.T) {
 	})
 }
 
+func TestGame_Fill(t *testing.T) {
+	t.Run("asks Ebitengine for the window each frame asks for other than the frame before", func(t *testing.T) {
+		var asked []bool
+		g := &game{setFullscreen: func(fullscreen bool) {
+			asked = append(asked, fullscreen)
+		}}
+
+		for _, fullscreen := range []bool{false, true, true, false, false} {
+			g.frame.Fullscreen = fullscreen
+			g.fill()
+		}
+		assert.Equal(t, asked, []bool{true, false})
+	})
+}
+
 func TestGame_Layout(t *testing.T) {
 	g := unmonitored()
 

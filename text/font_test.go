@@ -79,6 +79,33 @@ func TestFontFromFace(t *testing.T) {
 	})
 }
 
+func TestFontFromScaledFace(t *testing.T) {
+	shared := textures(t)
+	scaled := text.FontFromScaledFace(basicfont.Face7x13, 2, shared, "AB")
+
+	t.Run("measures in points, the pixels of the face over the scale", func(t *testing.T) {
+		assert.Equal(t, scaled.LineHeight(), 6.5)
+		assert.Equal(t, scaled.Measure("AB"), geom.Sz(7.0, 6.5))
+	})
+	t.Run("draws a texel a pixel of the scale", func(t *testing.T) {
+		sprites := drawn(scaled, "AB")
+		assert.Equal(t, box(sprites[0]), geom.Bx(geom.Pt[float32](0, 0), geom.Pt[float32](3, 6.5)))
+		assert.Equal(t, box(sprites[1]).Min.X, float32(3.5))
+	})
+	t.Run("moves the placed transform onto a whole pixel of the scale", func(t *testing.T) {
+		var target recording
+		scaled.Draw(&target, "A", geom.TopLeft, geom.TranslationMatrix(10.3, 4.8), draw.Style{})
+
+		assert.Equal(t, box(target.commands[0]).Min, geom.Pt[float32](10.5, 5))
+	})
+	t.Run("bakes a texel a point for a scale that is not positive", func(t *testing.T) {
+		for _, scale := range []float64{0, -2, math.NaN()} {
+			font := text.FontFromScaledFace(basicfont.Face7x13, scale, shared, "A")
+			assert.Equal(t, font.LineHeight(), 13.0)
+		}
+	})
+}
+
 func TestBasicFont(t *testing.T) {
 	font := text.BasicFont(textures(t))
 
@@ -255,7 +282,7 @@ func TestFont_Draw(t *testing.T) {
 
 		assert.Equal(t, box(target.commands[0]).Min, geom.Pt[float32](86, 37))
 	})
-	t.Run("notes the text beside the glyphs it drew", func(t *testing.T) {
+	t.Run("annotates the text beside the glyphs it drew", func(t *testing.T) {
 		var target recording
 		target.Fill(&draw.Path{}, identity, draw.Style{})
 		font.Draw(&target, " A b\n", geom.TopLeft, identity, draw.Style{})
@@ -285,7 +312,7 @@ func TestFont_Draw(t *testing.T) {
 	t.Run("allocates nothing", func(t *testing.T) {
 		target := recording{commands: make([]draw.Command, 0, 64), annotations: make([]draw.Annotation, 0, 4)}
 		assert.Allocates(t, func() {
-			target.commands, target.notes = target.commands[:0], target.notes[:0]
+			target.commands, target.annotations = target.commands[:0], target.annotations[:0]
 			font.Draw(&target, "Score 12345\nLives 3", geom.TopLeft, identity, draw.Style{})
 			sink = font.Measure("Score 12345\nLives 3")
 		}, 0)
@@ -334,9 +361,9 @@ func TestFont_Texts(t *testing.T) {
 		font.Draw(&target, "ab", geom.TopLeft, identity, draw.Style{})
 		other.Draw(&target, "x", geom.TopLeft, identity, draw.Style{})
 		target.Draw(draw.SolidSprite(geom.Sz(6, 13)), identity, draw.Style{})
-		target.Note("box", 1)
+		target.Annotate("box", 1)
 		font.Draw(&target, "cd", geom.TopLeft, identity, draw.Style{})
-		target.Note("all", len(target.commands))
+		target.Annotate("all", len(target.commands))
 
 		assert.Equal(t, target.texts(font), []string{"ab", "cd"})
 		assert.Equal(t, target.texts(other), []string{"x"})

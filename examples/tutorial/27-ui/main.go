@@ -12,6 +12,7 @@ import (
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
@@ -61,21 +62,22 @@ func setup(services engine.Services) (engine.Scene, error) {
 	}
 
 	theme := newTheme(services.Textures, text.FontFromFace(face, services.Textures, text.ASCII))
-	game := &app{theme: theme, audio: services.Audio, audible: services.Features.Audio, knock: services.Audio.Load(knock), volume: -10, sound: true}
+	game := &app{theme: theme, audio: services.Audio, window: services.Window, features: services.Features, knock: services.Audio.Load(knock), volume: -10, sound: true}
 
 	return newTitle(game), nil
 }
 
-// app is what the screens share: the theme, the audio, whether the driver plays it, and its clip,
-// and the settings of the player.
+// app is what the screens share: the theme, the audio and the window, what the driver provides,
+// the clip, and the settings of the player.
 type app struct {
-	theme   *theme
-	audio   *engine.Audio
-	audible bool
-	knock   audio.Clip
-	name    string
-	volume  float64
-	sound   bool
+	theme    *theme
+	audio    *engine.Audio
+	window   *engine.Window
+	features driver.Features
+	knock    audio.Clip
+	name     string
+	volume   float64
+	sound    bool
 }
 
 // applyVolume sets the volume of the audio from the settings: their volume in decibels while the

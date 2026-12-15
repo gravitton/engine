@@ -30,6 +30,7 @@ type settings struct {
 	volume   ui.Slider
 	decibels ui.Label
 	sound    ui.Checkbox
+	full     ui.Checkbox
 	knock    ui.Button
 	back     ui.Button
 }
@@ -41,6 +42,7 @@ func newSettings(game *app) *settings {
 	s.name = ui.TextField{Text: game.name, Width: 200, OnChange: s.rename}
 	s.volume = ui.Slider{Value: game.volume, Min: quietest, Max: loudest, Step: 2, Length: 200, OnChange: s.setVolume}
 	s.sound = ui.Checkbox{Text: "Sound", Checked: game.sound, OnChange: s.setSound}
+	s.full = ui.Checkbox{Text: "Full screen", Checked: game.window.IsFullscreen(), OnChange: s.setFullscreen}
 	s.knock = ui.Button{Text: "Play a sound", OnClick: s.playKnock}
 	s.back = ui.Button{Text: "Back", Icon: game.theme.icons.back, OnClick: s.leave}
 	column := &ui.Column{
@@ -49,7 +51,10 @@ func newSettings(game *app) *settings {
 		Align:    ui.AlignFill,
 	}
 	buttons := &ui.Row{Children: []ui.Widget{&ui.Spacer{}, &s.back}, Spacing: spacing}
-	if game.audible {
+	if game.features.Fullscreen {
+		column.Children = append(column.Children, &s.full)
+	}
+	if game.features.Audio {
 		volume := &ui.Row{Children: []ui.Widget{&s.volume, &ui.Sized{Child: &s.decibels, Size: geom.Sz(decibelsWidth, 0)}}, Spacing: spacing}
 		column.Children = append(column.Children, s.row("Volume", volume), &s.sound)
 		buttons.Children = append([]ui.Widget{&s.knock}, buttons.Children...)
@@ -113,6 +118,11 @@ func (s *settings) setSound(*ui.Event) {
 	s.app.sound = s.sound.Checked
 	s.app.applyVolume()
 	s.volume.Disabled = !s.sound.Checked
+}
+
+//engine:simulation
+func (s *settings) setFullscreen(*ui.Event) {
+	s.app.window.SetFullscreen(s.full.Checked)
 }
 
 //engine:simulation

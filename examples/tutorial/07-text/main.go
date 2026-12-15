@@ -52,31 +52,27 @@ func setup(services engine.Services) (engine.Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	title, err := face(parsed, titleSize)
-	if err != nil {
-		return nil, err
-	}
-	body, err := face(parsed, bodySize)
-	if err != nil {
+
+	s := &scene{parsed: parsed, textures: services.Textures, basic: text.BasicFont(services.Textures)}
+	if err := s.bake(1); err != nil {
 		return nil, err
 	}
 
-	return &scene{
-		title: text.FontFromFace(title, services.Textures, alphabet),
-		body:  text.FontFromFace(body, services.Textures, alphabet),
-		basic: text.BasicFont(services.Textures),
-	}, nil
+	return s, nil
 }
 
-func face(parsed *opentype.Font, size float64) (font.Face, error) {
-	return opentype.NewFace(parsed, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
+func face(parsed *opentype.Font, size, scale float64) (font.Face, error) {
+	return opentype.NewFace(parsed, &opentype.FaceOptions{Size: size, DPI: float64(72 * scale), Hinting: font.HintingFull})
 }
 
 type scene struct {
-	title  text.Font
-	body   text.Font
-	basic  text.Font
-	clicks int
+	parsed   *opentype.Font
+	textures *engine.Textures
+	scale    float64
+	title    text.Font
+	body     text.Font
+	basic    text.Font
+	clicks   int
 }
 
 func (s *scene) Tick(context *engine.Context) {
@@ -86,6 +82,9 @@ func (s *scene) Tick(context *engine.Context) {
 }
 
 func (s *scene) Draw(screen *engine.Screen, _ float64) {
+	if screen.Scale() != s.scale {
+		_ = s.bake(screen.Scale())
+	}
 	screen.Clear(background)
 
 	middle := screen.Bounds().Center()
@@ -93,6 +92,26 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), light)
 	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), light)
 	s.basic.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Tint: muted})
+}
+
+// bake bakes the heading and the body at the scale of the display, a texel a pixel, so they stay
+// sharp on a display of any density; the fonts are kept as they were where a face of that size
+// cannot be made.
+func (s *scene) bake(scale float64) error {
+	title, err := face(s.parsed, titleSize, scale)
+	if err != nil {
+		return err
+	}
+	body, err := face(s.parsed, bodySize, scale)
+	if err != nil {
+		return err
+	}
+
+	s.title = text.FontFromScaledFace(title, scale, s.textures, alphabet)
+	s.body = text.FontFromScaledFace(body, scale, s.textures, alphabet)
+	s.scale = scale
+
+	return nil
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {

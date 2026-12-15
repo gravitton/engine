@@ -46,6 +46,8 @@ type Features struct {
 	Gamepads bool
 	// Text is whether the driver reports the text typed in Input.Text.
 	Text bool
+	// Fullscreen is whether the driver answers Frame.Fullscreen.
+	Fullscreen bool
 }
 
 // Config is the window a driver opens. Its zero value is an untitled window of the default size.

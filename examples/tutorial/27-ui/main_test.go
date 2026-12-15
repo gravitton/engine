@@ -128,16 +128,26 @@ func TestSettings(t *testing.T) {
 		assert.Length(t, g.Plays(), 1)
 		assert.Equal(t, g.Plays()[0].Clip, title.app.knock)
 	})
-	t.Run("leaves out the sound on a driver that plays none", func(t *testing.T) {
+	t.Run("fills the display by its checkbox", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		click(t, g, &settings.root, &settings.full)
+		assert.True(t, title.app.window.IsFullscreen())
+	})
+	t.Run("leaves out the sound and the full screen on a driver that provides neither", func(t *testing.T) {
 		g, title := startOn(t, false)
 
 		click(t, g, &title.root, &title.settings)
 		settings := title.options
 		_, volume := settings.root.Bounds(&settings.volume)
 		_, sound := settings.root.Bounds(&settings.sound)
+		_, full := settings.root.Bounds(&settings.full)
 		_, back := settings.root.Bounds(&settings.back)
 		assert.False(t, volume)
 		assert.False(t, sound)
+		assert.False(t, full)
 		assert.True(t, back)
 	})
 	t.Run("returns to the title by Escape, even from the name", func(t *testing.T) {
@@ -156,13 +166,14 @@ func start(t *testing.T) (*enginetest.Game, *title) {
 	return startOn(t, true)
 }
 
-// startOn returns a game of the title on a driver that plays sound or plays none, stepped to its
-// first tick.
+// startOn returns a game of the title on a driver that plays sound and fills the display, or does
+// neither, stepped to its first tick.
 func startOn(t *testing.T, audible bool) (*enginetest.Game, *title) {
 	t.Helper()
 	var opened *title
 	g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
 		services.Features.Audio = audible
+		services.Features.Fullscreen = audible
 		first, err := setup(services)
 		opened, _ = first.(*title)
 

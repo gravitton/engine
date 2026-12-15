@@ -42,6 +42,28 @@ func TestScreen_Size(t *testing.T) {
 	}
 }
 
+func TestScreen_Scale(t *testing.T) {
+	t.Run("is the scale of the display the driver reports", func(t *testing.T) {
+		var scale float64
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			scale = screen.Scale()
+		}))
+
+		g.Input.Scale = 2
+		g.step(1)
+		assert.Equal(t, scale, 2.0)
+	})
+	t.Run("is one where the driver reports none", func(t *testing.T) {
+		var scale float64
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			scale = screen.Scale()
+		}))
+
+		g.step(1)
+		assert.Equal(t, scale, 1.0)
+	})
+}
+
 func TestScreen_Bounds(t *testing.T) {
 	var bounds geom.Box[float64]
 	g := start(t, sceneFunc(func(screen *engine.Screen) {

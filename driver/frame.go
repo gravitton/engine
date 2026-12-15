@@ -25,12 +25,15 @@ type Frame struct {
 	// Draws are the runs of triangles to draw.
 	Draws []Draw
 	// Capture asks for the pixels of the screen once the draws are done, which a driver with
-	// Features.Capture hands back in the Input.Capture of the next frame.
+	// Features.Capture hands back in the Input.Screenshot of the next frame.
 	Capture bool
+	// Fullscreen asks for the window to fill its display, or to be a window again where false,
+	// which a driver with Features.Fullscreen does once it differs from what the window is.
+	Fullscreen bool
 }
 
 // Reset truncates every slice of the frame to zero length, keeping its capacity, lets go of the
-// pixels of its uploads, and asks for no screenshot.
+// pixels of its uploads, and asks for no screenshot and no full screen.
 func (f *Frame) Reset() {
 	f.Creates = f.Creates[:0]
 	clear(f.Uploads)
@@ -40,6 +43,7 @@ func (f *Frame) Reset() {
 	f.Indices = f.Indices[:0]
 	f.Draws = f.Draws[:0]
 	f.Capture = false
+	f.Fullscreen = false
 }
 
 // Create is the request for a texture, transparent black until uploaded or drawn into.

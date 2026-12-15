@@ -50,6 +50,7 @@ type Engine struct {
 
 	screen      Screen
 	screenshots Screenshots
+	window      Window
 	renderer    render.Renderer
 	recorder    FrameRecorder
 }
@@ -83,7 +84,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Features: features})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Features: features})
 	if err != nil {
 		return nil, err
 	}
@@ -101,12 +102,12 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 // and fills the frame with the textures created since the last frame and what the scenes draw
 // between the last two ticks, which the recorder of the config is given first with the clips the
 // ticks played, asking for the pixels of the screen where the screenshots were asked for them and
-// keeping those the driver gave for the frame before. It returns driver.ErrQuit, presenting
-// nothing, when the user asks to close the window, the stack is empty or the replay of the config
-// has played, the error of a scene that fails to enter, an error matching ErrDiverged when a tick
-// of the replay leaves another state than it left when recorded, and snapshot.ErrMismatch when a
-// restore of the Timeline meets scenes that visit other values than they captured. Any error ends
-// the game, every scene on the stack exiting, top first.
+// keeping those the driver gave for the frame before, and asking for the window the game asked for.
+// It returns driver.ErrQuit, presenting nothing, when the user asks to close the window, the stack
+// is empty or the replay of the config has played, the error of a scene that fails to enter, an
+// error matching ErrDiverged when a tick of the replay leaves another state than it left when
+// recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that visit other
+// values than they captured. Any error ends the game, every scene on the stack exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	e.screenshots.receive(input.Screenshot)
@@ -119,6 +120,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	}
 	e.present(input, frame)
 	e.screenshots.request(frame)
+	e.window.request(frame)
 
 	return nil
 }

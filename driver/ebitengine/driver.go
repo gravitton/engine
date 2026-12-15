@@ -21,13 +21,14 @@ func New() *Driver {
 }
 
 // Features returns the screenshot, read back from the screen once it is drawn, the audio, the
-// gamepads of the standard layout and the text typed.
+// gamepads of the standard layout and the text typed, and the window filling its display.
 func (d *Driver) Features() driver.Features {
 	return driver.Features{
-		Capture:  true,
-		Audio:    true,
-		Gamepads: true,
-		Text:     true,
+		Capture:    true,
+		Audio:      true,
+		Gamepads:   true,
+		Text:       true,
+		Fullscreen: true,
 	}
 }
 

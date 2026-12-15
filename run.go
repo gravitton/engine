@@ -68,6 +68,8 @@ type Services struct {
 	Assets *Assets
 	// Screenshots asks for the pixels of the screen.
 	Screenshots *Screenshots
+	// Window asks for the window to fill its display.
+	Window *Window
 	// Features are what the driver provides beyond the contract, so a game leaves out what it
 	// lacks, a volume where it plays no sound; never read by a tick, which plays the same on every
 	// driver.

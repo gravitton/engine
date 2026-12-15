@@ -24,25 +24,39 @@ const ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^
 const padding = 1
 
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
-// far each advances the pen and how far the pairs of them are kerned. Its zero value draws and
-// measures nothing.
+// far each advances the pen and how far the pairs of them are kerned, in points, and the pixels of
+// the display a point of it spans. Its zero value draws and measures nothing.
 type Font struct {
 	glyphs  map[rune]glyph
 	kerns   map[pair]float64
 	texture draw.TextureID
+	scale   float64
 	ascent  float64
 	height  float64
 }
 
-// FontFromFace returns the face baked with the runes, in a texture created through the textures. A
-// rune the face lacks, a repeated rune and a newline are not baked.
+// FontFromFace returns the face baked with the runes, in a texture created through the textures, a
+// texel a point. A rune the face lacks, a repeated rune and a newline are not baked.
 func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font {
+	return FontFromScaledFace(face, 1, textures, runes)
+}
+
+// FontFromScaledFace returns the face, sized in the pixels of a display of the scale, the pixels a
+// point spans, baked with the runes as FontFromFace bakes them: measured and drawn in points, a
+// texel a pixel, so a text is as large on any display and as sharp as its pixels. A scale that is
+// not positive bakes a texel a point.
+func FontFromScaledFace(face font.Face, scale float64, textures *engine.Textures, runes string) Font {
+	if scale <= 0 || math.IsNaN(scale) {
+		scale = 1
+	}
+
 	metrics := face.Metrics()
 	f := Font{
 		glyphs: map[rune]glyph{},
 		kerns:  map[pair]float64{},
-		ascent: float64(metrics.Ascent.Ceil()),
-		height: float64(metrics.Height.Ceil()),
+		scale:  scale,
+		ascent: float64(metrics.Ascent.Ceil()) / scale,
+		height: float64(metrics.Height.Ceil()) / scale,
 	}
 
 	var masks []mask
@@ -129,14 +143,14 @@ func (f Font) Lines(text string, width float64) iter.Seq2[int, string] {
 
 // Draw records the glyphs of the text onto the target in the style, the point of its box the anchor
 // names on the origin of the transform: a corner for a diagonal, the middle of an edge for a
-// cardinal, and the center for DirectionNone, its box as Measure gives it. It notes the text beside
-// the glyphs where it drew any. The transform placed is moved onto a whole unit and each glyph sits
-// on one, so text drawn through a transform that keeps pixels whole stays sharp, wherever it is
-// anchored.
+// cardinal, and the center for DirectionNone, its box as Measure gives it. It annotates the text
+// beside the glyphs where it drew any. The transform placed is moved onto a whole unit and each
+// glyph sits on one, so text drawn through a transform that keeps pixels whole stays sharp,
+// wherever it is anchored.
 func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, transform geom.Matrix[float64], style draw.Style) {
 	point := geom.BoxFromSize(f.Measure(text)).Anchor(anchor)
 	placed := transform.Translate(-point.X, -point.Y)
-	placed.C, placed.F = math.Round(placed.C), math.Round(placed.F)
+	placed.C, placed.F = f.round(placed.C), f.round(placed.F)
 
 	pen := geom.Pt(0, f.ascent)
 	previous := rune(-1)
@@ -154,8 +168,8 @@ func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, tra
 
 		pen.X += f.kerning(previous, r)
 		if !g.sprite.Region.IsZero() {
-			x := math.Round(pen.X)
-			target.Draw(g.sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y), style)
+			x := f.round(pen.X)
+			target.Draw(g.sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y).Scale(1/f.scale, 1/f.scale), style)
 			drawn++
 		}
 		pen.X += g.advance
@@ -210,7 +224,7 @@ func (f *Font) bake(textures *engine.Textures, masks []mask) {
 	for i, m := range masks {
 		g := f.glyphs[m.rune]
 		g.sprite = draw.Sprite{Texture: texture, Region: regions[i]}
-		g.center = geom.BoxFromImage[float64](m.bounds).Center().Vector()
+		g.center = geom.BoxFromImage[float64](m.bounds).Center().Vector().Divide(f.scale)
 		f.glyphs[m.rune] = g
 	}
 	f.texture = texture.ID
@@ -227,9 +241,14 @@ func (f *Font) kern(face font.Face) {
 	}
 }
 
-// float returns the value of a 26.6 fixed-point number.
+// float returns the value of a 26.6 fixed-point number of pixels in points.
 func (f *Font) float(value fixed.Int26_6) float64 {
-	return float64(value) / 64
+	return float64(value) / 64 / f.scale
+}
+
+// round returns the length in points moved onto the nearest whole pixel of the font.
+func (f Font) round(length float64) float64 {
+	return math.Round(float64(length*f.scale)) / f.scale
 }
 
 // fit returns how much of the paragraph its first line takes: the words that fit the width, the

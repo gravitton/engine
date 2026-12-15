@@ -1,8 +1,8 @@
 # UI
 
 The menus of a game: a title of Play, Settings and Quit, a settings screen of the name of the
-player, the volume and the sound, and a popup that asks before quitting, driven by the mouse, the
-keys or a gamepad alike.
+player, the volume, the sound and the full screen, and a popup that asks before quitting, driven by
+the mouse, the keys or a gamepad alike.
 
 New: an interface of `ui`. Each screen is a scene of its own that keeps its widgets, plain structs,
 as fields, and builds its tree of pointers to them once: an `Anchor` centering a `Panel` around a
@@ -19,8 +19,9 @@ plays straight away, and greets the player by the name the settings give once th
 button's `OnClick` pushes the next screen; the settings and the play leave by their own bindings,
 Escape and the east button of a gamepad, which the root leaves alone. The settings change what the
 game keeps of them as the widgets call them back: the volume of the audio, in decibels, and its
-silence with the sound off, which disables the slider; on a driver whose `Features` in the
-services say it plays no sound, the settings leave the volume and the sound out. The popup is pushed with
+silence with the sound off, which disables the slider, and the window filling the display through
+the `Window` of the services; on a driver whose `Features` say it plays no sound or fills no
+display, the settings leave those out. The popup is pushed with
 `engine.KeepBelowDrawn` over the title, which is a `Pauser`: `Root.Leave` lets go of the pointer and
 the focus as the popup goes above it, and a `Panel` over the whole screen in the theme's `dim`
 variant dims it and takes the clicks beside the popup.

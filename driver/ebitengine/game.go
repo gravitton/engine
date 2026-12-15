@@ -17,15 +17,18 @@ type game struct {
 	sampler  sampler
 	renderer renderer
 	monitor  func() *ebiten.MonitorType
+
+	fullscreen    bool
+	setFullscreen func(fullscreen bool)
 }
 
 func newGame(handler driver.Handler) *game {
-	return &game{handler: handler, renderer: newRenderer(), monitor: ebiten.Monitor}
+	return &game{handler: handler, renderer: newRenderer(), monitor: ebiten.Monitor, setFullscreen: ebiten.SetFullscreen}
 }
 
 // Update measures the time since the previous Update, none for the first, samples the input with
 // the screenshot the previous Draw read, none where Ebitengine skipped it, runs the frame and
-// applies its textures, so none is lost to a skipped Draw.
+// applies its textures, so none is lost to a skipped Draw, and the window it asks for.
 func (g *game) Update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
@@ -36,6 +39,7 @@ func (g *game) Update() error {
 	}
 
 	g.renderer.apply(&g.frame)
+	g.fill()
 
 	return nil
 }
@@ -48,6 +52,18 @@ func (g *game) result(err error) error {
 	}
 
 	return err
+}
+
+// fill makes the window fill its display, or a window again, where the frame asks for other than
+// the frame before, so a window the player leaves the full screen of stays so until the game asks
+// again.
+func (g *game) fill() {
+	if g.frame.Fullscreen == g.fullscreen {
+		return
+	}
+
+	g.fullscreen = g.frame.Fullscreen
+	g.setFullscreen(g.fullscreen)
 }
 
 // Draw presents the frame on the screen, and reads the screen back when the frame asks for it.
