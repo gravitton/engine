@@ -14,6 +14,7 @@ import (
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestTimeline_Len(t *testing.T) {
@@ -533,6 +534,65 @@ func TestTimeline_Step(t *testing.T) {
 	})
 }
 
+func TestConfig_CheckHistory(t *testing.T) {
+	t.Run("runs a history whose ticks do again what they did live", func(t *testing.T) {
+		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, countedOf(nil))
+
+		g.step(100)
+	})
+	t.Run("fails the frame with ErrRerunDiverged for a tick that reads state its snapshot leaves out", func(t *testing.T) {
+		s := &hiding{}
+		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, s)
+
+		g.step(15)
+		err := g.Step(g.engine, 1)
+		assert.ErrorIs(t, err, engine.ErrRerunDiverged)
+		errorstest.AssertFields(t, err, map[string]any{"tick": 1})
+	})
+	t.Run("checks no tick of a restore against the ticks before it", func(t *testing.T) {
+		var capture engine.Capture
+		s := countedOf(nil)
+		s.bindings = bindingsOf(jump, input.KeySpace)
+		s.every = func(context *engine.Context) {
+			if s.count == 5 {
+				context.Timeline.Capture(&capture)
+			}
+			if context.Actions.Pressed.Contains(jump) {
+				context.Timeline.Restore(&capture)
+			}
+		}
+		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, s)
+		g.step(19)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(1)
+		g.Input.Keys = input.Set[input.Key]{}
+
+		g.step(40)
+		assert.Equal(t, s.count, int64(45))
+	})
+	t.Run("keeps the sounds playing and the scenes drawn between their ticks", func(t *testing.T) {
+		var sounds *engine.Audio
+		var clip audio.Clip
+		s := countedOf(script{1: func(*engine.Context) {
+			sounds.Play(clip, audio.Playback{Loop: true})
+		}})
+		e, err := engine.New(engine.Config{Rewind: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
+			sounds = services.Audio
+			clip = sounds.Load(mono(0.5, 0.5))
+
+			return s, nil
+		}, driver.Features{})
+		assert.NoError(t, err)
+		g := &game{Driver: headless.New(), t: t, engine: e}
+
+		for range 20 {
+			g.step(1)
+			assert.Equal(t, s.alpha, 0.0)
+		}
+		assert.NotEqual(t, g.Samples[len(g.Samples)-1], float32(0))
+	})
+}
+
 func TestCapture_IsEmpty(t *testing.T) {
 	t.Run("is true of the zero value", func(t *testing.T) {
 		assert.True(t, (&engine.Capture{}).IsEmpty())
@@ -583,6 +643,24 @@ func steppingBackOnSpace() *counted {
 	}
 
 	return s
+}
+
+// hiding is a scene of a count it snapshots, raised every tick by a step it keeps out of its
+// snapshot and raises too.
+type hiding struct {
+	scripted
+	count int64
+	step  int64
+}
+
+func (s *hiding) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&s.count)
+}
+
+func (s *hiding) Tick(context *engine.Context) {
+	s.step++
+	s.count += s.step
+	s.scripted.Tick(context)
 }
 
 // shifty is a told scene of a count that it visits as a number of another type from its tick of

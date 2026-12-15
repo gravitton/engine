@@ -41,6 +41,7 @@ type Engine struct {
 	playFrom *Replay
 	forward  bool
 	resume   bool
+	checked  bool
 	unseen   bool
 	player   journal.Player
 	stream   snapshot.Stream
@@ -71,6 +72,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 		playFrom: config.PlayFrom,
 		forward:  config.FastForward,
 		resume:   config.Resume,
+		checked:  config.CheckHistory,
 	}
 	e.assets = Assets{
 		files:     config.Files,
@@ -327,7 +329,7 @@ func (e *Engine) settle(tick journal.Tick) error {
 		}
 	}
 	if restored != nil {
-		if err := e.restore(restored); err != nil {
+		if err := e.restore(restored, true); err != nil {
 			return err
 		}
 	}
@@ -341,8 +343,8 @@ func (e *Engine) settle(tick journal.Tick) error {
 		e.capture(capture)
 	}
 	if e.timeline.isLive() {
-		if checkpoint := e.timeline.keep(tick, e.context.Actions, restored != nil); checkpoint != nil {
-			e.capture(checkpoint)
+		if err := e.keep(tick, restored != nil); err != nil {
+			return err
 		}
 	}
 	e.timeline.settle()
@@ -350,30 +352,94 @@ func (e *Engine) settle(tick journal.Tick) error {
 	return nil
 }
 
+// keep keeps a live tick, given its input, in the history, capturing it where it is a checkpoint,
+// and with the history checked, its hash, and the ticks since the checkpoint before run again from
+// it once it is taken.
+//
+//engine:simulation
+func (e *Engine) keep(tick journal.Tick, restored bool) error {
+	hash := uint64(0)
+	if e.checked {
+		hash = e.hash()
+	}
+
+	checkpoint := e.timeline.keep(tick, e.context.Actions, hash, restored)
+	if checkpoint == nil {
+		return nil
+	}
+
+	e.capture(checkpoint)
+	if !e.checked || e.timeline.cursor == 0 {
+		return nil
+	}
+
+	return e.check(restored)
+}
+
+// check runs the ticks between the checkpoint before the one just taken and it again, from that
+// checkpoint, and fails with ErrRerunDiverged for one that leaves another state than it left live;
+// a checkpoint after a restore is left out, since no tick before it gives its state. It puts the
+// state of the checkpoint just taken back after, every voice playing still, and draws the scenes
+// as the live tick left them.
+//
+//engine:simulation
+func (e *Engine) check(restored bool) error {
+	at := e.timeline.cursor
+	last := at
+	if restored {
+		last--
+	}
+
+	if err := e.rerunFrom(e.timeline.checkpointAt(at-1), last, true); err != nil {
+		return err
+	}
+	err := e.restore(e.timeline.moments.At(at).checkpoint, false)
+	e.scenes.thaw()
+
+	return err
+}
+
 // rewind puts the game back at the tick of the cursor of the history: it restores the checkpoint at
-// or before it and runs the ticks after that again, unseen, on the input and from the actions they
-// were given, keeping the screen, the input and the actions of the tick that stepped, and filling
-// the captures those ticks ask for with the state each leaves.
+// or before it and runs the ticks after that again, unseen, and draws the scenes there with nothing
+// interpolated.
 //
 //engine:simulation
 func (e *Engine) rewind() error {
 	at := e.timeline.cursor
-	from := e.timeline.checkpointAt(at)
-	if err := e.restore(e.timeline.moments.At(from).checkpoint); err != nil {
+	if err := e.rerunFrom(e.timeline.checkpointAt(at), at, false); err != nil {
+		return err
+	}
+	e.scenes.freeze()
+
+	return nil
+}
+
+// rerunFrom restores the checkpoint of the moment at from and runs the ticks of the moments after it
+// again, up to the one at to, unseen, on the input and from the actions they were given, keeping the
+// screen, the input and the actions of the tick that asked, and filling the captures those ticks ask
+// for with the state each leaves. Checked, it stops every voice playing none, and fails with
+// ErrRerunDiverged for a tick that leaves another state than it left live.
+//
+//engine:simulation
+func (e *Engine) rerunFrom(from, to int, checked bool) error {
+	if err := e.restore(e.timeline.moments.At(from).checkpoint, !checked); err != nil {
 		return err
 	}
 
 	screen, state, actions, unseen := e.context.Screen, e.context.Input, e.context.Actions, e.unseen
 	e.unseen, e.timeline.rerun = true, true
 	e.context.Actions = e.timeline.moments.At(from).actions
-	for index := from + 1; index <= at; index++ {
-		if err := e.rerun(e.timeline.moments.At(index)); err != nil {
+	for index := from + 1; index <= to; index++ {
+		moment := e.timeline.moments.At(index)
+		if err := e.rerun(moment); err != nil {
 			return err
+		}
+		if checked && e.hash() != moment.hash {
+			return errors.Wrap(ErrRerunDiverged).WithField("tick", index-e.timeline.oldest)
 		}
 	}
 	e.context.Screen, e.context.Input, e.context.Actions, e.unseen = screen, state, actions, unseen
 	e.timeline.rerun = false
-	e.scenes.freeze()
 
 	return nil
 }
@@ -414,13 +480,13 @@ func (e *Engine) capture(capture *Capture) {
 	e.visitCaptured(&e.stream)
 }
 
-// restore puts the stack and the values of the capture back, stops every voice numbered since it,
-// and returns snapshot.ErrMismatch where the scenes visit other values than they captured.
+// restore puts the stack and the values of the capture back, numbers the next voice after its
+// last, stopping every voice numbered since where it stops them, and returns snapshot.ErrMismatch where the scenes visit other values than they captured.
 //
 //engine:simulation
-func (e *Engine) restore(capture *Capture) error {
+func (e *Engine) restore(capture *Capture, stop bool) error {
 	e.scenes.restore(capture.entries)
-	e.audio.rewind(capture.voice)
+	e.audio.rewind(capture.voice, stop)
 
 	e.stream = snapshot.RestoreFrom(&capture.values)
 	e.visitCaptured(&e.stream)

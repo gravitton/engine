@@ -118,6 +118,7 @@ var (
 		"atlas":             "layers",
 		"enginetest":        "layers",
 		"ui":                "layers",
+		"debug":             "layers",
 	}
 	allowed = map[string][]string{
 		"io":         {"io"},

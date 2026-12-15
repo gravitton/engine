@@ -36,6 +36,10 @@ var (
 	// ErrDiverged is returned by Engine.Frame when a tick of Config.PlayFrom leaves another state
 	// than it left when recorded.
 	ErrDiverged = errors.Sentinel("engine: replay diverged")
+	// ErrRerunDiverged is returned by Engine.Frame, with Config.CheckHistory, when a tick of the
+	// history run again from its checkpoint leaves another state than it left live: state the
+	// snapshot of a scene leaves out changes what its ticks do.
+	ErrRerunDiverged = errors.Sentinel("engine: tick run again diverged")
 	// ErrOtherLayout is returned by Engine.Frame when Config.PlayFrom started from state laid out
 	// otherwise than the game's: a replay recorded by a build of other state.
 	ErrOtherLayout = errors.Sentinel("engine: replay of another layout")

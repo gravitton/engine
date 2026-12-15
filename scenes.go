@@ -250,6 +250,13 @@ func (s *Scenes) freeze() {
 	}
 }
 
+// thaw draws every scene on the stack between its last two ticks again.
+func (s *Scenes) thaw() {
+	for i := range s.entries {
+		s.entries[i].frozen = false
+	}
+}
+
 // drop empties the queue, applying none of it and keeping its capacity.
 func (s *Scenes) drop() {
 	clear(s.commands)

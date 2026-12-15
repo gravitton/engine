@@ -648,7 +648,7 @@ Each arrow points from a group of packages to one it builds on:
 
 ```mermaid
 flowchart TD
-    layers["<b>Layers</b><br/>scene, text, atlas, ui, enginetest"]
+    layers["<b>Layers</b><br/>scene, text, atlas, ui, debug, enginetest"]
     engine["<b>Engine</b><br/>the root and its internals"]
     simulation["<b>Simulation</b><br/>snapshot, random, save, animation"]
     driver["<b>Driver</b><br/>the contract"]

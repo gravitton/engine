@@ -48,6 +48,10 @@ type Config struct {
 	// another layout, each logged as a warning through slog rather than ending the frame: a game
 	// rebuilt goes on from its replay under its new code.
 	Resume bool
+	// CheckHistory runs the ticks of the history again from each checkpoint once the next is
+	// taken, unseen, and ends the frame with ErrRerunDiverged where one leaves another state than
+	// it left live, for a game being made: it doubles what a tick costs. It needs a history.
+	CheckHistory bool
 	// Rewind is how long a history the Timeline keeps, in whole ticks, a capture of each. Zero or
 	// less keeps none and costs nothing. PlayFrom replaces it with its own.
 	Rewind time.Duration

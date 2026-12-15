@@ -21,10 +21,10 @@ const checkpointInterval = TickRate / 4
 // history costs the memory of its captures and a step back the ticks between two of them. Its
 // changes are asked in a tick and applied after it, as those of the stack, and a change asked
 // outside a tick is applied after the next one. A live tick, one that asks for no Step, is kept
-// after it, dropping the ticks ahead of the cursor first and the oldest once the history is full;
-// a tick that asks for a Step is not, since it goes back to one already kept, so the ticks ahead
-// stay until a live tick drops them. With no history it keeps nothing, and still captures and
-// restores the captures a game keeps.
+// after it, dropping the ticks ahead of the cursor first and the oldest once the history is full; a
+// tick that asks for a Step is not, since it goes back to one already kept, so the ticks ahead stay
+// until a live tick drops them. With no history it keeps nothing, and still captures and restores
+// the captures a game keeps.
 type Timeline struct {
 	moments  container.Deque[moment]
 	spare    []*Capture
@@ -47,14 +47,14 @@ func (t *Timeline) Cap() int {
 	return t.capacity
 }
 
-// Cursor returns the index of the tick the game is at among those the history keeps, the oldest
-// at zero, and zero with none kept. The ticks past it are those a forward step returns to.
+// Cursor returns the index of the tick the game is at among those the history keeps, the oldest at
+// zero, and zero with none kept. The ticks past it are those a forward step returns to.
 func (t *Timeline) Cursor() int {
 	return max(t.cursor-t.oldest, 0)
 }
 
-// IsRerun reports whether the tick runs again from the history, after a step, rather than live:
-// it ran live once with the state and the input it is given again, and must do what it did then. A
+// IsRerun reports whether the tick runs again from the history, after a step, rather than live: it
+// ran live once with the state and the input it is given again, and must do what it did then. A
 // scene that keeps a mode of its own outside its snapshot, as a player's tool rewinding the game
 // does, leaves it alone in a tick run again, which is as it was when the tick first ran.
 func (t *Timeline) IsRerun() bool {
@@ -70,9 +70,9 @@ func (t *Timeline) Capture(capture *Capture) {
 // changes of the stack it queued are dropped. No scene is told of the scenes that leave the stack
 // or return to it, and each scene of the capture is drawn at its state restored until it ticks
 // again. Every voice numbered after the capture stops, and the next clip played takes the number
-// after its last voice again; a sound that ended since is not played again. The tick is kept in
-// the history as a live one. An empty capture restores nothing. Of the restores a tick asks for,
-// the last is applied.
+// after its last voice again; a sound that ended since is not played again. The tick is kept in the
+// history as a live one. An empty capture restores nothing. Of the restores a tick asks for, the
+// last is applied.
 func (t *Timeline) Restore(capture *Capture) {
 	if capture.IsEmpty() {
 		return
@@ -101,11 +101,12 @@ func (t *Timeline) isLive() bool {
 	return t.capacity > 0 && !t.stepped
 }
 
-// keep keeps a live tick after the cursor, given its input and the actions it read, dropping the
-// ticks ahead of the cursor first and the oldest once the history is full, and returns the capture
-// to fill with the state it left where it is a checkpoint: the first kept, one after a restore,
-// whose state no tick before it gives, and one every checkpointInterval ticks; nil otherwise.
-func (t *Timeline) keep(tick journal.Tick, actions input.Actions, restored bool) *Capture {
+// keep keeps a live tick after the cursor, given its input, the actions it read and the hash of the
+// state it left, dropping the ticks ahead of the cursor first and the oldest once the history is
+// full, and returns the capture to fill with the state it left where it is a checkpoint: the first
+// kept, one after a restore, whose state no tick before it gives, and one every checkpointInterval
+// ticks; nil otherwise.
+func (t *Timeline) keep(tick journal.Tick, actions input.Actions, hash uint64, restored bool) *Capture {
 	for t.moments.Len() > t.cursor+1 {
 		dropped, _ := t.moments.PopBack()
 		t.drop(dropped)
@@ -115,7 +116,7 @@ func (t *Timeline) keep(tick journal.Tick, actions input.Actions, restored bool)
 	if restored || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
 		checkpoint = t.captureOf()
 	}
-	t.moments.PushBack(moment{tick: tick, actions: actions, checkpoint: checkpoint})
+	t.moments.PushBack(moment{tick: tick, actions: actions, hash: hash, checkpoint: checkpoint})
 	t.cursor = t.moments.Len() - 1
 
 	t.oldest = max(t.moments.Len()-t.capacity, 0)
@@ -164,22 +165,23 @@ func (t *Timeline) settle() {
 	t.restored, t.stepped = nil, false
 }
 
-// moment is a tick the history keeps: the input it was given, the actions it read, and the capture
-// of the state it left where it is a checkpoint.
+// moment is a tick the history keeps: the input it was given, the actions it read, the hash of the
+// state it left where the history is checked, and the capture of that state where it is a
+// checkpoint.
 type moment struct {
 	tick       journal.Tick
 	actions    input.Actions
+	hash       uint64
 	checkpoint *Capture
 }
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was
-// pushed with, the random source, what every scene that is a Snapshotter passes its stream, and
-// the last voice Audio numbered. The actions are left out: they follow the input, which no restore
-// takes back. It is held by the
-// same process alone, since it holds the scenes themselves and the memory of their values; a
-// scene popped since stays alive in it. A game keeps captures of its own, filled and restored
-// through the Timeline, and reuses each, which allocates nothing once it has room. The zero value
-// is empty.
+// pushed with, the random source, what every scene that is a Snapshotter passes its stream, and the
+// last voice Audio numbered. The actions are left out: they follow the input, which no restore
+// takes back. It is held by the same process alone, since it holds the scenes themselves and the
+// memory of their values; a scene popped since stays alive in it. A game keeps captures of its own,
+// filled and restored through the Timeline, and reuses each, which allocates nothing once it has
+// room. The zero value is empty.
 type Capture struct {
 	entries []sceneEntry
 	values  snapshot.Capture
