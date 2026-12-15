@@ -140,7 +140,7 @@ func setupIn(t *testing.T) engine.Setup {
 
 // texts returns the texts the last frame drew in the font.
 func texts(g *enginetest.Game, font text.Font) []string {
-	return slices.Collect(font.Texts(g.Commands()))
+	return slices.Collect(font.Texts(g.Annotations(), g.Commands()))
 }
 
 var record = flag.Bool("record", false, "write the flight of the replay test to "+flightFile)

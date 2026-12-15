@@ -63,5 +63,5 @@ func start(t *testing.T, seed uint64, scene func(shared *game) engine.Scene) (*e
 
 // texts returns the texts the last frame drew in the font.
 func texts(g *enginetest.Game, font text.Font) []string {
-	return slices.Collect(font.Texts(g.Commands()))
+	return slices.Collect(font.Texts(g.Annotations(), g.Commands()))
 }

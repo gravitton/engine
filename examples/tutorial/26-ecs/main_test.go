@@ -216,5 +216,5 @@ func endingSpark(s *scene) ecs.Entity {
 
 // texts returns the texts the last frame drew in the font of the scene.
 func texts(g *enginetest.Game, s *scene) []string {
-	return slices.Collect(s.font.Texts(g.Commands()))
+	return slices.Collect(s.font.Texts(g.Annotations(), g.Commands()))
 }

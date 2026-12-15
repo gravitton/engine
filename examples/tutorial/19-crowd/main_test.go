@@ -141,7 +141,7 @@ func startedWith(t *testing.T, config engine.Config) (*enginetest.Game, *scene) 
 
 // texts returns the texts the last frame drew in the font of the scene.
 func texts(g *enginetest.Game, s *scene) []string {
-	return slices.Collect(s.font.Texts(g.Commands()))
+	return slices.Collect(s.font.Texts(g.Annotations(), g.Commands()))
 }
 
 // deepest returns how far the two circles that overlap most overlap.

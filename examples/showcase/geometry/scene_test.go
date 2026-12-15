@@ -28,7 +28,7 @@ func TestNewScene(t *testing.T) {
 		assert.Equal(t, g.Shape(field[1]).Stroke, draw.Stroke{Width: outlineWidth, Join: draw.JoinRound})
 	})
 	t.Run("draws the legend below the field, naming every call", func(t *testing.T) {
-		assert.Equal(t, slices.Collect(s.font.Texts(g.Commands())), []string{legend})
+		assert.Equal(t, slices.Collect(s.font.Texts(g.Annotations(), g.Commands())), []string{legend})
 	})
 }
 

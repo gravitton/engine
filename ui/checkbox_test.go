@@ -44,7 +44,7 @@ func TestCheckbox_Draw(t *testing.T) {
 		bounds := boundsOf(t, g, root, checkbox)
 		picture := g.Capture()
 		assert.Equal(t, picture.RGBAAt(int(bounds.Min.X)+6, int(bounds.Center().Y)), opaque(panelFill))
-		assert.Equal(t, slices.Collect(root.Theme.Checkbox.Font.Texts(g.Commands())), []string{"Sound"})
+		assert.Equal(t, slices.Collect(root.Theme.Checkbox.Font.Texts(g.Annotations(), g.Commands())), []string{"Sound"})
 		assert.Contains(t, tints(g.Commands()), normalText)
 	})
 	t.Run("draws the mark over the box while checked", func(t *testing.T) {

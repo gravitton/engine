@@ -34,7 +34,7 @@ func TestTextField_Draw(t *testing.T) {
 
 		g.Step(1)
 		inner := boundsOf(t, g, root, field).Inset(geom.PadU(4.0)).Int()
-		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Commands())), []string{"Hi"})
+		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Annotations(), g.Commands())), []string{"Hi"})
 		assert.Contains(t, tints(g.Commands()), normalText)
 		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, inner)
 	})

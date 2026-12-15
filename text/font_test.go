@@ -3,7 +3,6 @@ package text_test
 import (
 	"math"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -205,18 +204,18 @@ func TestFont_Draw(t *testing.T) {
 	})
 	t.Run("places the glyphs through the transform", func(t *testing.T) {
 		transform := geom.TranslationMatrix[float64](10, 20).Scale(2, 2)
-		var target sprites
+		var target recording
 		font.Draw(&target, "AB", transform, draw.Style{})
 
-		assert.Equal(t, enginetest.Center(target[0]), geom.Pt[float32](16, 33))
-		assert.Equal(t, enginetest.Center(target[1]), geom.Pt[float32](30, 33))
+		assert.Equal(t, enginetest.Center(target.commands[0]), geom.Pt[float32](16, 33))
+		assert.Equal(t, enginetest.Center(target.commands[1]), geom.Pt[float32](30, 33))
 	})
 	t.Run("draws every glyph in the style", func(t *testing.T) {
 		style := draw.Style{Order: 3, Tint: draw.RGB(240, 130, 60)}
-		var target sprites
+		var target recording
 		font.Draw(&target, "AB", identity, style)
 
-		for _, sprite := range target {
+		for _, sprite := range target.commands {
 			assert.Equal(t, sprite.Style, style)
 		}
 	})
@@ -227,8 +226,51 @@ func TestFont_Draw(t *testing.T) {
 		assert.Equal(t, font.Measure("AB").Width, float64(13.75))
 		assert.Equal(t, box(sprites[1]).Min.X, float32(7))
 	})
+	t.Run("puts the point of the box the anchor names on the origin", func(t *testing.T) {
+		cases := []struct {
+			anchor geom.Direction
+			corner geom.Point[float32]
+		}{
+			{geom.TopLeft, geom.Pt[float32](100, 50)},
+			{geom.Bottom, geom.Pt[float32](93, 37)},
+			{geom.BottomRight, geom.Pt[float32](86, 37)},
+			{geom.DirectionNone, geom.Pt[float32](93, 44)},
+		}
+		for _, c := range cases {
+			var target recording
+			font.Draw(&target, "AB", c.anchor, geom.TranslationMatrix[float64](100, 50), draw.Style{})
+
+			assert.Equal(t, box(target.commands[0]).Min, c.corner, c.anchor.String()+": ")
+		}
+	})
+	t.Run("moves the transform placed onto a whole unit", func(t *testing.T) {
+		var target recording
+		font.Draw(&target, "AB", geom.TopLeft, geom.TranslationMatrix(100.4, 49.6), draw.Style{})
+
+		assert.Equal(t, box(target.commands[0]).Min, geom.Pt[float32](100, 50))
+	})
+	t.Run("places the box through the transform", func(t *testing.T) {
+		var target recording
+		font.Draw(&target, "AB", geom.DirectionNone, geom.TranslationMatrix[float64](100, 50).Scale(2, 2), draw.Style{})
+
+		assert.Equal(t, box(target.commands[0]).Min, geom.Pt[float32](86, 37))
+	})
+	t.Run("annotates the text beside the glyphs it drew", func(t *testing.T) {
+		var target recording
+		target.Fill(&draw.Path{}, identity, draw.Style{})
+		font.Draw(&target, " A b\n", identity, draw.Style{})
+
+		assert.Equal(t, target.annotations, []draw.Annotation{{Text: " A b\n", First: 1, Count: 2}})
+	})
+	t.Run("annotations no text of which it drew no glyph", func(t *testing.T) {
+		blank, empty := recorded(font, "  \n "), recorded(font, "")
+		assert.Empty(t, blank.annotations)
+		assert.Empty(t, empty.annotations)
+	})
 	t.Run("draws nothing with the zero font", func(t *testing.T) {
-		assert.Empty(t, drawn(text.Font{}, "Score"))
+		target := recorded(text.Font{}, "Score")
+		assert.Empty(t, target.commands)
+		assert.Empty(t, target.annotations)
 	})
 	t.Run("draws onto the screen", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
@@ -238,12 +280,13 @@ func TestFont_Draw(t *testing.T) {
 		g.Step(1)
 		assert.Length(t, g.Commands(), 2)
 		assert.Equal(t, enginetest.Center(g.Commands()[0]), geom.Pt[float32](3, 6.5))
+		assert.Equal(t, g.Annotations(), []draw.Annotation{{Text: "Hi", First: 0, Count: 2}})
 	})
 	t.Run("allocates nothing", func(t *testing.T) {
-		target := make(sprites, 0, 64)
+		target := recording{commands: make([]draw.Command, 0, 64), annotations: make([]draw.Annotation, 0, 4)}
 		assert.Allocates(t, func() {
-			target = target[:0]
-			font.Draw(&target, "Score 12345\nLives 3", identity, draw.Style{})
+			target.commands, target.annotations = target.commands[:0], target.annotations[:0]
+			font.Draw(&target, "Score 12345\nLives 3", geom.TopLeft, identity, draw.Style{})
 			sink = font.Measure("Score 12345\nLives 3")
 		}, 0)
 	})
@@ -259,22 +302,19 @@ func TestFont_Draw(t *testing.T) {
 func TestFont_Texts(t *testing.T) {
 	font := text.BasicFont(textures(t))
 
-	t.Run("reads back the text Draw drew, but for the spaces and newlines that lead or end it", func(t *testing.T) {
-		for _, line := range append(fixtures, "  a b  ", "a\n  b", "a\n\n") {
-			assert.Equal(t, slices.Collect(font.Texts(drawn(font, line))), []string{strings.TrimSpace(line)})
+	t.Run("reads back the text Draw drew, as it was given", func(t *testing.T) {
+		for _, line := range append(fixtures, "  a b  ", "a\n  b", "a\n\n", "a€ b") {
+			target := recorded(font, line)
+			assert.Equal(t, target.texts(font), []string{line})
 		}
 	})
-	t.Run("reads back a kerned text", func(t *testing.T) {
-		font := bake(t, kerned{Face: basicfont.Face7x13}, "AVB ")
+	t.Run("reads back each text drawn, in the order drawn, wherever it is", func(t *testing.T) {
+		var target recording
+		font.Draw(&target, "ab", identity, draw.Style{})
+		font.Draw(&target, "cd", geom.TranslationMatrix[float64](300, -40).Rotate(0.7).Scale(3, 2), draw.Style{Order: 1})
+		font.Draw(&target, "ef", identity.Scale(0, 1), draw.Style{})
 
-		assert.Equal(t, slices.Collect(font.Texts(drawn(font, "AVA B\nVAB"))), []string{"AVA B\nVAB"})
-	})
-	t.Run("reads back the text through any transform", func(t *testing.T) {
-		transform := geom.TranslationMatrix[float64](300, -40).Rotate(0.7).Scale(3, 2)
-		var target sprites
-		font.Draw(&target, "Score 12\nLives 3", transform, draw.Style{})
-
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"Score 12\nLives 3"})
+		assert.Equal(t, target.texts(font), []string{"ab", "cd", "ef"})
 	})
 	t.Run("reads back the text drawn through a view", func(t *testing.T) {
 		var font text.Font
@@ -285,81 +325,41 @@ func TestFont_Texts(t *testing.T) {
 		})
 
 		g.Step(1)
-		assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Hi there"})
+		assert.Equal(t, slices.Collect(font.Texts(g.Annotations(), g.Commands())), []string{"Hi there"})
 	})
-	t.Run("reads each text drawn elsewhere, in another style or on another layer", func(t *testing.T) {
-		var target sprites
-		font.Draw(&target, "ab", identity, draw.Style{})
-		font.Draw(&target, "cd", identity, draw.Style{})
-		font.Draw(&target, "ef", geom.TranslationMatrix[float64](14, 0), draw.Style{Order: 1})
-		font.Draw(&target, "gh", geom.TranslationMatrix[float64](0, 6), draw.Style{})
-		font.Draw(&target, "ij", geom.TranslationMatrix[float64](0, 26), draw.Style{})
-		target[len(target)-1].Layer = 1
-
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab", "cd", "ef", "gh", "i", "j"})
-	})
-	t.Run("reads a text drawn where the one before it ends as one", func(t *testing.T) {
-		var target sprites
-		font.Draw(&target, "ab", identity, draw.Style{})
-		font.Draw(&target, "cd", geom.TranslationMatrix[float64](21, 0), draw.Style{})
-		font.Draw(&target, "ef", geom.TranslationMatrix[float64](0, 13), draw.Style{})
-
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab cd\nef"})
-	})
-	t.Run("starts a text at a line that starts left of its first glyph", func(t *testing.T) {
-		assert.Equal(t, slices.Collect(font.Texts(drawn(font, " a\nb"))), []string{"a", "b"})
-	})
-	t.Run("skips the sprites of no glyph of the font", func(t *testing.T) {
+	t.Run("reads the texts of the font alone", func(t *testing.T) {
 		shared := textures(t)
 		font, other := text.BasicFont(shared), text.FontFromFace(basicfont.Face7x13, shared, "x")
-		target := drawn(font, "ab")
-		target = append(target[:1], append(drawn(other, "x"), target[1])...)
-		target = append(target, draw.Command{Sprite: draw.SolidSprite(geom.Sz(6, 13))})
+		var target recording
+		font.Draw(&target, "ab", identity, draw.Style{})
+		other.Draw(&target, "x", identity, draw.Style{})
+		target.Draw(draw.SolidSprite(geom.Sz(6, 13)), identity, draw.Style{})
+		target.Annotate("box", 1)
+		font.Draw(&target, "cd", geom.TopLeft, identity, draw.Style{})
+		target.Annotate("all", len(target.commands))
 
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"ab"})
-		assert.Equal(t, slices.Collect(other.Texts(target)), []string{"x"})
+		assert.Equal(t, target.texts(font), []string{"ab", "cd"})
+		assert.Equal(t, target.texts(other), []string{"x"})
 	})
-	t.Run("reads no rune the font was not baked with", func(t *testing.T) {
-		font := bake(t, basicfont.Face7x13, "ab ")
+	t.Run("reads no annotation that covers no command among those given", func(t *testing.T) {
+		commands := drawn(font, "ab")
+		annotations := []draw.Annotation{{Text: "none", First: 0, Count: 0}, {Text: "before", First: -1, Count: 2}, {Text: "past", First: 1, Count: 2}}
 
-		assert.Equal(t, slices.Collect(font.Texts(drawn(font, "a€ b"))), []string{"a b"})
-	})
-	t.Run("reads no spaces without a baked space", func(t *testing.T) {
-		font := bake(t, basicfont.Face7x13, "ab")
-		var target sprites
-		font.Draw(&target, "a", identity, draw.Style{})
-		font.Draw(&target, "b", geom.TranslationMatrix[float64](14, 0), draw.Style{})
-
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
-	})
-	t.Run("reads each glyph drawn through a singular transform as a text", func(t *testing.T) {
-		var target sprites
-		font.Draw(&target, "ab", identity.Scale(0, 1), draw.Style{})
-
-		assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
-	})
-	t.Run("reads a glyph drawn nowhere finite as a text", func(t *testing.T) {
-		for _, x := range []float64{float64(math.NaN()), float64(math.Inf(1))} {
-			var target sprites
-			font.Draw(&target, "a", identity, draw.Style{})
-			font.Draw(&target, "b", identity.Translate(x, 0), draw.Style{})
-
-			assert.Equal(t, slices.Collect(font.Texts(target)), []string{"a", "b"})
-		}
+		assert.Empty(t, slices.Collect(font.Texts(annotations, commands)))
 	})
 	t.Run("stops at the text the caller stops at", func(t *testing.T) {
-		var target sprites
+		var target recording
 		font.Draw(&target, "ab", identity, draw.Style{})
-		font.Draw(&target, "cd", identity, draw.Style{Order: 1})
+		font.Draw(&target, "cd", identity, draw.Style{})
 
-		for line := range font.Texts(target) {
+		for line := range font.Texts(target.annotations, target.commands) {
 			assert.Equal(t, line, "ab")
 			break
 		}
 	})
-	t.Run("reads nothing from no glyph and with the zero font", func(t *testing.T) {
-		assert.Empty(t, slices.Collect(font.Texts(nil)))
-		assert.Empty(t, slices.Collect(text.Font{}.Texts(drawn(font, "ab"))))
+	t.Run("reads nothing with the zero font", func(t *testing.T) {
+		target := recorded(font, "ab")
+		assert.Empty(t, target.texts(text.Font{}))
 	})
 }
 
@@ -397,22 +397,43 @@ func textures(t *testing.T) *engine.Textures {
 	return textures
 }
 
-type sprites []draw.Command
-
-func (s *sprites) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
-	*s = append(*s, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
+// recording is a target that keeps the commands and the annotations recorded onto it, as the screen does.
+type recording struct {
+	commands    []draw.Command
+	annotations []draw.Annotation
 }
 
-func (s *sprites) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	*s = append(*s, draw.Command{Kind: draw.KindFill, Transform: transform.Cast[float32](), Style: style})
+func (r *recording) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+	r.commands = append(r.commands, draw.Command{Sprite: sprite, Transform: transform.Cast[float32](), Style: style})
 }
 
-func (s *sprites) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	*s = append(*s, draw.Command{Kind: draw.KindStroke, Transform: transform.Cast[float32](), Style: style})
+func (r *recording) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	r.commands = append(r.commands, draw.Command{Kind: draw.KindFill, Transform: transform.Cast[float32](), Style: style})
 }
 
-func drawn(font text.Font, line string) sprites {
-	var target sprites
+func (r *recording) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	r.commands = append(r.commands, draw.Command{Kind: draw.KindStroke, Transform: transform.Cast[float32](), Style: style})
+}
+
+func (r *recording) Annotate(text string, count int) {
+	r.annotations = append(r.annotations, draw.Annotation{Text: text, First: len(r.commands) - count, Count: count})
+}
+
+// texts returns the texts the font drew onto the target.
+func (r *recording) texts(font text.Font) []string {
+	return slices.Collect(font.Texts(r.annotations, r.commands))
+}
+
+// drawn returns the commands the font records of the line.
+func drawn(font text.Font, line string) []draw.Command {
+	target := recorded(font, line)
+
+	return target.commands
+}
+
+// recorded returns what the font records of the line, its commands and its annotations.
+func recorded(font text.Font, line string) recording {
+	var target recording
 	font.Draw(&target, line, identity, draw.Style{})
 
 	return target

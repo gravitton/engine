@@ -53,7 +53,7 @@ func TestLabel_Draw(t *testing.T) {
 		g, root := start(t, centered(&ui.Label{Text: "Hello"}))
 
 		g.Step(1)
-		assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Commands())), []string{"Hello"})
+		assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"Hello"})
 		assert.Contains(t, tints(g.Commands()), labelText)
 	})
 	t.Run("draws the text in the tint of its own style", func(t *testing.T) {
@@ -71,7 +71,7 @@ func TestLabel_Draw(t *testing.T) {
 		g, root := start(t, centered(&ui.Sized{Child: label, Size: geom.Sz(60.0, 0)}))
 
 		g.Step(1)
-		assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Commands())), []string{"one two\nextraordinarily\nx"})
+		assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"one two", "extraordinarily", "x"})
 	})
 	t.Run("places each line across the bounds by the alignment", func(t *testing.T) {
 		left := func(align ui.Align) (float32, float64) {

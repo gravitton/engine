@@ -23,6 +23,8 @@ type FrameRecord struct {
 	Commands []draw.Command
 	// Shapes are the paths and strokes of the fills and strokes, as Drawing.Shapes returns them.
 	Shapes []draw.Shape
+	// Annotations are what runs of the commands draw in words, as Drawing.Annotations returns them.
+	Annotations []draw.Annotation
 	// Plays are the clips played, in the order asked.
 	Plays []audio.Play
 }
@@ -44,5 +46,6 @@ func (l *LastFrame) Record(drawing Drawing, plays []audio.Play) {
 	for i := range l.Shapes {
 		l.Shapes[i].Path = l.paths.Copy(&l.Shapes[i].Path)
 	}
+	l.Annotations = append(l.Annotations[:0], drawing.Annotations()...)
 	l.Plays = append(l.Plays[:0], plays...)
 }

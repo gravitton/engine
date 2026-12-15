@@ -154,7 +154,7 @@ func start(t *testing.T) (*enginetest.Game, *title) {
 
 // shows reports whether the last frame of the game drew the text.
 func shows(g *enginetest.Game, opened *title, text string) bool {
-	return slices.Contains(slices.Collect(opened.app.theme.Label.Font.Texts(g.Commands())), text)
+	return slices.Contains(slices.Collect(opened.app.theme.Label.Font.Texts(g.Annotations(), g.Commands())), text)
 }
 
 // click clicks the left mouse button on the middle of the widget of the root.

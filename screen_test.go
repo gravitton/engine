@@ -233,6 +233,43 @@ func TestScreen_Stroke(t *testing.T) {
 	})
 }
 
+func TestScreen_Annotate(t *testing.T) {
+	t.Run("annotates the text over the last commands recorded", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Draw(unit, at(0), draw.Style{})
+			screen.Draw(unit, at(1), draw.Style{})
+			screen.Draw(unit, at(2), draw.Style{})
+			screen.Annotate("two", 2)
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Annotations, []draw.Annotation{{Text: "two", First: 1, Count: 2}})
+	})
+	t.Run("annotations as many as were recorded, and none for a count not positive", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Draw(unit, at(0), draw.Style{})
+			screen.Annotate("all", 5)
+			screen.Annotate("none", 0)
+			screen.Annotate("negative", -2)
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Annotations, []draw.Annotation{{Text: "all", First: 0, Count: 1}, {Text: "none", First: 1}, {Text: "negative", First: 1}})
+	})
+	t.Run("starts every frame with none", func(t *testing.T) {
+		first := true
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			if first {
+				screen.Annotate("first", 0)
+				first = false
+			}
+		}))
+
+		g.step(2)
+		assert.Empty(t, g.recording.Annotations)
+	})
+}
+
 func TestScreen_View(t *testing.T) {
 	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
@@ -434,6 +471,25 @@ func TestCanvas_Stroke(t *testing.T) {
 	})
 }
 
+func TestCanvas_Annotate(t *testing.T) {
+	t.Run("annotations among the annotations of the screen, over the commands of the screen", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			screen.Draw(unit, at(1), draw.Style{})
+			canvas := screen.Canvas(target)
+			canvas.Draw(unit, at(2), draw.Style{})
+			canvas.Annotate("both", 2)
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Annotations, []draw.Annotation{{Text: "both", First: 0, Count: 2}})
+	})
+	t.Run("panics for the zero canvas", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			engine.Canvas{}.Annotate("none", 0)
+		}, engine.ErrNoScreen)
+	})
+}
+
 func TestCanvas_View(t *testing.T) {
 	t.Run("puts the world origin in the middle of the canvas through the zero camera", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -519,6 +575,24 @@ func TestView_Stroke(t *testing.T) {
 	})
 }
 
+func TestView_Annotate(t *testing.T) {
+	t.Run("annotations among the annotations of the screen", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			view := screen.View(draw.Camera{})
+			view.Draw(unit, at(1), draw.Style{})
+			view.Annotate("one", 1)
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Annotations, []draw.Annotation{{Text: "one", First: 0, Count: 1}})
+	})
+	t.Run("panics for the zero view", func(t *testing.T) {
+		assert.PanicsWith(t, func() {
+			engine.View{}.Annotate("none", 0)
+		}, engine.ErrNoScreen)
+	})
+}
+
 func TestDrawing_Clears(t *testing.T) {
 	var clears []draw.Clear
 	recorder := recorderFunc(func(drawing engine.Drawing) {
@@ -547,4 +621,18 @@ func TestDrawing_Commands(t *testing.T) {
 
 	g.step(1)
 	assert.Equal(t, seen, []uint32{0, 1})
+}
+
+func TestDrawing_Annotations(t *testing.T) {
+	var annotations []draw.Annotation
+	recorder := recorderFunc(func(drawing engine.Drawing) {
+		annotations = append(annotations, drawing.Annotations()...)
+	})
+	g := startWith(t, engine.Config{FrameRecorder: recorder}, sceneFunc(func(screen *engine.Screen) {
+		screen.Draw(unit, at(1), draw.Style{})
+		screen.Annotate("one", 1)
+	}))
+
+	g.step(1)
+	assert.Equal(t, annotations, []draw.Annotation{{Text: "one", First: 0, Count: 1}})
 }

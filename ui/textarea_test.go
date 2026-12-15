@@ -6,6 +6,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
@@ -33,7 +34,7 @@ func TestTextArea_Draw(t *testing.T) {
 
 		g.Step(1)
 		inner := boundsOf(t, g, root, area).Inset(geom.PadU(4.0)).Int()
-		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Commands())), []string{"one\ntwo\nthree"})
+		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Annotations(), g.Commands())), []string{"one", "two", "three"})
 		assert.Contains(t, tints(g.Commands()), normalText)
 		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, inner)
 	})
@@ -52,11 +53,11 @@ func TestTextArea_Draw(t *testing.T) {
 		g, root := start(t, centered(area))
 
 		g.Step(1)
-		top := firstClippedOf(g.Commands()).Transform.F
+		top := firstGlyph(g).Transform.F
 		focusAt(t, g, root, area, 0, 6)
 		g.Press(input.KeyArrowDown)
 		g.Press(input.KeyArrowDown)
-		assert.EqualDelta(t, float64(firstClippedOf(g.Commands()).Transform.F), float64(top)-26, 0.5)
+		assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(top)-26, 0.5)
 	})
 	t.Run("draws in a style of its own", func(t *testing.T) {
 		style := ui.TextFieldStyle{Text: ui.States[draw.Color]{Normal: labelText}}
@@ -202,14 +203,14 @@ func TestTextArea_Handle(t *testing.T) {
 		g, root := start(t, centered(area))
 
 		g.Step(1)
-		top := firstClippedOf(g.Commands()).Transform.F
+		top := firstGlyph(g).Transform.F
 		center := boundsOf(t, g, root, area).Center()
 		g.Scroll(-1, center)
-		assert.EqualDelta(t, float64(firstClippedOf(g.Commands()).Transform.F), float64(top)-20, 0.5)
+		assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(top)-20, 0.5)
 		g.Scroll(-5, center)
-		assert.EqualDelta(t, float64(firstClippedOf(g.Commands()).Transform.F), float64(top)-39, 0.5)
+		assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(top)-39, 0.5)
 		g.Scroll(10, center)
-		assert.EqualDelta(t, float64(firstClippedOf(g.Commands()).Transform.F), float64(top), 0.5)
+		assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(top), 0.5)
 	})
 	t.Run("leaves the wheel at either end to the handlers holding it", func(t *testing.T) {
 		area := &ui.TextArea{Text: "a\nb\nc", Size: geom.Sz(100.0, 26)}
@@ -234,10 +235,10 @@ func TestTextArea_Handle(t *testing.T) {
 		g, root := start(t, centered(area))
 
 		focusAt(t, g, root, area, 0, 6)
-		top := firstClippedOf(g.Commands()).Transform.F
+		top := firstGlyph(g).Transform.F
 		g.Scroll(-5, boundsOf(t, g, root, area).Center())
 		g.Press(input.KeyArrowRight)
-		assert.EqualDelta(t, float64(firstClippedOf(g.Commands()).Transform.F), float64(top), 0.5)
+		assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(top), 0.5)
 	})
 	t.Run("puts the caret at the rune nearest a press on the lines scrolled", func(t *testing.T) {
 		area := &ui.TextArea{Text: "a\nb\nc\nd\ne", Size: geom.Sz(100.0, 26)}
@@ -299,10 +300,8 @@ func TestTextArea_IsPressFocusable(t *testing.T) {
 	assert.True(t, (&ui.TextArea{}).IsPressFocusable())
 }
 
-// firstClippedOf returns the first of the commands drawn within a clip, the first glyph of an area
-// in no scroll.
-func firstClippedOf(commands []draw.Command) draw.Command {
-	return commands[slices.IndexFunc(commands, func(command draw.Command) bool {
-		return !command.Style.Clip.IsZero()
-	})]
+// firstGlyph returns the first glyph of the first text noted in the last frame, the first line of
+// an area.
+func firstGlyph(g *enginetest.Game) draw.Command {
+	return g.Commands()[g.Annotations()[0].First]
 }

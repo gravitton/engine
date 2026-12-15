@@ -97,7 +97,7 @@ func TestScroll_Arrange(t *testing.T) {
 		g, root := start(t, centered(outer))
 
 		g.Step(1)
-		assert.Empty(t, slices.Collect(root.Theme.Label.Font.Texts(g.Commands())))
+		assert.Empty(t, slices.Collect(root.Theme.Label.Font.Texts(g.Annotations(), g.Commands())))
 	})
 	t.Run("arranges nothing without a child", func(t *testing.T) {
 		scroll := &ui.Scroll{Size: geom.Sz(100.0, 50)}

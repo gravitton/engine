@@ -99,7 +99,7 @@ func TestButton_Draw(t *testing.T) {
 		g.Step(1)
 		bounds := boundsOf(t, g, root, button)
 		assert.Equal(t, g.Capture().RGBAAt(int(bounds.Min.X)+12, int(bounds.Center().Y)), opaque(normalText))
-		assert.Equal(t, slices.Collect(root.Theme.Button.Font.Texts(g.Commands())), []string{"Go"})
+		assert.Equal(t, slices.Collect(root.Theme.Button.Font.Texts(g.Annotations(), g.Commands())), []string{"Go"})
 	})
 	t.Run("draws the text as it looks pressed while checked", func(t *testing.T) {
 		g, _ := start(t, centered(&ui.Button{Text: "Go", Checked: true}))

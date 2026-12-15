@@ -317,12 +317,13 @@ font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TranslationMatrix[float64
 ```
 
 A rune the font was not baked with draws nothing; `text.ASCII` is the printable runes of ASCII, to
-add the letters of a language to. `Measure` gives the size of the text as `Draw`
-lays it out, and `LineHeight` the distance between two lines. `Texts` reads back the texts the font
-drew among the sprites of a frame, so a test asserts the words rather than the glyphs:
+add the letters of a language to. `Measure` gives the size of the text as `Draw` lays it out, and
+`LineHeight` the distance between two lines. `Draw` leaves an annotation of the text beside its glyphs,
+and `Texts` returns the texts the font annotated among the commands of a frame, as it was given them,
+so a test asserts the words rather than the glyphs:
 
 ```go
-assert.Equal(t, slices.Collect(font.Texts(g.Commands())), []string{"Score: 3"})
+assert.Equal(t, slices.Collect(font.Texts(g.Annotations(), g.Commands())), []string{"Score: 3"})
 ```
 
 ### Animation

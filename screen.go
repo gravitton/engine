@@ -19,6 +19,8 @@ type Target interface {
 	Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style)
 	// Stroke records a stroke of the path with the tint of the style.
 	Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style)
+	// Annotate records the text as what the last count commands recorded draw, drawing nothing.
+	Annotate(text string, count int)
 }
 
 // Screen is what the scenes record onto in one display frame: clears of the screen and of its
@@ -38,6 +40,13 @@ func (s *Screen) Size() geom.Size[int] {
 	return s.size
 }
 
+// Scale returns how many pixels of the display a point of the screen spans, for what is baked at
+// the density of the display, as a font is. It is read in a draw alone, since a tick plays the same
+// on every display.
+func (s *Screen) Scale() float64 {
+	return s.scale
+}
+
 // Bounds returns the box of the screen, from its top-left corner at the origin to its size.
 func (s *Screen) Bounds() geom.Box[float64] {
 	return geom.BoxFromSize(s.size.Float())
@@ -49,10 +58,9 @@ func (s *Screen) Clear(fill draw.Color) {
 	s.clear(0, fill)
 }
 
-// Draw records a draw of the sprite, mapped onto the screen by the transform, which is rounded
-// to the float32 a sprite is drawn in.
-// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not
-// valid.
+// Draw records a draw of the sprite, mapped onto the screen by the transform, which is rounded to
+// the float32 a sprite is drawn in. It panics with ErrUnknownBlend and ErrUnknownFilter for a style
+// whose blend or filter is not valid.
 func (s *Screen) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	s.sprite(0, sprite, transform, style)
 }
@@ -65,9 +73,8 @@ func (s *Screen) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style 
 // inside it and half outside, a pixel being measured by the most the transform and the scale of the
 // display stretch a length; a contour thinner than a pixel is spread over one, as faint as it is
 // thinner, and a transform that collapses the path draws nothing of it. An empty path records
-// nothing.
-// It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not
-// valid.
+// nothing. It panics with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is
+// not valid.
 func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
 	s.fill(0, path, transform, style)
 }
@@ -78,18 +85,23 @@ func (s *Screen) Fill(path *draw.Path, transform geom.Matrix[float64], style dra
 // the inner side of a corner among others, and a contour of a single point draws nothing. Its
 // outside fades as the edges of a fill do, and a stroke thinner than a pixel of the display is
 // drawn a pixel wide, as faint as it is thinner. A stroke of no width, or an empty path, records
-// nothing.
-// It panics with ErrUnknownJoin and ErrUnknownCap for a join or a cap that is not valid, and with
-// ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not valid.
+// nothing. It panics with ErrUnknownJoin and ErrUnknownCap for a join or a cap that is not valid,
+// and with ErrUnknownBlend and ErrUnknownFilter for a style whose blend or filter is not valid.
 func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	s.stroke(0, path, stroke, transform, style)
+}
+
+// Annotate records the text as what the last count commands recorded onto the screen, its canvases
+// and its views draw, as many as were recorded where the count is larger, and none where it is not
+// positive. It draws nothing: it tells a test or a tool what the commands mean.
+func (s *Screen) Annotate(text string, count int) {
+	s.annotate(text, count)
 }
 
 // Canvas returns the target texture as a canvas recorded onto in this frame. What is drawn into the
 // canvases of a frame lands before what is drawn on the screen, each canvas in the order it was
 // first drawn into, so the screen, and a canvas first drawn into later, draws from it what this
-// frame drew into it.
-// It panics with ErrNotTarget for a texture that is not a target.
+// frame drew into it. It panics with ErrNotTarget for a texture that is not a target.
 func (s *Screen) Canvas(texture draw.Texture) Canvas {
 	if !texture.Target {
 		panic(errors.Wrap(ErrNotTarget).WithField("texture", texture.ID))
@@ -157,12 +169,19 @@ func (s *Screen) record(command draw.Command) {
 	s.drawing.commands = append(s.drawing.commands, command)
 }
 
-// recordShape records the command of the shape, the shape kept beside the commands at the place
-// the command holds.
+// recordShape records the command of the shape, the shape kept beside the commands at the place the
+// command holds.
 func (s *Screen) recordShape(command draw.Command, shape draw.Shape) {
 	command.Shape = len(s.drawing.shapes)
 	s.record(command)
 	s.drawing.shapes = append(s.drawing.shapes, shape)
+}
+
+// annotate records the text as what the last count commands draw, kept within those recorded.
+func (s *Screen) annotate(text string, count int) {
+	count = min(max(count, 0), len(s.drawing.commands))
+	first := len(s.drawing.commands) - count
+	s.drawing.annotations = append(s.drawing.annotations, draw.Annotation{Text: text, First: first, Count: count})
 }
 
 // project returns the projection of the target, the screen for the zero texture, through the
@@ -179,14 +198,15 @@ func (s *Screen) reset(size geom.Size[int], scale float64) {
 	s.drawing.clears = s.drawing.clears[:0]
 	s.drawing.commands = s.drawing.commands[:0]
 	s.drawing.shapes = s.drawing.shapes[:0]
+	s.drawing.annotations = s.drawing.annotations[:0]
 	s.size, s.scale = size, scale
 	s.layer = 0
 	s.projections = s.projections[:0]
 	s.paths.Reset()
 }
 
-// raise starts a new layer: every sprite recorded after it draws above every sprite recorded
-// before it, whatever their orders.
+// raise starts a new layer: every sprite recorded after it draws above every sprite recorded before
+// it, whatever their orders.
 func (s *Screen) raise() {
 	s.layer++
 }
@@ -226,9 +246,9 @@ func (c Canvas) Clear(fill draw.Color) {
 	p.screen.clear(p.target.ID, fill)
 }
 
-// Draw records a draw of the sprite, mapped into the canvas by the transform, as Screen.Draw
-// does. It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the
-// texture of the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
+// Draw records a draw of the sprite, mapped into the canvas by the transform, as Screen.Draw does.
+// It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the texture of
+// the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
 func (c Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
 	p := c.projection.checked()
 	p.screen.sprite(p.target.ID, sprite, transform, style)
@@ -248,6 +268,12 @@ func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw
 func (c Canvas) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
 	p := c.projection.checked()
 	p.screen.stroke(p.target.ID, path, stroke, transform, style)
+}
+
+// Annotate records the text as what the last count commands draw, as Screen.Annotate does. It
+// panics with ErrNoScreen for the zero canvas.
+func (c Canvas) Annotate(text string, count int) {
+	c.projection.checked().screen.annotate(text, count)
 }
 
 // View returns the canvas seen through the camera, for the sprites of the world. It panics with
@@ -293,12 +319,19 @@ func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[
 	p.screen.stroke(p.target.ID, path, stroke, p.matrix.Multiply(transform), style)
 }
 
-// Drawing is what a screen recorded in one display frame, read through its methods. Its slices
-// are the screen's, borrowed until the frame ends.
+// Annotate records the text as what the last count commands draw, as Screen.Annotate does. It
+// panics with ErrNoScreen for the zero view.
+func (v View) Annotate(text string, count int) {
+	v.projection.checked().screen.annotate(text, count)
+}
+
+// Drawing is what a screen recorded in one display frame, read through its methods. Its slices are
+// the screen's, borrowed until the frame ends.
 type Drawing struct {
-	clears   []draw.Clear
-	commands []draw.Command
-	shapes   []draw.Shape
+	clears      []draw.Clear
+	commands    []draw.Command
+	shapes      []draw.Shape
+	annotations []draw.Annotation
 }
 
 // Clears returns the clears of the screen and of its canvases, in the order recorded.
@@ -316,6 +349,12 @@ func (d Drawing) Commands() []draw.Command {
 // holds.
 func (d Drawing) Shapes() []draw.Shape {
 	return d.shapes
+}
+
+// Annotations returns what runs of the commands draw in words, in the order annotated, each naming
+// the commands it covers by their places.
+func (d Drawing) Annotations() []draw.Annotation {
+	return d.annotations
 }
 
 // projection is what a view or a canvas records through: the screen, the target it records into,

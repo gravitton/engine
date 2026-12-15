@@ -232,6 +232,22 @@ func TestGame_Commands(t *testing.T) {
 	})
 }
 
+func TestGame_Annotations(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+	g.Step(1)
+	annotations := g.Annotations()
+
+	t.Run("returns the annotations of the last frame", func(t *testing.T) {
+		assert.Equal(t, annotations, []draw.Annotation{{Text: "squares", First: 0, Count: 2}})
+	})
+	t.Run("returns a copy the frames after it leave as it is", func(t *testing.T) {
+		g.Step(1)
+		g.Annotations()[0].Count = 5
+
+		assert.Equal(t, annotations[0].Count, 2)
+	})
+}
+
 func TestGame_CommandsOfOrder(t *testing.T) {
 	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
 	g.Step(1)
@@ -432,7 +448,7 @@ func (c *chime) Tick(*engine.Context) {
 func (c *chime) Draw(*engine.Screen, float64) {
 }
 
-// probe is a scene that notes the input of its ticks, draws one clear and a sprite of each of two
+// probe is a scene that annotations the input of its ticks, draws one clear and a sprite of each of two
 // orders, and quits on its second tick when asked to.
 type probe struct {
 	quits     bool
@@ -481,6 +497,7 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(draw.RGB(1, 2, 3))
 	screen.Draw(draw.UnitSprite(), geom.TranslationMatrix[float64](7, 9), draw.Style{})
 	screen.Draw(draw.SolidSprite(geom.Sz(2, 2)), geom.TranslationMatrix[float64](2, 3), draw.Style{Order: 1})
+	screen.Annotate("squares", 2)
 }
 
 // outline is a scene that fills the triangle of triangleAt the count of frames it drew.
@@ -500,7 +517,7 @@ func (o *outline) Draw(screen *engine.Screen, _ float64) {
 	screen.Fill(&o.path, geom.IdentityMatrix[float64](), draw.Style{})
 }
 
-// failures is a test that notes the messages it is failed with and goes on.
+// failures is a test that annotations the messages it is failed with and goes on.
 type failures struct {
 	testing.TB
 	messages []string

@@ -20,9 +20,9 @@ func TestScene(t *testing.T) {
 		g, s := start(t)
 
 		g.Step(1)
-		assert.Equal(t, slices.Collect(s.title.Texts(g.Commands())), []string{heading})
-		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 0"})
-		assert.Equal(t, slices.Collect(s.basic.Texts(g.Commands())), []string{help})
+		assert.Equal(t, slices.Collect(s.title.Texts(g.Annotations(), g.Commands())), []string{heading})
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Annotations(), g.Commands())), []string{czech, "Clicks: 0"})
+		assert.Equal(t, slices.Collect(s.basic.Texts(g.Annotations(), g.Commands())), []string{help})
 	})
 	t.Run("centers the heading on the screen, within its side bearings", func(t *testing.T) {
 		g, _ := start(t)
@@ -30,11 +30,22 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 		assert.EqualDelta(t, union(g.Commands()[:glyphs(heading)]).Center().X, 320, 3)
 	})
+	t.Run("bakes its fonts again at the scale of the display, as large in points", func(t *testing.T) {
+		g, s := start(t)
+
+		g.Step(1)
+		height := s.title.LineHeight()
+		g.Input.Scale = 2
+		g.Step(1)
+		assert.Equal(t, s.scale, 2.0)
+		assert.EqualDelta(t, s.title.LineHeight(), height, 0.5)
+		assert.Equal(t, slices.Collect(s.title.Texts(g.Annotations(), g.Commands())), []string{heading})
+	})
 	t.Run("counts each left click", func(t *testing.T) {
 		g, s := start(t)
 
 		g.Click(input.MouseButtonLeft, geom.Pt(320.0, 180.0))
-		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 1"})
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Annotations(), g.Commands())), []string{czech, "Clicks: 1"})
 	})
 	t.Run("counts past nine", func(t *testing.T) {
 		g, s := start(t)
@@ -42,7 +53,7 @@ func TestScene(t *testing.T) {
 		for range 10 {
 			g.Click(input.MouseButtonLeft, geom.Pt(320.0, 180.0))
 		}
-		assert.Equal(t, slices.Collect(s.body.Texts(g.Commands())), []string{czech, "Clicks: 10"})
+		assert.Equal(t, slices.Collect(s.body.Texts(g.Annotations(), g.Commands())), []string{czech, "Clicks: 10"})
 	})
 	t.Run("draws the help in the corner, thirteen pixels between its lines", func(t *testing.T) {
 		g, _ := start(t)

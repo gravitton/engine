@@ -267,7 +267,7 @@ func toppled(g *enginetest.Game, xs ...float64) {
 
 // texts returns the texts the last frame drew in the font of the scene.
 func texts(g *enginetest.Game, s *scene) []string {
-	return slices.Collect(s.font.Texts(g.Commands()))
+	return slices.Collect(s.font.Texts(g.Annotations(), g.Commands()))
 }
 
 // width returns the width of the first sprite of the order the last frame drew.

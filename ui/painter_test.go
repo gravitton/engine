@@ -97,7 +97,7 @@ func TestPainter_Text(t *testing.T) {
 	}}))
 
 	g.Step(1)
-	assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Commands())), []string{"Hi"})
+	assert.Equal(t, slices.Collect(root.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"Hi"})
 	assert.Equal(t, g.Commands()[0].Style.Tint, draw.RGB(1, 2, 3))
 }
 

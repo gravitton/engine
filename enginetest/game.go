@@ -38,9 +38,9 @@ import (
 type Game struct {
 	// Input is what the following frames are given, which the test changes between them.
 	Input *driver.Input
-	// Watch, where set, is called after every frame the game runs, by Step, a gesture or
-	// Capture, with the picture Capture returns of it, and every frame asks for its pixels. It is
-	// not called for the frame the game ends in.
+	// Watch, where set, is called after every frame the game runs, by Step, a gesture or Capture,
+	// with the picture Capture returns of it, and every frame asks for its pixels. It is not called
+	// for the frame the game ends in.
 	Watch func(picture *image.RGBA)
 
 	t         testing.TB
@@ -50,8 +50,8 @@ type Game struct {
 	ended     bool
 }
 
-// Start returns the game of the setup and the config, its recorder replaced by the game's own, on
-// a screen of the size of its window.
+// Start returns the game of the setup and the config, its recorder replaced by the game's own, on a
+// screen of the size of its window, the setup given the features of the headless driver.
 func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	t.Helper()
 	recording := &engine.LastFrame{}
@@ -192,6 +192,12 @@ func (g *Game) Clears() []draw.Clear {
 // the frames after it leave as it is. Shape returns the path and the stroke of a fill or a stroke.
 func (g *Game) Commands() []draw.Command {
 	return slices.Clone(g.recording.Commands)
+}
+
+// Annotations returns a copy of what runs of the commands of the last frame draw in words, in the
+// order annotated, which the frames after it leave as it is.
+func (g *Game) Annotations() []draw.Annotation {
+	return slices.Clone(g.recording.Annotations)
 }
 
 // CommandsOfOrder returns a copy of the sprites and paths of the last frame whose style has the

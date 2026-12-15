@@ -39,7 +39,7 @@ func TestNewScene(t *testing.T) {
 		assert.NotEmpty(t, g.CommandsOfOrder(orderPath))
 	})
 	t.Run("draws the legend below the map, naming every call", func(t *testing.T) {
-		assert.Equal(t, slices.Collect(g.scene.font.Texts(g.Commands())), []string{legend})
+		assert.Equal(t, slices.Collect(g.scene.font.Texts(g.Annotations(), g.Commands())), []string{legend})
 		for _, center := range g.centers() {
 			assert.Less(t, center.Y, float32(config.WindowSize().Height-60))
 		}

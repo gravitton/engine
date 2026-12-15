@@ -17,11 +17,13 @@ func TestLastFrame_Record(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
 			screen.Draw(unit, at(1), draw.Style{Order: 1})
+			screen.Annotate("one", 1)
 		}))
 
 		g.step(1)
 		assert.Equal(t, g.recording.Clears, []draw.Clear{{Color: dark}})
 		assert.Equal(t, g.recording.Commands, []draw.Command{{Sprite: unit, Transform: drawnAt(1), Style: draw.Style{Order: 1}}})
+		assert.Equal(t, g.recording.Annotations, []draw.Annotation{{Text: "one", First: 0, Count: 1}})
 	})
 	t.Run("keeps only the last frame", func(t *testing.T) {
 		frames := 0
@@ -107,6 +109,7 @@ func TestLastFrame_Record(t *testing.T) {
 			screen.Draw(unit, at(0), draw.Style{})
 			screen.Fill(&box, at(0), draw.Style{})
 			screen.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
+			screen.Annotate("all", 3)
 		}))
 		g.step(1)
 

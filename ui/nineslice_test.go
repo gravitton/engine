@@ -90,6 +90,9 @@ func (r *recorder) Fill(*draw.Path, geom.Matrix[float64], draw.Style) {
 func (r *recorder) Stroke(*draw.Path, draw.Stroke, geom.Matrix[float64], draw.Style) {
 }
 
+func (r *recorder) Annotate(string, int) {
+}
+
 // regions returns the regions of the sprites drawn, in the order drawn.
 func (r recorder) regions() []geom.Box[int] {
 	regions := make([]geom.Box[int], len(r))
