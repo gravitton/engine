@@ -18,10 +18,12 @@ type theme struct {
 	title ui.LabelStyle
 	// dim is the style of the panel that dims the screen beneath the popup.
 	dim ui.PanelStyle
+	// icons are the pictures of the buttons.
+	icons icons
 }
 
-// newTheme returns dark rounded panels and controls with text in the font, and the dimming of the
-// popup, their backgrounds drawn once into textures of their own.
+// newTheme returns dark rounded panels and controls with text in the font, the dimming of the popup
+// and the icons of the buttons, their backgrounds and icons drawn once into textures of their own.
 func newTheme(textures *engine.Textures, font text.Font) *theme {
 	box := func(fill, border draw.Color) ui.NineSlice {
 		return ui.FlatBox(textures, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 1, Radius: 6})

@@ -27,12 +27,12 @@ type title struct {
 func newTitle(game *app) *title {
 	t := &title{app: game, game: newPlay(game), options: newSettings(game)}
 	t.popup = newPopup(game.theme, "Quit the game?", t.quitGame)
-	t.play = ui.Button{Text: "Play", OnClick: t.playGame}
-	t.settings = ui.Button{Text: "Settings", OnClick: t.openSettings}
-	t.quit = ui.Button{Text: "Quit", OnClick: t.askToQuit}
+	t.play = ui.Button{Text: "Play", Icon: game.theme.icons.play, OnClick: t.playGame}
+	t.settings = ui.Button{Text: "Settings", Icon: game.theme.icons.settings, OnClick: t.openSettings}
+	t.quit = ui.Button{Text: "Quit", Icon: game.theme.icons.quit, OnClick: t.askToQuit}
 	t.root = ui.Root{Theme: game.theme.Theme, Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
 		Children: []ui.Widget{
-			&ui.Label{Text: "Crates & Lanterns", Style: &game.theme.title},
+			&ui.Label{Text: "My Game", Style: &game.theme.title},
 			&t.greeting,
 			&t.play,
 			&t.settings,

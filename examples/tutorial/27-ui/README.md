@@ -9,7 +9,8 @@ as fields, and builds its tree of pointers to them once: an `Anchor` centering a
 `Column` of labels, buttons, a `TextField`, a `Slider` and a `Checkbox`. A `ui.Root` holds the top
 widget and the theme, which the game builds itself in `theme.go`: a `ui.Theme` with a style for each
 kind of widget, and beside it the styles of its own variants, its rounded backgrounds `ui.FlatBox`es
-drawn once into textures in the setup. In the tick, `Root.Tick` lays the tree out, hands the mouse
+and the icons of its buttons, shapes of `geometry` antialiased in `icons.go`, drawn once into
+textures in the setup, white so a button tints its icon as its text. In the tick, `Root.Tick` lays the tree out, hands the mouse
 to the widget under it, and the keys and the directional pad of a gamepad to the widget with the
 focus, Tab and the arrows moving it; in the draw, `Root.Draw` records the tree as it was laid out.
 

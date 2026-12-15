@@ -24,7 +24,7 @@ func TestTitle(t *testing.T) {
 		g.Press(input.KeyEnter)
 		assert.True(t, shows(g, title, "The game plays here: Escape returns to the title."))
 		g.Press(input.KeyEscape)
-		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.True(t, shows(g, title, "My Game"))
 		assert.Equal[ui.Widget](t, title.root.Focused(), &title.play)
 	})
 	t.Run("greets the player by the name the settings give", func(t *testing.T) {
@@ -42,7 +42,7 @@ func TestTitle(t *testing.T) {
 		click(t, g, &title.root, &title.quit)
 		assert.Equal[ui.Widget](t, title.popup.root.Focused(), &title.popup.no)
 		g.Press(input.KeyEnter)
-		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.True(t, shows(g, title, "My Game"))
 		assert.False(t, shows(g, title, "Quit the game?"))
 		assert.False(t, g.IsEnded())
 	})
@@ -61,7 +61,7 @@ func TestTitle(t *testing.T) {
 		g.PressGamepadButton(0, input.GamepadButtonSouth)
 		assert.True(t, shows(g, title, "Settings"))
 		g.PressGamepadButton(0, input.GamepadButtonEast)
-		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.True(t, shows(g, title, "My Game"))
 	})
 	t.Run("allocates nothing to tick and draw the title", func(t *testing.T) {
 		g, _ := start(t)
@@ -84,6 +84,25 @@ func TestSettings(t *testing.T) {
 		g.Press(input.KeyArrowLeft)
 		assert.Equal(t, title.app.volume, -12.0)
 		assert.Equal(t, settings.decibels.Text, "-12 dB")
+	})
+	t.Run("keeps its place whatever the volume", func(t *testing.T) {
+		g, title := start(t)
+
+		click(t, g, &title.root, &title.settings)
+		settings := title.options
+		settings.root.Focus(&settings.volume)
+		g.Step(1)
+		for range 5 {
+			g.Press(input.KeyArrowRight)
+		}
+		loud, _ := settings.root.Bounds(&settings.volume)
+		assert.Equal(t, settings.decibels.Text, "0 dB")
+		for range 20 {
+			g.Press(input.KeyArrowLeft)
+		}
+		quiet, _ := settings.root.Bounds(&settings.volume)
+		assert.Equal(t, settings.decibels.Text, "-40 dB")
+		assert.Equal(t, quiet, loud)
 	})
 	t.Run("turns the sound off, which disables the volume", func(t *testing.T) {
 		g, title := start(t)
@@ -114,7 +133,7 @@ func TestSettings(t *testing.T) {
 
 		click(t, g, &title.root, &title.settings)
 		g.Press(input.KeyEscape)
-		assert.True(t, shows(g, title, "Crates & Lanterns"))
+		assert.True(t, shows(g, title, "My Game"))
 	})
 }
 
