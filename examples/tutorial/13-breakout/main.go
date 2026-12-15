@@ -211,6 +211,5 @@ func (g *game) mix() {
 // centered draws the line in the font centered across the playfield, which the matrix puts on the
 // screen, its top at y.
 func (g *game) centered(screen *engine.Screen, playfield geom.Matrix[float64], font text.Font, line string, y float64, tint draw.Color) {
-	x := math.Round((field.Width() - font.Measure(line).Width) / 2)
-	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
+	font.Draw(screen, line, geom.Top, playfield.Translate(float64(field.Width()/2), y), draw.Style{Tint: tint, Order: orderText})
 }

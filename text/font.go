@@ -129,14 +129,14 @@ func (f Font) Lines(text string, width float64) iter.Seq2[int, string] {
 
 // Draw records the glyphs of the text onto the target in the style, the point of its box the anchor
 // names on the origin of the transform: a corner for a diagonal, the middle of an edge for a
-// cardinal, and the center for DirectionNone, its box as Measure gives it. It annotates the text
-// beside the glyphs where it drew any. The transform placed is moved onto a whole unit and each
-// glyph sits on one, so text drawn through a transform that keeps pixels whole stays sharp,
-// wherever it is anchored.
+// cardinal, and the center for DirectionNone, its box as Measure gives it. It notes the text beside
+// the glyphs where it drew any. The transform placed is moved onto a whole unit and each glyph sits
+// on one, so text drawn through a transform that keeps pixels whole stays sharp, wherever it is
+// anchored.
 func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, transform geom.Matrix[float64], style draw.Style) {
 	point := geom.BoxFromSize(f.Measure(text)).Anchor(anchor)
 	placed := transform.Translate(-point.X, -point.Y)
-	placed.C, placed.F = f.round(placed.C), f.round(placed.F)
+	placed.C, placed.F = math.Round(placed.C), math.Round(placed.F)
 
 	pen := geom.Pt(0, f.ascent)
 	previous := rune(-1)
@@ -155,7 +155,7 @@ func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, tra
 		pen.X += f.kerning(previous, r)
 		if !g.sprite.Region.IsZero() {
 			x := math.Round(pen.X)
-			target.Draw(g.sprite, transform.Translate(x+g.center.X, pen.Y+g.center.Y), style)
+			target.Draw(g.sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y), style)
 			drawn++
 		}
 		pen.X += g.advance

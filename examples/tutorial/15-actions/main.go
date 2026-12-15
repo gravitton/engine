@@ -162,6 +162,5 @@ func (m *menu) Draw(screen *engine.Screen, _ float64) {
 }
 
 func (m *menu) centered(screen *engine.Screen, line string, center geom.Point[float64]) {
-	corner := geom.BoxFromCenter(center, m.play.font.Measure(line)).Min.Round()
-	m.play.font.Draw(screen, line, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText})
+	m.play.font.Draw(screen, line, geom.DirectionNone, geom.TranslationMatrix(center.XY()), draw.Style{Order: orderText})
 }

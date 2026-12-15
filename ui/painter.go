@@ -62,7 +62,5 @@ func (p *Painter) NineSlice(image NineSlice, bounds geom.Box[float64], style dra
 // Text records the line in the font centered in the bounds in the style, on whole points so it
 // stays sharp.
 func (p *Painter) Text(font text.Font, line string, bounds geom.Box[float64], style draw.Style) {
-	corner := geom.BoxFromCenter(bounds.Center(), font.Measure(line)).Min.Round()
-
-	font.Draw(p.target, line, geom.TranslationMatrix(corner.XY()), style)
+	font.Draw(p.target, line, geom.DirectionNone, geom.TranslationMatrix(bounds.Center().XY()), style)
 }

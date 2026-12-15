@@ -110,7 +110,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	}
 
 	score := "SCORE " + strconv.Itoa(s.score)
-	s.font.Draw(screen, score, playfield.Translate(40, 10), draw.Style{Tint: white, Order: orderText})
+	s.font.Draw(screen, score, geom.TopLeft, playfield.Translate(40, 10), draw.Style{Tint: white, Order: orderText})
 	switch {
 	case s.result != "":
 		s.banner(screen, playfield, s.result, "SPACE TO PLAY AGAIN - SCORE "+strconv.Itoa(s.score))
@@ -219,6 +219,5 @@ func (s *scene) banner(screen *engine.Screen, playfield geom.Matrix[float64], he
 
 // centered draws the line in the font centered across the playfield, its top at y.
 func (s *scene) centered(screen *engine.Screen, playfield geom.Matrix[float64], font text.Font, line string, y float64, tint draw.Color) {
-	x := math.Round((field.Width() - font.Measure(line).Width) / 2)
-	font.Draw(screen, line, playfield.Translate(x, y), draw.Style{Tint: tint, Order: orderText})
+	font.Draw(screen, line, geom.Top, playfield.Translate(float64(field.Width()/2), y), draw.Style{Tint: tint, Order: orderText})
 }

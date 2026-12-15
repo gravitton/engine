@@ -248,10 +248,10 @@ func (s *scene) drawSparks(world engine.View, alpha float64) {
 // the bottom left one.
 func (s *scene) drawCount(screen *engine.Screen) {
 	count := fmt.Sprintf("%d rockets   %d sparks", s.burning.Len(), s.glowing.Len())
-	s.font.Draw(screen, count, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
+	s.font.Draw(screen, count, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
 	bottom := float64(screen.Size().Height) - margin - s.font.LineHeight()
-	s.font.Draw(screen, help, geom.TranslationMatrix[float64](margin, bottom), draw.Style{Order: orderText, Tint: white})
+	s.font.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, bottom), draw.Style{Order: orderText, Tint: white})
 }
 
 // body is where an entity is, in units of the field, and is drawn between where it was and is: at

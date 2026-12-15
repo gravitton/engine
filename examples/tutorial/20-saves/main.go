@@ -180,7 +180,7 @@ func (s *scene) drawLines(screen *engine.Screen, lines ...string) {
 	bottom := float64(screen.Size().Height) - margin - float64(len(lines))*s.font.LineHeight()
 	for i, line := range lines {
 		at := geom.TranslationMatrix[float64](margin, bottom+float64(i)*s.font.LineHeight())
-		s.font.Draw(screen, line, at, draw.Style{Order: orderText, Tint: white})
+		s.font.Draw(screen, line, geom.TopLeft, at, draw.Style{Order: orderText, Tint: white})
 	}
 }
 

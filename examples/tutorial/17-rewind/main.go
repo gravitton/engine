@@ -298,7 +298,7 @@ func (s *scene) drawBell(target engine.Target) {
 		tint = gold
 		size := s.font.Measure("RUNG")
 		corner := geom.Pt(bell.Center().X-size.Width/2, bell.Min.Y-margin-size.Height)
-		s.font.Draw(target, "RUNG", geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: gold})
+		s.font.Draw(target, "RUNG", geom.TopLeft, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: gold})
 	}
 	s.fill(target, bell, orderBell, tint)
 }
@@ -310,7 +310,7 @@ func (s *scene) drawClock(target engine.Target) {
 	if s.rewinding {
 		clock += "   in the history, click to go on"
 	}
-	s.font.Draw(target, clock, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: muted})
+	s.font.Draw(target, clock, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: muted})
 }
 
 // drawSlots draws a marker of each slot in the top right corner, lit where it keeps a moment.
@@ -337,7 +337,7 @@ func (s *scene) drawHistory(target engine.Target) {
 	s.fill(target, geom.BoxFromMinMax(geom.Pt(at-1, bar.Min.Y-4), geom.Pt(at+1, bar.Max.Y+4)), orderCursor, white)
 
 	corner := geom.Pt(bar.Min.X, bar.Min.Y-margin-s.font.LineHeight())
-	s.font.Draw(target, help, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: muted})
+	s.font.Draw(target, help, geom.TopLeft, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: muted})
 }
 
 // span returns the part of the bar between the given distances from its left end.

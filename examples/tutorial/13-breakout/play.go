@@ -137,7 +137,7 @@ func (p *play) Draw(screen *engine.Screen, alpha float64) {
 	screen.Draw(g.ball, playfield.Translate(ball.XY()), draw.Style{Order: orderBall})
 
 	hud := "SCORE " + strconv.Itoa(p.score) + "   LIVES " + strconv.Itoa(p.lives) + "   WAVE " + strconv.Itoa(p.wave)
-	g.font.Draw(screen, hud, playfield.Translate(8, 4), draw.Style{Order: orderText})
+	g.font.Draw(screen, hud, geom.TopLeft, playfield.Translate(8, 4), draw.Style{Order: orderText})
 }
 
 // steer moves the paddle a step along the arrows held, or under the cursor where it moved, and

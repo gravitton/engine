@@ -57,7 +57,7 @@ func (t *TextField) Draw(painter *Painter, bounds geom.Box[float64], state State
 	clipped := painter.StyleWithin(style.Text.In(state), inner)
 
 	painter.NineSlice(style.Background.In(state), bounds, painter.Style(draw.Color{}))
-	style.Font.Draw(painter.Target(), t.Text, geom.TranslationMatrix(geom.Pt(left, top).Round().XY()), clipped)
+	style.Font.Draw(painter.Target(), t.Text, geom.TopLeft, geom.TranslationMatrix(geom.Pt(left, top).Round().XY()), clipped)
 
 	if state.IsFocused() {
 		box := geom.BoxFromMin(geom.Pt(left+caret, top).Round(), geom.Sz(caretWidth, style.Font.LineHeight()))

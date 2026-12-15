@@ -92,10 +92,9 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	s.centered(screen, s.title, heading, middle.AddXY(0, -lineGap), orange)
 	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), light)
 	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), light)
-	s.basic.Draw(screen, help, geom.TranslationMatrix[float64](margin, margin), draw.Style{Tint: muted})
+	s.basic.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Tint: muted})
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {
-	corner := geom.BoxFromCenter(center, font.Measure(line)).Min.Round()
-	font.Draw(screen, line, geom.TranslationMatrix(corner.XY()), draw.Style{Tint: tint})
+	font.Draw(screen, line, geom.DirectionNone, geom.TranslationMatrix(center.XY()), draw.Style{Tint: tint})
 }
