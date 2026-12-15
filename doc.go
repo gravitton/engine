@@ -6,18 +6,19 @@
 // the changes of the stack they queued on [Scenes], and then draws the scenes from the lowest one
 // the top keeps drawn, those that tick interpolated between their last two ticks. After a hitch a
 // frame runs at most four ticks and drops the time beyond them, so the game slows down instead of
-// stalling to catch up. A [Setup] returns the first scene from the [Services] of the engine, and
-// [Run] hands the engine to a driver, which owns the window and calls it; only package main picks
-// the driver. The game ends when the user asks to close the window or its last scene is popped. A
-// scene keeps a value it draws between its ticks in an [Interpolated], set once a tick and drawn at
-// the alpha of the frame.
+// stalling to catch up. A [Setup] returns the first scene from the [Services] of the engine, the
+// features of the driver among them, which a tick never reads, and [Run] hands the engine to a
+// driver, which owns the window and calls it; only package main picks the driver. The game ends
+// when the user asks to close the window or its last scene is popped. A scene keeps a value it
+// draws between its ticks in an [Interpolated], set once a tick and drawn at the alpha of the
+// frame.
 //
 // A scene is told of the changes of the stack that concern it through the interfaces it may
 // implement, as they are applied: an [Enterer] enters as it is pushed, before its first tick, and
 // an [Exiter] exits as it leaves; a [Pauser] is paused as a scene is pushed above it, and a
-// [Resumer] resumed as that scene is popped. The first scene enters at the start of the first
-// tick, so it is given the screen and the random source, and every scene on the stack exits as the
-// game ends. What a scene does as it is told belongs to the tick that applied the change.
+// [Resumer] resumed as that scene is popped. The first scene enters at the start of the first tick,
+// so it is given the screen and the random source, and every scene on the stack exits as the game
+// ends. What a scene does as it is told belongs to the tick that applied the change.
 //
 // A tick reads the input in the Input of its [Context], device by device: the keys and mouse
 // buttons held, and those pressed and released since the previous tick, where the cursor is on the
@@ -30,9 +31,9 @@
 // from the input of the tick through the bindings of the scenes that tick. A scene that is a
 // [Binder] gives its bindings when it is pushed; the top scene's are read first and hide the keys
 // and buttons they bind from the scenes it keeps ticking below it, so a menu over a play that goes
-// on beneath takes the keys it binds and leaves the play the rest. A scene that does not tick
-// reads no actions, so an action held as it stops ticking is released, and one held as it ticks
-// again is held but not pressed.
+// on beneath takes the keys it binds and leaves the play the rest. A scene that does not tick reads
+// no actions, so an action held as it stops ticking is released, and one held as it ticks again is
+// held but not pressed.
 //
 // A tick draws its random numbers from the Random of its [Context], the one random source of the
 // simulation, seeded by the Seed of the [Config], so one seed draws the same numbers on every run
@@ -50,10 +51,10 @@
 // tick left, the scenes on the stack, what every Snapshotter passes its stream and the last voice
 // played, and a restore puts it back after the tick that asks, the changes the tick queued on the
 // stack dropped, no scene told and every voice played since stopped; the actions follow the input
-// and are not restored. Config.Rewind keeps a history of
-// the last ticks, a capture of each, which Step moves along; a game keeps captures of its own
-// besides. A run that rewinds replays as it ran. A restore into scenes that visit other
-// values than they captured ends the frame with snapshot.ErrMismatch.
+// and are not restored. Config.Rewind keeps a history of the last ticks, a capture of each, which
+// Step moves along; a game keeps captures of its own besides. A run that rewinds replays as it ran.
+// A restore into scenes that visit other values than they captured ends the frame with
+// snapshot.ErrMismatch.
 //
 // A tick changes the state of its scenes and asks the engine for everything else, since a tick may
 // run again: the stack and the timeline change after it, a sound is numbered in it, and a file it

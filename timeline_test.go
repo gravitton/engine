@@ -9,6 +9,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
@@ -234,7 +235,7 @@ func TestTimeline_Restore(t *testing.T) {
 			quiet, loud = sounds.Load(mono(0.25)), sounds.Load(mono(0.5))
 
 			return s, nil
-		})
+		}, driver.Features{})
 		assert.NoError(t, err)
 		g := &game{Driver: headless.New(), t: t, engine: e}
 

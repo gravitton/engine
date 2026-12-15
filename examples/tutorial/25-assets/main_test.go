@@ -13,6 +13,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -91,7 +92,7 @@ func TestScene(t *testing.T) {
 		assert.Equal(t, variant(t, "walker.json"), variant(t, "walker-1.json"))
 	})
 	t.Run("fails to start without its files", func(t *testing.T) {
-		_, err := engine.New(engine.Config{}, setup)
+		_, err := engine.New(engine.Config{}, setup, driver.Features{})
 
 		assert.ErrorIs(t, err, engine.ErrLoad)
 	})

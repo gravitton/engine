@@ -395,7 +395,7 @@ func sounding(t *testing.T) (*engine.Engine, *engine.Audio) {
 		services = s
 
 		return &scripted{}, nil
-	})
+	}, driver.Features{})
 	assert.NoError(t, err)
 
 	return e, services.Audio

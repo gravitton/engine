@@ -43,17 +43,19 @@ func newSettings(game *app) *settings {
 	s.sound = ui.Checkbox{Text: "Sound", Checked: game.sound, OnChange: s.setSound}
 	s.knock = ui.Button{Text: "Play a sound", OnClick: s.playKnock}
 	s.back = ui.Button{Text: "Back", Icon: game.theme.icons.back, OnClick: s.leave}
-	s.root = ui.Root{Theme: game.theme.Theme, Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
-		Children: []ui.Widget{
-			&ui.Label{Text: "Settings", Style: &game.theme.title},
-			s.row("Name", &s.name),
-			s.row("Volume", &ui.Row{Children: []ui.Widget{&s.volume, &ui.Sized{Child: &s.decibels, Size: geom.Sz(decibelsWidth, 0)}}, Spacing: spacing}),
-			&s.sound,
-			&ui.Row{Children: []ui.Widget{&s.knock, &ui.Spacer{}, &s.back}, Spacing: spacing},
-		},
-		Spacing: spacing * 2,
-		Align:   ui.AlignFill,
-	}}}}
+	column := &ui.Column{
+		Children: []ui.Widget{&ui.Label{Text: "Settings", Style: &game.theme.title}, s.row("Name", &s.name)},
+		Spacing:  spacing * 2,
+		Align:    ui.AlignFill,
+	}
+	buttons := &ui.Row{Children: []ui.Widget{&ui.Spacer{}, &s.back}, Spacing: spacing}
+	if game.audible {
+		volume := &ui.Row{Children: []ui.Widget{&s.volume, &ui.Sized{Child: &s.decibels, Size: geom.Sz(decibelsWidth, 0)}}, Spacing: spacing}
+		column.Children = append(column.Children, s.row("Volume", volume), &s.sound)
+		buttons.Children = append([]ui.Widget{&s.knock}, buttons.Children...)
+	}
+	column.Children = append(column.Children, buttons)
+	s.root = ui.Root{Theme: game.theme.Theme, Child: &ui.Anchor{Child: &ui.Panel{Child: column}}}
 	s.showVolume()
 
 	return s

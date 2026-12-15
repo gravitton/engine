@@ -19,7 +19,8 @@ plays straight away, and greets the player by the name the settings give once th
 button's `OnClick` pushes the next screen; the settings and the play leave by their own bindings,
 Escape and the east button of a gamepad, which the root leaves alone. The settings change what the
 game keeps of them as the widgets call them back: the volume of the audio, in decibels, and its
-silence with the sound off, which disables the slider. The popup is pushed with
+silence with the sound off, which disables the slider; on a driver whose `Features` in the
+services say it plays no sound, the settings leave the volume and the sound out. The popup is pushed with
 `engine.KeepBelowDrawn` over the title, which is a `Pauser`: `Root.Leave` lets go of the pointer and
 the focus as the popup goes above it, and a `Panel` over the whole screen in the theme's `dim`
 variant dims it and takes the clicks beside the popup.

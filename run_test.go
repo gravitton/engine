@@ -19,6 +19,17 @@ func TestRun(t *testing.T) {
 		assert.NoError(t, engine.Run(config, setup(&scripted{}), d))
 		assert.Equal(t, d.config, driver.Config{Title: "Game", Size: geom.Sz(320, 180)})
 	})
+	t.Run("hands the setup the features of the driver", func(t *testing.T) {
+		var features driver.Features
+		d := &headless.Driver{Input: driver.Input{Close: true}}
+
+		assert.NoError(t, engine.Run(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			features = services.Features
+
+			return &scripted{}, nil
+		}, d))
+		assert.Equal(t, features, d.Features())
+	})
 	t.Run("returns the error of setup, running nothing", func(t *testing.T) {
 		d := &stubDriver{}
 

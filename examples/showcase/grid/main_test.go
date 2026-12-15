@@ -11,7 +11,7 @@ import (
 )
 
 func TestSetup(t *testing.T) {
-	e, err := engine.New(config, setup)
+	e, err := engine.New(config, setup, driver.Features{})
 	assert.NoError(t, err)
 	d := headless.New()
 

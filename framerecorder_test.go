@@ -7,6 +7,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
 )
 
@@ -138,7 +139,7 @@ func played(t *testing.T) (*game, audio.Clip) {
 		clip = sounds.Load(mono(0.5))
 
 		return scene, nil
-	})
+	}, driver.Features{})
 	assert.NoError(t, err)
 
 	return &game{Driver: headless.New(), t: t, engine: e, recording: recording}, clip

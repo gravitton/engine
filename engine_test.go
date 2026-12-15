@@ -40,7 +40,7 @@ func TestNew(t *testing.T) {
 			calls++
 
 			return &scripted{events: &events}, nil
-		})
+		}, driver.Features{})
 
 		assert.NoError(t, err)
 		assert.Equal(t, calls, 1)
@@ -51,13 +51,13 @@ func TestNew(t *testing.T) {
 		assert.NotEqual(t, drawn(t, 8), drawn(t, 7))
 	})
 	t.Run("returns the error of setup", func(t *testing.T) {
-		e, err := engine.New(engine.Config{}, failing)
+		e, err := engine.New(engine.Config{}, failing, driver.Features{})
 
 		assert.ErrorIs(t, err, errSetup)
 		assert.Nil(t, e)
 	})
 	t.Run("returns ErrNoScene for a setup without a scene", func(t *testing.T) {
-		e, err := engine.New(engine.Config{}, setup(nil))
+		e, err := engine.New(engine.Config{}, setup(nil), driver.Features{})
 
 		assert.ErrorIs(t, err, engine.ErrNoScene)
 		assert.Nil(t, e)
@@ -420,7 +420,7 @@ func TestEngine_Frame(t *testing.T) {
 }
 
 func BenchmarkEngine_Frame(b *testing.B) {
-	e, err := engine.New(engine.Config{}, setup(&crowded{}))
+	e, err := engine.New(engine.Config{}, setup(&crowded{}), driver.Features{})
 	assert.NoError(b, err)
 	d := headless.New()
 	for b.Loop() {
@@ -447,7 +447,7 @@ func ExampleNew() {
 
 	recording := &engine.LastFrame{}
 
-	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello)
+	e, err := engine.New(engine.Config{FrameRecorder: recording}, hello, driver.Features{})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -568,7 +568,7 @@ func (g *game) quits(frames int) {
 // with no recording of its own.
 func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
 	t.Helper()
-	e, err := engine.New(config, setup(scene))
+	e, err := engine.New(config, setup(scene), driver.Features{})
 	assert.NoError(t, err)
 
 	return &game{Driver: headless.New(), t: t, engine: e}

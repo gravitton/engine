@@ -439,7 +439,7 @@ func loadingWith(t *testing.T, config engine.Config) loaded {
 		l.services = services
 
 		return l.scene, nil
-	})
+	}, driver.Features{})
 	assert.NoError(t, err)
 	l.game = &game{Driver: headless.New(), t: t, engine: e}
 	l.assets = l.services.Assets

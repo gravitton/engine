@@ -48,15 +48,17 @@ type Engine struct {
 	plays    []audio.Play
 	ticking  bool
 
-	screen   Screen
-	renderer render.Renderer
-	recorder FrameRecorder
+	screen      Screen
+	screenshots Screenshots
+	renderer    render.Renderer
+	recorder    FrameRecorder
 }
 
 // New returns the engine of the config with the scene of setup to enter its stack at the start of
-// the first tick, ready to be run by a driver, or the error of setup. It returns ErrNoScene when
-// setup returns neither a scene nor an error. The window of the config is the driver's to open.
-func New(config Config, setup Setup) (*Engine, error) {
+// the first tick, ready to be run by a driver of the features, which setup is given, or the error
+// of setup. It returns ErrNoScene when setup returns neither a scene nor an error. The window of
+// the config is the driver's to open.
+func New(config Config, setup Setup, features driver.Features) (*Engine, error) {
 	e := &Engine{
 		clock:    clock.AtRate(TickRate, maxTicksPerFrame),
 		recordTo: config.RecordTo,
@@ -81,7 +83,7 @@ func New(config Config, setup Setup) (*Engine, error) {
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Features: features})
 	if err != nil {
 		return nil, err
 	}
@@ -98,14 +100,16 @@ func New(config Config, setup Setup) (*Engine, error) {
 // screen, the input and the actions of the tick and applying the changes of the stack they queued,
 // and fills the frame with the textures created since the last frame and what the scenes draw
 // between the last two ticks, which the recorder of the config is given first with the clips the
-// ticks played. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
-// window, the stack is empty or the replay of the config has played, the error of a scene that
-// fails to enter, an error matching ErrDiverged when a tick of the replay leaves another state than
-// it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
-// visit other values than they captured. Any error ends the game, every scene on the stack exiting,
-// top first.
+// ticks played, asking for the pixels of the screen where the screenshots were asked for them and
+// keeping those the driver gave for the frame before. It returns driver.ErrQuit, presenting
+// nothing, when the user asks to close the window, the stack is empty or the replay of the config
+// has played, the error of a scene that fails to enter, an error matching ErrDiverged when a tick
+// of the replay leaves another state than it left when recorded, and snapshot.ErrMismatch when a
+// restore of the Timeline meets scenes that visit other values than they captured. Any error ends
+// the game, every scene on the stack exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
+	e.screenshots.receive(input.Screenshot)
 
 	if err := e.simulate(input); err != nil {
 		e.scenes.end(&e.context)
@@ -114,6 +118,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 		return err
 	}
 	e.present(input, frame)
+	e.screenshots.request(frame)
 
 	return nil
 }
@@ -124,8 +129,8 @@ func (e *Engine) Timeline() *Timeline {
 	return &e.timeline
 }
 
-// Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for
-// it on a goroutine of its own.
+// Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for it
+// on a goroutine of its own.
 func (e *Engine) Mix(samples []float32) {
 	e.audio.mix(samples)
 }
@@ -312,8 +317,8 @@ func (e *Engine) restore(capture *Capture) error {
 	return e.stream.Err()
 }
 
-// follow records the tick, as it was read, in the record of the config and checks the state it
-// left against the hash the replay of the config recorded it with, with either set.
+// follow records the tick, as it was read, in the record of the config and checks the state it left
+// against the hash the replay of the config recorded it with, with either set.
 //
 //engine:simulation
 func (e *Engine) follow(tick journal.Tick, recorded uint64) error {

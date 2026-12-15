@@ -60,7 +60,7 @@ func TestTextures_CreateFromImage(t *testing.T) {
 			services = s
 
 			return &scripted{}, nil
-		})
+		}, driver.Features{})
 		assert.NoError(t, err)
 		d := headless.New()
 		d.Input.Elapsed = tick
@@ -135,7 +135,7 @@ func assertRefusedInTick(t *testing.T, ask func(services engine.Services)) {
 		return &scripted{script: script{1: func(*engine.Context) {
 			ask(services)
 		}}}, nil
-	})
+	}, driver.Features{})
 	assert.NoError(t, err)
 	d := headless.New()
 	d.Input.Elapsed = tick
@@ -159,7 +159,7 @@ func created(t *testing.T, create func(services engine.Services)) creating {
 		create(services)
 
 		return &scripted{}, nil
-	})
+	}, driver.Features{})
 	assert.NoError(t, err)
 	d := headless.New()
 	assert.NoError(t, d.Step(e, 1))

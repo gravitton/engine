@@ -43,27 +43,39 @@ type Game struct {
 	// for the frame the game ends in.
 	Watch func(picture *image.RGBA)
 
-	t         testing.TB
-	driver    *headless.Driver
-	engine    *engine.Engine
-	recording *engine.LastFrame
-	ended     bool
+	t           testing.TB
+	driver      *headless.Driver
+	engine      *engine.Engine
+	recording   *engine.LastFrame
+	screenshots *engine.Screenshots
+	ended       bool
 }
 
 // Start returns the game of the setup and the config, its recorder replaced by the game's own, on a
 // screen of the size of its window, the setup given the features of the headless driver.
 func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	t.Helper()
-	recording := &engine.LastFrame{}
-	config.FrameRecorder = recording
-	e, err := engine.New(config, setup)
+	g := &Game{t: t, driver: headless.New(), recording: &engine.LastFrame{}}
+	g.Input = &g.driver.Input
+	g.Input.Screen = config.WindowSize()
+	config.FrameRecorder = g.recording
+
+	e, err := engine.New(config, g.keep(setup), g.driver.Features())
 	if err != nil {
 		t.Fatalf("enginetest: the setup failed: %v", failure{err})
 	}
-	d := headless.New()
-	d.Input.Screen = config.WindowSize()
+	g.engine = e
 
-	return &Game{Input: &d.Input, t: t, driver: d, engine: e, recording: recording}
+	return g
+}
+
+// keep returns the setup, keeping the screenshots of the services it is given for Capture.
+func (g *Game) keep(setup engine.Setup) engine.Setup {
+	return func(services engine.Services) (engine.Scene, error) {
+		g.screenshots = services.Screenshots
+
+		return setup(services)
+	}
 }
 
 // Step runs the given number of frames, up to the one the game ends in, and none of a game that
@@ -78,18 +90,18 @@ func (g *Game) Step(frames int) {
 		return
 	}
 
-	g.run(g.engine, frames)
+	g.run(frames)
 }
 
 // run runs the given number of frames of the handler, failing the test on an error of a frame, as
 // Step does.
-func (g *Game) run(handler driver.Handler, frames int) {
+func (g *Game) run(frames int) {
 	g.t.Helper()
 	if g.ended {
 		return
 	}
 
-	if err := g.driver.Step(handler, frames); err != nil {
+	if err := g.driver.Step(g.engine, frames); err != nil {
 		g.ended = true
 		*g.recording = engine.LastFrame{}
 		if !errors.Is(err, driver.ErrQuit) {
@@ -238,7 +250,8 @@ func (g *Game) Plays() []audio.Play {
 // or nil where the game ended before or in that frame. The frames that do not ask draw nothing.
 func (g *Game) Capture() *image.RGBA {
 	g.t.Helper()
-	g.run(capturing{g.engine}, 1)
+	g.screenshots.Capture()
+	g.run(1)
 	if g.ended {
 		return nil
 	}
@@ -260,19 +273,6 @@ func (g *Game) Capture() *image.RGBA {
 // close. The frame it ended in drew and played nothing.
 func (g *Game) IsEnded() bool {
 	return g.ended
-}
-
-// capturing is the engine of a game asking every frame it runs for the pixels of the screen.
-type capturing struct {
-	*engine.Engine
-}
-
-// Frame runs the frame of the engine and asks for its screenshot.
-func (c capturing) Frame(input *driver.Input, frame *driver.Frame) error {
-	err := c.Engine.Frame(input, frame)
-	frame.Capture = true
-
-	return err
 }
 
 // Center returns the point of the screen the center of the sprite of the command is drawn at.

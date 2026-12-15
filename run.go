@@ -11,7 +11,7 @@ import (
 // scene is popped or the driver fails, and returns the error of New or the failure. It must be
 // called on the main goroutine.
 func Run(config Config, setup Setup, d driver.Driver) error {
-	e, err := New(config, setup)
+	e, err := New(config, setup, d.Features())
 	if err != nil {
 		return err
 	}
@@ -66,4 +66,10 @@ type Services struct {
 	Audio *Audio
 	// Assets loads the files of the game.
 	Assets *Assets
+	// Screenshots asks for the pixels of the screen.
+	Screenshots *Screenshots
+	// Features are what the driver provides beyond the contract, so a game leaves out what it
+	// lacks, a volume where it plays no sound; never read by a tick, which plays the same on every
+	// driver.
+	Features driver.Features
 }
