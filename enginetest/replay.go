@@ -37,8 +37,8 @@ func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play fu
 
 // CheckReplayFile plays the replay written to the file back on a game of the config and the setup,
 // to its end, so a run recorded on one machine is checked on another. It fails the test, through
-// Fatalf, where the file cannot be read or holds no replay, and where a tick played back diverges
-// from the state it left when recorded.
+// Fatalf, where the file cannot be read or holds no replay, where the replay started from state laid
+// out otherwise, and where a tick played back diverges from the state it left when recorded.
 func CheckReplayFile(t testing.TB, config engine.Config, setup engine.Setup, path string) {
 	t.Helper()
 	replay := &engine.Replay{}

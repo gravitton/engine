@@ -12,9 +12,10 @@ import (
 )
 
 func TestJournal_Encoder(t *testing.T) {
-	t.Run("writes a save of the seed, the history and the count of runs", func(t *testing.T) {
+	t.Run("writes a save of the seed, the history, the layout and the count of runs", func(t *testing.T) {
 		var j journal.Journal
 		j.Reset(0x0102, 30)
+		j.SetLayout(0x0304)
 
 		data, _ := j.Encoder().AppendBinary(nil)
 		d, err := save.NewDecoder(data)
@@ -22,6 +23,7 @@ func TestJournal_Encoder(t *testing.T) {
 		assert.Equal(t, d.Version(), uint32(1))
 		assert.Equal(t, d.Uint64(), uint64(0x0102))
 		assert.Equal(t, d.Uint(), uint64(30))
+		assert.Equal(t, d.Uint64(), uint64(0x0304))
 		assert.Equal(t, d.Uint(), uint64(0))
 		assert.NoError(t, d.Err())
 	})
@@ -31,6 +33,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 	t.Run("reads back the journal encoded", func(t *testing.T) {
 		j := &journal.Journal{}
 		j.Reset(5, 600)
+		j.SetLayout(7)
 		for i, tick := range []journal.Tick{idle, idle, pressed, {Screen: geom.Sz(-3, 5)}} {
 			j.Append(tick, uint64(i))
 		}
@@ -56,7 +59,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 			{"a run cut short", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				e.Uint(1)
-			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 23}},
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 31}},
 			{"a run of no tick", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 0, state)
@@ -83,7 +86,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				runOf(e, 1, state)
 				e.Uint64(0)
 				e.Bool(true)
-			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 493, "size": 1}},
+			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 501, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -140,10 +143,12 @@ func savedOf(version uint32, write func(e *save.Encoder)) []byte {
 	return data
 }
 
-// headerOf writes the header of a journal of seed zero and no history, with the count of runs.
+// headerOf writes the header of a journal of seed zero, no history and a layout of zero, with the
+// count of runs.
 func headerOf(e *save.Encoder, runs uint64) {
 	e.Uint64(0)
 	e.Uint(0)
+	e.Uint64(0)
 	e.Uint(runs)
 }
 

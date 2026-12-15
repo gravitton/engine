@@ -146,18 +146,9 @@ func (s *scene) Snapshot(stream *snapshot.Stream) {
 
 //engine:simulation
 func (s *scene) Tick(context *engine.Context) {
-	s.history, s.kept, s.cursor = context.Timeline.Cap(), context.Timeline.Len(), context.Timeline.Cursor()
 	actions := context.Actions
 	clicked := actions.Pressed.Contains(click)
-	switch {
-	case actions.Held.ContainsAny(goBack, goForward):
-		s.rewinding = true
-	case clicked:
-		s.rewinding = false
-	}
-	if s.rewinding {
-		context.Timeline.Step(int(actions.Held.Sign(goBack, goForward)))
-		s.keep(context.Timeline, actions)
+	if !context.Timeline.IsRerun() && s.rewind(context.Timeline, actions, clicked) {
 		return
 	}
 
@@ -185,6 +176,29 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	s.drawClock(world)
 	s.drawSlots(world)
 	s.drawHistory(world)
+}
+
+// rewind reads the history for its bar, steps through it while R or F is held, standing at the tick
+// it reached once they are let go until a click goes on live, and reports whether the tick rewound
+// rather than played. It is left out of a tick run again, which was live when it first ran.
+//
+//engine:simulation
+func (s *scene) rewind(timeline *engine.Timeline, actions input.Actions, clicked bool) bool {
+	s.history, s.kept, s.cursor = timeline.Cap(), timeline.Len(), timeline.Cursor()
+	switch {
+	case actions.Held.ContainsAny(goBack, goForward):
+		s.rewinding = true
+	case clicked:
+		s.rewinding = false
+	}
+	if !s.rewinding {
+		return false
+	}
+
+	timeline.Step(int(actions.Held.Sign(goBack, goForward)))
+	s.keep(timeline, actions)
+
+	return true
 }
 
 // keep keeps the moment in the slot whose keep is pressed, or returns to the one whose return is,

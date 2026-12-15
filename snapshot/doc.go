@@ -15,6 +15,10 @@
 // process alone, and the type of every value, so a restore into other values than were captured
 // fails with [ErrMismatch].
 //
+// A stream of [HashLayout] hashes what the values are, not what they hold: their types, and the
+// kinds and names of the fields within them, the same on every architecture, so state recorded by
+// one build can be told apart from that of a build that lays it out otherwise.
+//
 // A stream allocates nothing as it hashes, nor as it captures once its capture has room, nor as it
 // restores, unless it restores a slice longer than its capacity.
 package snapshot

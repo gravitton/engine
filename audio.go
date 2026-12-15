@@ -13,11 +13,12 @@ import (
 // driver. It mixes the clips playing into the stereo stream of a driver with audio, and on any
 // other driver they play silent.
 type Audio struct {
-	mutex sync.Mutex
-	clips [][]float32
-	mixer mixer.Mixer
-	plays []audio.Play
-	last  audio.Voice
+	mutex  sync.Mutex
+	clips  [][]float32
+	mixer  mixer.Mixer
+	plays  []audio.Play
+	last   audio.Voice
+	unseen *bool
 }
 
 // Load returns the clip of the buffer, both channels of a mono buffer alike, resampled linearly to
@@ -42,7 +43,9 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 // the order asked, and asks nothing of the zero clip, which plays in the zero voice. The number is
 // the next whether the clip plays or not: one asked to play while the most clips that play at
 // once, sixty-four, are playing is dropped, a voice Stop finds nothing of; a looping one keeps its
-// place until it is stopped. It panics with ErrUnknownClip for a clip the audio did not load.
+// place until it is stopped. A tick run unseen numbers the voice and plays nothing, since the clip
+// reached the world when the tick first ran. It panics with ErrUnknownClip for a clip the audio
+// did not load.
 func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	if clip == 0 {
 		return 0
@@ -54,8 +57,12 @@ func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	if int(clip) > len(a.clips) {
 		panic(errors.Wrap(ErrUnknownClip).WithField("clip", int(clip)))
 	}
-	a.plays = append(a.plays, audio.Play{Clip: clip, Playback: playback})
 	a.last++
+	if a.unseen != nil && *a.unseen {
+		return a.last
+	}
+
+	a.plays = append(a.plays, audio.Play{Clip: clip, Playback: playback})
 	a.mixer.Start(a.last, a.clips[clip-1], playback)
 
 	return a.last

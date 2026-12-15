@@ -24,8 +24,12 @@ func (s *Saves) Write(path string, save *save.Encoder) {
 }
 
 // flush writes what the ticks asked since the last flush on a goroutine of its own, once every
-// write asked before has landed.
-func (s *Saves) flush() {
+// write asked before has landed, and drops it where the ticks ran unseen.
+func (s *Saves) flush(unseen bool) {
+	if unseen {
+		clear(s.asked)
+		s.asked = s.asked[:0]
+	}
 	if len(s.asked) == 0 {
 		return
 	}

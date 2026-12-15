@@ -5,30 +5,41 @@ package engine
 import (
 	"github.com/gravitton/container"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/snapshot"
 )
 
-// Timeline is the history of a game: a capture of each of its last ticks, as many as
-// Config.Rewind holds, and a cursor at the tick the game is at, which Step moves along them. Its
+// checkpointInterval is how many ticks the history keeps between two of its captures: a step
+// restores the capture at or before the tick it moves to and runs the ticks after it again.
+const checkpointInterval = TickRate / 4
+
+// Timeline is the history of a game: its last ticks, as many as Config.Rewind holds, and a cursor
+// at the tick the game is at, which Step moves along them. It keeps the input of every tick and a
+// capture of the state every so many ticks, and a step restores the capture at or before the tick
+// it moves to and runs the ticks after it again, unseen, on the input they were given, so a long
+// history costs the memory of its captures and a step back the ticks between two of them. Its
 // changes are asked in a tick and applied after it, as those of the stack, and a change asked
-// outside a tick is applied after the next one. A live tick, one that asks for no Step, is captured
+// outside a tick is applied after the next one. A live tick, one that asks for no Step, is kept
 // after it, dropping the ticks ahead of the cursor first and the oldest once the history is full;
-// a tick that asks for a Step is not, since it restores one already kept, so the ticks ahead stay
-// until a live tick drops them. With no history it keeps nothing, and still captures and restores
-// the captures a game keeps.
+// a tick that asks for a Step is not, since it goes back to one already kept, so the ticks ahead
+// stay until a live tick drops them. With no history it keeps nothing, and still captures and
+// restores the captures a game keeps.
 type Timeline struct {
-	ring     container.Deque[*Capture]
+	moments  container.Deque[moment]
+	spare    []*Capture
 	capacity int
+	oldest   int
 	cursor   int
-	kept     int
 	restored *Capture
 	stepped  bool
+	rerun    bool
 	captures []*Capture
 }
 
 // Len returns the number of ticks the history keeps, those ahead of the cursor included.
 func (t *Timeline) Len() int {
-	return t.kept
+	return t.moments.Len() - t.oldest
 }
 
 // Cap returns the number of ticks the history keeps at most, those of Config.Rewind.
@@ -39,7 +50,15 @@ func (t *Timeline) Cap() int {
 // Cursor returns the index of the tick the game is at among those the history keeps, the oldest
 // at zero, and zero with none kept. The ticks past it are those a forward step returns to.
 func (t *Timeline) Cursor() int {
-	return t.cursor
+	return max(t.cursor-t.oldest, 0)
+}
+
+// IsRerun reports whether the tick runs again from the history, after a step, rather than live:
+// it ran live once with the state and the input it is given again, and must do what it did then. A
+// scene that keeps a mode of its own outside its snapshot, as a player's tool rewinding the game
+// does, leaves it alone in a tick run again, which is as it was when the tick first ran.
+func (t *Timeline) IsRerun() bool {
+	return t.rerun
 }
 
 // Capture fills the capture with the state the tick leaves, after any restore it asks for.
@@ -51,8 +70,9 @@ func (t *Timeline) Capture(capture *Capture) {
 // changes of the stack it queued are dropped. No scene is told of the scenes that leave the stack
 // or return to it, and each scene of the capture is drawn at its state restored until it ticks
 // again. Every voice numbered after the capture stops, and the next clip played takes the number
-// after its last voice again; a sound that ended since is not played again. The tick is captured into the history as a live one. An empty capture restores nothing.
-// Of the restores a tick asks for, the last is applied.
+// after its last voice again; a sound that ended since is not played again. The tick is kept in
+// the history as a live one. An empty capture restores nothing. Of the restores a tick asks for,
+// the last is applied.
 func (t *Timeline) Restore(capture *Capture) {
 	if capture.IsEmpty() {
 		return
@@ -61,18 +81,18 @@ func (t *Timeline) Restore(capture *Capture) {
 	t.restored, t.stepped = capture, false
 }
 
-// Step moves the cursor the given number of ticks along the history and restores the tick it is
-// at after the tick that asks, as Restore does: back for a negative number and forward along the
-// ticks gone back from for a positive one, stopping at the oldest and the newest kept, and staying
-// at the tick of the cursor for zero. A tick that asks for a step in every tick runs the game
-// backwards, forwards or holds it still. With no tick kept it does nothing.
+// Step moves the cursor the given number of ticks along the history and puts the game back at the
+// tick it is at after the tick that asks, as Restore does: back for a negative number and forward
+// along the ticks gone back from for a positive one, stopping at the oldest and the newest kept,
+// and staying at the tick of the cursor for zero. A tick that asks for a step in every tick runs
+// the game backwards, forwards or holds it still. With no tick kept it does nothing.
 func (t *Timeline) Step(ticks int) {
-	if t.kept == 0 {
+	if t.Len() == 0 {
 		return
 	}
 
-	t.cursor = min(max(t.cursor+ticks, 0), t.kept-1)
-	t.restored, t.stepped = t.ring.At(t.cursor), true
+	t.cursor = t.oldest + min(max(t.Cursor()+ticks, 0), t.Len()-1)
+	t.restored, t.stepped = nil, true
 }
 
 // isLive reports whether the history keeps the tick asked of it: it keeps ticks, and the tick asks
@@ -81,21 +101,60 @@ func (t *Timeline) isLive() bool {
 	return t.capacity > 0 && !t.stepped
 }
 
-// next returns the capture of a live tick, put after the cursor: a capture of a tick dropped from
-// ahead of the cursor, a new one while the history is not full, and the oldest once it is.
-func (t *Timeline) next() *Capture {
-	at := min(t.cursor+1, t.kept)
-	if at == t.capacity {
-		oldest, _ := t.ring.PopFront()
-		t.ring.PushBack(oldest)
-		at--
+// keep keeps a live tick after the cursor, given its input and the actions it read, dropping the
+// ticks ahead of the cursor first and the oldest once the history is full, and returns the capture
+// to fill with the state it left where it is a checkpoint: the first kept, one after a restore,
+// whose state no tick before it gives, and one every checkpointInterval ticks; nil otherwise.
+func (t *Timeline) keep(tick journal.Tick, actions input.Actions, restored bool) *Capture {
+	for t.moments.Len() > t.cursor+1 {
+		dropped, _ := t.moments.PopBack()
+		t.drop(dropped)
 	}
-	if at == t.ring.Len() {
-		t.ring.PushBack(&Capture{})
-	}
-	t.cursor, t.kept = at, at+1
 
-	return t.ring.At(at)
+	var checkpoint *Capture
+	if restored || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
+		checkpoint = t.captureOf()
+	}
+	t.moments.PushBack(moment{tick: tick, actions: actions, checkpoint: checkpoint})
+	t.cursor = t.moments.Len() - 1
+
+	t.oldest = max(t.moments.Len()-t.capacity, 0)
+	for t.checkpointAt(t.oldest) > 0 {
+		dropped, _ := t.moments.PopFront()
+		t.drop(dropped)
+		t.oldest--
+		t.cursor--
+	}
+
+	return checkpoint
+}
+
+// checkpointAt returns the index of the moment of the last checkpoint at or before the given one.
+func (t *Timeline) checkpointAt(index int) int {
+	for index > 0 && t.moments.At(index).checkpoint == nil {
+		index--
+	}
+
+	return index
+}
+
+// captureOf returns a capture to fill: one of a checkpoint dropped, or a new one.
+func (t *Timeline) captureOf() *Capture {
+	if len(t.spare) == 0 {
+		return &Capture{}
+	}
+
+	capture := t.spare[len(t.spare)-1]
+	t.spare = t.spare[:len(t.spare)-1]
+
+	return capture
+}
+
+// drop keeps the capture of the moment dropped, where it is a checkpoint, for a later one.
+func (t *Timeline) drop(dropped moment) {
+	if dropped.checkpoint != nil {
+		t.spare = append(t.spare, dropped.checkpoint)
+	}
 }
 
 // settle forgets what the tick asked, once applied.
@@ -103,6 +162,14 @@ func (t *Timeline) settle() {
 	clear(t.captures)
 	t.captures = t.captures[:0]
 	t.restored, t.stepped = nil, false
+}
+
+// moment is a tick the history keeps: the input it was given, the actions it read, and the capture
+// of the state it left where it is a checkpoint.
+type moment struct {
+	tick       journal.Tick
+	actions    input.Actions
+	checkpoint *Capture
 }
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was

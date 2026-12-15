@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
@@ -74,6 +75,27 @@ func TestTimeline_Cursor(t *testing.T) {
 			g.step(1)
 			assert.Equal(t, g.engine.Timeline().Cursor(), c.cursor)
 		}
+	})
+}
+
+func TestTimeline_IsRerun(t *testing.T) {
+	t.Run("is true of the ticks run again after a step alone", func(t *testing.T) {
+		var reruns []bool
+		s := countedOf(nil)
+		back := false
+		s.every = func(context *engine.Context) {
+			reruns = append(reruns, context.Timeline.IsRerun())
+			if back {
+				back = false
+				context.Timeline.Step(-1)
+			}
+		}
+		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g.step(4)
+		back = true
+		g.step(1)
+
+		assert.Equal(t, reruns, []bool{false, false, false, false, false, true, true})
 	})
 }
 
@@ -371,6 +393,125 @@ func TestTimeline_Step(t *testing.T) {
 		g.quits(1)
 		assert.Equal(t, played.count, recorded.count)
 		assert.Equal(t, played.count, int64(5))
+	})
+	t.Run("puts back a tick between two checkpoints, running the ticks after the one before again", func(t *testing.T) {
+		s := countedOf(nil)
+		g := startWith(t, engine.Config{Rewind: 2 * time.Second}, s)
+		g.step(100)
+
+		s.every = stepping(-37)
+		g.step(1)
+		assert.Equal(t, s.count, int64(63))
+		s.every = stepping(20)
+		g.step(1)
+		assert.Equal(t, s.count, int64(83))
+	})
+	t.Run("puts back the tick of a restore as it left it, not as the ticks before would", func(t *testing.T) {
+		var capture engine.Capture
+		s := countedOf(script{5: capturing(&capture), 20: restoring(&capture)})
+		g := startWith(t, engine.Config{Rewind: 2 * time.Second}, s)
+		g.step(22)
+		assert.Equal(t, s.count, int64(7))
+
+		s.every = stepping(-2)
+		g.step(1)
+		assert.Equal(t, s.count, int64(5))
+	})
+	t.Run("keeps the oldest ticks of a full history its checkpoints need", func(t *testing.T) {
+		s := countedOf(nil)
+		g := startWith(t, engine.Config{Rewind: 20 * tick}, s)
+		g.step(50)
+		assert.Equal(t, g.engine.Timeline().Len(), 20)
+
+		s.every = stepping(math.MinInt)
+		g.step(1)
+		assert.Equal(t, s.count, int64(31))
+	})
+	t.Run("plays no sound of the ticks it runs again", func(t *testing.T) {
+		var sounds *engine.Audio
+		var clip audio.Clip
+		s := countedOf(nil)
+		s.every = func(*engine.Context) {
+			sounds.Play(clip, audio.Playback{})
+		}
+		recording := &engine.LastFrame{}
+		e, err := engine.New(engine.Config{Rewind: time.Second}, func(services engine.Services) (engine.Scene, error) {
+			services.Watchers.Add(recording)
+			sounds = services.Audio
+			clip = sounds.Load(mono(0.5))
+
+			return s, nil
+		}, driver.Features{})
+		assert.NoError(t, err)
+		g := &game{Driver: headless.New(), t: t, engine: e, recording: recording}
+		g.step(30)
+
+		s.every = stepping(-10)
+		g.step(1)
+		assert.Empty(t, recording.Plays)
+	})
+	t.Run("fails the frame with ErrMismatch for a checkpoint of scenes that visit other values now", func(t *testing.T) {
+		var events []string
+		s := &shifty{told: *toldOf("shifty", &events), shiftsAt: 3}
+		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g.step(4)
+
+		s.every = stepping(-2)
+		assert.ErrorIs(t, g.Step(g.engine, 1), snapshot.ErrMismatch)
+	})
+	t.Run("fails the frame with the error of a scene a tick run again fails to enter", func(t *testing.T) {
+		var events []string
+		b := toldOf("b", &events)
+		a := countedOf(nil)
+		a.bindings = bindingsOf(jump, input.KeySpace)
+		back := false
+		a.every = func(context *engine.Context) {
+			if context.Actions.Pressed.Contains(jump) {
+				context.Scenes.Push(b, engine.KeepBelowTicking)
+			}
+			if back {
+				context.Timeline.Step(-1)
+			}
+		}
+		g := startWith(t, engine.Config{Rewind: time.Second}, a)
+		g.step(2)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(1)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(2)
+
+		b.failure = errSetup
+		back = true
+		assert.ErrorIs(t, g.Step(g.engine, 1), errSetup)
+	})
+	t.Run("fills the captures a tick run again asks for with the state it leaves", func(t *testing.T) {
+		var c engine.Capture
+		s := countedOf(nil)
+		s.bindings = bindingsOf(jump, input.KeySpace)
+		back, restore := false, false
+		s.every = func(context *engine.Context) {
+			if context.Actions.Pressed.Contains(jump) {
+				context.Timeline.Capture(&c)
+			}
+			if back {
+				context.Timeline.Step(-2)
+			}
+			if restore {
+				context.Timeline.Restore(&c)
+			}
+		}
+		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g.step(9)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(1)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(4)
+
+		back = true
+		g.step(1)
+		back, restore = false, true
+		g.step(1)
+		assert.Equal(t, s.count, int64(10))
 	})
 	t.Run("allocates nothing once the history is full", func(t *testing.T) {
 		s := countedOf(nil)

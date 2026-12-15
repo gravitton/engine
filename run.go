@@ -29,14 +29,25 @@ type Config struct {
 	// Seed seeds the random source of the Context, so one seed draws the same numbers on every
 	// run. PlayFrom replaces it with its own.
 	Seed uint64
-	// RecordTo, when set, is emptied and given the seed and the history of the game, and then
-	// records every tick: its input, the screen and the hash of the state it leaves.
+	// RecordTo, when set, is emptied and given the seed and the history of the game, the hash of
+	// the layout of its state once the first scene has entered, and then records every tick: its
+	// input, the screen and the hash of the state it leaves.
 	RecordTo *Replay
 	// PlayFrom, when set, is played in place of the input: the game runs from its seed and with its
 	// history, each tick given the input and the screen recorded, and ends after the last tick
-	// recorded. A tick that leaves another state than it left when recorded ends the frame with
-	// ErrDiverged.
+	// recorded. State laid out otherwise than when recorded ends the first frame with
+	// ErrOtherLayout once the first scene has entered, and a tick that leaves another state than
+	// it left when recorded ends the frame with ErrDiverged.
 	PlayFrom *Replay
+	// FastForward plays the ticks of PlayFrom unseen, every one in the first frame rather than at
+	// the rate of the clock: the sounds they play are dropped, though their voices are numbered,
+	// and the saves they ask for are not written, since they reached the world when recorded.
+	FastForward bool
+	// Resume hands the game to the input of the driver once PlayFrom has played its last tick,
+	// rather than ending it, from a tick that diverges, and from the first tick of a replay of
+	// another layout, each logged as a warning through slog rather than ending the frame: a game
+	// rebuilt goes on from its replay under its new code.
+	Resume bool
 	// Rewind is how long a history the Timeline keeps, in whole ticks, a capture of each. Zero or
 	// less keeps none and costs nothing. PlayFrom replaces it with its own.
 	Rewind time.Duration

@@ -239,10 +239,15 @@ func (s *Scenes) end(context *Context) {
 func (s *Scenes) restore(entries []sceneEntry) {
 	clear(s.entries)
 	s.entries = append(s.entries[:0], entries...)
+	s.freeze()
+	s.drop()
+}
+
+// freeze draws every scene on the stack at its state until it ticks again.
+func (s *Scenes) freeze() {
 	for i := range s.entries {
 		s.entries[i].frozen = true
 	}
-	s.drop()
 }
 
 // drop empties the queue, applying none of it and keeping its capacity.

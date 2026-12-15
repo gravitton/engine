@@ -1,5 +1,5 @@
 // Package journal records the ticks of a run: the seed it ran with, the length of its history, the
-// input and the screen of every tick, kept as runs of equal ticks, and the hash of the state each
+// hash of the layout of the state it started from, the input and the screen of every tick, kept as runs of equal ticks, and the hash of the state each
 // tick left, played back tick by tick and written as a save the same on every architecture.
 package journal
 
@@ -11,11 +11,12 @@ import (
 )
 
 // Journal is the ticks of a run, kept as runs of equal ticks, with the hash of the state each left,
-// and the seed and the length of the history the run ran with. The zero value holds no tick, of
-// seed zero and no history.
+// the seed and the length of the history the run ran with, and the hash of the layout of the state
+// it started from. The zero value holds no tick, of seed zero, no history and a layout of zero.
 type Journal struct {
 	seed    uint64
 	history int
+	layout  uint64
 	runs    []run
 	hashes  []uint64
 }
@@ -30,17 +31,27 @@ func (j *Journal) History() int {
 	return j.history
 }
 
+// Layout returns the hash of the layout of the state the run started from.
+func (j *Journal) Layout() uint64 {
+	return j.layout
+}
+
 // Len returns the number of ticks recorded.
 func (j *Journal) Len() int {
 	return len(j.hashes)
 }
 
-// Reset empties the journal for a run of the seed and the history of the number of ticks, keeping
-// its capacity.
+// Reset empties the journal for a run of the seed and the history of the number of ticks, of a
+// layout of zero, keeping its capacity.
 func (j *Journal) Reset(seed uint64, history int) {
-	j.seed, j.history = seed, history
+	j.seed, j.history, j.layout = seed, history, 0
 	j.runs = j.runs[:0]
 	j.hashes = j.hashes[:0]
+}
+
+// SetLayout stores the hash of the layout of the state the run started from.
+func (j *Journal) SetLayout(layout uint64) {
+	j.layout = layout
 }
 
 // Append records a tick: what it was given and the hash of the state it left.

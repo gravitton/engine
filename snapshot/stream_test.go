@@ -9,6 +9,89 @@ import (
 	"github.com/gravitton/errors/errorstest"
 )
 
+func TestHashLayout(t *testing.T) {
+	t.Run("is the same for values of one type whatever they hold", func(t *testing.T) {
+		assert.Equal(t, layoutOf(state{Count: 3, Speed: 1.5}), layoutOf(state{}))
+	})
+	t.Run("differs for a type laid out otherwise", func(t *testing.T) {
+		type named struct{ A, B int32 }
+		type renamed struct{ A, B int32 }
+		type fieldRenamed struct{ A, C int32 }
+		type reordered struct{ B, A int32 }
+		type widened struct {
+			A int32
+			B int64
+		}
+		type grown struct{ A, B, C int32 }
+		cases := []struct {
+			name   string
+			layout uint64
+		}{
+			{"of another name", layoutOf(renamed{})},
+			{"of a field of another name", layoutOf(fieldRenamed{})},
+			{"of its fields in another order", layoutOf(reordered{})},
+			{"of a field of another kind", layoutOf(widened{})},
+			{"of a field more", layoutOf(grown{})},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				assert.NotEqual(t, c.layout, layoutOf(named{}))
+			})
+		}
+	})
+	t.Run("differs for an array of another length", func(t *testing.T) {
+		assert.NotEqual(t, layoutOf([3]int8{}), layoutOf([2]int8{}))
+	})
+	t.Run("tells an int from an int64, whatever their size", func(t *testing.T) {
+		assert.NotEqual(t, layoutOf(int(0)), layoutOf(int64(0)))
+	})
+	t.Run("hashes a slice by the layout of its elements, whatever its length", func(t *testing.T) {
+		short, long, other := []state{{}}, []state{{}, {}, {}}, []kinds{{}}
+		first, second, third := snapshot.HashLayout(), snapshot.HashLayout(), snapshot.HashLayout()
+		first.Slice(&short)
+		second.Slice(&long)
+		third.Slice(&other)
+
+		assert.Equal(t, first.Sum(), second.Sum())
+		assert.NotEqual(t, first.Sum(), third.Sum())
+		assert.NotEqual(t, first.Sum(), layoutOf(state{}))
+	})
+	t.Run("hashes the layouts in the order visited", func(t *testing.T) {
+		first, second := uint8(1), int8(2)
+		forward, backward := snapshot.HashLayout(), snapshot.HashLayout()
+		forward.Value(&first)
+		forward.Value(&second)
+		backward.Value(&second)
+		backward.Value(&first)
+
+		assert.NotEqual(t, forward.Sum(), backward.Sum())
+	})
+	t.Run("is the hash of nothing for no value visited", func(t *testing.T) {
+		stream, untouched := snapshot.HashLayout(), snapshot.Stream{}
+
+		assert.Equal(t, stream.Sum(), untouched.Sum())
+	})
+	t.Run("is the same on every architecture", func(t *testing.T) {
+		assert.Equal(t, layoutOf(kinds{}), uint64(0xcc613fd03c645a7b))
+	})
+	t.Run("panics for a type that is not plain data, naming the field", func(t *testing.T) {
+		stream := snapshot.HashLayout()
+
+		errorstest.AssertPanicsWith(t, func() {
+			visitOf[withString](&stream)
+		}, snapshot.ErrNotPlain, map[string]any{"path": "snapshot_test.withString.S", "kind": "string"})
+	})
+	t.Run("allocates nothing", func(t *testing.T) {
+		value := state{Count: 1}
+		layoutOf(value)
+		assert.Allocates(t, func() {
+			stream := snapshot.HashLayout()
+			stream.Value(&value)
+			sumSink = stream.Sum()
+		}, 0)
+	})
+}
+
 func TestCaptureTo(t *testing.T) {
 	t.Run("captures the values visited, to be restored in the order captured", func(t *testing.T) {
 		count, at := state{Count: 3, Speed: 1.5, flag: true, Cells: [3]int16{1, 2, 3}}, kinds{Int8: -8, Complex64: complex(1, 2)}
@@ -522,6 +605,14 @@ func sum[T any](value T) uint64 {
 func sumOfSlice[E any](values []E) uint64 {
 	var stream snapshot.Stream
 	stream.Slice(&values)
+
+	return stream.Sum()
+}
+
+// layoutOf returns the hash of the layout of the value alone.
+func layoutOf[T any](value T) uint64 {
+	stream := snapshot.HashLayout()
+	stream.Value(&value)
 
 	return stream.Sum()
 }

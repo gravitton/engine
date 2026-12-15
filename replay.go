@@ -7,12 +7,14 @@ import (
 	"github.com/gravitton/errors"
 )
 
-// Replay is a recorded run of a game: the seed and the length of the history it ran with and, for
-// each of its ticks, the input and the screen the tick was given and the hash of the state it left.
+// Replay is a recorded run of a game: the seed and the length of the history it ran with, the hash
+// of how the state it started from is laid out, its types and their fields, and, for each of its
+// ticks, the input and the screen the tick was given and the hash of the state it left.
 // Config.RecordTo records one and Config.PlayFrom plays one back. The ticks are kept as runs of
 // equal input, so a run of ticks that held the same keys still takes the room of one. It is written
 // as a save is, behind a checksum and the version of its format, and is bound to the build that
-// recorded it. The zero value has recorded no tick.
+// recorded it: one of state laid out otherwise is refused before it ticks. The zero value has
+// recorded no tick.
 type Replay struct {
 	journal journal.Journal
 }
@@ -23,7 +25,7 @@ func (r *Replay) Seed() uint64 {
 }
 
 // MarshalBinary implements encoding.BinaryMarshaler: the save of the seed, the length of the
-// history, the runs of input and the hash of every tick, the same on every architecture. It never
+// history, the layout, the runs of input and the hash of every tick, the same on every architecture. It never
 // fails.
 func (r *Replay) MarshalBinary() ([]byte, error) {
 	return r.journal.Encoder().AppendBinary(nil)

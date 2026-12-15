@@ -152,6 +152,13 @@ func TestCheckReplayFile(t *testing.T) {
 		enginetest.CheckReplayFile(failing, engine.Config{}, setup, path)
 		assert.Equal(t, failing.messages, []string{`enginetest: the game failed: err.msg="engine: replay diverged" err.fields.tick=1 err.fields.ticks=4`})
 	})
+	t.Run("fails a replay of state laid out otherwise", func(t *testing.T) {
+		failing := &failures{TB: t}
+		path := recordedRestless(t, nil)
+
+		enginetest.CheckReplayFile(failing, engine.Config{}, setupOf(&probe{}), path)
+		assert.Equal(t, failing.messages, []string{`enginetest: the game failed: err.msg="engine: replay of another layout"`})
+	})
 	t.Run("fails a file that cannot be read", func(t *testing.T) {
 		failing := &failures{TB: t}
 		path := filepath.Join(t.TempDir(), "missing.replay")

@@ -21,18 +21,19 @@ const (
 // The modes of a stream.
 const (
 	modeHash mode = iota
+	modeHashLayout
 	modeCapture
 	modeRestore
 )
 
-// Stream visits state, value by value, to hash it, to capture it, or to restore a capture into
-// it. The zero value hashes and has visited nothing; CaptureTo and RestoreFrom return the others.
+// Stream visits state, value by value, to hash it or its layout, to capture it, or to restore a
+// capture into it. The zero value hashes and has visited nothing; HashLayout, CaptureTo and
+// RestoreFrom return the others.
 type Stream struct {
 	// mode is what the stream does with the values it visits.
 	mode mode
-	// hash is the 64-bit FNV-1a hash of the values a hashing stream visited, xor its offset basis,
-	// so that the zero value holds the hash of nothing.
-	hash uint64
+	// hash is the hash of the values a hashing stream visited, or of their layout.
+	hash fnv
 	// capture is the capture a capturing stream fills and a restoring stream reads.
 	capture *Capture
 	// restored is the number of values a restoring stream has put back.
@@ -41,6 +42,13 @@ type Stream struct {
 	offset int
 	// failed reports whether a restoring stream met a value the capture does not hold next.
 	failed bool
+}
+
+// HashLayout returns a stream that hashes how the values it visits are laid out, not what they
+// hold: the type of each, the kind of every number and the name of every field within it, and the
+// length of every array, the same on every architecture.
+func HashLayout() Stream {
+	return Stream{mode: modeHashLayout}
 }
 
 // CaptureTo returns a stream that captures the values it visits into the capture, emptied first
@@ -105,10 +113,10 @@ func (s *Stream) Visit(pointer any) {
 	s.elements(layout, target.UnsafePointer(), length)
 }
 
-// Sum returns the hash of the values a hashing stream visited, and the hash of nothing for a
-// stream that captures or restores.
+// Sum returns the hash of the values a hashing stream visited, or of their layout for a stream of
+// HashLayout, and the hash of nothing for a stream that captures or restores.
 func (s *Stream) Sum() uint64 {
-	return s.hash ^ hashOffset
+	return s.hash.sum()
 }
 
 // Err returns ErrMismatch for a restoring stream that visited other values than its capture
@@ -122,12 +130,15 @@ func (s *Stream) Err() error {
 	return nil
 }
 
-// begin starts the visit of a value of the type: a capturing stream records the type, and a
-// restoring stream reports whether the capture holds a value of the type next, failing for good
-// once it does not.
+// begin starts the visit of a value of the type: a stream of the layout hashes its layout and
+// visits nothing within it, a capturing stream records the type, and a restoring stream reports
+// whether the capture holds a value of the type next, failing for good once it does not.
 func (s *Stream) begin(t reflect.Type) bool {
 	switch s.mode {
 	case modeHash:
+	case modeHashLayout:
+		s.hash = s.hash.word(layoutHashOf(t))
+		return false
 	case modeCapture:
 		s.capture.types = append(s.capture.types, t)
 	case modeRestore:
@@ -192,12 +203,7 @@ func (s *Stream) visit(layout layout, pointer unsafe.Pointer) {
 // mix mixes the number of the leaf within memory into the hash, a byte at a time.
 func (s *Stream) mix(leaf leaf, memory []byte) {
 	bytes, size := leaf.littleEndian(memory)
-	hash := s.hash ^ hashOffset
-	for _, b := range bytes[:size] {
-		hash ^= uint64(b)
-		hash *= hashPrime
-	}
-	s.hash = hash ^ hashOffset
+	s.hash = s.hash.bytes(bytes[:size])
 }
 
 // Capture is the state a stream captured, to be restored by the same process: the numbers of
@@ -217,6 +223,7 @@ type layout struct {
 	size   uintptr
 	leaves []leaf
 	runs   []leaf
+	hash   uint64
 }
 
 // layoutsByType holds the layout of every type of plain data a stream has visited. It holds no
@@ -234,10 +241,20 @@ func layoutOf(t reflect.Type) layout {
 	}
 
 	leaves := appendLeaves(nil, t, 0, t.String())
-	found := layout{size: t.Size(), leaves: leaves, runs: runsOf(leaves)}
+	found := layout{size: t.Size(), leaves: leaves, runs: runsOf(leaves), hash: fnv(0).layout(t).sum()}
 	layoutsByType.Store(t, found)
 
 	return found
+}
+
+// layoutHashOf returns the hash of the layout of a value of the type, or of a slice of plain data,
+// and panics with ErrNotPlain for one that is not plain data.
+func layoutHashOf(t reflect.Type) uint64 {
+	if t.Kind() == reflect.Slice {
+		return fnv(0).word(uint64(reflect.Slice)).word(layoutOf(t.Elem()).hash).sum()
+	}
+
+	return layoutOf(t).hash
 }
 
 // leaf is a range of bytes within a value of plain data, a number or a run of them: where it
@@ -320,6 +337,58 @@ func runsOf(leaves []leaf) []leaf {
 	}
 
 	return runs
+}
+
+// fnv is a 64-bit FNV-1a hash, held xor its offset basis, so that the zero value is the hash of
+// nothing.
+type fnv uint64
+
+// sum returns the hash.
+func (h fnv) sum() uint64 {
+	return uint64(h) ^ hashOffset
+}
+
+// bytes returns the hash with the bytes mixed in, one at a time.
+func (h fnv) bytes(bytes []byte) fnv {
+	hash := h.sum()
+	for _, b := range bytes {
+		hash ^= uint64(b)
+		hash *= hashPrime
+	}
+
+	return fnv(hash ^ hashOffset)
+}
+
+// word returns the hash with the bytes of the word mixed in, lowest first.
+func (h fnv) word(word uint64) fnv {
+	var bytes [8]byte
+	binary.LittleEndian.PutUint64(bytes[:], word)
+
+	return h.bytes(bytes[:])
+}
+
+// text returns the hash with the length of the text and its bytes mixed in, so that no two texts
+// in a row mix as another two do.
+func (h fnv) text(text string) fnv {
+	return h.word(uint64(len(text))).bytes([]byte(text))
+}
+
+// layout returns the hash with how a value of plain data of the type is laid out mixed in: its
+// type and kind, the length and the element of an array, and the name and the type of every field
+// of a struct, none of the sizes and offsets that differ between architectures.
+func (h fnv) layout(t reflect.Type) fnv {
+	h = h.text(t.String()).word(uint64(t.Kind()))
+	switch t.Kind() {
+	case reflect.Array:
+		return h.word(uint64(t.Len())).layout(t.Elem())
+	case reflect.Struct:
+		for i := range t.NumField() {
+			h = h.text(t.Field(i).Name).layout(t.Field(i).Type)
+		}
+		return h
+	default:
+		return h
+	}
 }
 
 // mode is what a stream does with the values it visits.

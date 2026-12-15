@@ -12,12 +12,13 @@ import (
 // version is the version of the save Encoder writes, the one UnmarshalBinary reads.
 const version = 1
 
-// Encoder returns an encoder of the save of the journal: the seed and the length of the history,
-// the runs of ticks, and the hash of every tick, the same on every architecture.
+// Encoder returns an encoder of the save of the journal: the seed, the length of the history and the
+// hash of the layout, the runs of ticks, and the hash of every tick, the same on every architecture.
 func (j *Journal) Encoder() *save.Encoder {
 	e := save.NewEncoder(version)
 	e.Uint64(j.seed)
 	e.Uint(uint64(j.history))
+	e.Uint64(j.layout)
 	e.Uint(uint64(len(j.runs)))
 	for _, r := range j.runs {
 		r.encode(e)
@@ -43,7 +44,7 @@ func (j *Journal) UnmarshalBinary(data []byte) error {
 		return errors.Wrap(ErrNotJournal).WithField("reason", "another version").WithField("version", d.Version())
 	}
 
-	decoded := Journal{seed: d.Uint64(), history: int(min(d.Uint(), math.MaxInt))}
+	decoded := Journal{seed: d.Uint64(), history: int(min(d.Uint(), math.MaxInt)), layout: d.Uint64()}
 	ticks := 0
 	for count := d.Uint(); uint64(len(decoded.runs)) < count; {
 		r, err := decodeRun(d, ticks)

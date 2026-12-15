@@ -484,9 +484,12 @@ func (p *Play) Snapshot(stream *snapshot.Stream) {
 }
 ```
 
-A replay is written to a file by `WriteFile` and read back by `ReadFile`, as a save is, behind a
-checksum, and in a test `enginetest.CheckReplay` records a run, plays it back and names any value
-of the scene it ends holding otherwise.
+A replay is bound to the build that recorded it. It holds a hash of how the state it started from is
+laid out, the types visited and their fields, and one of state laid out otherwise is refused with
+`engine.ErrOtherLayout` before its first tick, rather than diverging at it. A replay is written to a
+file by `WriteFile` and read back by `ReadFile`, as a save is, behind a checksum, and in a test
+`enginetest.CheckReplay` records a run, plays it back and names any value of the scene it ends
+holding otherwise.
 
 ### Rewind
 

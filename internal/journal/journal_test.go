@@ -40,6 +40,28 @@ func TestJournal_History(t *testing.T) {
 	})
 }
 
+func TestJournal_Layout(t *testing.T) {
+	t.Run("is zero for the zero journal", func(t *testing.T) {
+		var j journal.Journal
+
+		assert.Equal(t, j.Layout(), uint64(0))
+	})
+	t.Run("is the layout last stored", func(t *testing.T) {
+		var j journal.Journal
+		j.SetLayout(3)
+
+		j.SetLayout(9)
+		assert.Equal(t, j.Layout(), uint64(9))
+	})
+	t.Run("is zero again after a reset", func(t *testing.T) {
+		var j journal.Journal
+		j.SetLayout(3)
+
+		j.Reset(1, 0)
+		assert.Equal(t, j.Layout(), uint64(0))
+	})
+}
+
 func TestJournal_Len(t *testing.T) {
 	t.Run("counts every tick appended, runs of equal ticks included", func(t *testing.T) {
 		j := journalOf(idle, idle, pressed, idle)

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/gravitton/engine/audio"
@@ -38,6 +39,9 @@ type Engine struct {
 
 	recordTo *Replay
 	playFrom *Replay
+	forward  bool
+	resume   bool
+	unseen   bool
 	player   journal.Player
 	stream   snapshot.Stream
 
@@ -65,6 +69,8 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 		clock:    clock.AtRate(TickRate, maxTicksPerFrame),
 		recordTo: config.RecordTo,
 		playFrom: config.PlayFrom,
+		forward:  config.FastForward,
+		resume:   config.Resume,
 	}
 	e.assets = Assets{
 		files:     config.Files,
@@ -81,6 +87,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.context.Timeline = &e.timeline
 	e.context.Saves = &e.saves
 	e.textures.ticking = &e.ticking
+	e.audio.unseen = &e.unseen
 	e.watchers.ticking = &e.ticking
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
@@ -106,8 +113,9 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 // for them and keeping those the driver gave for the frame before, and asking for the window the
 // game asked for. It returns driver.ErrQuit, presenting nothing, when the user asks to close the
 // window, the stack is empty or the replay of the config has played, the error of a scene that
-// fails to enter, an error matching ErrDiverged when a tick of the replay leaves another state than
-// it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
+// fails to enter, ErrOtherLayout when the replay started from state laid out otherwise, before its
+// first tick ticks a scene, an error matching ErrDiverged when a tick of the replay leaves another
+// state than it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
 // visit other values than they captured. Any error ends the game, every scene on the stack exiting,
 // top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
@@ -116,7 +124,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	if err := e.simulate(input); err != nil {
 		e.scenes.end(&e.context)
-		e.saves.flush()
+		e.saves.flush(false)
 		e.saves.wait()
 		return err
 	}
@@ -168,6 +176,9 @@ func (e *Engine) simulate(input *driver.Input) error {
 
 	e.tracker.Sample(input, e.scale(input))
 	e.statistics = FrameStatistics{Elapsed: input.Elapsed, Dropped: e.clock.Advance(input.Elapsed)}
+	if err := e.fastForward(e.points(input)); err != nil {
+		return err
+	}
 
 	for e.clock.Step() {
 		e.statistics.Ticks++
@@ -185,8 +196,11 @@ func (e *Engine) simulate(input *driver.Input) error {
 //
 //engine:simulation
 func (e *Engine) step(screen geom.Size[int]) error {
-	if e.isReplayDone() {
+	if e.isReplayDone() && !e.resume {
 		return driver.ErrQuit
+	}
+	if e.isReplayDone() {
+		e.playFrom = nil
 	}
 
 	e.ticking = true
@@ -198,10 +212,10 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	}
 
 	e.tick()
-	if err := e.settle(); err != nil {
+	if err := e.settle(tick); err != nil {
 		return err
 	}
-	e.saves.flush()
+	e.saves.flush(e.unseen)
 
 	if err := e.follow(tick, recorded); err != nil {
 		return err
@@ -218,6 +232,34 @@ func (e *Engine) step(screen geom.Size[int]) error {
 //engine:simulation
 func (e *Engine) endTick() {
 	e.ticking = false
+}
+
+// fastForward runs every tick the replay of the config has left to play, unseen, where it fast
+// forwards, the screen given to the ticks that read it of the driver.
+//
+//engine:simulation
+func (e *Engine) fastForward(screen geom.Size[int]) error {
+	if !e.forward {
+		return nil
+	}
+
+	e.unseen = true
+	defer e.endUnseen()
+
+	for e.playFrom != nil && !e.player.IsDone() {
+		if err := e.step(screen); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// endUnseen ends the ticks run unseen.
+//
+//engine:simulation
+func (e *Engine) endUnseen() {
+	e.unseen = false
 }
 
 // isReplayDone reports whether the replay of the config has played its last tick.
@@ -244,7 +286,8 @@ func (e *Engine) read(screen geom.Size[int]) (journal.Tick, uint64) {
 }
 
 // start enters the scene of setup at the start of the first tick, so it is given the screen and the
-// input of the tick, and does nothing after.
+// input of the tick, and follows the layout of the state the run starts from then. It does nothing
+// after.
 //
 //engine:simulation
 func (e *Engine) start() error {
@@ -254,8 +297,11 @@ func (e *Engine) start() error {
 
 	first := e.first
 	e.first = nil
+	if err := e.scenes.enter(first, KeepNone, &e.context); err != nil {
+		return err
+	}
 
-	return e.scenes.enter(first, KeepNone, &e.context)
+	return e.followLayout()
 }
 
 // tick ticks the scenes on the actions of the tick, read through their bindings, and clears what
@@ -268,19 +314,25 @@ func (e *Engine) tick() {
 	e.tracker.Clear()
 }
 
-// settle applies what the tick asked of the stack and the timeline: a restore in place of the
-// changes of the stack, then the captures asked for, and then the capture of a live tick into the
-// history.
+// settle applies what the tick asked of the stack and the timeline: a restore or a step in place of
+// the changes of the stack, then the captures asked for, and then keeps a live tick, given its input,
+// in the history.
 //
 //engine:simulation
-func (e *Engine) settle() error {
-	if e.timeline.restored == nil {
+func (e *Engine) settle(tick journal.Tick) error {
+	restored, stepped := e.timeline.restored, e.timeline.stepped
+	if restored == nil && !stepped {
 		if err := e.scenes.apply(&e.context); err != nil {
 			return err
 		}
 	}
-	if e.timeline.restored != nil {
-		if err := e.restore(e.timeline.restored); err != nil {
+	if restored != nil {
+		if err := e.restore(restored); err != nil {
+			return err
+		}
+	}
+	if stepped {
+		if err := e.rewind(); err != nil {
 			return err
 		}
 	}
@@ -289,9 +341,63 @@ func (e *Engine) settle() error {
 		e.capture(capture)
 	}
 	if e.timeline.isLive() {
-		e.capture(e.timeline.next())
+		if checkpoint := e.timeline.keep(tick, e.context.Actions, restored != nil); checkpoint != nil {
+			e.capture(checkpoint)
+		}
 	}
 	e.timeline.settle()
+
+	return nil
+}
+
+// rewind puts the game back at the tick of the cursor of the history: it restores the checkpoint at
+// or before it and runs the ticks after that again, unseen, on the input and from the actions they
+// were given, keeping the screen, the input and the actions of the tick that stepped, and filling
+// the captures those ticks ask for with the state each leaves.
+//
+//engine:simulation
+func (e *Engine) rewind() error {
+	at := e.timeline.cursor
+	from := e.timeline.checkpointAt(at)
+	if err := e.restore(e.timeline.moments.At(from).checkpoint); err != nil {
+		return err
+	}
+
+	screen, state, actions, unseen := e.context.Screen, e.context.Input, e.context.Actions, e.unseen
+	e.unseen, e.timeline.rerun = true, true
+	e.context.Actions = e.timeline.moments.At(from).actions
+	for index := from + 1; index <= at; index++ {
+		if err := e.rerun(e.timeline.moments.At(index)); err != nil {
+			return err
+		}
+	}
+	e.context.Screen, e.context.Input, e.context.Actions, e.unseen = screen, state, actions, unseen
+	e.timeline.rerun = false
+	e.scenes.freeze()
+
+	return nil
+}
+
+// rerun runs the tick of the moment again on the input it was given, and applies what it asks of
+// the stack and the captures it fills; a step or a restore it asks is ignored, since the tick was
+// live when it first ran, and the history is left as it is.
+//
+//engine:simulation
+func (e *Engine) rerun(moment moment) error {
+	e.context.Screen, e.context.Input = moment.tick.Screen, moment.tick.State
+	e.context.Actions = e.scenes.actions(e.context.Actions, e.context.Input)
+	captures, cursor := len(e.timeline.captures), e.timeline.cursor
+	e.scenes.tick(&e.context)
+	e.timeline.cursor, e.timeline.restored, e.timeline.stepped = cursor, nil, true
+
+	if err := e.scenes.apply(&e.context); err != nil {
+		return err
+	}
+	for _, capture := range e.timeline.captures[captures:] {
+		e.capture(capture)
+	}
+	e.timeline.captures = e.timeline.captures[:captures]
+	e.saves.flush(true)
 
 	return nil
 }
@@ -322,8 +428,35 @@ func (e *Engine) restore(capture *Capture) error {
 	return e.stream.Err()
 }
 
-// follow records the tick, as it was read, in the record of the config and checks the state it left
-// against the hash the replay of the config recorded it with, with either set.
+// followLayout records the hash of the layout of the state in the record of the config and checks
+// it against the layout the replay of the config started from, with either set.
+//
+//engine:simulation
+func (e *Engine) followLayout() error {
+	if e.recordTo == nil && e.playFrom == nil {
+		return nil
+	}
+
+	e.stream = snapshot.HashLayout()
+	e.visit(&e.stream)
+	layout := e.stream.Sum()
+	if e.recordTo != nil {
+		e.recordTo.journal.SetLayout(layout)
+	}
+
+	if e.playFrom != nil && layout != e.playFrom.journal.Layout() && !e.resume {
+		return errors.Wrap(ErrOtherLayout)
+	}
+	if e.playFrom != nil && layout != e.playFrom.journal.Layout() {
+		slog.Warn("replay", "err", errors.Wrap(ErrOtherLayout))
+		e.playFrom = nil
+	}
+
+	return nil
+}
+
+// follow records the tick, as it was read, in the record of the config and checks the state it
+// left against the hash the replay of the config recorded it with, with either set.
 //
 //engine:simulation
 func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
@@ -337,7 +470,13 @@ func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
 	}
 
 	if e.playFrom != nil && hash != recorded {
-		return errors.Wrap(ErrDiverged).WithField("tick", e.player.Played()).WithField("ticks", e.playFrom.journal.Len())
+		diverged := errors.Wrap(ErrDiverged).WithField("tick", e.player.Played()).WithField("ticks", e.playFrom.journal.Len())
+		if !e.resume {
+			return diverged
+		}
+
+		slog.Warn("replay", "err", diverged)
+		e.playFrom = nil
 	}
 
 	return nil

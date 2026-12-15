@@ -10,6 +10,9 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/save"
 	"github.com/gravitton/engine/snapshot"
@@ -136,6 +139,27 @@ func TestReplay(t *testing.T) {
 		g.quits(1)
 		assert.Equal(t, s.ticks, 0)
 	})
+	t.Run("returns ErrOtherLayout for a replay that started from state laid out otherwise, before a scene ticks", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 3, nil)
+		var events []string
+		g := startWith(t, engine.Config{PlayFrom: replay}, toldOf("other", &events))
+
+		err := g.Step(g.engine, 1)
+		assert.ErrorIs(t, err, engine.ErrOtherLayout)
+		assert.Equal(t, err.Error(), "engine: replay of another layout")
+		assert.Equal(t, events, []string{"other enter", "other exit"})
+	})
+	t.Run("resumes the input of the driver from the first tick of a replay of another layout, logging it", func(t *testing.T) {
+		logged := warnings(t)
+		replay := recordTaped(t, engine.Config{}, 3, nil)
+		var events []string
+		other := toldOf("other", &events)
+		g := startWith(t, engine.Config{PlayFrom: replay, Resume: true}, other)
+
+		g.step(2)
+		assert.Equal(t, other.ticks, 2)
+		assert.Contains(t, logged.String(), "engine: replay of another layout")
+	})
 	t.Run("returns ErrDiverged for a tick that leaves another state than it left when recorded", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 5, nil)
 		g, s := startTaped(t, engine.Config{PlayFrom: replay})
@@ -145,6 +169,62 @@ func TestReplay(t *testing.T) {
 		err := g.Step(g.engine, 1)
 		assert.ErrorIs(t, err, engine.ErrDiverged)
 		errorstest.AssertFields(t, err, map[string]any{"tick": 3, "ticks": 5})
+	})
+	t.Run("fast forwards every tick recorded in the first frame, and ends after the last", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 5, nil)
+		g, s := startTaped(t, engine.Config{PlayFrom: replay, FastForward: true})
+
+		g.quits(1)
+		assert.Equal(t, s.ticks, 5)
+	})
+	t.Run("returns ErrDiverged from the frame that fast forwards to a tick that diverges", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 5, nil)
+		g, s := startTaped(t, engine.Config{PlayFrom: replay, FastForward: true})
+		s.drift = 3
+
+		assert.ErrorIs(t, g.Step(g.engine, 1), engine.ErrDiverged)
+		assert.Equal(t, s.ticks, 3)
+	})
+	t.Run("plays no sound and writes no save of a tick fast forwarded, numbering its voices", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "a.save")
+		var voices []audio.Voice
+		replay := &engine.Replay{}
+		recording := startSounding(t, engine.Config{RecordTo: replay}, path, &voices)
+		recording.step(3)
+		recording.Input.Close = true
+		recording.quits(1)
+		assert.NoError(t, os.Remove(path))
+
+		played := voices
+		voices = nil
+		g := startSounding(t, engine.Config{PlayFrom: replay, FastForward: true, Resume: true}, path, &voices)
+		g.step(1)
+		assert.Equal(t, voices, append(played, played[len(played)-1]+1))
+		assert.Equal(t, g.recording.Plays, []audio.Play{{Clip: 1}})
+		g.Input.Close = true
+		g.quits(1)
+		assert.Equal(t, savedAt(t, path), uint64(4))
+	})
+	t.Run("resumes the input of the driver after the last tick", func(t *testing.T) {
+		replay := recordTaped(t, engine.Config{}, 5, nil)
+		g, s := startTaped(t, engine.Config{PlayFrom: replay, FastForward: true, Resume: true})
+
+		g.step(1)
+		assert.Equal(t, s.ticks, 6)
+		g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		g.step(1)
+		assert.Equal(t, s.ticks, 7)
+		assert.True(t, s.inputs[6].Keys.Held.Contains(input.KeyShiftLeft))
+	})
+	t.Run("resumes the input of the driver from a tick that diverges, logging it", func(t *testing.T) {
+		logged := warnings(t)
+		replay := recordTaped(t, engine.Config{}, 5, nil)
+		g, s := startTaped(t, engine.Config{PlayFrom: replay, Resume: true})
+		s.drift = 3
+
+		g.step(6)
+		assert.Equal(t, s.ticks, 6)
+		assert.Contains(t, logged.String(), "engine: replay diverged")
 	})
 	t.Run("checks the random source beside the scenes", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 3, nil)
@@ -206,6 +286,7 @@ func TestReplay_MarshalBinary(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, d.Uint64(), uint64(0x0102))
 	assert.Equal(t, d.Uint(), uint64(engine.TickRate))
+	assert.NotEqual(t, d.Uint64(), uint64(0))
 }
 
 func TestReplay_UnmarshalBinary(t *testing.T) {
@@ -356,6 +437,31 @@ func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *g
 	}
 
 	return config.RecordTo
+}
+
+// startSounding returns the game of the config, its frames watched, whose scene plays a clip every
+// tick, keeping the voice it plays in, and asks for a save of the number of the tick at the path.
+func startSounding(t *testing.T, config engine.Config, path string, voices *[]audio.Voice) *game {
+	t.Helper()
+	recording := &engine.LastFrame{}
+	var sounds *engine.Audio
+	var clip audio.Clip
+	ticks := uint64(0)
+	scene := &scripted{every: func(context *engine.Context) {
+		ticks++
+		*voices = append(*voices, sounds.Play(clip, audio.Playback{}))
+		writing(path, ticks)(context)
+	}}
+	e, err := engine.New(config, func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(recording)
+		sounds = services.Audio
+		clip = sounds.Load(mono(0.5))
+
+		return scene, nil
+	}, driver.Features{})
+	assert.NoError(t, err)
+
+	return &game{Driver: headless.New(), t: t, engine: e, recording: recording}
 }
 
 // startTaped returns the game of a taped scene of the config, binding Space to jump.

@@ -36,6 +36,9 @@ var (
 	// ErrDiverged is returned by Engine.Frame when a tick of Config.PlayFrom leaves another state
 	// than it left when recorded.
 	ErrDiverged = errors.Sentinel("engine: replay diverged")
+	// ErrOtherLayout is returned by Engine.Frame when Config.PlayFrom started from state laid out
+	// otherwise than the game's: a replay recorded by a build of other state.
+	ErrOtherLayout = errors.Sentinel("engine: replay of another layout")
 	// ErrNotReplay is returned by Replay.UnmarshalBinary and Replay.ReadFile for bytes
 	// Replay.MarshalBinary did not write.
 	ErrNotReplay = errors.Sentinel("engine: not a replay")
