@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"path/filepath"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -12,6 +13,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/save"
 	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
@@ -41,6 +43,16 @@ func TestStart(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, watched, 1)
 		assert.Length(t, g.Commands(), 2)
+	})
+	t.Run("ends a game still running once the test is done, the files it asked to write landed", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "kept.save")
+
+		t.Run("writing", func(t *testing.T) {
+			g := enginetest.Start(t, engine.Config{}, setupOf(&writer{path: path}))
+			g.Step(1)
+		})
+		_, err := save.ReadFile(path)
+		assert.NoError(t, err)
 	})
 	t.Run("fails the test on an error of the setup", func(t *testing.T) {
 		failing := &failures{TB: t}
@@ -505,6 +517,16 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 }
 
 // outline is a scene that fills the triangle of triangleAt the count of frames it drew.
+type writer struct {
+	path string
+}
+
+func (w *writer) Tick(context *engine.Context) {
+	context.Saves.Write(w.path, save.NewEncoder(1))
+}
+
+func (w *writer) Draw(*engine.Screen, float64) {}
+
 type outline struct {
 	frames int
 	path   draw.Path

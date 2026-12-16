@@ -1,0 +1,82 @@
+//engine:simulation
+
+package main
+
+import (
+	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/ui"
+)
+
+// pause is a menu above the play, dimmed and drawn beneath it and standing still: to go on, by its
+// button, Escape or the east button of a gamepad, to change the settings, and to leave the run for
+// the title.
+type pause struct {
+	game     *game
+	root     ui.Root
+	bindings *input.Bindings
+	resume   ui.Button
+	settings ui.Button
+	leave    ui.Button
+}
+
+// newPause returns the pause of the game.
+func newPause(g *game) *pause {
+	p := &pause{game: g, bindings: backBindings()}
+	p.resume = ui.Button{Text: "Resume", OnClick: p.resumeGame}
+	p.settings = ui.Button{Text: "Settings", OnClick: p.openSettings}
+	p.leave = ui.Button{Text: "Title", OnClick: p.leaveGame}
+	p.root = ui.Root{Theme: g.theme.Theme, Child: &ui.Panel{Style: &g.theme.dim, Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
+		Children: []ui.Widget{&ui.Label{Text: "Paused", Style: &g.theme.title}, &p.resume, &p.settings, &p.leave},
+		Spacing:  spacing,
+		Align:    ui.AlignFill,
+	}}}}}
+
+	return p
+}
+
+// Enter gives the focus to the resume button, so the keys and a gamepad start at it.
+func (p *pause) Enter(*engine.Context) error {
+	p.root.Focus(&p.resume)
+
+	return nil
+}
+
+// Pause lets go of the pointer and the focus as the settings go above the pause.
+func (p *pause) Pause(context *engine.Context) {
+	p.root.Leave(context)
+}
+
+// Resume gives the focus back to the resume button.
+func (p *pause) Resume(*engine.Context) {
+	p.root.Focus(&p.resume)
+}
+
+func (p *pause) Bindings() *input.Bindings {
+	return p.bindings
+}
+
+func (p *pause) Tick(context *engine.Context) {
+	if context.Actions.Pressed.Contains(back) {
+		context.Scenes.Pop()
+	}
+
+	p.root.Tick(context)
+}
+
+func (p *pause) Draw(screen *engine.Screen, _ float64) {
+	p.root.Draw(screen)
+}
+
+func (p *pause) resumeGame(event *ui.Event) {
+	event.Context().Scenes.Pop()
+}
+
+func (p *pause) openSettings(event *ui.Event) {
+	event.Context().Scenes.Push(p.game.settings, engine.KeepNone)
+}
+
+// leaveGame leaves the run, the play and its tools with it, for the title alone.
+func (p *pause) leaveGame(event *ui.Event) {
+	event.Context().Scenes.Reset(p.game.title.after(""))
+}

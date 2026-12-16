@@ -8,7 +8,9 @@
 // Start fails the test on an error of the setup, and Step on an error of a frame, such as a replay
 // that diverged, through Fatalf, so a game is started in the test or the section that steps it. A
 // game that ends, its last scene popped or its window asked to close, fails nothing: it runs no
-// further frame, and reads back as a game that drew and played nothing.
+// further frame, and reads back as a game that drew and played nothing. A game still running when
+// its test is done is ended then, its window closed, so the files it asked to write land before the
+// directories of the test are removed.
 //
 // CheckReplay records a game through the steps a test gives and plays the recording back, failing
 // the test where the playback parts from the recording: a tick that diverges, or a value of the
@@ -63,8 +65,11 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	e, err := engine.New(config, g.keep(setup), g.driver.Features())
 	if err != nil {
 		t.Fatalf("enginetest: the setup failed: %v", failure{err})
+
+		return g
 	}
 	g.engine = e
+	t.Cleanup(g.end)
 
 	return g
 }
@@ -275,6 +280,14 @@ func (g *Game) Capture() *image.RGBA {
 // close. The frame it ended in drew and played nothing.
 func (g *Game) IsEnded() bool {
 	return g.ended
+}
+
+// end closes the window of a game still running, so it ends and the files it asked to write land;
+// it is registered after the setup ran, so it runs before the removal of any directory the setup
+// asked of the test.
+func (g *Game) end() {
+	g.Input.Close = true
+	g.run(1)
 }
 
 // Center returns the point of the screen the center of the sprite of the command is drawn at.

@@ -85,6 +85,10 @@ hundred lines in files split by subject, its README showing which steps it uses 
 28. [debug](tutorial/28-debug) – a box of bouncing balls under the debug tools: a console of
     commands, an overlay of the frames and the balls, a loop of the last seconds, bug reports, and a
     rebuild that goes on where the game stood.
+29. **[platformer](tutorial/29-platformer)** · **game** – a hero run and jumped across three dark
+    caves, shooting slimes and collecting coins on the way to the flag, under a title, a pause and
+    settings: a level of solid tiles a body stands on, runs into and falls between, drawn at its
+    pixel size and lit.
 
 ## Showcase
 
