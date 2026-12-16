@@ -41,6 +41,7 @@ type Engine struct {
 	playFrom *Replay
 	forward  bool
 	resume   bool
+	diverged bool
 	checked  bool
 	unseen   bool
 	player   journal.Player
@@ -495,7 +496,8 @@ func (e *Engine) restore(capture *Capture, stop bool) error {
 }
 
 // followLayout records the hash of the layout of the state in the record of the config and checks
-// it against the layout the replay of the config started from, with either set.
+// it against the layout the replay of the config started from, with either set; resumed, a replay
+// of another layout plays on unchecked.
 //
 //engine:simulation
 func (e *Engine) followLayout() error {
@@ -515,14 +517,15 @@ func (e *Engine) followLayout() error {
 	}
 	if e.playFrom != nil && layout != e.playFrom.journal.Layout() {
 		slog.Warn("replay", "err", errors.Wrap(ErrOtherLayout))
-		e.playFrom = nil
+		e.diverged = true
 	}
 
 	return nil
 }
 
 // follow records the tick, as it was read, in the record of the config and checks the state it
-// left against the hash the replay of the config recorded it with, with either set.
+// left against the hash the replay of the config recorded it with, with either set, until a tick
+// resumed has diverged.
 //
 //engine:simulation
 func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
@@ -535,14 +538,14 @@ func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
 		e.recordTo.journal.Append(tick, hash)
 	}
 
-	if e.playFrom != nil && hash != recorded {
+	if e.playFrom != nil && !e.diverged && hash != recorded {
 		diverged := errors.Wrap(ErrDiverged).WithField("tick", e.player.Played()).WithField("ticks", e.playFrom.journal.Len())
 		if !e.resume {
 			return diverged
 		}
 
 		slog.Warn("replay", "err", diverged)
-		e.playFrom = nil
+		e.diverged = true
 	}
 
 	return nil

@@ -10,9 +10,12 @@ import (
 // Loop plays the history of the game over and over while it loops, from the oldest tick kept to the
 // newest and round again, each tick run again on the input it was given: the last seconds before a
 // bug, seen again and again while the code that causes it is edited and the game rebuilt. It is a
-// scene a game pushes above its play, keeping it drawn and ticking beneath, started and stopped by
-// its toggle key, and the play goes on live from where the loop stood once it stops. It needs a
-// history, Config.Rewind; with none it plays nothing. Its zero value is stopped and toggled by F5.
+// scene a game pushes above its play and its other tools, keeping them drawn and ticking beneath,
+// so its toggle key reaches it whatever they take, and the play goes on live from where the loop
+// stood once it stops. While it loops, every scene beneath it shows the history, a tool as it stood
+// then, and what is pressed or typed into them is undone with the tick; a rebuild plays the run
+// again and loops on under the new code. It needs a history, Config.Rewind; with none it plays
+// nothing. Its zero value is stopped and toggled by F5.
 type Loop struct {
 	// Toggle is the key that starts and stops the loop; KeyNone takes F5.
 	Toggle input.Key

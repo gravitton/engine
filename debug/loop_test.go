@@ -47,6 +47,24 @@ func TestLoop_Tick(t *testing.T) {
 		g.Press(input.KeyF6)
 		assert.True(t, loop.IsLooping())
 	})
+	t.Run("stops by its toggle above a console the history shows open", func(t *testing.T) {
+		console := &debug.Console{}
+		loop := &debug.Loop{}
+		g := enginetest.Start(t, engine.Config{Rewind: 10 * tick}, func(services engine.Services) (engine.Scene, error) {
+			console.Theme = themeOf(services.Textures)
+			return &tooled{tools: []engine.Scene{console, loop}}, nil
+		})
+		g.Step(1)
+		g.Press(input.KeyBackquote)
+		g.Step(20)
+		g.Press(input.KeyBackquote)
+
+		g.Press(input.KeyF5)
+		g.Step(3)
+		assert.True(t, console.IsShown())
+		g.Press(input.KeyF5)
+		assert.False(t, loop.IsLooping())
+	})
 	t.Run("plays nothing with no history", func(t *testing.T) {
 		g, play, _ := startLoop(t, 0)
 		g.Step(5)
@@ -100,4 +118,23 @@ func (c *counting) Tick(*engine.Context) {
 }
 
 func (c *counting) Draw(*engine.Screen, float64) {
+}
+
+// tooled is a play under tools, which it pushes over it as it enters, the last on top.
+type tooled struct {
+	tools []engine.Scene
+}
+
+func (p *tooled) Enter(context *engine.Context) error {
+	for _, tool := range p.tools {
+		context.Scenes.Push(tool, engine.KeepBelowTicking|engine.KeepBelowDrawn)
+	}
+
+	return nil
+}
+
+func (p *tooled) Tick(*engine.Context) {
+}
+
+func (p *tooled) Draw(*engine.Screen, float64) {
 }

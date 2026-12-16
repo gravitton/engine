@@ -36,8 +36,9 @@ type Inspector interface {
 // above its play, keeping it drawn and ticking beneath, shown and hidden by its toggle key, and a
 // FrameWatcher the game adds to the watchers of its services, which it learns the frames from. It
 // shows the mean and the 99th percentile of the time of the last frames, measured again every
-// thirty, the ticks, the draws and the vertices of the last frame, and the lines of the report of
-// its inspectors; shown, it allocates the lines it draws. Its zero value is hidden, toggled by F3,
+// thirty, the ticks, the draws and the vertices of the last frame, where the game stands in its
+// history, in seconds back from the newest tick kept and the seconds kept, with a history, and the
+// lines of the report of its inspectors; shown, it allocates the lines it draws. Its zero value is hidden, toggled by F3,
 // and draws its lines in the zero font, which draws nothing.
 type Overlay struct {
 	// Font is the font of the lines of the overlay.
@@ -53,6 +54,7 @@ type Overlay struct {
 	sorted     []time.Duration
 	frames     int
 	last       engine.FrameStatistics
+	timeline   *engine.Timeline
 	timing     string
 	counts     string
 	lines      []string
@@ -85,18 +87,19 @@ func (o *Overlay) Watch(_ engine.Drawing, _ []audio.Play, statistics engine.Fram
 }
 
 // Tick shows or hides the overlay where its toggle is pressed in a tick run live, which a tick run
-// again leaves alone, since the overlay is no part of the game.
+// again leaves alone, since the overlay is no part of the game, and keeps the history it shows.
 //
 //engine:simulation
 func (o *Overlay) Tick(context *engine.Context) {
+	o.timeline = context.Timeline
 	if !context.Timeline.IsRerun() && context.Input.Keys.Pressed.Contains(o.toggle()) {
 		o.shown = !o.shown
 	}
 }
 
 // Draw records, while the overlay is shown, what its inspectors draw, and its lines in the top-left
-// corner of the screen over a dark box: the statistics of the frames and the report the inspectors
-// filled, which it then empties.
+// corner of the screen over a dark box: the statistics of the frames, where the game stands in its
+// history, and the report the inspectors filled, which it then empties.
 func (o *Overlay) Draw(screen *engine.Screen, _ float64) {
 	if !o.shown {
 		return
@@ -107,7 +110,11 @@ func (o *Overlay) Draw(screen *engine.Screen, _ float64) {
 		inspector.Inspect(screen, &o.report)
 	}
 
-	o.lines = append(append(o.lines[:0], o.timing, o.counts), o.report.lines...)
+	o.lines = append(o.lines[:0], o.timing, o.counts)
+	if o.timeline != nil && o.timeline.Len() > 0 {
+		o.lines = append(o.lines, o.history())
+	}
+	o.lines = append(o.lines, o.report.lines...)
 	width := 0.0
 	for _, line := range o.lines {
 		width = max(width, o.Font.Measure(line).Width)
@@ -140,6 +147,14 @@ func (o *Overlay) measure() {
 	o.counts = "ticks " + strconv.Itoa(o.last.Ticks) + "  draws " + strconv.Itoa(o.last.Draws) + "  vertices " + strconv.Itoa(o.last.Vertices)
 }
 
+// history returns the line of where the game stands in its history: the seconds back from the
+// newest tick kept, and the seconds kept.
+func (o *Overlay) history() string {
+	back := o.timeline.Len() - 1 - o.timeline.Cursor()
+
+	return "history " + o.seconds(-back) + " of " + o.seconds(o.timeline.Len())
+}
+
 // toggle returns the key that shows and hides the overlay.
 //
 //engine:simulation
@@ -149,6 +164,11 @@ func (o *Overlay) toggle() input.Key {
 	}
 
 	return o.Toggle
+}
+
+// seconds returns the number of ticks in seconds, to a tenth.
+func (o *Overlay) seconds(ticks int) string {
+	return strconv.FormatFloat(float64(ticks)/engine.TickRate, 'f', 1, 64) + " s"
 }
 
 // milliseconds returns the duration in milliseconds, to a tenth.

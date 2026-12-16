@@ -136,7 +136,7 @@ func TestConsole_Tick(t *testing.T) {
 
 		g.Press(input.KeyBackquote)
 		assert.True(t, console.Claim(input.State{}).Contains(input.DeviceKeyboard))
-		assert.True(t, console.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(320.0, 355)}}).Contains(input.DeviceMouse))
+		assert.True(t, console.Claim(input.State{Mouse: input.Mouse{Cursor: geom.Pt(320.0, 5)}}).Contains(input.DeviceMouse))
 	})
 	t.Run("allocates nothing to tick hidden", func(t *testing.T) {
 		g, _ := start(t)
@@ -154,7 +154,7 @@ func TestConsole_Draw(t *testing.T) {
 	g.Press(input.KeyBackquote)
 	g.Type("abc")
 	g.Step(1)
-	assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"> abc"})
+	assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"type help for the commands", "> abc_"})
 }
 
 func TestConsole_Snapshot(t *testing.T) {

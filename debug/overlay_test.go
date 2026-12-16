@@ -106,6 +106,30 @@ func TestOverlay_Tick(t *testing.T) {
 		g.Press(input.KeyF3)
 		assert.False(t, overlay.IsShown())
 	})
+	t.Run("shows where the game stands in its history, back from the newest tick kept", func(t *testing.T) {
+		overlay := &debug.Overlay{}
+		g := enginetest.Start(t, engine.Config{Rewind: time.Second}, func(services engine.Services) (engine.Scene, error) {
+			overlay.Font = text.BasicFont(services.Textures)
+			return &tooled{tools: []engine.Scene{overlay, &debug.Loop{}}}, nil
+		})
+		g.Step(1)
+		g.Press(input.KeyF3)
+		g.Step(28)
+		assert.Equal(t, linesOf(g, overlay), []string{"history 0.0 s of 0.5 s"})
+
+		g.Press(input.KeyF5)
+		g.Step(10)
+		assert.Equal(t, linesOf(g, overlay), []string{"history -0.3 s of 0.5 s"})
+	})
+	t.Run("shows no history without one", func(t *testing.T) {
+		g, overlay := startOverlay(t)
+
+		g.Press(input.KeyF3)
+		g.Step(1)
+		assert.False(t, slices.ContainsFunc(linesOf(g, overlay), func(line string) bool {
+			return strings.HasPrefix(line, "history")
+		}))
+	})
 	t.Run("is toggled by a key of its own", func(t *testing.T) {
 		g, overlay := startOverlay(t)
 		overlay.Toggle = input.KeyF2

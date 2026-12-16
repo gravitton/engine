@@ -106,7 +106,7 @@ func (c *Console) Tick(context *engine.Context) {
 		c.run(line, !context.Timeline.IsRerun())
 	}
 	if len(c.line) != typed || keys.Pressed.ContainsAny(input.KeyEnter, input.KeyNumpadEnter) {
-		c.prompt.Text = "> " + string(c.line)
+		c.prompt.Text = c.promptOf()
 	}
 
 	if c.root.Child == nil {
@@ -116,7 +116,8 @@ func (c *Console) Tick(context *engine.Context) {
 	c.root.Tick(context)
 }
 
-// Draw records the console along the bottom of the screen while it is shown.
+// Draw records the console along the top of the screen while it is shown: the lines it answered,
+// a hint to type help before any, over the line typed and its caret.
 func (c *Console) Draw(screen *engine.Screen, _ float64) {
 	if !c.shown {
 		return
@@ -147,14 +148,14 @@ func (c *Console) toggle() input.Key {
 	return c.Toggle
 }
 
-// build lays the console out: the lines it answered over the line typed, in a panel along the
-// bottom of the screen.
+// build lays the console out: the lines it answered over the line typed, in a panel along the top
+// of the screen.
 //
 //engine:simulation
 func (c *Console) build() {
-	c.log = ui.Label{Align: ui.AlignStart, Wrap: true, Text: strings.Join(c.lines, "\n")}
-	c.prompt = ui.Label{Align: ui.AlignStart, Text: "> " + string(c.line)}
-	c.root.Child = &ui.Anchor{Y: ui.AlignEnd, X: ui.AlignFill, Child: &ui.Panel{Child: &ui.Column{
+	c.log = ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logOf()}
+	c.prompt = ui.Label{Align: ui.AlignStart, Text: c.promptOf()}
+	c.root.Child = &ui.Anchor{Y: ui.AlignStart, X: ui.AlignFill, Child: &ui.Panel{Child: &ui.Column{
 		Children: []ui.Widget{&c.log, &c.prompt},
 		Align:    ui.AlignFill,
 	}}}
@@ -219,7 +220,25 @@ func (c *Console) print(text string) {
 		c.lines = slices.Delete(c.lines, 0, len(c.lines)-keptLines)
 	}
 
-	c.log.Text = strings.Join(c.lines, "\n")
+	c.log.Text = c.logOf()
+}
+
+// logOf returns the text of the lines the console shows, or the hint to type help before any.
+//
+//engine:simulation
+func (c *Console) logOf() string {
+	if len(c.lines) == 0 {
+		return "type help for the commands"
+	}
+
+	return strings.Join(c.lines, "\n")
+}
+
+// promptOf returns the line typed after the prompt, with the caret at its end.
+//
+//engine:simulation
+func (c *Console) promptOf() string {
+	return "> " + string(c.line) + "_"
 }
 
 // names returns the names of the commands the console knows, help among them, in order.

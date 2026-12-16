@@ -82,6 +82,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
     and made while ranged.
 27. [ui](tutorial/27-ui) – the menus of a game, a title, settings and a popup to quit: widgets laid
     out in a tree, driven by the mouse, the keys or a gamepad and drawn with a theme.
+28. [debug](tutorial/28-debug) – a box of bouncing balls under the debug tools: a console of
+    commands, an overlay of the frames and the balls, a loop of the last seconds, bug reports, and a
+    rebuild that goes on where the game stood.
 
 ## Showcase
 

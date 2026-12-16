@@ -4,6 +4,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/gravitton/engine/debug"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/text"
 )
 
 var (
@@ -102,11 +104,30 @@ func TestReporter_Watch(t *testing.T) {
 }
 
 func TestReporter_Draw(t *testing.T) {
-	reporter, _ := reporterIn(t, t.TempDir())
-	g := startReporter(t, reporter)
+	t.Run("draws nothing before a report", func(t *testing.T) {
+		reporter, _ := reporterIn(t, t.TempDir())
+		g := startReporter(t, reporter)
 
-	g.Step(1)
-	assert.Empty(t, g.Commands())
+		g.Step(1)
+		assert.Empty(t, g.Commands())
+	})
+	t.Run("says where it wrote the report along the top of the screen, for a few seconds", func(t *testing.T) {
+		reporter, console := reporterIn(t, t.TempDir())
+		g := enginetest.Start(t, engine.Config{RecordTo: reporter.Replay}, func(services engine.Services) (engine.Scene, error) {
+			reporter.Screenshots = services.Screenshots
+			reporter.Font = text.BasicFont(services.Textures)
+			services.Watchers.Add(reporter)
+
+			return reporter, nil
+		})
+
+		g.Press(input.KeyF8)
+		g.Step(1)
+		assert.Equal(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())), console.Lines())
+		assert.True(t, filepath.IsAbs(strings.TrimPrefix(console.Lines()[0], "bug report written to ")))
+		g.Step(3*engine.TickRate + 2)
+		assert.Empty(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())))
+	})
 }
 
 // reporterIn returns a reporter writing into the directory, and the console it says so on.

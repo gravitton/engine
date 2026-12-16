@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,15 +150,19 @@ func TestReplay(t *testing.T) {
 		assert.Equal(t, err.Error(), "engine: replay of another layout")
 		assert.Equal(t, events, []string{"other enter", "other exit"})
 	})
-	t.Run("resumes the input of the driver from the first tick of a replay of another layout, logging it", func(t *testing.T) {
+	t.Run("plays a replay of another layout on to its last tick, logging it, and resumes the driver after", func(t *testing.T) {
 		logged := warnings(t)
-		replay := recordTaped(t, engine.Config{}, 3, nil)
+		replay := recordTaped(t, engine.Config{}, 3, func(g *game, _ *taped, _ int) {
+			g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		})
 		var events []string
 		other := toldOf("other", &events)
 		g := startWith(t, engine.Config{PlayFrom: replay, Resume: true}, other)
 
-		g.step(2)
-		assert.Equal(t, other.ticks, 2)
+		g.step(4)
+		assert.Equal(t, other.ticks, 4)
+		assert.True(t, other.inputs[2].Keys.Held.Contains(input.KeyShiftLeft))
+		assert.False(t, other.inputs[3].Keys.Held.Contains(input.KeyShiftLeft))
 		assert.Contains(t, logged.String(), "engine: replay of another layout")
 	})
 	t.Run("returns ErrDiverged for a tick that leaves another state than it left when recorded", func(t *testing.T) {
@@ -216,15 +221,19 @@ func TestReplay(t *testing.T) {
 		assert.Equal(t, s.ticks, 7)
 		assert.True(t, s.inputs[6].Keys.Held.Contains(input.KeyShiftLeft))
 	})
-	t.Run("resumes the input of the driver from a tick that diverges, logging it", func(t *testing.T) {
+	t.Run("plays a replay that diverges on to its last tick, logging it once, and resumes the driver after", func(t *testing.T) {
 		logged := warnings(t)
-		replay := recordTaped(t, engine.Config{}, 5, nil)
+		replay := recordTaped(t, engine.Config{}, 5, func(g *game, _ *taped, _ int) {
+			g.Input.Keys = input.SetOf(input.KeyShiftLeft)
+		})
 		g, s := startTaped(t, engine.Config{PlayFrom: replay, Resume: true})
 		s.drift = 3
 
 		g.step(6)
 		assert.Equal(t, s.ticks, 6)
-		assert.Contains(t, logged.String(), "engine: replay diverged")
+		assert.True(t, s.inputs[4].Keys.Held.Contains(input.KeyShiftLeft))
+		assert.False(t, s.inputs[5].Keys.Held.Contains(input.KeyShiftLeft))
+		assert.Equal(t, strings.Count(logged.String(), "engine: replay diverged"), 1)
 	})
 	t.Run("checks the random source beside the scenes", func(t *testing.T) {
 		replay := recordTaped(t, engine.Config{}, 3, nil)

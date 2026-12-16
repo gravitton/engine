@@ -44,9 +44,10 @@ type Config struct {
 	// and the saves they ask for are not written, since they reached the world when recorded.
 	FastForward bool
 	// Resume hands the game to the input of the driver once PlayFrom has played its last tick,
-	// rather than ending it, from a tick that diverges, and from the first tick of a replay of
-	// another layout, each logged as a warning through slog rather than ending the frame: a game
-	// rebuilt goes on from its replay under its new code.
+	// rather than ending it. A tick that diverges and a replay of another layout are logged as a
+	// warning through slog rather than ending the frame, and the replay plays on to its last tick
+	// unchecked: a game rebuilt runs the whole of its input under its new code and goes on where
+	// it stood.
 	Resume bool
 	// CheckHistory runs the ticks of the history again from each checkpoint once the next is
 	// taken, unseen, and ends the frame with ErrRerunDiverged where one leaves another state than
