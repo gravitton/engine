@@ -110,6 +110,49 @@ func TestMixer_SetVolume(t *testing.T) {
 	})
 }
 
+func TestMixer_SetBusVolume(t *testing.T) {
+	t.Run("changes the loudness of the voices of the bus by the decibels, the others as they are", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Bus: 3, Pan: -1})
+		m.Start(2, clip(0.5), audio.Playback{Pan: 1})
+
+		m.SetBusVolume(3, -6.0206)
+		samples := mixed(&m, 1)
+		assert.EqualDelta(t, samples[0], 0.25, 1e-4)
+		assert.Equal(t, samples[1], float32(0.5))
+	})
+	t.Run("changes a voice as its playback changes it, by the same decibels", func(t *testing.T) {
+		var bus, own mixer.Mixer
+		bus.Start(1, clip(0.5, -0.25), audio.Playback{Bus: 1, Pan: 0.5})
+		own.Start(1, clip(0.5, -0.25), audio.Playback{Volume: -9, Pan: 0.5})
+
+		bus.SetBusVolume(1, -9)
+		assert.EqualDelta(t, mixed(&bus, 2)[0], mixed(&own, 2)[0], 1e-6)
+	})
+	t.Run("changes the voice beside the volume of the mix", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Bus: 15})
+
+		m.SetBusVolume(15, -6.0206)
+		m.SetVolume(-6.0206)
+		assert.EqualDelta(t, mixed(&m, 1)[0], 0.125, 1e-4)
+	})
+	t.Run("silences the bus at negative infinity", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Bus: 2})
+
+		m.SetBusVolume(2, float32(math.Inf(-1)))
+		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
+	})
+	t.Run("takes NaN as zero", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Bus: 2})
+
+		m.SetBusVolume(2, float32(math.NaN()))
+		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
+	})
+}
+
 func TestMixer_Mix(t *testing.T) {
 	t.Run("mixes silence with nothing playing", func(t *testing.T) {
 		var m mixer.Mixer

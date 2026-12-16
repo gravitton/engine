@@ -33,6 +33,9 @@ var (
 	// ErrUnknownClip is the panic of Audio.Play given a clip it did not load, with the clip as a
 	// field.
 	ErrUnknownClip = errors.Sentinel("engine: clip not loaded")
+	// ErrUnknownBus is the panic of Audio.Play and Audio.SetBusVolume given a bus of
+	// audio.MaxBuses or more, with the bus as a field.
+	ErrUnknownBus = errors.Sentinel("engine: unknown bus")
 	// ErrDiverged is returned by Engine.Frame when a tick of Config.PlayFrom leaves another state
 	// than it left when recorded.
 	ErrDiverged = errors.Sentinel("engine: replay diverged")

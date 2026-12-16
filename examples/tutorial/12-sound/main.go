@@ -1,6 +1,6 @@
 // Sound is a tune looping quietly in the background and a knock over it where the screen is
-// clicked, panned to the side of the click and quieter the lower it is; the arrows turn it all
-// louder and quieter, and M stops the tune and starts it again.
+// clicked, panned to the side of the click and quieter the lower it is; the arrows turn the tune
+// louder and quieter, the knocks as they are, and M stops the tune and starts it again.
 package main
 
 import (
@@ -25,13 +25,14 @@ var knockWAV []byte
 var musicQOA []byte
 
 const (
-	musicVolume  float32 = -3
-	bottomVolume float32 = -24
-	volumeStep   float32 = 3
-	quietest     float32 = -24
-	loudest      float32 = 24
-	markSide     int     = 12
-	barLength    float64 = 200
+	musicVolume  float32   = -3
+	musicBus     audio.Bus = 1
+	bottomVolume float32   = -24
+	volumeStep   float32   = 3
+	quietest     float32   = -24
+	loudest      float32   = 24
+	markSide     int       = 12
+	barLength    float64   = 200
 )
 
 var (
@@ -108,17 +109,17 @@ func (s *scene) switchTune() {
 		return
 	}
 
-	s.tune = s.audio.Play(s.music, audio.Playback{Volume: musicVolume, Loop: true})
+	s.tune = s.audio.Play(s.music, audio.Playback{Volume: musicVolume, Loop: true, Bus: musicBus})
 }
 
 func (s *scene) turn(step float32) {
 	s.volume = geom.Clamp(s.volume+step, quietest, loudest)
 	if s.volume == quietest {
-		s.audio.SetVolume(float32(math.Inf(-1)))
+		s.audio.SetBusVolume(musicBus, float32(math.Inf(-1)))
 		return
 	}
 
-	s.audio.SetVolume(s.volume)
+	s.audio.SetBusVolume(musicBus, s.volume)
 }
 
 func (s *scene) knockAt(point geom.Point[float64], screen geom.Size[int]) {

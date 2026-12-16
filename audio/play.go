@@ -1,5 +1,8 @@
 package audio
 
+// MaxBuses is the number of buses a clip plays on.
+const MaxBuses = 16
+
 // Play is a clip a scene asked to play, with how.
 type Play struct {
 	// Clip is the clip played.
@@ -28,4 +31,10 @@ type Playback struct {
 	Pan float32
 	// Loop plays the clip again from its start every time it ends, until its voice is stopped.
 	Loop bool
+	// Bus is the bus it plays on, whose volume changes its loudness beside its own.
+	Bus Bus
 }
+
+// Bus is a group of the clips played whose volume is set apart from the others', numbered from zero
+// below MaxBuses. The zero Bus is the one a clip plays on unless its playback names another.
+type Bus uint8

@@ -86,8 +86,8 @@
 // blended between them, within a box of the target, and its colors desaturated.
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
-// setup or later, and plays them, each from its start, mixed into the stereo stream of a driver
-// with audio as the driver pulls it. A play is numbered as it is asked, in the tick, so the voice a
+// setup or later, and plays them, each from its start on a bus of its playback, mixed into the
+// stereo stream of a driver with audio as the driver pulls it, each bus at a volume of its own. A play is numbered as it is asked, in the tick, so the voice a
 // scene keeps to stop it is the same in every run. On a driver without audio a game plays silent.
 //
 // Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset panic with [ErrNoScene] for a
@@ -99,7 +99,8 @@
 // [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
 // [ErrEmptyTarget] for a size of no area, the methods of Textures that create, those of Assets that
 // load and Load with [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of
-// no format it loads, and Audio.Play with [ErrUnknownClip] for a clip it did not load.
+// no format it loads, Audio.Play with [ErrUnknownClip] for a clip it did not load, and Audio.Play
+// and Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
 //
 // What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
 // the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to

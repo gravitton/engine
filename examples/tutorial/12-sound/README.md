@@ -2,8 +2,8 @@
 
 A tune looping quietly in the background and a knock over it where the screen is clicked, from the
 left speaker or the right as the click is on the left or the right of the screen, and quieter the
-lower it is, with a mark left at each click; the arrows turn it all louder and quieter, and M stops
-the tune and starts it again.
+lower it is, with a mark left at each click; the arrows turn the tune louder and quieter, the knocks
+as they are, and M stops the tune and starts it again.
 
 New: the knock is a WAV file and the tune a QOA file, both embedded in the program. WAV holds its
 samples as they are; QOA, the Quite OK Audio format, holds them compressed to a fifth of the size,
@@ -18,12 +18,14 @@ zero decibels at the top of the screen down to -24 at the bottom. The engine mix
 playing, the tune and as many knocks as overlap, into the one stereo sound the driver pulls on a
 thread of its own, so the scene does nothing more for it.
 
-The arrows change the volume of the whole mix with `SetVolume`, three decibels a press, for every
-clip playing and every clip played later, and a bar at the top shows it. It starts half full, at
-zero decibels, the mix as it is; eight presses up make it 24 decibels louder, where the loudest of
-it clips to the most a sample holds, and eight presses down empty the bar and silence it all:
-silence is negative infinity in decibels, which leaves nothing of a sample, where -24 would still
-be heard.
+The tune plays on a bus of its own, named by the `Bus` of its playback, and the knocks on the zero
+bus every clip plays on unless it names another. The arrows change the volume of the tune's bus
+with `SetBusVolume`, three decibels a press, for the tune playing and the tune started again, the
+knocks as they are, and a bar at the top shows it. It starts half full, at zero decibels, the tune
+as its playback has it; eight presses up make it 24 decibels louder, where the loudest of it clips
+to the most a sample holds, and eight presses down empty the bar and silence it: silence is
+negative infinity in decibels, which leaves nothing of a sample, where -24 would still be heard.
+`SetVolume` changes the whole mix the same way, every bus at once.
 
 `Play` returns the voice the clip plays in, which `Stop` ends: M stops the tune by its voice, the
 knocks playing on, and starts it again from its start. The test asserts the clips played, read back
@@ -45,7 +47,7 @@ go -C examples run ./tutorial/12-sound
 | Input              | Action                                 |
 |--------------------|----------------------------------------|
 | Left mouse button  | Knocks and leaves a mark where clicked |
-| Arrow up           | Turns the volume up, from the middle   |
-| Arrow down         | Turns the volume down, silent at last  |
+| Arrow up           | Turns the tune up, from the middle     |
+| Arrow down         | Turns the tune down, silent at last    |
 | M                  | Stops the tune, or starts it again     |
 | Closing the window | Quits                                  |

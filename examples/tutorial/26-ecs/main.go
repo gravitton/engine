@@ -108,7 +108,7 @@ func (s *scene) Bindings() *input.Bindings {
 
 //engine:simulation
 func (s *scene) Snapshot(stream *snapshot.Stream) {
-	s.world.Snapshot(stream)
+	s.world.Snapshot(stream.Visit)
 	stream.Value(&s.launching)
 }
 

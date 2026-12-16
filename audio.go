@@ -45,11 +45,12 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 // once, sixty-four, are playing is dropped, a voice Stop finds nothing of; a looping one keeps its
 // place until it is stopped. A tick run unseen numbers the voice and plays nothing, since the clip
 // reached the world when the tick first ran. It panics with ErrUnknownClip for a clip the audio
-// did not load.
+// did not load, and with ErrUnknownBus for a playback of a bus of audio.MaxBuses or more.
 func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	if clip == 0 {
 		return 0
 	}
+	a.refuseBus(playback.Bus)
 
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
@@ -90,6 +91,27 @@ func (a *Audio) SetVolume(volume float32) {
 	defer a.mutex.Unlock()
 
 	a.mixer.SetVolume(volume)
+}
+
+// SetBusVolume sets the change of loudness of the clips of the bus, playing and played later, in
+// decibels, beside their own and the whole mix's: zero, as it starts, leaves them as they are, a
+// negative value makes them quieter, negative infinity silent, and a positive one louder; NaN
+// leaves them as zero does. It changes the sound from the next sample the driver pulls, and panics
+// with ErrUnknownBus for a bus of audio.MaxBuses or more.
+func (a *Audio) SetBusVolume(bus audio.Bus, volume float32) {
+	a.refuseBus(bus)
+
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.mixer.SetBusVolume(bus, volume)
+}
+
+// refuseBus panics with ErrUnknownBus for a bus of audio.MaxBuses or more.
+func (a *Audio) refuseBus(bus audio.Bus) {
+	if bus >= audio.MaxBuses {
+		panic(errors.Wrap(ErrUnknownBus).WithField("bus", int(bus)))
+	}
 }
 
 // lastVoice returns the voice of the clip asked to play last, the zero voice before any.

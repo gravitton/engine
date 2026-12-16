@@ -390,14 +390,17 @@ decibels and panned between the channels:
 knockSound, err := audio.DecodeWAV(bytes.NewReader(knockWAV))
 musicSound, err := audio.DecodeQOA(bytes.NewReader(musicQOA))
 knock, music := services.Audio.Load(knockSound), services.Audio.Load(musicSound)
-tune := services.Audio.Play(music, audio.Playback{Volume: -9, Loop: true})
+tune := services.Audio.Play(music, audio.Playback{Volume: -9, Loop: true, Bus: musicBus})
 
 p.audio.Play(knock, audio.Playback{Volume: -6, Pan: -0.5})
+p.audio.SetBusVolume(musicBus, -6)
 p.audio.Stop(tune)
 ```
 
 `Play` returns the voice a clip plays in, and `Stop` ends it, a looping tune as well as a short
-knock. `SetVolume` turns the whole mix louder or quieter, the clips playing and those played later.
+knock. A playback names the bus it plays on, the zero bus unless it names another, and
+`SetBusVolume` turns a bus louder or quieter, so a slider of the settings moves the music apart from
+the effects; `SetVolume` turns the whole mix. Both change the clips playing and those played later.
 The engine mixes every clip playing into the stereo stream of the driver, which pulls it on a thread
 of its own; the audio is the one part of the engine safe for concurrent use. On a driver without
 audio the game plays silent.

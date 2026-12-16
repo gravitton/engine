@@ -240,6 +240,14 @@ func TestAudio_Play(t *testing.T) {
 			a.Play(1, audio.Playback{})
 		}, engine.ErrUnknownClip, map[string]any{"clip": 1})
 	})
+	t.Run("panics for a bus beyond the buses", func(t *testing.T) {
+		_, a := sounding(t)
+		clip := a.Load(mono(0.5))
+
+		errorstest.AssertPanicsWith(t, func() {
+			a.Play(clip, audio.Playback{Bus: audio.MaxBuses})
+		}, engine.ErrUnknownBus, map[string]any{"bus": audio.MaxBuses})
+	})
 	t.Run("may be played while it is mixed", func(t *testing.T) {
 		e, a := sounding(t)
 		clip := a.Load(mono(0.25, 0.25, 0.25, 0.25))
@@ -382,6 +390,71 @@ func TestAudio_SetVolume(t *testing.T) {
 		})
 		for i := range 100 {
 			a.SetVolume(-float32(i))
+		}
+		group.Wait()
+	})
+}
+
+func TestAudio_SetBusVolume(t *testing.T) {
+	t.Run("changes the loudness of the clips of the bus playing, the others as they are", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Bus: 1, Pan: -1})
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: 1})
+
+		a.SetBusVolume(1, -20)
+		samples := mixed(e, 2)
+		assert.EqualDelta(t, samples[0], float32(0.05), 1e-6)
+		assert.Equal(t, samples[1], float32(0.5))
+	})
+	t.Run("changes the loudness of the clips of the bus played later", func(t *testing.T) {
+		e, a := sounding(t)
+		a.SetBusVolume(1, -20)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Bus: 1})
+
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.05), 1e-6)
+	})
+	t.Run("changes them beside their own volume and the mix's", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: -10, Bus: 1})
+
+		a.SetBusVolume(1, -5)
+		a.SetVolume(-5)
+		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.05), 1e-6)
+	})
+	t.Run("silences the bus at negative infinity", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(1, -1)), audio.Playback{Bus: 1})
+
+		a.SetBusVolume(1, float32(math.Inf(-1)))
+		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
+	})
+	t.Run("takes NaN as zero", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Bus: 1})
+
+		a.SetBusVolume(1, float32(math.NaN()))
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
+	})
+	t.Run("panics for a bus beyond the buses", func(t *testing.T) {
+		_, a := sounding(t)
+
+		errorstest.AssertPanicsWith(t, func() {
+			a.SetBusVolume(audio.MaxBuses, 0)
+		}, engine.ErrUnknownBus, map[string]any{"bus": audio.MaxBuses})
+	})
+	t.Run("may be set while it is mixed", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.25, 0.25)), audio.Playback{Bus: 1, Loop: true})
+
+		var group sync.WaitGroup
+		group.Go(func() {
+			samples := make([]float32, 64)
+			for range 100 {
+				e.Mix(samples)
+			}
+		})
+		for i := range 100 {
+			a.SetBusVolume(1, -float32(i))
 		}
 		group.Wait()
 	})

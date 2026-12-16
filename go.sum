@@ -1,7 +1,7 @@
 github.com/gravitton/assert v1.9.0 h1:TSE2x8ElQbn2gHUcI6KFJQNdwhmiVM2CwKQKaPHLHEA=
 github.com/gravitton/assert v1.9.0/go.mod h1:yVqrLcw3zNJ/nttsqylX+C5Z12Yow7cC6ZB4k92pHik=
-github.com/gravitton/container v1.1.1 h1:XjWU1fcocaRCHMRanDlvh6P8hFYg9/A5C+9Aj1uAgJo=
-github.com/gravitton/container v1.1.1/go.mod h1:pt4Br7hv5oIBwGgbgiCXcEibCztRAQOWWLmslGYnWjI=
+github.com/gravitton/container v1.2.0 h1:C5h3kDFxOQi8f5D7rWCTMDCHfmMesdsEhqbVwxr3HsA=
+github.com/gravitton/container v1.2.0/go.mod h1:2hvpwlykT3Pdv9392UxW48yt9afU54oROVqg/WlVtOU=
 github.com/gravitton/errors v1.6.0 h1:FLDlA+yXitWyFFalvArkG6iPwCPoqU5rP0M1c8uJHCQ=
 github.com/gravitton/errors v1.6.0/go.mod h1:jDwJkBGcKwsrhKZoffCFcCXDygPY589yPejW84KPr18=
 github.com/gravitton/geometry v1.27.0 h1:pmATkt21R68DsWW/PiQYhyzsHPZ6ciwkHfMFxZZcd4A=

@@ -17,7 +17,7 @@ func TestScene(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 
 		g.Step(1)
-		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1, Playback: audio.Playback{Volume: musicVolume, Loop: true}}})
+		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1, Playback: audio.Playback{Volume: musicVolume, Loop: true, Bus: musicBus}}})
 	})
 	t.Run("stops the tune with M and starts it again from its start with M", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
@@ -28,7 +28,7 @@ func TestScene(t *testing.T) {
 		assert.Empty(t, g.Plays())
 		g.Input.Keys = input.SetOf(input.KeyM)
 		g.Step(1)
-		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1, Playback: audio.Playback{Volume: musicVolume, Loop: true}}})
+		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1, Playback: audio.Playback{Volume: musicVolume, Loop: true, Bus: musicBus}}})
 	})
 	t.Run("plays nothing more without a click", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
