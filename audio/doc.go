@@ -1,13 +1,14 @@
 // Package audio holds the values a game plays sound with: decoded sound in a [Buffer], read from a
-// RIFF WAVE file by [DecodeWAV] or from a file of the Quite OK Audio format by [DecodeQOA], the
-// [Clip] a buffer becomes once the engine loads it, the [Playback] of a [Play] of it, the
-// [Voice] it plays in and the [Bus] it plays on.
+// RIFF WAVE file by [DecodeWAV] or from a file of the Quite OK Audio format by [DecodeQOA], or
+// read a frame at a time by a [QOAReader], the [Clip] a buffer or a file becomes once the engine
+// loads it, the [Playback] of a [Play] of it, the [Voice] it plays in and the [Bus] it plays on.
 //
 // A sample is a float32 in [-1, 1]; the samples of a sample frame, one per channel, are
 // interleaved, left before right.
 //
-// A decoder allocates the samples it returns. An error of DecodeWAV is one of [ErrNotWAV],
-// [ErrTruncatedWAV] and [ErrUnsupportedWAV], and one of DecodeQOA one of [ErrNotQOA],
+// A decoder allocates the samples it returns, and a QOAReader the buffers of a frame, reused by
+// every frame after. An error of DecodeWAV is one of [ErrNotWAV], [ErrTruncatedWAV] and
+// [ErrUnsupportedWAV], and one of DecodeQOA and a QOAReader one of [ErrNotQOA],
 // [ErrTruncatedQOA], [ErrInvalidQOA] and [ErrUnsupportedQOA], wrapped with what was wrong, the
 // offset in the file where it was found as a field, and the error of a read that ended early as
 // its cause; nothing here panics.

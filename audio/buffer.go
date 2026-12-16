@@ -2,6 +2,7 @@ package audio
 
 import (
 	"io"
+	"slices"
 
 	"github.com/gravitton/errors"
 )
@@ -56,23 +57,24 @@ func DecodeWAV(r io.Reader) (Buffer, error) {
 // does not decode. A file must state how many samples it holds, as one written whole does: one
 // streamed with no count is not decoded.
 func DecodeQOA(r io.Reader) (Buffer, error) {
-	q := &qoaReader{source: source{reader: r}}
-	samples, err := q.header()
+	reader, err := NewQOAReader(r)
 	if err != nil {
 		return Buffer{}, err
 	}
 
-	var buffer Buffer
-	for decoded := 0; decoded < samples; {
-		frame, err := q.frame(&buffer)
+	buffer := Buffer{SampleRate: reader.SampleRate(), Channels: reader.Channels()}
+	for {
+		start := len(buffer.Samples)
+		buffer.Samples = slices.Grow(buffer.Samples, len(reader.frame))[:start+len(reader.frame)]
+		written, err := reader.Read(buffer.Samples[start:])
+		buffer.Samples = buffer.Samples[:start+written]
+		if err == io.EOF {
+			return buffer, nil
+		}
 		if err != nil {
 			return Buffer{}, err
 		}
-		decoded += frame
 	}
-	buffer.Samples = buffer.Samples[:samples*buffer.Channels]
-
-	return buffer, nil
 }
 
 // Frames returns the number of sample frames, zero for a buffer of no channels.

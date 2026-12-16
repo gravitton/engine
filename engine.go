@@ -85,6 +85,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 
 		loadedTextures: map[string]draw.Texture{},
 		loadedClips:    map[string]audio.Clip{},
+		encodedClips:   map[string]audio.Clip{},
 	}
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline

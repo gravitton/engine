@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"bytes"
+	"io"
 	"sync"
 
 	"github.com/gravitton/engine/audio"
@@ -14,7 +16,7 @@ import (
 // other driver they play silent.
 type Audio struct {
 	mutex  sync.Mutex
-	clips  [][]float32
+	clips  []mixer.Clip
 	mixer  mixer.Mixer
 	plays  []audio.Play
 	last   audio.Voice
@@ -34,9 +36,26 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 
-	a.clips = append(a.clips, samples)
+	a.clips = append(a.clips, mixer.Clip{Samples: samples})
 
 	return audio.Clip(len(a.clips))
+}
+
+// LoadEncoded returns the clip of the QOA file, kept encoded and decoded as it plays, a frame at a
+// time, resampled as Load resamples a buffer, and the error of DecodeQOA for a file it does not
+// decode. It keeps the bytes of the file, which the game leaves unchanged, and allocates the
+// buffers of a voice the first time an encoded clip plays in it, never as it mixes.
+func (a *Audio) LoadEncoded(data []byte) (audio.Clip, error) {
+	if err := a.checkEncoded(data); err != nil {
+		return 0, err
+	}
+
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.clips = append(a.clips, mixer.Clip{Encoded: data, Rate: driver.SampleRate})
+
+	return audio.Clip(len(a.clips)), nil
 }
 
 // Play starts the clip with the playback and returns the voice it plays in, numbered from one in
@@ -142,7 +161,43 @@ func (a *Audio) replace(clip audio.Clip, buffer audio.Buffer) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 
-	a.clips[clip-1] = samples
+	a.clips[clip-1] = mixer.Clip{Samples: samples}
+}
+
+// replaceEncoded loads the QOA file into the clip in place of its sound, kept encoded as
+// LoadEncoded keeps it, for every play after, and returns the error of a file it does not decode;
+// a voice playing the clip goes on with the sound it had.
+func (a *Audio) replaceEncoded(clip audio.Clip, data []byte) error {
+	if err := a.checkEncoded(data); err != nil {
+		return err
+	}
+
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.clips[clip-1] = mixer.Clip{Encoded: data, Rate: driver.SampleRate}
+
+	return nil
+}
+
+// checkEncoded decodes the QOA file whole and returns the error of a frame it does not decode, so
+// a voice never meets one.
+func (a *Audio) checkEncoded(data []byte) error {
+	reader, err := audio.NewQOAReader(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+
+	samples := make([]float32, 2*1024)
+	for {
+		_, err := reader.Read(samples)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 // played moves the plays asked since the last call into the plays, emptied first, and returns them.

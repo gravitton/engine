@@ -85,8 +85,8 @@
 // drawn over it, added to it or multiplying it, a sprite reading its texels by the nearest or
 // blended between them, within a box of the target, and its colors desaturated.
 //
-// A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, in its
-// setup or later, and plays them, each from its start on a bus of its playback, mixed into the
+// A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, or a QOA
+// file kept encoded and decoded as it plays, in its setup or later, and plays them, each from its start on a bus of its playback, mixed into the
 // stereo stream of a driver with audio as the driver pulls it, each bus at a volume of its own. A play is numbered as it is asked, in the tick, so the voice a
 // scene keeps to stop it is the same in every run. On a driver without audio a game plays silent.
 //

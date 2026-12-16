@@ -53,12 +53,12 @@ func setup(services engine.Services) (engine.Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	music, err := audio.DecodeQOA(bytes.NewReader(musicQOA))
+	music, err := services.Audio.LoadEncoded(musicQOA)
 	if err != nil {
 		return nil, err
 	}
 
-	s := &scene{audio: services.Audio, music: services.Audio.Load(music), knock: services.Audio.Load(knock)}
+	s := &scene{audio: services.Audio, music: music, knock: services.Audio.Load(knock)}
 	s.switchTune()
 
 	return s, nil

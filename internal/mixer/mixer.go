@@ -1,7 +1,7 @@
 // Package mixer mixes the clips a game plays into a stereo stream: each clip a voice of stereo
-// samples at the rate of the stream, at the gain and the pan of its playback and the volume of its
-// bus, the voices summed, changed by one volume and clamped to [-1, 1]. It is not safe for
-// concurrent use.
+// samples at the rate of the stream, held whole or decoded and resampled from a QOA file as it
+// plays, at the gain and the pan of its playback and the volume of its bus, the voices summed,
+// changed by one volume and clamped to [-1, 1]. It is not safe for concurrent use.
 package mixer
 
 import (
@@ -17,20 +17,48 @@ const maxVoices = 64
 // Mixer is the voices playing, the volume of the mix and the volume of each bus. The zero value
 // plays nothing, every volume zero decibels.
 type Mixer struct {
-	voices [maxVoices]voice
-	volume decibels
-	buses  [audio.MaxBuses]decibels
+	voices  [maxVoices]voice
+	streams [maxVoices]*stream
+	volume  decibels
+	buses   [audio.MaxBuses]decibels
 }
 
-// Start starts the samples of a clip with the playback in the voice, and drops them where the
-// most voices that play at once, sixty-four, play already.
-func (m *Mixer) Start(playing audio.Voice, samples []float32, playback audio.Playback) {
+// Clip is the sound of a clip as a voice plays it: its samples, or the bytes of a QOA file it
+// decodes as it plays, and the rate of the stream they are resampled to.
+type Clip struct {
+	// Samples are the samples in stereo at the rate of the stream, for a clip held whole.
+	Samples []float32
+	// Encoded is the QOA file, for a clip kept encoded, which every frame of it decodes.
+	Encoded []byte
+	// Rate is the rate of the stream an encoded clip is resampled to.
+	Rate int
+}
+
+// Start starts the clip with the playback in the voice, and drops it where the most voices that
+// play at once, sixty-four, play already, or where it is encoded in a file it does not decode. An
+// encoded clip allocates the buffers of its voice the first time one plays in it.
+func (m *Mixer) Start(playing audio.Voice, clip Clip, playback audio.Playback) {
 	for i := range m.voices {
-		if m.voices[i].samples == nil {
-			m.voices[i] = m.voices[i].started(playing, samples, playback)
+		if m.voices[i].isPlaying() {
+			continue
+		}
+
+		started := voiceOf(playing, playback)
+		if clip.Encoded == nil {
+			started.samples = clip.Samples
+			m.voices[i] = started
 
 			return
 		}
+		if m.streams[i] == nil {
+			m.streams[i] = newStream()
+		}
+		if m.streams[i].start(clip.Encoded, clip.Rate) == nil {
+			started.stream = m.streams[i]
+			m.voices[i] = started
+		}
+
+		return
 	}
 }
 
@@ -89,11 +117,13 @@ func (m *Mixer) Mix(samples []float32) {
 	}
 }
 
-// voice is a clip playing: the voice Start was given for it, its samples, nil once it ended, how far
-// it played, the gain of each channel, whether it starts again where it ends and its bus.
+// voice is a clip playing: the voice Start was given for it, its samples or the stream of its
+// encoded clip, both nil once it ended, how far it played of its samples, the gain of each
+// channel, whether it starts again where it ends and its bus.
 type voice struct {
 	id       audio.Voice
 	samples  []float32
+	stream   *stream
 	position int
 	left     float32
 	right    float32
@@ -101,15 +131,20 @@ type voice struct {
 	bus      audio.Bus
 }
 
-// started returns the voice of the identity and the samples of a clip starting with the playback.
-func (v voice) started(id audio.Voice, samples []float32, playback audio.Playback) voice {
+// voiceOf returns the voice of the identity starting with the playback, of no clip yet.
+func voiceOf(id audio.Voice, playback audio.Playback) voice {
 	gain := decibels(playback.Volume).gain()
 	pan := geom.Clamp(playback.Pan, -1, 1)
 	if math.IsNaN(float64(pan)) {
 		pan = 0
 	}
 
-	return voice{id: id, samples: samples, left: gain * min(1, 1-pan), right: gain * min(1, 1+pan), loop: playback.Loop, bus: playback.Bus}
+	return voice{id: id, left: gain * min(1, 1-pan), right: gain * min(1, 1+pan), loop: playback.Loop, bus: playback.Bus}
+}
+
+// isPlaying reports whether the voice plays a clip.
+func (v *voice) isPlaying() bool {
+	return v.samples != nil || v.stream != nil
 }
 
 // mix adds the next sample frames of the voice to the samples, changed by the gain of its bus.
@@ -117,23 +152,49 @@ func (v voice) started(id audio.Voice, samples []float32, playback audio.Playbac
 // otherwise.
 func (v *voice) mix(samples []float32, gain float32) {
 	left, right := float32(v.left*gain), float32(v.right*gain)
-	for written := 0; v.samples != nil && written+1 < len(samples); {
-		count := min((len(samples)-written)/2, (len(v.samples)-v.position)/2)
-		for i := range count {
-			samples[written+2*i] += float32(v.samples[v.position] * left)
-			samples[written+2*i+1] += float32(v.samples[v.position+1] * right)
-			v.position += 2
+	for written := 0; v.isPlaying() && written+1 < len(samples); {
+		chunk := v.next((len(samples) - written) / 2)
+		for i := 0; i+1 < len(chunk); i += 2 {
+			samples[written+i] += float32(chunk[i] * left)
+			samples[written+i+1] += float32(chunk[i+1] * right)
 		}
-		written += 2 * count
+		written += len(chunk)
 
-		if v.position == len(v.samples) {
+		if v.isAtEnd() {
 			v.restart()
 		}
 	}
 }
 
-// restart starts the clip of a looping voice again from its start, and ends any other voice.
+// next returns at most the number of sample frames of the clip next, in stereo, and moves the
+// voice on by them.
+func (v *voice) next(frames int) []float32 {
+	if v.stream != nil {
+		return v.stream.next(frames)
+	}
+
+	end := min(v.position+2*frames, len(v.samples))
+	chunk := v.samples[v.position:end]
+	v.position = end
+
+	return chunk
+}
+
+// isAtEnd reports whether the voice played the whole of its clip.
+func (v *voice) isAtEnd() bool {
+	if v.stream != nil {
+		return v.stream.isDone()
+	}
+
+	return v.position == len(v.samples)
+}
+
+// restart starts the clip of a looping voice again from its start, and ends any other voice, and a
+// looping one of no samples or whose file fails to decode again.
 func (v *voice) restart() {
+	if v.loop && v.stream != nil && v.stream.restart() == nil {
+		return
+	}
 	if v.loop && len(v.samples) > 0 {
 		v.position = 0
 		return

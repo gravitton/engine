@@ -231,6 +231,107 @@ func TestAssets_Clip(t *testing.T) {
 	})
 }
 
+func TestAssets_EncodedClip(t *testing.T) {
+	stereo, err := os.ReadFile("audio/testdata/stereo.qoa")
+	assert.NoError(t, err)
+	tune := func() fstest.MapFS {
+		files := files()
+		touch(files, "tune.qoa", stereo)
+
+		return files
+	}
+
+	t.Run("loads the QOA file kept encoded, played as the clip of the file decoded", func(t *testing.T) {
+		encoded, decoded := loading(t, tune(), false), loading(t, tune(), false)
+		clip, err := encoded.assets.EncodedClip("tune.qoa")
+		assert.NoError(t, err)
+		whole, _ := decoded.assets.Clip("tune.qoa")
+
+		encoded.services.Audio.Play(clip, audio.Playback{})
+		decoded.services.Audio.Play(whole, audio.Playback{})
+		assert.Equal(t, mixed(encoded.engine, 20000), mixed(decoded.engine, 20000))
+	})
+	t.Run("returns another clip than Clip returns for the path", func(t *testing.T) {
+		g := loading(t, tune(), false)
+		encoded, _ := g.assets.EncodedClip("tune.qoa")
+		decoded, _ := g.assets.Clip("tune.qoa")
+
+		assert.NotEqual(t, encoded, decoded)
+	})
+	t.Run("returns the same clip for the path asked again", func(t *testing.T) {
+		g := loading(t, tune(), false)
+		first, _ := g.assets.EncodedClip("tune.qoa")
+		second, _ := g.assets.EncodedClip("tune.qoa")
+
+		assert.Equal(t, second, first)
+	})
+	t.Run("returns ErrLoad for a file that is no QOA file", func(t *testing.T) {
+		g := loading(t, tune(), false)
+		clip, err := g.assets.EncodedClip("knock.wav")
+
+		assert.Equal(t, clip, audio.Clip(0))
+		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, audio.ErrNotQOA)
+		errorstest.AssertFields(t, err, map[string]any{"path": "knock.wav"})
+	})
+	t.Run("returns ErrLoad for a file that does not exist", func(t *testing.T) {
+		g := loading(t, tune(), false)
+		_, err := g.assets.EncodedClip("bell.qoa")
+
+		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+	})
+	t.Run("plays a file changed while the game runs from the next play on", func(t *testing.T) {
+		mono, err := os.ReadFile("internal/mixer/testdata/mono.qoa")
+		assert.NoError(t, err)
+		files, changed := tune(), fstest.MapFS{"tune.qoa": {Data: mono}}
+		g, fresh := loading(t, files, true), loading(t, changed, false)
+		clip, _ := g.assets.EncodedClip("tune.qoa")
+		want, _ := fresh.assets.EncodedClip("tune.qoa")
+
+		touch(files, "tune.qoa", mono)
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+		g.services.Audio.Play(clip, audio.Playback{})
+		fresh.services.Audio.Play(want, audio.Playback{})
+		assert.Equal(t, mixed(g.engine, 4000), mixed(fresh.engine, 4000))
+	})
+	t.Run("keeps a file that no longer decodes, and warns", func(t *testing.T) {
+		files := tune()
+		g := loading(t, files, true)
+		clip, _ := g.assets.EncodedClip("tune.qoa")
+		logged := warnings(t)
+
+		touch(files, "tune.qoa", []byte("qoaf"))
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+		g.services.Audio.Play(clip, audio.Playback{})
+
+		assert.NotEqual(t, mixed(g.engine, 64), make([]float32, 64))
+		assert.Contains(t, logged.String(), `err.msg="engine: asset not loaded" err.fields.path=tune.qoa`)
+	})
+	t.Run("keeps a file removed, and warns", func(t *testing.T) {
+		files := tune()
+		g := loading(t, files, true)
+		clip, _ := g.assets.EncodedClip("tune.qoa")
+		g.step(1)
+		logged := warnings(t)
+
+		delete(files, "tune.qoa")
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+		g.services.Audio.Play(clip, audio.Playback{})
+
+		assert.NotEqual(t, mixed(g.engine, 64), make([]float32, 64))
+		assert.Contains(t, logged.String(), "err.fields.path=tune.qoa")
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _ = services.Assets.EncodedClip("tune.qoa")
+		})
+	})
+}
+
 func TestLoad(t *testing.T) {
 	t.Run("returns the handle of the value the decoder makes of the file", func(t *testing.T) {
 		g := loading(t, files(), false)

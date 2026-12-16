@@ -2,6 +2,7 @@ package audio
 
 import (
 	"encoding/binary"
+	"io"
 	"slices"
 
 	geom "github.com/gravitton/geometry"
@@ -35,6 +36,116 @@ var qoaDequantization = [16][8]int32{
 	{1536, -1536, 5120, -5120, 9216, -9216, 14336, -14336},
 }
 
+// QOAReader decodes a QOA file of one or two channels as it reads it, a frame at a time, into
+// samples in the format of a Buffer. A file must state how many samples it holds, as one written
+// whole does. Its errors are those of DecodeQOA.
+type QOAReader struct {
+	file      qoaReader
+	format    qoaFormat
+	frames    int
+	remaining int
+	frame     []float32
+	at        int
+	err       error
+}
+
+// NewQOAReader returns the reader of the QOA file the reader reads, its header and first frame
+// read, and the error of a file whose header or first frame it does not decode.
+func NewQOAReader(r io.Reader) (*QOAReader, error) {
+	q := &QOAReader{}
+	if err := q.Reset(r); err != nil {
+		return nil, err
+	}
+
+	return q, nil
+}
+
+// SampleRate returns the number of sample frames per second.
+func (q *QOAReader) SampleRate() int {
+	return q.format.sampleRate
+}
+
+// Channels returns the number of samples in a sample frame: one, or two, left before right.
+func (q *QOAReader) Channels() int {
+	return q.format.channels
+}
+
+// Frames returns the number of sample frames the file states it holds.
+func (q *QOAReader) Frames() int {
+	return q.frames
+}
+
+// Read decodes the next sample frames into the samples, as many whole sample frames as they hold
+// of those the file states, and returns the number of samples written. It returns io.EOF once it
+// has written the last of them, and the error of a frame it does not decode, which it returns
+// again from then on. Once its buffers have held the largest frame, it allocates nothing.
+func (q *QOAReader) Read(samples []float32) (int, error) {
+	written := 0
+	for q.err == nil && written+q.format.channels <= len(samples) {
+		if q.at == len(q.frame) && q.remaining == 0 {
+			return written, io.EOF
+		}
+		if q.at == len(q.frame) {
+			q.err = q.next()
+			continue
+		}
+
+		count := min(len(samples)-written, len(q.frame)-q.at)
+		count -= count % q.format.channels
+		copy(samples[written:written+count], q.frame[q.at:])
+		q.at += count
+		written += count
+	}
+
+	return written, q.err
+}
+
+// Reset makes the reader a reader of the QOA file the reader reads, its buffers kept, its header
+// and first frame read, and returns the error of a file whose header or first frame it does not
+// decode, after which Read returns it.
+func (q *QOAReader) Reset(r io.Reader) error {
+	q.file.source = source{reader: r}
+	q.format = qoaFormat{}
+	q.frame = q.frame[:0]
+	q.at = 0
+	q.err = nil
+
+	samples, err := q.file.header()
+	if err != nil {
+		q.err = err
+		return err
+	}
+	frame, err := q.file.frame(&q.format, q.frame)
+	if err != nil {
+		q.err = err
+		return err
+	}
+
+	q.frames = samples
+	q.remaining = samples * q.format.channels
+	q.take(frame)
+
+	return nil
+}
+
+// next decodes the next frame.
+func (q *QOAReader) next() error {
+	frame, err := q.file.frame(&q.format, q.frame)
+	if err != nil {
+		return err
+	}
+	q.take(frame)
+
+	return nil
+}
+
+// take gives the samples of a frame decoded next, cut to those the file states it holds.
+func (q *QOAReader) take(frame []float32) {
+	q.frame = frame[:min(len(frame), q.remaining)]
+	q.remaining -= len(q.frame)
+	q.at = 0
+}
+
 // qoaReader reads a QOA file frame by frame, keeping the body of a frame to read the next into.
 type qoaReader struct {
 	source
@@ -59,60 +170,67 @@ func (q *qoaReader) header() (int, error) {
 	return samples, nil
 }
 
-// frame reads the next frame, appends its samples to the buffer, whose format the first frame
-// sets and every other must keep, and returns the number of samples per channel it held.
-func (q *qoaReader) frame(buffer *Buffer) (int, error) {
+// frame reads the next frame into the samples, grown to hold the largest frame of its format, and
+// returns them. The first frame sets the format, and every other must keep it.
+func (q *qoaReader) frame(format *qoaFormat, samples []float32) ([]float32, error) {
 	var header [qoaFrameHeaderSize]byte
 	if err := q.read(header[:]); err != nil {
-		return 0, q.failWith(ErrTruncatedQOA, err, "frame header")
+		return nil, q.failWith(ErrTruncatedQOA, err, "frame header")
 	}
 	channels := int(header[0])
 	sampleRate := int(header[1])<<16 | int(header[2])<<8 | int(header[3])
-	samples := int(binary.BigEndian.Uint16(header[4:6]))
+	count := int(binary.BigEndian.Uint16(header[4:6]))
 	size := int(binary.BigEndian.Uint16(header[6:8]))
 
-	if err := q.format(buffer, channels, sampleRate, samples); err != nil {
-		return 0, err
+	if err := q.format(format, channels, sampleRate, count); err != nil {
+		return nil, err
 	}
-	sliceCount := (samples + qoaSliceLength - 1) / qoaSliceLength
+	sliceCount := (count + qoaSliceLength - 1) / qoaSliceLength
 	stateSize := qoaStateSize * channels
 	if sliceCount > qoaSlicesPerFrame || size < qoaFrameHeaderSize+stateSize+8*sliceCount*channels {
-		return 0, q.fail(ErrInvalidQOA, "frame too small for its slices").WithField("size", size)
+		return nil, q.fail(ErrInvalidQOA, "frame too small for its slices").WithField("size", size)
 	}
 
-	q.body = slices.Grow(q.body[:0], size-qoaFrameHeaderSize)[:size-qoaFrameHeaderSize]
+	largest := stateSize + 8*qoaSlicesPerFrame*channels
+	q.body = slices.Grow(q.body[:0], max(size-qoaFrameHeaderSize, largest))[:size-qoaFrameHeaderSize]
 	if err := q.read(q.body); err != nil {
-		return 0, q.failWith(ErrTruncatedQOA, err, "frame")
+		return nil, q.failWith(ErrTruncatedQOA, err, "frame")
 	}
 
-	start := len(buffer.Samples)
-	buffer.Samples = slices.Grow(buffer.Samples, samples*channels)[:start+samples*channels]
+	samples = slices.Grow(samples[:0], qoaSliceLength*qoaSlicesPerFrame*channels)[:count*channels]
 	for c := range channels {
 		state := qoaStateOf(q.body[qoaStateSize*c:])
 		for slice := range sliceCount {
 			at := stateSize + 8*(slice*channels+c)
-			state.decode(binary.BigEndian.Uint64(q.body[at:]), buffer.Samples[start:], slice, channels, c)
+			state.decode(binary.BigEndian.Uint64(q.body[at:]), samples, slice, channels, c)
 		}
 	}
 
 	return samples, nil
 }
 
-// format checks the format of a frame: the first sets the buffer's, and every other keeps it.
-func (q *qoaReader) format(buffer *Buffer, channels, sampleRate, samples int) error {
+// format checks the format of a frame: the first sets the format, and every other keeps it.
+func (q *qoaReader) format(format *qoaFormat, channels, sampleRate, samples int) error {
 	switch {
 	case channels == 0 || sampleRate == 0 || samples == 0:
 		return q.fail(ErrInvalidQOA, "frame of no channel, sample rate or sample")
-	case buffer.Channels == 0 && channels > 2:
+	case format.channels == 0 && channels > 2:
 		return q.fail(ErrUnsupportedQOA, "another number of channels").WithField("channels", channels)
-	case buffer.Channels == 0:
-		buffer.Channels, buffer.SampleRate = channels, sampleRate
+	case format.channels == 0:
+		*format = qoaFormat{channels: channels, sampleRate: sampleRate}
 		return nil
-	case channels != buffer.Channels || sampleRate != buffer.SampleRate:
+	case channels != format.channels || sampleRate != format.sampleRate:
 		return q.fail(ErrInvalidQOA, "frame of another format")
 	default:
 		return nil
 	}
+}
+
+// qoaFormat is the number of channels and the sample rate of a QOA file, both zero before its
+// first frame.
+type qoaFormat struct {
+	channels   int
+	sampleRate int
 }
 
 // qoaState is the predictor of one channel: its four last samples, the most recent last, and the

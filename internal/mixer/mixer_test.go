@@ -1,13 +1,18 @@
 package mixer_test
 
 import (
+	"bytes"
 	"math"
+	"os"
 	"testing"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/internal/mixer"
 )
+
+// rate is the rate of the stream the tests mix.
+const rate = 48000
 
 func TestMixer_Start(t *testing.T) {
 	t.Run("plays the clip in the voice given", func(t *testing.T) {
@@ -36,6 +41,62 @@ func TestMixer_Start(t *testing.T) {
 
 		m.Start(65, clip(0.25), audio.Playback{})
 		assert.EqualDelta(t, mixed(&m, 1)[0], 0.25+0.63, 1e-6)
+	})
+	t.Run("plays an encoded clip as the clip of its file decoded and resampled whole", func(t *testing.T) {
+		for _, file := range []string{"testdata/mono.qoa", "../../audio/testdata/stereo.qoa"} {
+			data := read(t, file)
+			var encoded, whole mixer.Mixer
+			encoded.Start(1, mixer.Clip{Encoded: data, Rate: rate}, audio.Playback{Pan: 0.25})
+			whole.Start(1, decoded(t, data), audio.Playback{Pan: 0.25})
+
+			assert.Equal(t, mixedIn(&encoded, 30000, 333), mixedIn(&whole, 30000, 333), file+": ")
+		}
+	})
+	t.Run("plays a looping encoded clip again from its start", func(t *testing.T) {
+		data := read(t, "testdata/mono.qoa")
+		var encoded, whole mixer.Mixer
+		encoded.Start(1, mixer.Clip{Encoded: data, Rate: rate}, audio.Playback{Loop: true})
+		whole.Start(1, decoded(t, data), audio.Playback{Loop: true})
+
+		assert.Equal(t, mixedIn(&encoded, 60000, 1000), mixedIn(&whole, 60000, 1000))
+	})
+	t.Run("plays an encoded clip in a voice an encoded clip played in", func(t *testing.T) {
+		mono, stereo := read(t, "testdata/mono.qoa"), read(t, "../../audio/testdata/stereo.qoa")
+		var encoded, whole mixer.Mixer
+		encoded.Start(1, mixer.Clip{Encoded: mono, Rate: rate}, audio.Playback{})
+		mixed(&encoded, 100)
+		encoded.Stop(1)
+
+		encoded.Start(2, mixer.Clip{Encoded: stereo, Rate: rate}, audio.Playback{})
+		whole.Start(2, decoded(t, stereo), audio.Playback{})
+		assert.Equal(t, mixedIn(&encoded, 10000, 1000), mixedIn(&whole, 10000, 1000))
+	})
+	t.Run("drops an encoded clip of a file it does not decode", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, mixer.Clip{Encoded: []byte("qoaf"), Rate: rate}, audio.Playback{})
+		m.Start(2, mixer.Clip{Encoded: read(t, "testdata/mono.qoa"), Rate: rate}, audio.Playback{})
+		m.Stop(2)
+
+		m.Start(3, mixer.Clip{Encoded: []byte("qoaf"), Rate: rate}, audio.Playback{})
+		m.Start(4, clip(0.5), audio.Playback{})
+		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
+	})
+	t.Run("ends an encoded clip where its file stops decoding", func(t *testing.T) {
+		stereo := read(t, "../../audio/testdata/stereo.qoa")
+		var m mixer.Mixer
+		m.Start(1, mixer.Clip{Encoded: stereo[:len(stereo)-1], Rate: rate}, audio.Playback{})
+
+		mixed(&m, 10000)
+		assert.Equal(t, mixed(&m, 2), []float32{0, 0, 0, 0})
+	})
+	t.Run("ends a looping encoded clip whose file no longer decodes from its start", func(t *testing.T) {
+		data := bytes.Clone(read(t, "testdata/mono.qoa"))
+		var m mixer.Mixer
+		m.Start(1, mixer.Clip{Encoded: data, Rate: rate}, audio.Playback{Loop: true})
+
+		copy(data, "riff")
+		mixed(&m, 30000)
+		assert.Equal(t, mixed(&m, 2), []float32{0, 0, 0, 0})
 	})
 }
 
@@ -178,7 +239,7 @@ func TestMixer_Mix(t *testing.T) {
 	})
 	t.Run("ends a looping clip of no samples", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(1, []float32{}, audio.Playback{Loop: true})
+		m.Start(1, mixer.Clip{Samples: []float32{}}, audio.Playback{Loop: true})
 
 		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
@@ -243,7 +304,8 @@ func TestMixer_Mix(t *testing.T) {
 	t.Run("allocates nothing", func(t *testing.T) {
 		var m mixer.Mixer
 		m.Start(1, clip(0.5, 0.25), audio.Playback{Loop: true})
-		samples := make([]float32, 64)
+		m.Start(2, mixer.Clip{Encoded: read(t, "testdata/mono.qoa"), Rate: rate}, audio.Playback{Loop: true})
+		samples := make([]float32, 4096)
 
 		assert.Allocates(t, func() {
 			m.Mix(samples)
@@ -251,11 +313,39 @@ func TestMixer_Mix(t *testing.T) {
 	})
 }
 
-// clip returns the stereo samples of a clip of the frames, each the same in both channels.
-func clip(frames ...float32) []float32 {
+// clip returns the clip held whole of the frames, each the same in both channels.
+func clip(frames ...float32) mixer.Clip {
 	samples := make([]float32, 0, 2*len(frames))
 	for _, frame := range frames {
 		samples = append(samples, frame, frame)
+	}
+
+	return mixer.Clip{Samples: samples}
+}
+
+// decoded returns the clip held whole of the QOA file, decoded and resampled to the rate.
+func decoded(t *testing.T, data []byte) mixer.Clip {
+	t.Helper()
+	buffer, err := audio.DecodeQOA(bytes.NewReader(data))
+	assert.NoError(t, err)
+
+	return mixer.Clip{Samples: mixer.Resample(buffer, rate)}
+}
+
+// read returns the bytes of the file.
+func read(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	assert.NoError(t, err)
+
+	return data
+}
+
+// mixedIn returns the next frames of the mix, mixed in pieces of the frames given.
+func mixedIn(m *mixer.Mixer, frames, piece int) []float32 {
+	samples := make([]float32, 0, 2*frames)
+	for len(samples) < 2*frames {
+		samples = append(samples, mixed(m, min(piece, frames-len(samples)/2))...)
 	}
 
 	return samples

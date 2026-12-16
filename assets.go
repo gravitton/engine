@@ -18,7 +18,8 @@ import (
 const reloadInterval = time.Second / 2
 
 // Assets loads the files of a game, which gets it from its Services: a picture into a texture, a
-// sound into a clip, and any other file into a value through a decoder the game gives, each named
+// sound into a clip, decoded or kept encoded, and any other file into a value through a decoder the
+// game gives, each named
 // by its path in Config.Files. With Config.HotReload, a file that changes while the game runs is
 // loaded again between two ticks, and what was loaded from it shows the change from the next tick:
 // a texture keeps its name and takes the new pixels, a clip takes the new sound for every play
@@ -36,6 +37,7 @@ type Assets struct {
 
 	loadedTextures map[string]draw.Texture
 	loadedClips    map[string]audio.Clip
+	encodedClips   map[string]audio.Clip
 	values         []value
 	using          *[]string
 }
@@ -89,6 +91,32 @@ func (a *Assets) Clip(path string) (audio.Clip, error) {
 	return clip, nil
 }
 
+// EncodedClip returns the clip of the QOA file at the path, kept encoded by the audio of the
+// services as Audio.LoadEncoded keeps it the first time it is asked for and the same after, and an
+// error matching ErrLoad for a file that cannot be read or decoded. It is another clip than Clip
+// returns for the path.
+// It panics with ErrInTick asked from a tick.
+func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
+	a.refuseInTick()
+	if clip, ok := a.encodedClips[path]; ok {
+		return clip, nil
+	}
+
+	data, err := a.read(path)
+	if err != nil {
+		return 0, a.fail(path, err)
+	}
+	clip, err := a.audio.LoadEncoded(data)
+	if err != nil {
+		return 0, a.fail(path, err)
+	}
+
+	a.encodedClips[path] = clip
+	a.watch.Add(path)
+
+	return clip, nil
+}
+
 // reload loads again the files changed since it last looked, with hot reload on, once the elapsed
 // time of the frames adds up to the interval, and reports whether a value of Load changed. The
 // pictures and sounds go first, so a value made again loads the textures they left.
@@ -109,6 +137,9 @@ func (a *Assets) reload(elapsed time.Duration) bool {
 		}
 		if clip, ok := a.loadedClips[path]; ok {
 			a.warn(a.reloadClip(clip, path))
+		}
+		if clip, ok := a.encodedClips[path]; ok {
+			a.warn(a.reloadEncodedClip(clip, path))
 		}
 	}
 
@@ -156,6 +187,20 @@ func (a *Assets) reloadClip(clip audio.Clip, path string) error {
 	}
 
 	a.audio.replace(clip, buffer)
+
+	return nil
+}
+
+// reloadEncodedClip loads the QOA file at the path into the clip, kept encoded, and returns the
+// error of a file that cannot be read or decoded.
+func (a *Assets) reloadEncodedClip(clip audio.Clip, path string) error {
+	data, err := a.read(path)
+	if err != nil {
+		return a.fail(path, err)
+	}
+	if err := a.audio.replaceEncoded(clip, data); err != nil {
+		return a.fail(path, err)
+	}
 
 	return nil
 }

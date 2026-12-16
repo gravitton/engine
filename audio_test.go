@@ -1,7 +1,9 @@
 package engine_test
 
 import (
+	"bytes"
 	"math"
+	"os"
 	"sync"
 	"testing"
 
@@ -83,6 +85,47 @@ func TestAudio_Load(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
 			a.Load(audio.Buffer{Channels: 1, Samples: []float32{1}})
 		}, engine.ErrNoFormat, map[string]any{"channels": 1, "rate": 0})
+	})
+}
+
+func TestAudio_LoadEncoded(t *testing.T) {
+	stereo, err := os.ReadFile("audio/testdata/stereo.qoa")
+	assert.NoError(t, err)
+
+	t.Run("plays the file as the clip of its buffer loaded whole", func(t *testing.T) {
+		e, a := sounding(t)
+		whole, b := sounding(t)
+		buffer, err := audio.DecodeQOA(bytes.NewReader(stereo))
+		assert.NoError(t, err)
+
+		clip, err := a.LoadEncoded(stereo)
+		assert.NoError(t, err)
+		a.Play(clip, audio.Playback{Pan: -0.5, Loop: true})
+		b.Play(b.Load(buffer), audio.Playback{Pan: -0.5, Loop: true})
+		for range 30 {
+			assert.Equal(t, mixed(e, 1000), mixed(whole, 1000))
+		}
+	})
+	t.Run("numbers its clips with those Load loads", func(t *testing.T) {
+		_, a := sounding(t)
+		a.Load(mono(0.5))
+
+		clip, err := a.LoadEncoded(stereo)
+		assert.NoError(t, err)
+		assert.Equal(t, clip, audio.Clip(2))
+	})
+	t.Run("returns the error of a file of another kind", func(t *testing.T) {
+		_, a := sounding(t)
+
+		clip, err := a.LoadEncoded([]byte("RIFF"))
+		assert.Equal(t, clip, audio.Clip(0))
+		assert.ErrorIs(t, err, audio.ErrNotQOA)
+	})
+	t.Run("returns the error of a frame past the first it does not decode", func(t *testing.T) {
+		_, a := sounding(t)
+
+		_, err := a.LoadEncoded(stereo[:len(stereo)-1])
+		assert.ErrorIs(t, err, audio.ErrTruncatedQOA)
 	})
 }
 

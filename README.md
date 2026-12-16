@@ -382,14 +382,14 @@ focus, so the play keeps the rest.
 
 ### Sound
 
-A clip is sound decoded into a buffer from a WAV file, or from a QOA file a fifth of its size,
-loaded once through the audio of the services and played from a tick, from its start, at a volume in
-decibels and panned between the channels:
+A clip is sound decoded into a buffer from a WAV file, or a QOA file a fifth of its size kept
+encoded and decoded as it plays, loaded once through the audio of the services and played from a
+tick, from its start, at a volume in decibels and panned between the channels:
 
 ```go
 knockSound, err := audio.DecodeWAV(bytes.NewReader(knockWAV))
-musicSound, err := audio.DecodeQOA(bytes.NewReader(musicQOA))
-knock, music := services.Audio.Load(knockSound), services.Audio.Load(musicSound)
+knock := services.Audio.Load(knockSound)
+music, err := services.Audio.LoadEncoded(musicQOA)
 tune := services.Audio.Play(music, audio.Playback{Volume: -9, Loop: true, Bus: musicBus})
 
 p.audio.Play(knock, audio.Playback{Volume: -6, Pan: -0.5})
