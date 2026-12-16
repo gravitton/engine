@@ -6,6 +6,7 @@ import (
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 )
@@ -98,6 +99,14 @@ func (t *TextField) IsFocusable() bool {
 //engine:simulation
 func (t *TextField) IsPressFocusable() bool {
 	return true
+}
+
+// Snapshot passes the stream the text and the caret.
+//
+//engine:simulation
+func (t *TextField) Snapshot(stream *snapshot.Stream) {
+	stream.Text(&t.Text)
+	stream.Value(&t.caret)
 }
 
 // style returns the style of the field, its own or the theme's.

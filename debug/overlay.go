@@ -32,14 +32,14 @@ type Inspector interface {
 	Inspect(screen *engine.Screen, report *Report)
 }
 
-// Overlay draws over the game how its frames run and what its inspectors show: a scene a game pushes
-// above its play, keeping it drawn and ticking beneath, shown and hidden by its toggle key, and a
-// FrameWatcher the game adds to the watchers of its services, which it learns the frames from. It
-// shows the mean and the 99th percentile of the time of the last frames, measured again every
-// thirty, the ticks, the draws and the vertices of the last frame, where the game stands in its
-// history, in seconds back from the newest tick kept and the seconds kept, with a history, and the
-// lines of the report of its inspectors; shown, it allocates the lines it draws. Its zero value is hidden, toggled by F3,
-// and draws its lines in the zero font, which draws nothing.
+// Overlay draws over the game how its frames run and what its inspectors show: a scene a game
+// pushes above its play, keeping it drawn and ticking beneath, shown and hidden by its toggle key,
+// and a FrameWatcher the game adds to the watchers of its services, which it learns the frames
+// from. It shows the mean and the 99th percentile of the time of the last frames, measured again
+// every thirty, the ticks, the draws and the vertices of the last frame, where the game stands in
+// its history, in seconds back from the newest tick kept and the seconds kept, with a history, and
+// the lines of the report of its inspectors; shown, it allocates the lines it draws. Its zero value
+// is hidden, toggled by F3, and draws its lines in the zero font, which draws nothing.
 type Overlay struct {
 	// Font is the font of the lines of the overlay.
 	Font text.Font

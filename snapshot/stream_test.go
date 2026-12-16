@@ -351,6 +351,63 @@ func TestStream_Slice(t *testing.T) {
 	})
 }
 
+func TestStream_Text(t *testing.T) {
+	t.Run("restores the text captured", func(t *testing.T) {
+		text := "héllo"
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Text(&text)
+
+		restoredText := "other"
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Text(&restoredText)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredText, "héllo")
+	})
+	t.Run("hashes the length as a 64-bit number before the bytes, as a slice of them", func(t *testing.T) {
+		assert.Equal(t, sumOfText("ab"), sumOfSlice([]uint8{'a', 'b'}))
+		assert.NotEqual(t, sumOfText("ab"), sumOfText("ba"))
+	})
+	t.Run("hashes the layout of a string, whatever it holds", func(t *testing.T) {
+		long, short := "long", ""
+		bytes := []uint8{}
+		first, second, sliced := snapshot.HashLayout(), snapshot.HashLayout(), snapshot.HashLayout()
+		first.Text(&long)
+		second.Text(&short)
+		sliced.Slice(&bytes)
+
+		assert.Equal(t, first.Sum(), second.Sum())
+		assert.NotEqual(t, first.Sum(), sliced.Sum())
+	})
+	t.Run("fails a restore into a slice of bytes, leaving it as it was", func(t *testing.T) {
+		text := "ab"
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Text(&text)
+
+		bytes := []uint8{7}
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Slice(&bytes)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, bytes, []uint8{7})
+	})
+	t.Run("allocates nothing as it hashes, captures once the capture has room, and restores an equal text", func(t *testing.T) {
+		text := "hello"
+		var stream snapshot.Stream
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Text(&text)
+
+		assert.Allocates(t, func() {
+			stream.Text(&text)
+			captured = snapshot.CaptureTo(&capture)
+			captured.Text(&text)
+			restored := snapshot.RestoreFrom(&capture)
+			restored.Text(&text)
+		}, 0)
+	})
+}
+
 func TestStream_Visit(t *testing.T) {
 	t.Run("hashes a value as Value does and a slice as Slice does", func(t *testing.T) {
 		value, values := state{Count: 1, Speed: 1.5}, []int32{1, 2}
@@ -605,6 +662,14 @@ func sum[T any](value T) uint64 {
 func sumOfSlice[E any](values []E) uint64 {
 	var stream snapshot.Stream
 	stream.Slice(&values)
+
+	return stream.Sum()
+}
+
+// sumOfText returns the hash of the text alone.
+func sumOfText(text string) uint64 {
+	var stream snapshot.Stream
+	stream.Text(&text)
 
 	return stream.Sum()
 }

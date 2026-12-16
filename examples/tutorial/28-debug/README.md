@@ -9,17 +9,17 @@ New: `debug`, tools a game pushes as scenes over its play, each keeping it ticki
 beneath, each on the key it takes by default. The `debug.Console` is a line typed into over the
 game, shown by the backquote, which a Czech Mac keyboard puts beside the left Shift, taking the
 keyboard while shown; the play registers its commands, `spawn`, `gravity` and `clear`, which run in
-the tick the line is entered in, so a replay runs them again, and the console snapshots its line, so
-a tick run again from the history types and runs it again. The `debug.Overlay`, on F3, is a watcher
-of the frames too: it shows the mean and the 99th percentile of their time and the ticks, draws and
-vertices of the last, where the game stands in its history, which the loop runs round, and calls the
-play as its `Inspector`, which strokes the box and the velocity of every ball and reports how many
-there are and the gravity. The `debug.Loop`, on F5, plays the five seconds of the history round and
-round, the play going on live once it stops; it sits above the console, so its key reaches it, and
-while it loops the console shows as it stood in the history. The `debug.Reporter`, on F8, writes the
-replay of the run so far and a picture of the screen into `bugs` of the working directory,
-`examples/bugs` when run as below, the replay playing the bug again, and says where along the top of
-the screen.
+the tick the line is entered in, so a replay runs them again, and the console snapshots its line, a
+`ui.TextField`, and its interface, so a tick run again from the history types and runs it again. The
+`debug.Overlay`, on F3, is a watcher of the frames too: it shows the mean and the 99th percentile of
+their time and the ticks, draws and vertices of the last, where the game stands in its history,
+which the loop runs round, and calls the play as its `Inspector`, which strokes the box and the
+velocity of every ball and reports how many there are and the gravity. The `debug.Loop`, on F5,
+plays the five seconds of the history round and round, the play going on live once it stops; it sits
+above the console, so its key reaches it, and while it loops the console shows as it stood in the
+history. The `debug.Reporter`, on F8, writes the replay of the run so far and a picture of the
+screen into `bugs` of the working directory, `examples/bugs` when run as below, the replay playing
+the bug again, and says where along the top of the screen.
 
 With `-dev` the game checks its history, `Config.CheckHistory`, every tick run again from its
 checkpoint against the hash it left live, and a `debug.Rebuild` watches its source: once a file

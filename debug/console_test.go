@@ -154,7 +154,7 @@ func TestConsole_Draw(t *testing.T) {
 	g.Press(input.KeyBackquote)
 	g.Type("abc")
 	g.Step(1)
-	assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"type help for the commands", "> abc_"})
+	assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"type help for the commands", "> ", "abc"})
 }
 
 func TestConsole_Snapshot(t *testing.T) {
@@ -178,6 +178,20 @@ func TestConsole_Snapshot(t *testing.T) {
 		g.Press(input.KeyEnter)
 		g.Step(40)
 		assert.Equal(t, console.Lines(), []string{"> add", "added"})
+	})
+	t.Run("repeats a key held in the ticks run again from the history as it did live", func(t *testing.T) {
+		console := &debug.Console{}
+		g := enginetest.Start(t, engine.Config{Rewind: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
+			console.Theme = themeOf(services.Textures)
+			return &tooled{tools: []engine.Scene{console}}, nil
+		})
+		g.Step(1)
+
+		toggle(g)
+		g.Type(strings.Repeat("a", 30))
+		g.Hold(input.KeyBackspace, 40)
+		g.Press(input.KeyEnter)
+		assert.Equal(t, console.Lines()[0], "> "+strings.Repeat("a", 23))
 	})
 }
 
@@ -240,8 +254,7 @@ func themeOf(textures *engine.Textures) ui.Theme {
 	box := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(20, 20, 30)})
 
 	return ui.Theme{
-		Label:     ui.LabelStyle{Font: font, Tint: draw.RGB(230, 230, 230)},
-		Panel:     ui.PanelStyle{Background: box, Padding: geom.PadU(4.0)},
-		TextField: ui.TextFieldStyle{Font: font, Padding: geom.PadU(2.0), Background: ui.States[ui.NineSlice]{Normal: box}, Text: ui.States[draw.Color]{Normal: draw.RGB(255, 255, 255)}},
+		Label: ui.LabelStyle{Font: font, Tint: draw.RGB(230, 230, 230)},
+		Panel: ui.PanelStyle{Background: box, Padding: geom.PadU(4.0)},
 	}
 }

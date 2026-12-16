@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
@@ -13,10 +14,11 @@ import (
 )
 
 var (
-	_ ui.Widget         = (*ui.TextField)(nil)
-	_ ui.Handler        = (*ui.TextField)(nil)
-	_ ui.Focusable      = (*ui.TextField)(nil)
-	_ ui.PressFocusable = (*ui.TextField)(nil)
+	_ ui.Widget          = (*ui.TextField)(nil)
+	_ ui.Handler         = (*ui.TextField)(nil)
+	_ ui.Focusable       = (*ui.TextField)(nil)
+	_ ui.PressFocusable  = (*ui.TextField)(nil)
+	_ engine.Snapshotter = (*ui.TextField)(nil)
 )
 
 func TestTextField_Measure(t *testing.T) {
@@ -209,6 +211,19 @@ func TestTextField_IsFocusable(t *testing.T) {
 
 func TestTextField_IsPressFocusable(t *testing.T) {
 	assert.True(t, (&ui.TextField{}).IsPressFocusable())
+}
+
+func TestTextField_Snapshot(t *testing.T) {
+	field := &ui.TextField{Text: "abcd", Width: 100}
+	g, root := start(t, centered(field))
+	focusAt(t, g, root, field, 90, 6)
+	capture := captureOf(field)
+
+	g.Type("X")
+	g.Press(input.KeyHome)
+	restore(t, capture, field)
+	g.Type("Y")
+	assert.Equal(t, field.Text, "abcdY")
 }
 
 // focusAt clicks the widget at the offsets from the corner of its inside, within its padding,

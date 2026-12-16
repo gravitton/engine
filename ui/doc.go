@@ -26,6 +26,11 @@
 // the handlers holding it, and is drawn in the disabled state of its style. A nil child leaves its
 // place empty, and a nil callback calls nothing.
 //
+// A tick may run again from a history, so a scene that keeps one passes its stream to
+// [Root.Snapshot], which keeps the widgets hovered, pressed and focused as where the last tick laid
+// them out and the key it repeats, and to the Snapshot of each [TextField] and [TextArea] it holds,
+// beside its other state; the root gives a restore back to the tree laid out as when captured.
+//
 // Positions and sizes are in points of the screen, and the bounds of every widget are in the
 // coordinates of the screen, never of the widget holding it.
 //

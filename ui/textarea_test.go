@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
@@ -13,10 +14,11 @@ import (
 )
 
 var (
-	_ ui.Widget         = (*ui.TextArea)(nil)
-	_ ui.Handler        = (*ui.TextArea)(nil)
-	_ ui.Focusable      = (*ui.TextArea)(nil)
-	_ ui.PressFocusable = (*ui.TextArea)(nil)
+	_ ui.Widget          = (*ui.TextArea)(nil)
+	_ ui.Handler         = (*ui.TextArea)(nil)
+	_ ui.Focusable       = (*ui.TextArea)(nil)
+	_ ui.PressFocusable  = (*ui.TextArea)(nil)
+	_ engine.Snapshotter = (*ui.TextArea)(nil)
 )
 
 func TestTextArea_Measure(t *testing.T) {
@@ -298,6 +300,25 @@ func TestTextArea_IsFocusable(t *testing.T) {
 
 func TestTextArea_IsPressFocusable(t *testing.T) {
 	assert.True(t, (&ui.TextArea{}).IsPressFocusable())
+}
+
+func TestTextArea_Snapshot(t *testing.T) {
+	area := &ui.TextArea{Text: "a\nb\nc\nd\ne", Size: geom.Sz(100.0, 26)}
+	g, root := start(t, centered(area))
+	focusAt(t, g, root, area, 0, 6)
+	center := boundsOf(t, g, root, area).Center()
+	g.Scroll(-1, center)
+	scrolled := firstGlyph(g).Transform.F
+	capture := captureOf(area)
+
+	g.Scroll(10, center)
+	g.Type("X")
+	restore(t, capture, area)
+	g.Step(1)
+	assert.EqualDelta(t, float64(firstGlyph(g).Transform.F), float64(scrolled), 0.5)
+	g.Press(input.KeyEnd)
+	g.Type("Y")
+	assert.Equal(t, area.Text, "aY\nb\nc\nd\ne")
 }
 
 // firstGlyph returns the first glyph of the first text noted in the last frame, the first line of

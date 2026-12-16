@@ -6,6 +6,7 @@ import (
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -109,6 +110,15 @@ func (t *TextArea) IsFocusable() bool {
 //engine:simulation
 func (t *TextArea) IsPressFocusable() bool {
 	return true
+}
+
+// Snapshot passes the stream the text, the caret and how far the lines are scrolled.
+//
+//engine:simulation
+func (t *TextArea) Snapshot(stream *snapshot.Stream) {
+	stream.Text(&t.Text)
+	stream.Value(&t.caret)
+	stream.Value(&t.offset)
 }
 
 // style returns the style of the area, its own or the text field style of the theme.

@@ -77,7 +77,8 @@ type tools struct {
 	rebuild  *debug.Rebuild
 }
 
-// newTools returns the tools of a run recorded into the replay, each on the key it takes by default.
+// newTools returns the tools of a run recorded into the replay, each on the key it takes by
+// default.
 func newTools(replay *engine.Replay) *tools {
 	console := &debug.Console{}
 
@@ -263,15 +264,12 @@ func (b *ball) fall(gravity float64) {
 	}
 }
 
-// consoleTheme returns the look of the console: the font on dark boxes.
+// consoleTheme returns the look of the console: light text on a dark box.
 func consoleTheme(textures *engine.Textures, font text.Font) ui.Theme {
 	box := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(12, 12, 22), Border: blue, Width: 1})
-	field := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(30, 30, 50)})
-	light := draw.RGB(230, 230, 240)
 
 	return ui.Theme{
-		Label:     ui.LabelStyle{Font: font, Tint: light},
-		Panel:     ui.PanelStyle{Background: box, Padding: geom.PadU(6.0)},
-		TextField: ui.TextFieldStyle{Font: font, Padding: geom.PadU(3.0), Background: ui.States[ui.NineSlice]{Normal: field}, Text: ui.States[draw.Color]{Normal: light}, Caret: orange},
+		Label: ui.LabelStyle{Font: font, Tint: draw.RGB(230, 230, 240)},
+		Panel: ui.PanelStyle{Background: box, Padding: geom.PadU(6.0)},
 	}
 }

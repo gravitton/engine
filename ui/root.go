@@ -4,6 +4,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -91,6 +92,7 @@ func (r *Root) Tick(context *engine.Context) {
 		r.typeText(context)
 	}
 	r.tellFocus(context)
+	r.event = Event{}
 }
 
 // Claim returns the mouse while the cursor of the state is over a handler as the last tick laid the
@@ -124,6 +126,7 @@ func (r *Root) Leave(context *engine.Context) {
 	r.held = heldKey{}
 
 	r.tellFocus(context)
+	r.event = Event{}
 }
 
 // Focus moves the focus to the widget, from the next tick on, unless the root is unfocusable or the
@@ -174,6 +177,23 @@ func (r *Root) Draw(target engine.Target) {
 		entry := r.layout.entries[index]
 		r.painter.clip = entry.clipOf()
 		r.painter.NineSlice(focus.Outline, entry.bounds.Outset(geom.PadU(focus.Offset)), r.painter.Style(draw.Color{}))
+	}
+}
+
+// Snapshot passes the stream the key held and how long it has been, and the widgets hovered,
+// pressed, focused and told they have the focus, each as where the last tick laid it out, so a
+// restore gives them back to the widgets laid out in those places, and none to a widget the last
+// tick did not lay out. The widgets keep their own state, which their scene passes the stream.
+//
+//engine:simulation
+func (r *Root) Snapshot(stream *snapshot.Stream) {
+	stream.Value(&r.held)
+
+	kept := r.placed()
+	visited := kept
+	stream.Value(&visited)
+	if visited != kept {
+		r.place(visited)
 	}
 }
 
@@ -377,11 +397,42 @@ func (r *Root) tellFocus(context *engine.Context) {
 	r.dispatchTo(r.focused, Event{Kind: EventFocus, Cursor: cursor, context: context})
 }
 
-// widgetOf returns the widget of the entry at the index, or nil for -1.
+// placed returns where the last tick laid out the widgets hovered, pressed, focused and told they
+// have the focus.
+//
+//engine:simulation
+func (r *Root) placed() places {
+	found := places{
+		hovered: r.layout.indexOf(r.hovered),
+		focused: r.layout.indexOf(r.focused),
+		told:    r.layout.indexOf(r.told),
+	}
+	for button, widget := range r.pressed {
+		found.pressed[button] = r.layout.indexOf(widget)
+	}
+
+	return found
+}
+
+// place makes the widgets the last tick laid out in the places those hovered, pressed, focused and
+// told they have the focus.
+//
+//engine:simulation
+func (r *Root) place(found places) {
+	r.hovered = r.widgetOf(found.hovered)
+	r.focused = r.widgetOf(found.focused)
+	r.told = r.widgetOf(found.told)
+	for button, index := range found.pressed {
+		r.pressed[button] = r.widgetOf(index)
+	}
+}
+
+// widgetOf returns the widget of the entry at the index, or nil for -1 and for an index past the
+// entries.
 //
 //engine:simulation
 func (r *Root) widgetOf(index int) Widget {
-	if index < 0 {
+	if index < 0 || index >= len(r.layout.entries) {
 		return nil
 	}
 
@@ -474,6 +525,15 @@ var gamepadKeys = [...]gamepadKey{
 	{input.GamepadButtonDpadLeft, input.KeyArrowLeft},
 	{input.GamepadButtonDpadRight, input.KeyArrowRight},
 	{input.GamepadButtonSouth, input.KeyEnter},
+}
+
+// places are where the last tick laid out the widgets the root keeps, each the index of its entry,
+// or -1 for none.
+type places struct {
+	hovered int
+	pressed [input.MouseButtonMax + 1]int
+	focused int
+	told    int
 }
 
 // heldKey is the key the root repeats while it is held, pressed on the keyboard or standing for a

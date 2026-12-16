@@ -3,11 +3,12 @@
 // values, captures them, or restores a capture into them.
 //
 // State is plain data: booleans and numbers, and arrays and structs of them, with no pointer,
-// slice, string, map, interface, channel or function anywhere within. [Stream.Value] visits one
-// value of it and [Stream.Slice] a slice of such values, its length with its elements, and
-// [Stream.Visit] either through a pointer held as any, so a stream is passed to code that names no
-// type of this package. Each panics with [ErrNotPlain] for any other, naming the field that is
-// not, and Visit with [ErrNotPointer] for anything but a pointer.
+// slice, string, map, interface, channel or function anywhere within, and strings on their own.
+// [Stream.Value] visits one value of plain data and [Stream.Slice] a slice of such values, its
+// length with its elements, and [Stream.Visit] either through a pointer held as any, so a stream is
+// passed to code that names no type of this package; each panics with [ErrNotPlain] for any other,
+// naming the field that is not, and Visit with [ErrNotPointer] for anything but a pointer.
+// [Stream.Text] visits a string, its length with its bytes.
 //
 // The hash reads every number in little-endian order, an int or a uint as 64 bits whatever its
 // size, never the bytes between the fields of a struct, so equal state hashes the same on every
@@ -20,5 +21,6 @@
 // one build can be told apart from that of a build that lays it out otherwise.
 //
 // A stream allocates nothing as it hashes, nor as it captures once its capture has room, nor as it
-// restores, unless it restores a slice longer than its capacity.
+// restores, unless it restores a slice longer than its capacity or a string other than the one it
+// restores into.
 package snapshot

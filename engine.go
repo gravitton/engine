@@ -118,9 +118,9 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 // window, the stack is empty or the replay of the config has played, the error of a scene that
 // fails to enter, ErrOtherLayout when the replay started from state laid out otherwise, before its
 // first tick ticks a scene, an error matching ErrDiverged when a tick of the replay leaves another
-// state than it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets scenes that
-// visit other values than they captured. Any error ends the game, every scene on the stack exiting,
-// top first.
+// state than it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets
+// scenes that visit other values than they captured. Any error ends the game, every scene on the
+// stack exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	e.screenshots.receive(input.Screenshot)
@@ -318,8 +318,8 @@ func (e *Engine) tick() {
 }
 
 // settle applies what the tick asked of the stack and the timeline: a restore or a step in place of
-// the changes of the stack, then the captures asked for, and then keeps a live tick, given its input,
-// in the history.
+// the changes of the stack, then the captures asked for, and then keeps a live tick, given its
+// input, in the history.
 //
 //engine:simulation
 func (e *Engine) settle(tick journal.Tick) error {
@@ -415,11 +415,11 @@ func (e *Engine) rewind() error {
 	return nil
 }
 
-// rerunFrom restores the checkpoint of the moment at from and runs the ticks of the moments after it
-// again, up to the one at to, unseen, on the input and from the actions they were given, keeping the
-// screen, the input and the actions of the tick that asked, and filling the captures those ticks ask
-// for with the state each leaves. Checked, it stops every voice playing none, and fails with
-// ErrRerunDiverged for a tick that leaves another state than it left live.
+// rerunFrom restores the checkpoint of the moment at from and runs the ticks of the moments after
+// it again, up to the one at to, unseen, on the input and from the actions they were given, keeping
+// the screen, the input and the actions of the tick that asked, and filling the captures those
+// ticks ask for with the state each leaves. Checked, it stops every voice playing none, and fails
+// with ErrRerunDiverged for a tick that leaves another state than it left live.
 //
 //engine:simulation
 func (e *Engine) rerunFrom(from, to int, checked bool) error {
@@ -481,8 +481,9 @@ func (e *Engine) capture(capture *Capture) {
 	e.visitCaptured(&e.stream)
 }
 
-// restore puts the stack and the values of the capture back, numbers the next voice after its
-// last, stopping every voice numbered since where it stops them, and returns snapshot.ErrMismatch where the scenes visit other values than they captured.
+// restore puts the stack and the values of the capture back, numbers the next voice after its last,
+// stopping every voice numbered since where it stops them, and returns snapshot.ErrMismatch where
+// the scenes visit other values than they captured.
 //
 //engine:simulation
 func (e *Engine) restore(capture *Capture, stop bool) error {

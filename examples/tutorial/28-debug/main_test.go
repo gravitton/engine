@@ -108,7 +108,10 @@ func TestPlay(t *testing.T) {
 		}))
 	})
 	t.Run("replays a run the console changed", func(t *testing.T) {
-		enginetest.CheckReplay(t, config, newTools(&engine.Replay{}).setup, func(g *enginetest.Game) {
+		fresh := func(services engine.Services) (engine.Scene, error) {
+			return newTools(&engine.Replay{}).setup(services)
+		}
+		enginetest.CheckReplay(t, config, fresh, func(g *enginetest.Game) {
 			g.Step(20)
 			typed(g, "spawn 30")
 			typed(g, "gravity -0.1")

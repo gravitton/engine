@@ -3,9 +3,9 @@ package debug
 import (
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/ui"
@@ -20,14 +20,16 @@ type Command func(arguments []string) string
 
 // Console is a line to type commands into over the game, and the last lines they answered: a scene
 // a game pushes above its play, keeping it drawn and ticking beneath, shown and hidden by its
-// toggle key. While shown it takes the keyboard from the scenes below it: the text typed goes at the
-// end of its line, Backspace takes the last rune off, and Enter runs it. A command runs in the tick
-// its line is entered in, so a replay runs it again, and the console snapshots whether it is shown
-// and its line, so a tick run again from the history types and runs it again too, printing nothing
-// the second time. Its zero value is hidden, toggled by the backquote, and knows the command help
-// alone.
+// toggle key. While shown it takes the keyboard from the scenes below it and edits its line as a
+// text field: the text typed goes in at the caret, Backspace and Delete take a rune away, the
+// arrows, Home and End move the caret, a key held repeats, and Enter runs the line. A command runs
+// in the tick its line is entered in, so a replay runs it again, and the console snapshots whether
+// it is shown, its interface and its line, so a tick run again from the history types and runs it
+// again too, printing nothing the second time. Its zero value is hidden, toggled by the backquote,
+// and knows the command help alone.
 type Console struct {
-	// Theme is how the console looks: its panel and its labels.
+	// Theme is how the console looks: its panel and its labels, the line typed in the font and the
+	// tint of the labels.
 	Theme ui.Theme
 	// Toggle is the key that shows and hides the console; KeyNone takes the backquote.
 	Toggle input.Key
@@ -35,8 +37,9 @@ type Console struct {
 	root     ui.Root
 	log      ui.Label
 	prompt   ui.Label
+	field    ui.TextField
+	style    ui.TextFieldStyle
 	shown    bool
-	line     []byte
 	commands []command
 	lines    []string
 }
@@ -74,12 +77,13 @@ func (c *Console) IsShown() bool {
 
 func (c *Console) Snapshot(stream *snapshot.Stream) {
 	stream.Value(&c.shown)
-	stream.Slice(&c.line)
+	c.root.Snapshot(stream)
+	c.field.Snapshot(stream)
 }
 
-// Tick shows or hides the console where its toggle is pressed, which types nothing into it, gives a
-// console shown the text typed, Backspace and Enter, which runs the line, printing what it answers
-// in a tick run live alone, and lays it out.
+// Tick shows or hides the console where its toggle is pressed, which types nothing into it, and
+// hands a console shown the keys and the text typed, its line keeping the focus, and runs the line
+// by Enter, printing what it answers in a tick run live alone.
 //
 //engine:simulation
 func (c *Console) Tick(context *engine.Context) {
@@ -92,28 +96,21 @@ func (c *Console) Tick(context *engine.Context) {
 		return
 	}
 
-	typed := len(c.line)
-	if !context.Input.Text.IsEmpty() {
-		c.line = append(c.line, context.Input.Text.String()...)
-	}
-	if keys.Pressed.Contains(input.KeyBackspace) && len(c.line) > 0 {
-		_, size := utf8.DecodeLastRune(c.line)
-		c.line = c.line[:len(c.line)-size]
-	}
-	if keys.Pressed.ContainsAny(input.KeyEnter, input.KeyNumpadEnter) {
-		line := string(c.line)
-		c.line = c.line[:0]
-		c.run(line, !context.Timeline.IsRerun())
-	}
-	if len(c.line) != typed || keys.Pressed.ContainsAny(input.KeyEnter, input.KeyNumpadEnter) {
-		c.prompt.Text = c.promptOf()
-	}
-
 	if c.root.Child == nil {
 		c.build()
 	}
+	if c.root.Focused() == nil {
+		c.root.Focus(&c.field)
+	}
 	c.root.Theme = c.Theme
+	c.style = c.fieldStyle()
 	c.root.Tick(context)
+
+	if keys.Pressed.ContainsAny(input.KeyEnter, input.KeyNumpadEnter) {
+		line := c.field.Text
+		c.field.Text = ""
+		c.run(line, !context.Timeline.IsRerun())
+	}
 }
 
 // Draw records the console along the top of the screen while it is shown: the lines it answered,
@@ -148,17 +145,29 @@ func (c *Console) toggle() input.Key {
 	return c.Toggle
 }
 
-// build lays the console out: the lines it answered over the line typed, in a panel along the top
-// of the screen.
+// build lays the console out: the lines it answered over the prompt and the line typed, in a panel
+// along the top of the screen.
 //
 //engine:simulation
 func (c *Console) build() {
 	c.log = ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logOf()}
-	c.prompt = ui.Label{Align: ui.AlignStart, Text: c.promptOf()}
+	c.prompt = ui.Label{Align: ui.AlignStart, Text: "> "}
+	c.field.Style = &c.style
 	c.root.Child = &ui.Anchor{Y: ui.AlignStart, X: ui.AlignFill, Child: &ui.Panel{Child: &ui.Column{
-		Children: []ui.Widget{&c.log, &c.prompt},
+		Children: []ui.Widget{&c.log, &ui.Row{Children: []ui.Widget{&c.prompt, &ui.Expanded{Child: &c.field}}}},
 		Align:    ui.AlignFill,
 	}}}
+}
+
+// fieldStyle returns the style of the line typed: the font and the tint of the labels in every
+// state, the caret in the tint too, on no background.
+//
+//engine:simulation
+func (c *Console) fieldStyle() ui.TextFieldStyle {
+	label := c.Theme.Label
+	tint := ui.States[draw.Color]{Normal: label.Tint, Hovered: label.Tint, Pressed: label.Tint, Disabled: label.Tint}
+
+	return ui.TextFieldStyle{Font: label.Font, Text: tint, Caret: label.Tint}
 }
 
 // run runs the line, printing it and what it answered where it prints.
@@ -232,13 +241,6 @@ func (c *Console) logOf() string {
 	}
 
 	return strings.Join(c.lines, "\n")
-}
-
-// promptOf returns the line typed after the prompt, with the caret at its end.
-//
-//engine:simulation
-func (c *Console) promptOf() string {
-	return "> " + string(c.line) + "_"
 }
 
 // names returns the names of the commands the console knows, help among them, in order.

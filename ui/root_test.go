@@ -2,17 +2,22 @@ package ui_test
 
 import (
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
 )
+
+var _ engine.Snapshotter = (*ui.Root)(nil)
 
 func TestRoot_Tick(t *testing.T) {
 	t.Run("lays out nothing without a child", func(t *testing.T) {
@@ -672,6 +677,89 @@ func TestRoot_Draw(t *testing.T) {
 	})
 }
 
+func TestRoot_Snapshot(t *testing.T) {
+	t.Run("repeats a key held in the ticks run again from the history as it did live", func(t *testing.T) {
+		var texts []string
+		for _, config := range []engine.Config{{}, {Rewind: time.Second, CheckHistory: true}} {
+			field := &ui.TextField{Text: strings.Repeat("a", 40), Width: 100}
+			scene := &rewound{root: &ui.Root{Child: &ui.Anchor{Child: field}}, field: field}
+			scene.root.Focus(field)
+			g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
+				scene.root.Theme = newTheme(services.Textures)
+				return scene, nil
+			})
+			g.Press(input.KeyEnd)
+			g.Hold(input.KeyBackspace, 50)
+			g.Step(30)
+			texts = append(texts, field.Text)
+		}
+		assert.Equal(t, texts[1], texts[0])
+		assert.Less(t, len(texts[0]), 39)
+	})
+	t.Run("gives the focus back to the widget laid out where it had it", func(t *testing.T) {
+		first, second := &ui.Button{Text: "One"}, &ui.Button{Text: "Two"}
+		g, root := start(t, row(first, second))
+		root.Focus(first)
+		g.Step(1)
+		capture := captureOf(root)
+
+		root.Focus(second)
+		g.Step(1)
+		restore(t, capture, root)
+		assert.Equal[ui.Widget](t, root.Focused(), first)
+	})
+	t.Run("gives the focus to none for a widget the last tick did not lay out", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		later := &ui.Row{}
+		g, root := start(t, centered(later))
+		g.Step(1)
+		root.Focus(button)
+		capture := captureOf(root)
+
+		later.Children = []ui.Widget{button}
+		g.Step(1)
+		restore(t, capture, root)
+		assert.Nil(t, root.Focused())
+	})
+	t.Run("presses again the widget laid out where it was pressed", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(target))
+		g.Input.Cursor = boundsOf(t, g, root, target).Center()
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		capture := captureOf(root)
+
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		g.Step(1)
+		restore(t, capture, root)
+		held := input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1), Held: input.SetOf(input.MouseButtonLeft)}}
+		assert.True(t, root.Claim(held).Contains(input.DeviceMouse))
+	})
+	t.Run("allocates nothing", func(t *testing.T) {
+		button := &ui.Button{Text: "One"}
+		g, root := start(t, centered(button))
+		root.Focus(button)
+		g.Step(1)
+		capture := captureOf(root)
+
+		assert.Allocates(t, func() {
+			captured := snapshot.CaptureTo(capture)
+			root.Snapshot(&captured)
+			restored := snapshot.RestoreFrom(capture)
+			root.Snapshot(&restored)
+		}, 0)
+	})
+}
+
+// restore puts the capture back into the value, failing the test where it holds other state.
+func restore(t *testing.T, capture *snapshot.Capture, value engine.Snapshotter) {
+	t.Helper()
+	stream := snapshot.RestoreFrom(capture)
+	value.Snapshot(&stream)
+	assert.NoError(t, stream.Err())
+}
+
 // host is a scene of a root, whose tick the test may pause, or have the root left and then pause.
 type host struct {
 	root   *ui.Root
@@ -694,6 +782,25 @@ func (h *host) Tick(context *engine.Context) {
 func (h *host) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 	h.root.Draw(screen)
+}
+
+// rewound is a scene of a root over a text field, whose state it passes the stream.
+type rewound struct {
+	root  *ui.Root
+	field *ui.TextField
+}
+
+func (r *rewound) Snapshot(stream *snapshot.Stream) {
+	r.root.Snapshot(stream)
+	r.field.Snapshot(stream)
+}
+
+func (r *rewound) Tick(context *engine.Context) {
+	r.root.Tick(context)
+}
+
+func (r *rewound) Draw(screen *engine.Screen, _ float64) {
+	r.root.Draw(screen)
 }
 
 // probe is a handler of a fixed size that keeps the events, the state and the bounds it is given.
@@ -852,6 +959,15 @@ func boundsOf(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget)
 	assert.True(t, ok, "the widget is laid out: ")
 
 	return bounds
+}
+
+// captureOf returns the capture of the state of the value.
+func captureOf(value engine.Snapshotter) *snapshot.Capture {
+	capture := &snapshot.Capture{}
+	stream := snapshot.CaptureTo(capture)
+	value.Snapshot(&stream)
+
+	return capture
 }
 
 // newTheme returns the theme of the tests: the basic font, and a button whose text has a color of

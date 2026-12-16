@@ -86,6 +86,28 @@ func (s *Stream) Slice[E any](slice *[]E) {
 	s.elements(layout, unsafe.Pointer(unsafe.SliceData(*slice)), length)
 }
 
+// Text visits a string of the state: its length and its bytes. A restore leaves a string equal
+// to the one captured as it is, and sets one that differs anew, in new memory.
+func (s *Stream) Text(text *string) {
+	length, ok := s.length(reflect.TypeFor[string](), len(*text))
+	if !ok {
+		return
+	}
+
+	switch s.mode {
+	case modeHash:
+		s.hash = s.hash.bytes(unsafe.Slice(unsafe.StringData(*text), length))
+	case modeCapture:
+		s.capture.data = append(s.capture.data, *text...)
+	case modeRestore:
+		restored := s.capture.data[s.offset : s.offset+length]
+		s.offset += length
+		if string(restored) != *text {
+			*text = string(restored)
+		}
+	}
+}
+
 // Visit visits the value the pointer points to, a slice as Slice does and any other as Value
 // does, so a value visited by one is restored by the other. It panics with ErrNotPointer for
 // anything but a pointer, and with ErrNotPlain for a value that is not plain data.
@@ -247,9 +269,13 @@ func layoutOf(t reflect.Type) layout {
 	return found
 }
 
-// layoutHashOf returns the hash of the layout of a value of the type, or of a slice of plain data,
-// and panics with ErrNotPlain for one that is not plain data.
+// layoutHashOf returns the hash of the layout of a value of the type, of a string, or of a slice of
+// plain data, and panics with ErrNotPlain for one that is not plain data.
 func layoutHashOf(t reflect.Type) uint64 {
+	if t.Kind() == reflect.String {
+		return fnv(0).word(uint64(reflect.String)).sum()
+	}
+
 	if t.Kind() == reflect.Slice {
 		return fnv(0).word(uint64(reflect.Slice)).word(layoutOf(t.Elem()).hash).sum()
 	}
