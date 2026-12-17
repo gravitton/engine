@@ -87,8 +87,7 @@ func newGame(services engine.Services) (*game, error) {
 	return g, nil
 }
 
-// centered draws the line in the basic font at the scale, centered on the point and its corner on
-// a whole pixel.
+// centered draws the line in the basic font at the scale, centered on the point.
 func (g *game) centered(screen *engine.Screen, line string, at geom.Point[float64], scale float64, tint draw.Color) {
 	g.font.Draw(screen, line, geom.DirectionNone, geom.TranslationMatrix(at.XY()).Scale(scale, scale), draw.Style{Order: orderText, Tint: tint})
 }

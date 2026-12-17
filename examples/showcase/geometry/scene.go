@@ -1,8 +1,6 @@
 package main
 
 import (
-	"math"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
@@ -114,8 +112,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 
 // drawLegend draws the legend in the bottom-left corner of the screen, below the field.
 func (s *scene) drawLegend(screen *engine.Screen) {
-	top := float64(screen.Size().Height) - margin - s.font.Measure(legend).Height
-	s.font.Draw(screen, legend, geom.TopLeft, geom.TranslationMatrix(margin, math.Round(top)), draw.Style{Order: orderLegend, Tint: muted})
+	s.font.Draw(screen, legend, geom.BottomLeft, geom.TranslationMatrix(margin, float64(screen.Size().Height)-margin), draw.Style{Order: orderLegend, Tint: muted})
 }
 
 // fillAndOutline fills the path and outlines it, at the order.

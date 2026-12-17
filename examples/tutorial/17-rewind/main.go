@@ -310,9 +310,7 @@ func (s *scene) drawBell(target engine.Target) {
 	tint := blue
 	if s.rung {
 		tint = gold
-		size := s.font.Measure("RUNG")
-		corner := geom.Pt(bell.Center().X-size.Width/2, bell.Min.Y-margin-size.Height)
-		s.font.Draw(target, "RUNG", geom.TopLeft, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: gold})
+		s.font.Draw(target, "RUNG", geom.Bottom, geom.TranslationMatrix(bell.Center().X, bell.Min.Y-margin), draw.Style{Order: orderText, Tint: gold})
 	}
 	s.fill(target, bell, orderBell, tint)
 }
