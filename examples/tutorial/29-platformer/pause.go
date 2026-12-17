@@ -15,6 +15,8 @@ type pause struct {
 	game     *game
 	root     ui.Root
 	bindings *input.Bindings
+	dim      ui.Panel
+	name     ui.Label
 	resume   ui.Button
 	settings ui.Button
 	leave    ui.Button
@@ -26,11 +28,13 @@ func newPause(g *game) *pause {
 	p.resume = ui.Button{Text: "Resume", OnClick: p.resumeGame}
 	p.settings = ui.Button{Text: "Settings", OnClick: p.openSettings}
 	p.leave = ui.Button{Text: "Title", OnClick: p.leaveGame}
-	p.root = ui.Root{Theme: g.theme.Theme, Child: &ui.Panel{Style: &g.theme.dim, Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
-		Children: []ui.Widget{&ui.Label{Text: "Paused", Style: &g.theme.title}, &p.resume, &p.settings, &p.leave},
+	p.name = ui.Label{Text: "Paused"}
+	p.dim = ui.Panel{Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
+		Children: []ui.Widget{&p.name, &p.resume, &p.settings, &p.leave},
 		Spacing:  spacing,
 		Align:    ui.AlignFill,
-	}}}}}
+	}}}}
+	p.root = ui.Root{Child: &p.dim}
 
 	return p
 }
@@ -56,11 +60,15 @@ func (p *pause) Bindings() *input.Bindings {
 	return p.bindings
 }
 
+// Tick leaves the pause on its action, and lays it out in the theme loaded last and handles its
+// input.
 func (p *pause) Tick(context *engine.Context) {
 	if context.Actions.Pressed.Contains(back) {
 		context.Scenes.Pop()
 	}
 
+	look := p.game.theme.Get(p.game.assets)
+	p.root.Theme, p.dim.Style, p.name.Style = look.Theme, &look.dim, &look.title
 	p.root.Tick(context)
 }
 

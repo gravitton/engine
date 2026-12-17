@@ -27,13 +27,13 @@ type title struct {
 // newTitle returns the title of the game.
 func newTitle(g *game) *title {
 	t := &title{game: g}
-	t.name = ui.Label{Text: "PLATFORMER", Style: &g.theme.title}
+	t.name = ui.Label{Text: "PLATFORMER"}
 	t.proceed = ui.Button{OnClick: t.continueGame}
 	t.start = ui.Button{Text: "New game", OnClick: t.startGame}
 	t.settings = ui.Button{Text: "Settings", OnClick: t.openSettings}
 	t.quit = ui.Button{Text: "Quit", OnClick: t.quitGame}
 	t.column = ui.Column{Spacing: spacing, Align: ui.AlignFill}
-	t.root = ui.Root{Theme: g.theme.Theme, Child: &ui.Anchor{Child: &ui.Panel{Child: &t.column}}}
+	t.root = ui.Root{Child: &ui.Anchor{Child: &ui.Panel{Child: &t.column}}}
 
 	return t
 }
@@ -74,7 +74,10 @@ func (t *title) Resume(*engine.Context) {
 	t.game.playTune(t.game.tunes.title)
 }
 
+// Tick lays the title out in the theme loaded last and handles its input.
 func (t *title) Tick(context *engine.Context) {
+	look := t.game.theme.Get(t.game.assets)
+	t.root.Theme, t.name.Style = look.Theme, &look.title
 	t.root.Tick(context)
 }
 

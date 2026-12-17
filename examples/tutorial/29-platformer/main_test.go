@@ -84,8 +84,15 @@ func titled(t *testing.T) (*enginetest.Game, *title) {
 func titledIn(t *testing.T, directory string) (*enginetest.Game, *title) {
 	t.Helper()
 
+	return titledWith(t, keptIn(directory))
+}
+
+// titledWith returns the game of the config, two frames into it, and the title it opened on.
+func titledWith(t *testing.T, config engine.Config) (*enginetest.Game, *title) {
+	t.Helper()
+
 	var opened *title
-	g := enginetest.Start(t, keptIn(directory), func(services engine.Services) (engine.Scene, error) {
+	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
 		services.Features.Audio, services.Features.Fullscreen = true, true
 		s, err := setup(services)
 		opened, _ = s.(*title)
@@ -153,7 +160,7 @@ func setupPlaying(number int, kept **play) engine.Setup {
 // shows reports whether the last frame of the game drew the text, in the font of the menus or
 // that of the play.
 func shows(g *enginetest.Game, shared *game, text string) bool {
-	menus := shared.theme.Label.Font.Texts(g.Annotations(), g.Commands())
+	menus := shared.theme.Get(shared.assets).Label.Font.Texts(g.Annotations(), g.Commands())
 	status := shared.font.Texts(g.Annotations(), g.Commands())
 
 	return slices.Contains(slices.Collect(menus), text) || slices.Contains(slices.Collect(status), text)

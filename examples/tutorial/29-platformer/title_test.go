@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
@@ -74,5 +75,19 @@ func TestTitle(t *testing.T) {
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.settings)
 		g.PressGamepadButton(0, input.GamepadButtonSouth)
 		assert.True(t, shows(g, opened.game, "Settings"))
+	})
+	t.Run("draws in the font of the menus loaded again", func(t *testing.T) {
+		files := watched()
+		reloading := keptIn(t.TempDir())
+		reloading.Files, reloading.HotReload = files, true
+		g, opened := titledWith(t, reloading)
+		replaced := opened.game.theme.Get(opened.game.assets)
+
+		touch(files, "go-regular.ttf", files["go-regular.ttf"].Data)
+		g.Input.Elapsed = time.Second / 2
+		g.Step(1)
+
+		assert.NotSame(t, opened.game.theme.Get(opened.game.assets), replaced)
+		assert.True(t, shows(g, opened.game, "PLATFORMER"))
 	})
 }

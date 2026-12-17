@@ -26,6 +26,7 @@ type settings struct {
 	game     *game
 	root     ui.Root
 	bindings *input.Bindings
+	name     ui.Label
 	music    volume
 	effects  volume
 	sound    ui.Checkbox
@@ -43,7 +44,8 @@ func newSettings(g *game) *settings {
 	s.full = ui.Checkbox{Text: "Full screen", Checked: g.window.IsFullscreen(), OnChange: s.setFullscreen}
 	s.back = ui.Button{Text: "Back", OnClick: s.leave}
 
-	column := &ui.Column{Children: []ui.Widget{&ui.Label{Text: "Settings", Style: &g.theme.title}}, Spacing: spacing * 2, Align: ui.AlignFill}
+	s.name = ui.Label{Text: "Settings"}
+	column := &ui.Column{Children: []ui.Widget{&s.name}, Spacing: spacing * 2, Align: ui.AlignFill}
 	if g.features.Audio {
 		column.Children = append(column.Children, s.music.row("Music"), s.effects.row("Effects"), &s.sound)
 	}
@@ -51,7 +53,7 @@ func newSettings(g *game) *settings {
 		column.Children = append(column.Children, &s.full)
 	}
 	column.Children = append(column.Children, &s.back)
-	s.root = ui.Root{Theme: g.theme.Theme, Child: &ui.Anchor{Child: &ui.Panel{Child: column}}}
+	s.root = ui.Root{Child: &ui.Anchor{Child: &ui.Panel{Child: column}}}
 
 	return s
 }
@@ -69,11 +71,15 @@ func (s *settings) Bindings() *input.Bindings {
 	return s.bindings
 }
 
+// Tick closes the settings on their action, and lays them out in the theme loaded last and handles
+// their input.
 func (s *settings) Tick(context *engine.Context) {
 	if context.Actions.Pressed.Contains(back) {
 		s.close(context)
 	}
 
+	look := s.game.theme.Get(s.game.assets)
+	s.root.Theme, s.name.Style = look.Theme, &look.title
 	s.root.Tick(context)
 }
 

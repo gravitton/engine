@@ -48,7 +48,7 @@ const (
 // the profile, which the title snapshots, since its ticks read it.
 type game struct {
 	font     text.Font
-	theme    *theme
+	theme    engine.Asset[*theme]
 	audio    *engine.Audio
 	assets   *engine.Assets
 	window   *engine.Window
@@ -119,16 +119,13 @@ func newGame(services engine.Services) (*game, error) {
 	return g, nil
 }
 
-// load loads the files of the game: the font of the menus, the sheet, the levels, the sounds and
-// the tunes, kept encoded.
+// load loads the files of the game: the theme of the menus in their font, the sheet, the levels,
+// the sounds and the tunes, kept encoded.
 func (g *game) load(textures *engine.Textures) error {
-	menu, err := engine.Load(g.assets, "go-regular.ttf", func(_ *engine.Assets, _ string, data []byte) (text.Font, error) {
-		return menuFont(textures, data)
-	})
-	if err != nil {
+	var err error
+	if g.theme, err = engine.Load(g.assets, "go-regular.ttf", themeOf(textures)); err != nil {
 		return err
 	}
-	g.theme = newTheme(textures, menu.Get(g.assets))
 
 	sheet, err := g.assets.Texture("sheet.png")
 	if err != nil {
@@ -280,18 +277,21 @@ func strip(sheet draw.Texture, row, ticks int, origin geom.Point[float64], colum
 	return animation.Strip{Frames: frames, Loop: true}
 }
 
-// menuFont returns the font of the menus, the TrueType face in the data baked at its size.
-func menuFont(textures *engine.Textures, data []byte) (text.Font, error) {
-	parsed, err := opentype.Parse(data)
-	if err != nil {
-		return text.Font{}, err
-	}
-	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fontSize, DPI: 72, Hinting: font.HintingFull})
-	if err != nil {
-		return text.Font{}, err
-	}
+// themeOf returns the decoder of the theme of the menus, in the TrueType face of the data baked at
+// the size of their font.
+func themeOf(textures *engine.Textures) func(*engine.Assets, string, []byte) (*theme, error) {
+	return func(_ *engine.Assets, _ string, data []byte) (*theme, error) {
+		parsed, err := opentype.Parse(data)
+		if err != nil {
+			return nil, err
+		}
+		face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fontSize, DPI: 72, Hinting: font.HintingFull})
+		if err != nil {
+			return nil, err
+		}
 
-	return text.FontFromFace(face, textures, text.ASCII), nil
+		return newTheme(textures, text.FontFromFace(face, textures, text.ASCII)), nil
+	}
 }
 
 // glowPicture returns the picture of a light: white, fading from its center, slowly and then
