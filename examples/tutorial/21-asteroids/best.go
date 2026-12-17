@@ -3,43 +3,26 @@ package main
 import (
 	"io/fs"
 	"math"
-	"os"
-	"path/filepath"
 
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/save"
 	"github.com/gravitton/errors"
 )
 
-// bestVersion is the version of the save of the best score.
-const bestVersion = 1
+const (
+	// bestVersion is the version of the save of the best score.
+	bestVersion = 1
+	// bestName is the name the best score is kept under.
+	bestName = "best"
+)
 
-// bestPath returns the path of the file the best score is kept in: the file given, or the game's
-// in the user's configuration directory.
-func bestPath(file string) (string, error) {
-	if file != "" {
-		return file, nil
-	}
-
-	directory, err := os.UserConfigDir()
-	if err != nil {
-		return "", errors.Wrap(err)
-	}
-
-	return filepath.Join(directory, "gravitton", "asteroids", "best.save"), nil
-}
-
-// loadBest reads the best score kept in the file of the game, leaving it zero where none is kept,
-// and returns an error for a file that holds no best score this game reads.
-func (g *game) loadBest() error {
-	data, err := os.ReadFile(g.bestFile)
+// loadBest reads the best score kept, leaving it zero where none is kept, and returns an error for
+// a save that holds no best score this game reads.
+func (g *game) loadBest(saves *engine.Saves) error {
+	d, err := saves.Read(bestName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err != nil {
-		return errors.Wrap(err)
-	}
-
-	d, err := save.NewDecoder(data)
 	if err != nil {
 		return err
 	}
@@ -56,8 +39,8 @@ func (g *game) loadBest() error {
 	return nil
 }
 
-// record keeps the score as the best where it beats it, and returns the save of it to write to the
-// file of the game, nil where it does not beat the best.
+// record keeps the score as the best where it beats it, and returns the save of it to keep, nil
+// where it does not beat the best.
 func (g *game) record(score int) *save.Encoder {
 	if score <= g.best {
 		return nil

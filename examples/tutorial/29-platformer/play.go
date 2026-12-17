@@ -224,7 +224,7 @@ func (p *play) finish(context *engine.Context) {
 	next := p.status.number + 1
 	if next > g.profile.cleared {
 		g.profile.cleared = next
-		context.Saves.Write(g.profileFile, g.profile.encoder())
+		context.Saves.Write(profileName, g.profile.encoder())
 	}
 
 	if next == levelCount {

@@ -30,7 +30,7 @@ A 2D game engine above a replaceable driver
 - **Seeded randomness** – one random source of the simulation, seeded by the config and drawn in ticks, the same numbers on every run and architecture.
 - **Replays** – a run recorded as its input and played back tick for tick from its seed, every tick checked against a hash of the state of the scenes as plain data.
 - **Rewind** – the game run backwards and forwards through a history of its last ticks, and moments kept in memory to return to, the stack and the state of the scenes restored as they were.
-- **Saves** – a game kept for years, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
+- **Saves** – a game kept for years by name, in a directory on a desktop and in the local storage of the page in a browser, written field by field under a version and read back the way its version wrote it, so a later build migrates an older save; checked, and the file holding the old save or the new one whole, whatever stops a write.
 - **Determinism checked** – the code a tick runs, marked as simulation, vetted for what a replay cannot reproduce: map order, the wall clock, a random source of its own, transcendentals, goroutines and products a multiply-add may fuse.
 - **Sprites, shapes, text and a camera** – textures from images, sprites tinted, sorted and batched and played from the frames of a sheet, paths of the shapes of `gravitton/geometry` filled and stroked, text from a font baked once, on the screen, into a texture drawn at a whole zoom, or in a world seen through a camera; drawn over, added or multiplied, sampled sharp or smooth, clipped to a box and desaturated, the same on every driver.
 - **Any density** – the screen measured in points, the cursor and the drawing alike, mapped onto the pixels of the display, so a game is as large on a high-density display and its replay plays the same.
@@ -535,19 +535,28 @@ for _, b := range p.boxes {
 err := e.WriteFile(path)
 ```
 
-A tick never writes a file itself, since it may run again: it asks the `Saves` of its context,
-and the engine writes the save after the tick, off the loop, logging a write that fails:
+A game keeps its saves by name where `Config.Saves` places them: a directory under the user's
+configuration directory on a desktop, and keys of the local storage of the page in a browser.
 
 ```go
-context.Saves.Write(path, e)
+config := engine.Config{Title: "Boxes", Saves: "studio/boxes"}
 ```
 
-`save.ReadFile` reads them back in the same order, its `Version` telling which fields the save
-holds, so a game reads every version it ever wrote and refuses the others. A field read past the
-end returns zero, so the game reads every field and checks `Err` once:
+A tick never writes a save itself, since it may run again: it asks the `Saves` of its context,
+and the engine keeps the save after the tick, off the loop, logging a write that fails:
 
 ```go
-d, err := save.ReadFile(path)
+context.Saves.Write("boxes", e)
+```
+
+The setup reads a save back through the `Saves` of its services, never a tick, which a replay
+would run again with whatever is kept by then. The decoder reads the fields in the same order, its
+`Version` telling which fields the save holds, so a game reads every version it ever wrote and
+refuses the others. A field read past the end returns zero, so the game reads every field and
+checks `Err` once:
+
+```go
+d, err := services.Saves.Read("boxes")
 if err != nil {
 	return err
 }

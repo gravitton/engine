@@ -10,7 +10,8 @@
 // game that ends, its last scene popped or its window asked to close, fails nothing: it runs no
 // further frame, and reads back as a game that drew and played nothing. A game still running when
 // its test is done is ended then, its window closed, so the files it asked to write land before the
-// directories of the test are removed.
+// directories of the test are removed. The saves of a config whose Saves is not an absolute path
+// are kept in a directory of the test, never among the user's own.
 //
 // CheckReplay records a game through the steps a test gives and plays the recording back, failing
 // the test where the playback parts from the recording: a tick that diverges, or a value of the
@@ -22,6 +23,7 @@ package enginetest
 
 import (
 	"image"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -61,6 +63,9 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	g := &Game{t: t, driver: headless.New(), recording: &engine.LastFrame{}}
 	g.Input = &g.driver.Input
 	g.Input.Screen = config.WindowSize()
+	if config.Saves != "" && !filepath.IsAbs(config.Saves) {
+		config.Saves = filepath.Join(t.TempDir(), config.Saves)
+	}
 
 	e, err := engine.New(config, g.keep(setup), g.driver.Features())
 	if err != nil {

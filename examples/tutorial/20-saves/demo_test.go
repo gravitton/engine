@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/gravitton/engine/examples/internal/demo"
@@ -11,7 +10,7 @@ import (
 
 func TestDemo(t *testing.T) {
 	demo.Skip(t)
-	g, _ := started(t, filepath.Join(t.TempDir(), "boxes.save"))
+	g, _ := started(t, t.TempDir())
 
 	for i := range 7 {
 		g.Click(input.MouseButtonLeft, geom.Pt(float64(180+i*70), float64(90+(i%3)*60)))

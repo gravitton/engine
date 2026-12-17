@@ -51,15 +51,14 @@ func TestSettings(t *testing.T) {
 		assert.True(t, opened.game.window.IsFullscreen())
 	})
 	t.Run("keeps the settings in the profile as they are left", func(t *testing.T) {
-		g, opened := titled(t)
+		directory := t.TempDir()
+		g, opened := titledIn(t, directory)
 
 		click(t, g, &opened.root, &opened.settings)
 		s := opened.game.settings
 		click(t, g, &s.root, &s.sound)
 		click(t, g, &s.root, &s.back)
 		closeGame(g)
-		kept := newProfile()
-		assert.NoError(t, kept.load(opened.game.profileFile))
-		assert.False(t, kept.sound)
+		assert.False(t, profileIn(t, directory).sound)
 	})
 }

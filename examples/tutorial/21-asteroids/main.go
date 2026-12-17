@@ -35,7 +35,7 @@ const (
 )
 
 var (
-	config     = engine.Config{Title: "Asteroids", Size: geom.Sz(960, 540), Seed: seed}
+	config     = engine.Config{Title: "Asteroids", Size: geom.Sz(960, 540), Seed: seed, Saves: "gravitton/asteroids"}
 	background = draw.RGB(8, 10, 20)
 	slate      = draw.RGB(58, 54, 66)
 	ash        = draw.RGB(150, 140, 160)
@@ -51,14 +51,7 @@ var (
 func main() {
 	recordTo := flag.String("record", "", "write the run to the file when the window closes")
 	playFrom := flag.String("replay", "", "play back the run of the file")
-	file := flag.String("best", "", "the file the best score is kept in, in the user's configuration directory by default")
 	flag.Parse()
-
-	path, err := bestPath(*file)
-	if err != nil {
-		slog.Error("best score file", "err", err)
-		os.Exit(1)
-	}
 
 	run := config
 	if *recordTo != "" {
@@ -73,7 +66,7 @@ func main() {
 		run.Title, run.PlayFrom = "Replay of "+*playFrom, replay
 	}
 
-	if err := engine.Run(run, setupAt(path), window.New()); err != nil {
+	if err := engine.Run(run, setup, window.New()); err != nil {
 		slog.Error("run", "err", err)
 		os.Exit(1)
 	}
@@ -85,15 +78,12 @@ func main() {
 	}
 }
 
-// setupAt returns the setup of the game keeping its best score in the file of the path, which
-// opens on the title.
-func setupAt(path string) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		g, err := newGame(services, path)
-		if err != nil {
-			return nil, err
-		}
-
-		return &title{game: g}, nil
+// setup returns the game, which opens on the title.
+func setup(services engine.Services) (engine.Scene, error) {
+	g, err := newGame(services)
+	if err != nil {
+		return nil, err
 	}
+
+	return &title{game: g}, nil
 }

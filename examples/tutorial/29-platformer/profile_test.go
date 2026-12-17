@@ -11,81 +11,49 @@ import (
 	"github.com/gravitton/engine/save"
 )
 
-func TestProfilePath(t *testing.T) {
-	t.Run("is the file given", func(t *testing.T) {
-		path, err := profilePath("profile.save")
-
-		assert.NoError(t, err)
-		assert.Equal(t, path, "profile.save")
-	})
-	t.Run("is in the user's configuration directory with no file given", func(t *testing.T) {
-		directory, _ := os.UserConfigDir()
-
-		path, err := profilePath("")
-		assert.NoError(t, err)
-		assert.Equal(t, path, filepath.Join(directory, "gravitton", "platformer", "profile.save"))
-	})
-	t.Run("fails with no configuration directory", func(t *testing.T) {
-		t.Setenv("HOME", "")
-		t.Setenv("XDG_CONFIG_HOME", "")
-		t.Setenv("AppData", "")
-
-		_, err := profilePath("")
-		assert.Error(t, err)
-	})
-}
-
 func TestProfile_Load(t *testing.T) {
 	t.Run("reads the profile kept", func(t *testing.T) {
-		p := newProfile()
+		kept := profileIn(t, keeping(t, profileOf(profileVersion, 2, -20, -4, false)))
 
-		assert.NoError(t, p.load(profileFile(t, profileOf(profileVersion, 2, -20, -4, false))))
-		assert.Equal(t, p, profile{cleared: 2, music: -20, effects: -4, sound: false})
+		assert.Equal(t, kept, profile{cleared: 2, music: -20, effects: -4, sound: false})
 	})
 	t.Run("leaves the profile new with none kept", func(t *testing.T) {
-		p := newProfile()
-
-		assert.NoError(t, p.load(filepath.Join(t.TempDir(), "profile.save")))
-		assert.Equal(t, p, newProfile())
+		assert.Equal(t, profileIn(t, t.TempDir()), newProfile())
 	})
 	t.Run("keeps the levels and the volumes within the game's", func(t *testing.T) {
-		p := newProfile()
+		kept := profileIn(t, keeping(t, profileOf(profileVersion, 7, 12, -90, true)))
 
-		assert.NoError(t, p.load(profileFile(t, profileOf(profileVersion, 7, 12, -90, true))))
-		assert.Equal(t, p, profile{cleared: levelCount, music: loudest, effects: quietest, sound: true})
+		assert.Equal(t, kept, profile{cleared: levelCount, music: loudest, effects: quietest, sound: true})
 	})
-	t.Run("fails where the file holds no profile it reads, leaving the profile new", func(t *testing.T) {
+	t.Run("leaves the profile new where the save holds no profile it reads", func(t *testing.T) {
 		cutShort, _ := save.NewEncoder(profileVersion).AppendBinary(nil)
+		unreadable := t.TempDir()
+		assert.NoError(t, os.Mkdir(filepath.Join(unreadable, "profile.save"), 0o755))
 		cases := []struct {
-			name string
-			path string
+			name      string
+			directory string
 		}{
-			{"bytes that are not a save", profileFile(t, []byte("profile"))},
-			{"another version", profileFile(t, profileOf(profileVersion+1, 1, -10, -10, true))},
-			{"no fields", profileFile(t, cutShort)},
-			{"no volume of the music", profileFile(t, profileOf(profileVersion, 1, math.NaN(), -10, true))},
-			{"no volume of the effects", profileFile(t, profileOf(profileVersion, 1, -10, math.NaN(), true))},
-			{"a file it cannot read", t.TempDir()},
+			{"bytes that are not a save", keeping(t, []byte("profile"))},
+			{"another version", keeping(t, profileOf(profileVersion+1, 1, -10, -10, true))},
+			{"no fields", keeping(t, cutShort)},
+			{"no volume of the music", keeping(t, profileOf(profileVersion, 1, math.NaN(), -10, true))},
+			{"no volume of the effects", keeping(t, profileOf(profileVersion, 1, -10, math.NaN(), true))},
+			{"a file it cannot read", unreadable},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
-				p := newProfile()
-
-				assert.Error(t, p.load(c.path))
-				assert.Equal(t, p, newProfile())
+				assert.Equal(t, profileIn(t, c.directory), newProfile())
 			})
 		}
 	})
 }
 
 func TestProfile_Encoder(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "profile.save")
+	directory := t.TempDir()
 	kept := profile{cleared: 1, music: -24, effects: -8, sound: false}
 
-	assert.NoError(t, kept.encoder().WriteFile(path))
-	var read profile
-	assert.NoError(t, read.load(path))
-	assert.Equal(t, read, kept)
+	assert.NoError(t, kept.encoder().WriteFile(filepath.Join(directory, "profile.save")))
+	assert.Equal(t, profileIn(t, directory), kept)
 }
 
 func TestProfile_HasProgress(t *testing.T) {
@@ -105,12 +73,12 @@ func TestProfile_HasProgress(t *testing.T) {
 	}
 }
 
-// profileFile returns the path of a file of a directory of the test holding the data.
-func profileFile(t *testing.T, data []byte) string {
-	path := filepath.Join(t.TempDir(), "profile.save")
-	assert.NoError(t, os.WriteFile(path, data, 0o644))
+// keeping returns a directory of the test whose profile is a file holding the data.
+func keeping(t *testing.T, data []byte) string {
+	directory := t.TempDir()
+	assert.NoError(t, os.WriteFile(filepath.Join(directory, "profile.save"), data, 0o644))
 
-	return path
+	return directory
 }
 
 // profileOf returns the bytes of a save of the version holding the levels cleared, the volumes of

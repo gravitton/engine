@@ -69,9 +69,8 @@ over either leave the tune playing. Each tune is a QOA file of some twenty secon
 `Assets.EncodedClip` and kept encoded, decoded as it plays, and synthesized for this example, a loop
 of eight bars whose last notes ring on into its start.
 
-The caves cleared and the settings are a save of their own, read as the game starts and written
-when a cave is cleared and when the settings are left, in the user's configuration directory or the
-file `-save` names. The title offers to continue from the first cave not cleared, and it snapshots
+The caves cleared and the settings are a save of their own, read as the game starts and kept
+when a cave is cleared and when the settings are left, where `Config.Saves` places it. The title offers to continue from the first cave not cleared, and it snapshots
 the save it lists its buttons by, so a run played back from another save parts at once rather than
 pressing another button.
 

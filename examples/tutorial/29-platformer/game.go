@@ -44,9 +44,8 @@ const (
 
 // game is what every scene shares, loaded once: the fonts, the theme and the services they draw,
 // sound and load through; the textures the play draws into, the sprites, the levels, the sounds and
-// the tunes, and the tune playing;
-// the debug tools; the scenes kept from one run to the next; and the profile and the file it is
-// kept in, which the title snapshots, since its ticks read it.
+// the tunes, and the tune playing; the debug tools; the scenes kept from one run to the next; and
+// the profile, which the title snapshots, since its ticks read it.
 type game struct {
 	font     text.Font
 	theme    *theme
@@ -81,8 +80,7 @@ type game struct {
 	play     *play
 	settings *settings
 
-	profileFile string
-	profile     profile
+	profile profile
 }
 
 // sound is a clip and the volume it plays at.
@@ -91,23 +89,22 @@ type sound struct {
 	volume float32
 }
 
-// newGame returns the game of the services, its files loaded and its profile read from the file of
-// the path, a new one where the file holds none it reads, which it logs.
-func newGame(services engine.Services, path string) (*game, error) {
+// newGame returns the game of the services, its files loaded and its profile read from its saves, a
+// new one where they hold none it reads, which it logs.
+func newGame(services engine.Services) (*game, error) {
 	g := &game{
-		font:        text.BasicFont(services.Textures),
-		audio:       services.Audio,
-		assets:      services.Assets,
-		window:      services.Window,
-		features:    services.Features,
-		canvas:      services.Textures.CreateTarget(view.Size().Int()),
-		lights:      services.Textures.CreateTarget(view.Size().Int()),
-		glow:        services.Textures.CreateFromImage(glowPicture()),
-		profileFile: path,
-		profile:     newProfile(),
+		font:     text.BasicFont(services.Textures),
+		audio:    services.Audio,
+		assets:   services.Assets,
+		window:   services.Window,
+		features: services.Features,
+		canvas:   services.Textures.CreateTarget(view.Size().Int()),
+		lights:   services.Textures.CreateTarget(view.Size().Int()),
+		glow:     services.Textures.CreateFromImage(glowPicture()),
+		profile:  newProfile(),
 	}
-	if err := g.profile.load(path); err != nil {
-		slog.Warn("profile not loaded", "path", path, "err", err)
+	if err := g.profile.load(services.Saves); err != nil {
+		slog.Warn("profile not loaded", "err", err)
 	}
 	g.applyVolume()
 

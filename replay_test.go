@@ -191,10 +191,11 @@ func TestReplay(t *testing.T) {
 		assert.Equal(t, s.ticks, 3)
 	})
 	t.Run("plays no sound and writes no save of a tick fast forwarded, numbering its voices", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "a.save")
+		directory := t.TempDir()
+		path := filepath.Join(directory, "a.save")
 		var voices []audio.Voice
 		replay := &engine.Replay{}
-		recording := startSounding(t, engine.Config{RecordTo: replay}, path, &voices)
+		recording := startSounding(t, engine.Config{RecordTo: replay, Saves: directory}, &voices)
 		recording.step(3)
 		recording.Input.Close = true
 		recording.quits(1)
@@ -202,7 +203,7 @@ func TestReplay(t *testing.T) {
 
 		played := voices
 		voices = nil
-		g := startSounding(t, engine.Config{PlayFrom: replay, FastForward: true, Resume: true}, path, &voices)
+		g := startSounding(t, engine.Config{PlayFrom: replay, FastForward: true, Resume: true, Saves: directory}, &voices)
 		g.step(1)
 		assert.Equal(t, voices, append(played, played[len(played)-1]+1))
 		assert.Equal(t, g.recording.Plays, []audio.Play{{Clip: 1}})
@@ -449,8 +450,8 @@ func recordTaped(t *testing.T, config engine.Config, frames int, drive func(g *g
 }
 
 // startSounding returns the game of the config, its frames watched, whose scene plays a clip every
-// tick, keeping the voice it plays in, and asks for a save of the number of the tick at the path.
-func startSounding(t *testing.T, config engine.Config, path string, voices *[]audio.Voice) *game {
+// tick, keeping the voice it plays in, and asks for a save of the number of the tick named a.
+func startSounding(t *testing.T, config engine.Config, voices *[]audio.Voice) *game {
 	t.Helper()
 	recording := &engine.LastFrame{}
 	var sounds *engine.Audio
@@ -459,7 +460,7 @@ func startSounding(t *testing.T, config engine.Config, path string, voices *[]au
 	scene := &scripted{every: func(context *engine.Context) {
 		ticks++
 		*voices = append(*voices, sounds.Play(clip, audio.Playback{}))
-		writing(path, ticks)(context)
+		writing("a", ticks)(context)
 	}}
 	e, err := engine.New(config, func(services engine.Services) (engine.Scene, error) {
 		services.Watchers.Add(recording)

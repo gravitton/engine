@@ -54,8 +54,8 @@ var (
 	// decoder as its cause.
 	ErrLoad = errors.Sentinel("engine: asset not loaded")
 	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Load,
-	// Textures.CreateFromImage and Textures.CreateTarget asked from a tick, which a scene's Enter,
-	// Exit, Pause and Resume are part of.
+	// Textures.CreateFromImage, Textures.CreateTarget and Saves.Read asked from a tick, which a
+	// scene's Enter, Exit, Pause and Resume are part of.
 	ErrInTick = errors.Sentinel("engine: asked in a tick")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.
 	ErrUnknownAsset = errors.Sentinel("engine: asset not loaded by the assets")

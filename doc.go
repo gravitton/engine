@@ -57,9 +57,10 @@
 // snapshot.ErrMismatch.
 //
 // A tick changes the state of its scenes and asks the engine for everything else, since a tick may
-// run again: the stack and the timeline change after it, a sound is numbered in it, and a file it
-// asks the [Saves] of its [Context] to write is written after it, off the loop. A texture is never
-// created nor an asset loaded in a tick, a scene's Enter, Exit, Pause and Resume included.
+// run again: the stack and the timeline change after it, a sound is numbered in it, and a save it
+// asks the [Saves] of its [Context] to keep is written after it, off the loop. A texture is never
+// created, an asset loaded nor a save read in a tick, a scene's Enter, Exit, Pause and Resume
+// included.
 //
 // A game creates its textures from images, and the targets it draws into, through the [Textures] of
 // its [Services], in its setup or between two ticks; what it creates reaches the driver with the
@@ -98,7 +99,7 @@
 // [ErrNotTarget] for a texture that is not a target, Canvas.Draw and View.Draw of a canvas with
 // [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
 // [ErrEmptyTarget] for a size of no area, the methods of Textures that create, those of Assets that
-// load and Load with [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of
+// load, Load and Saves.Read with [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of
 // no format it loads, Audio.Play with [ErrUnknownClip] for a clip it did not load, and Audio.Play
 // and Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
 //

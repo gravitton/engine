@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -45,14 +47,35 @@ func TestStart(t *testing.T) {
 		assert.Length(t, g.Commands(), 2)
 	})
 	t.Run("ends a game still running once the test is done, the files it asked to write landed", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "kept.save")
+		directory := t.TempDir()
 
 		t.Run("writing", func(t *testing.T) {
-			g := enginetest.Start(t, engine.Config{}, setupOf(&writer{path: path}))
+			g := enginetest.Start(t, engine.Config{Saves: directory}, setupOf(&writer{name: "kept"}))
 			g.Step(1)
 		})
-		_, err := save.ReadFile(path)
+		_, err := save.ReadFile(filepath.Join(directory, "kept.save"))
 		assert.NoError(t, err)
+	})
+	t.Run("keeps the saves of a relative place in a directory of the test", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+		t.Setenv("AppData", filepath.Join(home, "AppData"))
+		var saves *engine.Saves
+
+		t.Run("writing", func(t *testing.T) {
+			g := enginetest.Start(t, engine.Config{Saves: "game"}, func(services engine.Services) (engine.Scene, error) {
+				saves = services.Saves
+				return &writer{name: "kept"}, nil
+			})
+			g.Step(1)
+			_, err := saves.Read("kept")
+			assert.NoError(t, err)
+		})
+		configuration, err := os.UserConfigDir()
+		assert.NoError(t, err)
+		_, err = os.Stat(filepath.Join(configuration, "game"))
+		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	t.Run("fails the test on an error of the setup", func(t *testing.T) {
 		failing := &failures{TB: t}
@@ -516,17 +539,18 @@ func (p *probe) Draw(screen *engine.Screen, _ float64) {
 	screen.Annotate("squares", 2)
 }
 
-// outline is a scene that fills the triangle of triangleAt the count of frames it drew.
+// writer is a scene that asks for a save to be kept under its name every tick.
 type writer struct {
-	path string
+	name string
 }
 
 func (w *writer) Tick(context *engine.Context) {
-	context.Saves.Write(w.path, save.NewEncoder(1))
+	context.Saves.Write(w.name, save.NewEncoder(1))
 }
 
 func (w *writer) Draw(*engine.Screen, float64) {}
 
+// outline is a scene that fills the triangle of triangleAt the count of frames it drew.
 type outline struct {
 	frames int
 	path   draw.Path

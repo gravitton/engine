@@ -138,7 +138,8 @@ func TestPlay(t *testing.T) {
 		assert.Equal(t, p.turning.Len(), len(p.level().coins))
 	})
 	t.Run("begins the next level at the flag, the level cleared kept in the profile", func(t *testing.T) {
-		g, p := playing(t, 0)
+		directory := t.TempDir()
+		g, p := playingWith(t, keptIn(directory), 0)
 		place(p, geom.Pt(920.0, 160))
 
 		g.Hold(input.KeyArrowRight, 4)
@@ -146,9 +147,7 @@ func TestPlay(t *testing.T) {
 		assert.Equal(t, p.game.profile.cleared, 1)
 		assert.True(t, shows(g, p.game, "CAVE 2"))
 		closeGame(g)
-		kept := newProfile()
-		assert.NoError(t, kept.load(p.game.profileFile))
-		assert.Equal(t, kept.cleared, 1)
+		assert.Equal(t, profileIn(t, directory).cleared, 1)
 	})
 	t.Run("reaches the flag over its head", func(t *testing.T) {
 		g, p := playing(t, 0)

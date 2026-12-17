@@ -111,7 +111,7 @@ func (s *settings) leave(event *ui.Event) {
 
 // close writes the profile to its file and leaves the settings for the screen below.
 func (s *settings) close(context *engine.Context) {
-	context.Saves.Write(s.game.profileFile, s.game.profile.encoder())
+	context.Saves.Write(profileName, s.game.profile.encoder())
 	context.Scenes.Pop()
 }
 

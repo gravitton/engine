@@ -65,6 +65,12 @@ type Config struct {
 	// recorded; a picture or a sound loaded again changes nothing a tick reads, and the recording
 	// goes on.
 	HotReload bool
+
+	// Saves places the saves the Saves keep: a directory on a desktop, under the user's
+	// configuration directory unless it is an absolute path, and the prefix of the keys of the
+	// local storage of the page in a browser. Empty places none: a read finds none, and a write
+	// fails and is logged.
+	Saves string
 }
 
 // Setup returns the scene a game starts with, from the services of the engine, or the error that
@@ -85,6 +91,8 @@ type Services struct {
 	Window *Window
 	// Watchers are given what every frame drew and played, and how it ran.
 	Watchers *Watchers
+	// Saves reads back the saves of the game.
+	Saves *Saves
 	// Features are what the driver provides beyond the contract, so a game leaves out what it
 	// lacks, a volume where it plays no sound; never read by a tick, which plays the same on every
 	// driver.

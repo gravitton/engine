@@ -10,6 +10,7 @@ import (
 	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/internal/render"
+	"github.com/gravitton/engine/internal/storage"
 	"github.com/gravitton/engine/internal/tracker"
 	"github.com/gravitton/engine/internal/watch"
 	"github.com/gravitton/engine/random"
@@ -89,6 +90,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	}
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline
+	e.saves = Saves{store: storage.At(config.Saves), ticking: &e.ticking}
 	e.context.Saves = &e.saves
 	e.textures.ticking = &e.ticking
 	e.audio.unseen = &e.unseen
@@ -96,7 +98,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Watchers: &e.watchers, Features: features})
+	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Watchers: &e.watchers, Saves: &e.saves, Features: features})
 	if err != nil {
 		return nil, err
 	}

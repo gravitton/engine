@@ -225,7 +225,7 @@ func (p *play) shatter(rand *random.Rand, r *rock) {
 func (p *play) progress(context *engine.Context) {
 	if p.ship.recover() && p.lives == 0 {
 		if best := p.game.record(p.score); best != nil {
-			context.Saves.Write(p.game.bestFile, best)
+			context.Saves.Write(bestName, best)
 		}
 		p.end(context, fmt.Sprintf("SCORE %d - WAVE %d", p.score, p.wave))
 	}

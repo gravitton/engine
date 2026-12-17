@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -29,17 +28,17 @@ func TestSetup(t *testing.T) {
 
 func TestReplay(t *testing.T) {
 	t.Run("plays a flight back as it was recorded", func(t *testing.T) {
-		enginetest.CheckReplay(t, config, setupIn(t), fly)
+		enginetest.CheckReplay(t, config, setup, fly)
 	})
 	t.Run("plays back the flight of the file, recorded on another machine", func(t *testing.T) {
 		if *record {
 			recording := config
 			recording.RecordTo = &engine.Replay{}
-			fly(enginetest.Start(t, recording, setupIn(t)))
+			fly(enginetest.Start(t, recording, setup))
 			assert.NoError(t, recording.RecordTo.WriteFile(flightFile))
 		}
 
-		enginetest.CheckReplayFile(t, config, setupIn(t), flightFile)
+		enginetest.CheckReplayFile(t, config, setup, flightFile)
 	})
 }
 
@@ -103,7 +102,7 @@ func playingWith(t *testing.T, config engine.Config) (*enginetest.Game, *play) {
 
 	var p *play
 	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
-		shared, err := newGame(services, filepath.Join(t.TempDir(), "best.save"))
+		shared, err := newGame(services)
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +121,7 @@ func titled(t *testing.T) (*enginetest.Game, *title) {
 
 	var opened *title
 	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
-		s, err := setupIn(t)(services)
+		s, err := setup(services)
 		opened = s.(*title)
 
 		return s, err
@@ -130,12 +129,6 @@ func titled(t *testing.T) (*enginetest.Game, *title) {
 	g.Step(1)
 
 	return g, opened
-}
-
-// setupIn returns the setup of the game keeping its best score in a file of a directory of the
-// test, none kept yet.
-func setupIn(t *testing.T) engine.Setup {
-	return setupAt(filepath.Join(t.TempDir(), "best.save"))
 }
 
 // texts returns the texts the last frame drew in the font.

@@ -39,7 +39,7 @@ const (
 var embedded embed.FS
 
 var (
-	config  = engine.Config{Title: "Platformer", Size: geom.Sz(960, 540), Files: files()}
+	config  = engine.Config{Title: "Platformer", Size: geom.Sz(960, 540), Files: files(), Saves: "gravitton/platformer"}
 	view    = geom.BoxFromSize(geom.Sz(320.0, 180.0))
 	black   = draw.RGB(0, 0, 0)
 	ambient = draw.RGB(84, 90, 136)
@@ -56,21 +56,14 @@ var (
 
 func main() {
 	directory := flag.String("files", "", "read the files from the directory, showing those that change")
-	file := flag.String("save", "", "the file the profile is kept in, in the user's configuration directory by default")
 	flag.Parse()
-
-	path, err := profilePath(*file)
-	if err != nil {
-		slog.Error("profile file", "err", err)
-		os.Exit(1)
-	}
 
 	run := config
 	if *directory != "" {
 		run.Files, run.HotReload = os.DirFS(*directory), true
 	}
 
-	if err := engine.Run(run, setupAt(path), window.New()); err != nil {
+	if err := engine.Run(run, setup, window.New()); err != nil {
 		slog.Error("run", "err", err)
 		os.Exit(1)
 	}
@@ -86,15 +79,12 @@ func files() fs.FS {
 	return files
 }
 
-// setupAt returns the setup of the game keeping its profile in the file of the path, which opens
-// on the title.
-func setupAt(path string) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		g, err := newGame(services, path)
-		if err != nil {
-			return nil, err
-		}
-
-		return g.title, nil
+// setup returns the game, which opens on the title.
+func setup(services engine.Services) (engine.Scene, error) {
+	g, err := newGame(services)
+	if err != nil {
+		return nil, err
 	}
+
+	return g.title, nil
 }

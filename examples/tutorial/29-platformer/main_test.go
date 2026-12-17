@@ -2,7 +2,6 @@ package main
 
 import (
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -25,16 +24,16 @@ func TestSetup(t *testing.T) {
 	})
 	t.Run("fails to start without its files", func(t *testing.T) {
 		bare := config
-		bare.Files = nil
+		bare.Files, bare.Saves = nil, t.TempDir()
 
-		_, err := engine.New(bare, setupIn(t), driver.Features{})
+		_, err := engine.New(bare, setup, driver.Features{})
 		assert.ErrorIs(t, err, engine.ErrLoad)
 	})
 }
 
 func TestReplay(t *testing.T) {
 	t.Run("plays a run back as it was recorded, its menus and its console among it", func(t *testing.T) {
-		enginetest.CheckReplay(t, config, setupIn(t), visit)
+		enginetest.CheckReplay(t, config, setup, visit)
 	})
 }
 
@@ -77,18 +76,18 @@ func typed(g *enginetest.Game, line string) {
 func titled(t *testing.T) (*enginetest.Game, *title) {
 	t.Helper()
 
-	return titledAt(t, filepath.Join(t.TempDir(), "profile.save"))
+	return titledIn(t, t.TempDir())
 }
 
-// titledAt returns the game keeping its profile in the file of the path, two frames into it, and
-// the title it opened on.
-func titledAt(t *testing.T, path string) (*enginetest.Game, *title) {
+// titledIn returns the game keeping its profile in the directory, two frames into it, and the title
+// it opened on.
+func titledIn(t *testing.T, directory string) (*enginetest.Game, *title) {
 	t.Helper()
 
 	var opened *title
-	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
+	g := enginetest.Start(t, keptIn(directory), func(services engine.Services) (engine.Scene, error) {
 		services.Features.Audio, services.Features.Fullscreen = true, true
-		s, err := setupAt(path)(services)
+		s, err := setup(services)
 		opened, _ = s.(*title)
 
 		return s, err
@@ -96,6 +95,22 @@ func titledAt(t *testing.T, path string) (*enginetest.Game, *title) {
 	g.Step(2)
 
 	return g, opened
+}
+
+// profileIn returns the profile a game keeping its saves in the directory starts with.
+func profileIn(t *testing.T, directory string) profile {
+	t.Helper()
+	_, opened := titledIn(t, directory)
+
+	return opened.game.profile
+}
+
+// keptIn returns the config of the game keeping its saves in the directory.
+func keptIn(directory string) engine.Config {
+	kept := config
+	kept.Saves = directory
+
+	return kept
 }
 
 // playing returns a game started on the play of the level of the number, a frame into it, and the
@@ -112,18 +127,17 @@ func playingWith(t *testing.T, config engine.Config, number int) (*enginetest.Ga
 	t.Helper()
 
 	var p *play
-	g := enginetest.Start(t, config, setupPlaying(t, number, &p))
+	g := enginetest.Start(t, config, setupPlaying(number, &p))
 	g.Step(1)
 
 	return g, p
 }
 
-// setupPlaying returns the setup of the game opening on the play of the level of the number, its
-// profile kept in a file of a directory of the test, which it keeps in the play given unless it is
-// nil.
-func setupPlaying(t *testing.T, number int, kept **play) engine.Setup {
+// setupPlaying returns the setup of the game opening on the play of the level of the number, which
+// it keeps in the play given unless it is nil.
+func setupPlaying(number int, kept **play) engine.Setup {
 	return func(services engine.Services) (engine.Scene, error) {
-		shared, err := newGame(services, filepath.Join(t.TempDir(), "profile.save"))
+		shared, err := newGame(services)
 		if err != nil {
 			return nil, err
 		}
@@ -134,12 +148,6 @@ func setupPlaying(t *testing.T, number int, kept **play) engine.Setup {
 
 		return p, nil
 	}
-}
-
-// setupIn returns the setup of the game keeping its profile in a file of a directory of the test,
-// none kept yet.
-func setupIn(t *testing.T) engine.Setup {
-	return setupAt(filepath.Join(t.TempDir(), "profile.save"))
 }
 
 // shows reports whether the last frame of the game drew the text, in the font of the menus or

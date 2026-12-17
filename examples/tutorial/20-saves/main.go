@@ -1,8 +1,8 @@
 // Saves is a board of boxes a left click places, each in the next of a few colors, and a right
-// click deletes, kept between runs in a save file: it is loaded as the game starts, S writes it
-// and L reads it back. The save is of the second version; one of the first, which kept no color,
-// is still read, its boxes given the first color, and one of a version the game does not know is
-// refused, the board left as it was.
+// click deletes, kept between runs as a save: it is read as the game starts, and S keeps it. The
+// save is of the second version; one of the first, which kept no color, is still read, its boxes
+// given the first color, and one of a version the game does not know is refused, the board
+// starting empty.
 package main
 
 import (
@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/gravitton/engine"
@@ -30,7 +29,9 @@ const (
 	colors   = 4
 	side     = 32
 	margin   = 8
-	help     = "Left click places a box, right click deletes one, S saves, L loads"
+	help     = "Left click places a box, right click deletes one, S saves"
+	// saveName is the name the boxes are kept under.
+	saveName = "boxes"
 )
 
 const (
@@ -39,57 +40,33 @@ const (
 )
 
 var (
-	config     = engine.Config{Title: "Saves"}
+	config     = engine.Config{Title: "Saves", Saves: "gravitton/saves"}
 	background = draw.RGB(24, 24, 40)
 	white      = draw.RGB(240, 240, 240)
 )
 
 func main() {
-	file := flag.String("file", "", "the save file, in the user's configuration directory by default")
+	run := config
+	flag.StringVar(&run.Saves, "saves", config.Saves, "the directory the save is kept in, under the user's configuration directory unless absolute")
 	flag.Parse()
 
-	path, err := savePath(*file)
-	if err != nil {
-		slog.Error("save file", "err", err)
-		os.Exit(1)
-	}
-	if err := engine.Run(config, setupAt(path), window.New()); err != nil {
+	if err := engine.Run(run, setup, window.New()); err != nil {
 		slog.Error("run", "err", err)
 		os.Exit(1)
 	}
 }
 
-// savePath returns the path of the save file: the file given, or the one of the game in the user's
-// configuration directory.
-func savePath(file string) (string, error) {
-	if file != "" {
-		return file, nil
-	}
+// setup returns the board of the boxes kept, which it starts by reading.
+func setup(services engine.Services) (engine.Scene, error) {
+	s := &scene{font: text.BasicFont(services.Textures)}
+	s.status = s.load(services.Saves)
 
-	directory, err := os.UserConfigDir()
-	if err != nil {
-		return "", errors.Wrap(err)
-	}
-
-	return filepath.Join(directory, "gravitton", "saves", "boxes.save"), nil
+	return s, nil
 }
 
-// setupAt returns the setup of the board kept in the save file of the path, which it starts by
-// loading.
-func setupAt(path string) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		s := &scene{font: text.BasicFont(services.Textures), path: path}
-		s.status = s.load()
-
-		return s, nil
-	}
-}
-
-// scene is the board: its font and the path of its save file, the boxes placed, and what the last
-// save or load did.
+// scene is the board: its font, the boxes placed, and what the last save or the load did.
 type scene struct {
 	font   text.Font
-	path   string
 	boxes  []box
 	status string
 }
@@ -107,8 +84,6 @@ func (s *scene) Tick(context *engine.Context) {
 	switch {
 	case keys.Contains(input.KeyS):
 		s.status = s.store(context.Saves)
-	case keys.Contains(input.KeyL):
-		s.status = s.load()
 	case mouse.Pressed.Contains(input.MouseButtonRight):
 		s.delete(mouse.PressedAt)
 	case mouse.Pressed.Contains(input.MouseButtonLeft) && len(s.boxes) < maxBoxes:
@@ -136,8 +111,8 @@ func (s *scene) delete(point geom.Point[float64]) {
 	}
 }
 
-// store asks for the boxes to be written to the save file after the tick, and returns what it
-// asked. A write that fails is logged by the engine.
+// store asks for the boxes to be kept after the tick, and returns what it asked. A write that fails
+// is logged by the engine.
 func (s *scene) store(saves *engine.Saves) string {
 	e := save.NewEncoder(version)
 	e.Uint(uint64(len(s.boxes)))
@@ -147,15 +122,14 @@ func (s *scene) store(saves *engine.Saves) string {
 		e.Uint(b.color)
 	}
 
-	saves.Write(s.path, e)
+	saves.Write(saveName, e)
 
 	return fmt.Sprintf("Saving %d boxes", len(s.boxes))
 }
 
-// load reads the boxes back from the save file, leaving them as they were where it fails, and
-// returns what it did.
-func (s *scene) load() string {
-	d, err := save.ReadFile(s.path)
+// load reads the boxes kept back, leaving the board empty where it fails, and returns what it did.
+func (s *scene) load(saves *engine.Saves) string {
+	d, err := saves.Read(saveName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "Nothing saved yet"
 	}

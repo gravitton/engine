@@ -53,10 +53,10 @@ through a camera of its own that follows the camera's center, so it never jumps 
 come from a seed of their own and are only drawn, so they leave the simulation and its replay as
 they are.
 
-The best score is a save of its own, read as the game starts and written when a game ends beating
-it, in the user's configuration directory or the file `-best` names. It is no scene's state: a
-replay rebuilds the game from its seed and input alone, and a best score read from a file would
-make it depend on the file, so it only shows on the title.
+The best score is a save of its own, read as the game starts and kept when a game ends beating
+it, where `Config.Saves` places it. It is no scene's state: a replay rebuilds the game from its
+seed and input alone, and a best score read from a save would make it depend on the save, so it
+only shows on the title.
 
 The broad phase wraps too: a `spatial.WrappedHash` over the world pairs a rock past the right edge
 with a shot at the left one, each pair once. The map Tab holds is the world centered on the ship,

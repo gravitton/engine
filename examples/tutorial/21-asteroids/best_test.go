@@ -11,58 +11,34 @@ import (
 	"github.com/gravitton/engine/save"
 )
 
-func TestBestPath(t *testing.T) {
-	t.Run("is the file given", func(t *testing.T) {
-		path, err := bestPath("best.save")
-
-		assert.NoError(t, err)
-		assert.Equal(t, path, "best.save")
-	})
-	t.Run("is in the user's configuration directory with no file given", func(t *testing.T) {
-		directory, _ := os.UserConfigDir()
-
-		path, err := bestPath("")
-		assert.NoError(t, err)
-		assert.Equal(t, path, filepath.Join(directory, "gravitton", "asteroids", "best.save"))
-	})
-	t.Run("fails with no configuration directory", func(t *testing.T) {
-		t.Setenv("HOME", "")
-		t.Setenv("XDG_CONFIG_HOME", "")
-		t.Setenv("AppData", "")
-
-		_, err := bestPath("")
-		assert.Error(t, err)
-	})
-}
-
 func TestGame_LoadBest(t *testing.T) {
 	t.Run("shows on the title the best score kept", func(t *testing.T) {
-		path := bestFile(t, bestOf(bestVersion, 1234))
-
-		g, opened := titledAt(t, path)
+		g, opened := titledIn(t, keeping(t, bestOf(bestVersion, 1234)))
 		assert.Equal(t, opened.game.best, 1234)
 		assert.Contains(t, texts(g, opened.game.font), "BEST 1234")
 	})
 	t.Run("shows no best score with none kept", func(t *testing.T) {
-		g, opened := titledAt(t, filepath.Join(t.TempDir(), "best.save"))
+		g, opened := titledIn(t, t.TempDir())
 
 		assert.Equal(t, opened.game.best, 0)
 		assert.NotContains(t, texts(g, opened.game.font), "BEST 0")
 	})
-	t.Run("starts from no best score where the file holds none it reads", func(t *testing.T) {
+	t.Run("starts from no best score where the saves hold none it reads", func(t *testing.T) {
 		cutShort, _ := save.NewEncoder(bestVersion).AppendBinary(nil)
+		unreadable := t.TempDir()
+		assert.NoError(t, os.Mkdir(filepath.Join(unreadable, "best.save"), 0o755))
 		cases := []struct {
-			name string
-			path string
+			name      string
+			directory string
 		}{
-			{"bytes that are not a save", bestFile(t, []byte("best"))},
-			{"another version", bestFile(t, bestOf(bestVersion+1, 10))},
-			{"no score", bestFile(t, cutShort)},
-			{"a file it cannot read", t.TempDir()},
+			{"bytes that are not a save", keeping(t, []byte("best"))},
+			{"another version", keeping(t, bestOf(bestVersion+1, 10))},
+			{"no score", keeping(t, cutShort)},
+			{"a file it cannot read", unreadable},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
-				_, opened := titledAt(t, c.path)
+				_, opened := titledIn(t, c.directory)
 
 				assert.Equal(t, opened.game.best, 0)
 			})
@@ -72,17 +48,17 @@ func TestGame_LoadBest(t *testing.T) {
 
 func TestGame_Record(t *testing.T) {
 	t.Run("keeps a score that beats the best, for the next run", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "best.save")
-		_, opened := titledAt(t, path)
+		directory := t.TempDir()
+		_, opened := titledIn(t, directory)
 
 		best := opened.game.record(500)
-		assert.NoError(t, best.WriteFile(path))
+		assert.NoError(t, best.WriteFile(filepath.Join(directory, "best.save")))
 		assert.Equal(t, opened.game.best, 500)
-		_, again := titledAt(t, path)
+		_, again := titledIn(t, directory)
 		assert.Equal(t, again.game.best, 500)
 	})
 	t.Run("asks for no write of a score that does not beat the best", func(t *testing.T) {
-		_, opened := titledAt(t, filepath.Join(t.TempDir(), "best.save"))
+		_, opened := titledIn(t, t.TempDir())
 		opened.game.record(500)
 
 		assert.Nil(t, opened.game.record(300))
@@ -91,14 +67,16 @@ func TestGame_Record(t *testing.T) {
 	})
 }
 
-// titledAt returns the game keeping its best score in the file of the path, a frame into it, and
-// the title it opened on.
-func titledAt(t *testing.T, path string) (*enginetest.Game, *title) {
+// titledIn returns the game keeping its best score in the directory, a frame into it, and the
+// title it opened on.
+func titledIn(t *testing.T, directory string) (*enginetest.Game, *title) {
 	t.Helper()
 
 	var opened *title
-	g := enginetest.Start(t, config, func(services engine.Services) (engine.Scene, error) {
-		s, err := setupAt(path)(services)
+	run := config
+	run.Saves = directory
+	g := enginetest.Start(t, run, func(services engine.Services) (engine.Scene, error) {
+		s, err := setup(services)
 		opened = s.(*title)
 
 		return s, err
@@ -108,12 +86,12 @@ func titledAt(t *testing.T, path string) (*enginetest.Game, *title) {
 	return g, opened
 }
 
-// bestFile returns the path of a file of a directory of the test holding the data.
-func bestFile(t *testing.T, data []byte) string {
-	path := filepath.Join(t.TempDir(), "best.save")
-	assert.NoError(t, os.WriteFile(path, data, 0o644))
+// keeping returns a directory of the test whose best score is a file holding the data.
+func keeping(t *testing.T, data []byte) string {
+	directory := t.TempDir()
+	assert.NoError(t, os.WriteFile(filepath.Join(directory, "best.save"), data, 0o644))
 
-	return path
+	return directory
 }
 
 // bestOf returns the bytes of a save of the version holding the best score.

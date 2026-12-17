@@ -17,7 +17,7 @@ func TestTitle(t *testing.T) {
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.start)
 	})
 	t.Run("continues from the level after those cleared, focused", func(t *testing.T) {
-		g, opened := titledAt(t, profileFile(t, profileOf(profileVersion, 1, -12, -6, true)))
+		g, opened := titledIn(t, keeping(t, profileOf(profileVersion, 1, -12, -6, true)))
 
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.proceed)
 		assert.Equal(t, opened.proceed.Text, "Continue from cave 2")
@@ -27,7 +27,7 @@ func TestTitle(t *testing.T) {
 		assert.True(t, shows(g, opened.game, "CAVE 2"))
 	})
 	t.Run("starts a new game from the first level", func(t *testing.T) {
-		g, opened := titledAt(t, profileFile(t, profileOf(profileVersion, 1, -12, -6, true)))
+		g, opened := titledIn(t, keeping(t, profileOf(profileVersion, 1, -12, -6, true)))
 
 		click(t, g, &opened.root, &opened.start)
 		g.Step(1)

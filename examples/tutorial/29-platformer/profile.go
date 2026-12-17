@@ -3,9 +3,8 @@ package main
 import (
 	"io/fs"
 	"math"
-	"os"
-	"path/filepath"
 
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/save"
 	"github.com/gravitton/errors"
 )
@@ -13,6 +12,8 @@ import (
 const (
 	// profileVersion is the version of the save of the profile.
 	profileVersion = 1
+	// profileName is the name the profile is kept under.
+	profileName = "profile"
 	// quietest is the least volume of the profile, in decibels.
 	quietest = -40
 	// loudest is the most volume of the profile, in decibels.
@@ -37,25 +38,10 @@ func newProfile() profile {
 	return profile{music: -12, effects: -6, sound: true}
 }
 
-// profilePath returns the path of the file the profile is kept in: the file given, or the game's
-// in the user's configuration directory.
-func profilePath(file string) (string, error) {
-	if file != "" {
-		return file, nil
-	}
-
-	directory, err := os.UserConfigDir()
-	if err != nil {
-		return "", errors.Wrap(err)
-	}
-
-	return filepath.Join(directory, "gravitton", "platformer", "profile.save"), nil
-}
-
-// load reads the profile kept in the file of the path, leaving it as it is where none is kept, and
-// returns an error for a file that holds no profile this game reads.
-func (p *profile) load(path string) error {
-	d, err := save.ReadFile(path)
+// load reads the profile kept, leaving it as it is where none is kept, and returns an error for a
+// save that holds no profile this game reads.
+func (p *profile) load(saves *engine.Saves) error {
+	d, err := saves.Read(profileName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

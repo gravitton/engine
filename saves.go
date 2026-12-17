@@ -4,23 +4,39 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/gravitton/engine/internal/storage"
 	"github.com/gravitton/engine/save"
 )
 
-// Saves writes the files the ticks ask for, which a tick reaches through its Context: after the
-// tick and off the loop, so a tick run again writes nothing more and no frame waits on the disk.
-// The writes of a game land in the order they were asked, each through Encoder.WriteFile, and the
-// last before the game ends. A write that fails is logged as a warning through slog, since what
-// the disk answers never reaches the simulation. A Saves made elsewhere writes nothing.
+// Saves keeps the saves of the game by name, where Config.Saves places them: files of a directory
+// on a desktop, and keys of the local storage of the page in a browser. A tick asks for a save to
+// be kept through its Context, and it is written after the tick and off the loop, so a tick run
+// again writes nothing more and no frame waits on the disk. The writes of a game land in the order
+// they were asked and the last before the game ends; a write that fails is logged as a warning
+// through slog, since what the disk answers never reaches the simulation. A save is read back
+// outside the ticks, in the setup, through the Services. A Saves made elsewhere keeps nothing.
 type Saves struct {
+	store   storage.Store
+	ticking *bool
 	asked   []write
 	written chan struct{}
 }
 
-// Write asks for the save to be written to the file of the path after the tick. The encoder is
-// the engine's from then on, and nothing more is written to it.
-func (s *Saves) Write(path string, save *save.Encoder) {
-	s.asked = append(s.asked, write{path: path, save: save})
+// Write asks for the save to be kept under the name after the tick, in place of the one kept
+// there. The encoder is the engine's from then on, and nothing more is written to it.
+func (s *Saves) Write(name string, save *save.Encoder) {
+	s.asked = append(s.asked, write{name: name, save: save})
+}
+
+// Read returns the decoder of the save kept under the name, once every write asked before has
+// landed, or an error with the name as a field: one matching fs.ErrNotExist where none is kept or
+// Config.Saves places none, the error of reading it, or one matching save.ErrNotSave for what is
+// not a save. It panics with ErrInTick asked from a tick.
+func (s *Saves) Read(name string) (*save.Decoder, error) {
+	s.refuseInTick()
+	s.wait()
+
+	return s.store.Read(name)
 }
 
 // flush writes what the ticks asked since the last flush on a goroutine of its own, once every
@@ -45,7 +61,7 @@ func (s *Saves) flush(unseen bool) {
 			<-before
 		}
 		for _, w := range writes {
-			w.land()
+			w.land(s.store)
 		}
 		close(written)
 	}()
@@ -58,15 +74,22 @@ func (s *Saves) wait() {
 	}
 }
 
-// write is a save asked to be written to the file of the path.
+// refuseInTick panics with ErrInTick while the engine runs a tick.
+func (s *Saves) refuseInTick() {
+	if s.ticking != nil && *s.ticking {
+		panic(ErrInTick)
+	}
+}
+
+// write is a save asked to be kept under the name.
 type write struct {
-	path string
+	name string
 	save *save.Encoder
 }
 
-// land writes the save to its file, and logs the error of a write that fails as a warning.
-func (w write) land() {
-	if err := w.save.WriteFile(w.path); err != nil {
-		slog.Warn("engine: save not written", "path", w.path, "err", err)
+// land keeps the save in the store, and logs the error of a write that fails as a warning.
+func (w write) land(store storage.Store) {
+	if err := store.Write(w.name, w.save); err != nil {
+		slog.Warn("engine: save not written", "name", w.name, "err", err)
 	}
 }
