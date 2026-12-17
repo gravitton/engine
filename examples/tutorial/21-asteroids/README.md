@@ -73,6 +73,8 @@ flight recorded on one machine is checked on another; after a change to the simu
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/21-asteroids/), or run it:
+
 ```shell
 go -C examples run ./tutorial/21-asteroids
 ```

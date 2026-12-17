@@ -33,6 +33,8 @@ The font is Go Regular by Bigelow & Holmes, under the license in
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/27-ui/), or run it:
+
 ```shell
 go -C examples run ./tutorial/27-ui
 ```

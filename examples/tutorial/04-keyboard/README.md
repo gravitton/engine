@@ -13,6 +13,8 @@ sets, and `IsEmpty` tells whether any key at all is in one.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/04-keyboard/), or run it:
+
 ```shell
 go -C examples run ./tutorial/04-keyboard
 ```

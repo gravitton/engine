@@ -27,6 +27,8 @@ knows its shapes calls the method of each kind instead.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/showcase/geometry/), or run it:
+
 ```shell
 go -C examples run ./showcase/geometry
 ```

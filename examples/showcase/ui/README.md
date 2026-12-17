@@ -47,6 +47,8 @@ of Kenney, in the public domain as [assets/kenney-license.txt](assets/kenney-lic
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/showcase/ui/), or run it:
+
 ```shell
 go -C examples run ./showcase/ui
 ```

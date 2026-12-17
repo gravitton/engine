@@ -22,6 +22,8 @@ another. What a pushed scene keeps of the one below is in its flags:
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/10-scenes/), or run it:
+
 ```shell
 go -C examples run ./tutorial/10-scenes
 ```

@@ -37,6 +37,8 @@ it could not be written, and there is no `-dev`, since a page passes the game no
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/28-debug/), or run it:
+
 ```shell
 go -C examples run ./tutorial/28-debug
 ```

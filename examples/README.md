@@ -1,6 +1,7 @@
 # Examples
 
-Every example is a program of its own, run from the root of the engine on Ebitengine:
+Every example plays [in the browser](https://gravitton.github.io/engine/), built by CI from the
+code of `main`. Each is a program of its own, run from the root of the engine on Ebitengine:
 
 ```shell
 go -C examples run ./tutorial/01-hello

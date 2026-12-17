@@ -46,6 +46,8 @@ steps again and names any value of the scene no snapshot holds, and a run that r
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/17-rewind/), or run it:
+
 ```shell
 go -C examples run ./tutorial/17-rewind
 ```

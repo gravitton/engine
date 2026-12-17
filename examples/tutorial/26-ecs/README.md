@@ -20,6 +20,8 @@ value, so its replay and rewind tests hold, and once grown its systems allocate 
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/26-ecs/), or run it:
+
 ```shell
 go -C examples run ./tutorial/26-ecs
 ```

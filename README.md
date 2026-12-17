@@ -23,7 +23,7 @@ A 2D game engine above a replaceable driver
 
 ## Features
 
-- **Replaceable driver** – the game never names the library under it: `main` picks Ebitengine, raylib or the headless driver, and every driver passes the same conformance suite.
+- **Replaceable driver** – the game never names the library under it: `main` picks Ebitengine, raylib or the headless driver, and every driver passes the same conformance suite; on Ebitengine the same game runs in a browser too.
 - **Fixed-step simulation** – sixty ticks a second at any display rate, drawn between the last two ticks, so a game moves the same and smoothly on every screen.
 - **Scenes** – a stack: a pause pushed over the play freezes it and keeps it drawn beneath, every change lands after the tick that asks for it, the scenes told as they enter, exit, pause and resume, and a fade from one to the next is a scene itself.
 - **Input per tick** – the keys and mouse buttons held, pressed and released, the cursor and the wheel, and actions read through the bindings of the scenes; a press reaches one tick, however many a frame runs.
@@ -652,7 +652,7 @@ the headless driver drew it as, where the picture itself matters. The engine run
 is given.
 
 The [examples](examples) teach the engine a step at a time, each a program of its own with its
-test.
+test, and every one plays [in the browser](https://gravitton.github.io/engine/).
 
 ### Packages
 

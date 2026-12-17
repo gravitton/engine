@@ -16,6 +16,8 @@ where it starts and where R puts it back. The camera changes in `Tick` and is dr
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/14-camera/), or run it:
+
 ```shell
 go -C examples run ./tutorial/14-camera
 ```

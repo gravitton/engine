@@ -7,6 +7,8 @@ and nothing else, run by `engine.Run` on the driver `main` picks.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/01-hello/), or run it:
+
 ```shell
 go -C examples run ./tutorial/01-hello
 ```

@@ -21,6 +21,8 @@ while a save names its fields, so a build that changes its state still reads it.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/20-saves/), or run it:
+
 ```shell
 go -C examples run ./tutorial/20-saves
 ```

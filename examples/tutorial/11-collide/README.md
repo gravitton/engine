@@ -16,6 +16,8 @@ circle it collides as knows it is round.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/11-collide/), or run it:
+
 ```shell
 go -C examples run ./tutorial/11-collide
 ```

@@ -25,6 +25,8 @@ than breaking up.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/18-shapes/), or run it:
+
 ```shell
 go -C examples run ./tutorial/18-shapes
 ```

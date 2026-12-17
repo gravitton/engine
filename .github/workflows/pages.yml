@@ -46,3 +46,48 @@ jobs:
         run: |
           export PATH="$(go env GOROOT)/lib/wasm:$PATH"
           go test -cover ./internal/storage
+
+  site:
+    runs-on: ubuntu-latest
+    name: Site
+    needs: browser
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    env:
+      GOWORK: 'off'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          check-latest: true
+
+      - name: Build
+        run: go -C examples run ./internal/web -out "$RUNNER_TEMP/site"
+
+      - name: Upload
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    name: Deploy
+    needs: site
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

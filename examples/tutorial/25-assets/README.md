@@ -1,9 +1,9 @@
 # Assets
 
 A walker standing, walking and waving side by side between a crate and a barrel, and a knock on a
-click. Run with `-files`, it reads its files from a directory, and a file saved there while it runs
-shows at once: copy a variant beside it over a file it loads, and the props change color or the
-walker its pace.
+click. Run on a desktop with `-files`, it reads its files from a directory, and a file saved there
+while it runs shows at once: copy a variant beside it over a file it loads, and the props change
+color or the walker its pace.
 
 New: the game names its files by their paths in `Config.Files`, an `fs.FS`: here the `assets`
 directory embedded in the program, or a directory on disk with `-files`. `services.Assets` loads
@@ -28,6 +28,8 @@ A file that fails to load keeps what it had and is logged: rename a tag and the 
 ![Assets](screenshot.png)
 
 ## Run
+
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/25-assets/), or run it:
 
 ```shell
 go -C examples run ./tutorial/25-assets

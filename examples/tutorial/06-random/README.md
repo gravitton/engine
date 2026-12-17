@@ -13,6 +13,8 @@ the source reaches.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/06-random/), or run it:
+
 ```shell
 go -C examples run ./tutorial/06-random
 ```

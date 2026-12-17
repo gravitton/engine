@@ -11,6 +11,8 @@ turns it about its own center.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/02-sprite/), or run it:
+
 ```shell
 go -C examples run ./tutorial/02-sprite
 ```

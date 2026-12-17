@@ -1,7 +1,7 @@
 # Replay
 
 A field of boxes drifting from one seed, and a box steered among them that knocks each it touches
-away. A run is written to a file when the window closes, and played back from one.
+away. Run on a desktop, it writes a run to a file when the window closes, and plays one back.
 
 New: a run is its seed and its input, so it is recorded as them and played back. The randomness is
 the `context.Random` of the engine, seeded by the `Seed` of the config, from which the scene
@@ -28,6 +28,8 @@ their module, which `Draw` beside them never meets.
 ![Replay](screenshot.png)
 
 ## Run
+
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/16-replay/), or run it:
 
 ```shell
 go -C examples run ./tutorial/16-replay -record run.replay

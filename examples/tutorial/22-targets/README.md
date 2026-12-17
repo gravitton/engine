@@ -16,6 +16,8 @@ strokes are white, so the tint of each copy is its color.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/22-targets/), or run it:
+
 ```shell
 go -C examples run ./tutorial/22-targets
 ```

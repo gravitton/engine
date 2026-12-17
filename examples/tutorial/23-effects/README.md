@@ -16,6 +16,8 @@ drawn ten points a texel.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/23-effects/), or run it:
+
 ```shell
 go -C examples run ./tutorial/23-effects
 ```

@@ -37,6 +37,8 @@ The font is Go Regular by Bigelow & Holmes, under the license in
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/08-snake/), or run it:
+
 ```shell
 go -C examples run ./tutorial/08-snake
 ```

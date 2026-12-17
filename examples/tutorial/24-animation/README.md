@@ -14,6 +14,8 @@ changes, and `IsDone` tells it the wave has ended. `Sprite` is the sprite to dra
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/24-animation/), or run it:
+
 ```shell
 go -C examples run ./tutorial/24-animation
 ```

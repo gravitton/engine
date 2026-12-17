@@ -33,6 +33,8 @@ way.
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/showcase/grid/), or run it:
+
 ```shell
 go -C examples run ./showcase/grid
 ```

@@ -15,6 +15,8 @@ it: it moves at the same speed and smoothly on a screen of any rate. The distanc
 
 ## Run
 
+[Play it in the browser](https://gravitton.github.io/engine/tutorial/09-motion/), or run it:
+
 ```shell
 go -C examples run ./tutorial/09-motion
 ```
