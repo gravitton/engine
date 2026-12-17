@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/drivertest"
 	"github.com/gravitton/engine/driver/headless"
@@ -114,6 +115,110 @@ func TestDriver_Step(t *testing.T) {
 		}), 1))
 		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 0, 0, 0})
 	})
+	t.Run("draws nothing from a texture of no texel", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1}, driver.Create{Texture: 2, Target: true})
+			quad(frame, 0, 1, 0, white)
+			quad(frame, 0, 2, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 0, 0, 0})
+	})
+	t.Run("paints a target drawn from another as that one was when drawn from", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: red})
+			quad(frame, 2, 1, 0, white)
+		}), 1))
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: green})
+			quad(frame, 0, 2, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{255, 0, 0, 255})
+	})
+	t.Run("paints a target read at fewer passes than it painted again from what it starts from", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(2, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})
+			quad(frame, 1, 0, 0, red)
+			quad(frame, 2, 1, 0, white)
+			quad(frame, 1, 0, 0, green)
+			quad(frame, 0, 1, 0, white)
+			quad(frame, 0, 2, 1, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255, 255, 0, 0, 255})
+	})
+	t.Run("paints a target drawn into itself from what it held before the draw", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true})
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: color.RGBA{R: 128, A: 128}})
+			quad(frame, 1, 1, 0, white)
+			quad(frame, 0, 1, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{192, 0, 0, 192})
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: green})
+			quad(frame, 0, 1, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255})
+	})
+	t.Run("paints a target uploaded from the pixels uploaded", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true})
+			frame.Uploads = append(frame.Uploads, driver.Upload{Texture: 1, Pixels: []byte{0, 255, 0, 255}})
+			quad(frame, 0, 1, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255})
+	})
+	t.Run("keeps what a target never cleared was painted with past the vertices it keeps", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true})
+			quad(frame, 1, 0, 0, green)
+		}), 1))
+		for range 1 << 14 {
+			assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+				frame.Vertices = append(frame.Vertices, make([]driver.Vertex, 4)...)
+				frame.Draws = append(frame.Draws, driver.Draw{Target: 1, Vertices: driver.Span{Count: 4}})
+			}), 1))
+		}
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			quad(frame, 0, 1, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255})
+	})
+	t.Run("allocates nothing for a target cleared and drawn every frame once it has room", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+		frames := painter(func(frame *driver.Frame) {
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: red}, driver.Clear{Target: 2})
+			quad(frame, 2, 1, 0, white)
+			quad(frame, 0, 2, 0, white)
+		})
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})
+		}), 1))
+		assert.NoError(t, d.Step(frames, 2))
+
+		assert.Allocates(t, func() {
+			assert.NoError(t, d.Step(frames, 1))
+		}, 0)
+	})
 	t.Run("mixes a mixer for as long as each frame lasted", func(t *testing.T) {
 		d := &headless.Driver{Input: driver.Input{Elapsed: 5 * time.Millisecond}}
 		m := &mixer{}
@@ -162,6 +267,18 @@ func sum(numbers []int) int {
 	}
 
 	return total
+}
+
+// quad draws the whole of the texture into the whole of the target, or the column of the screen
+// for the zero target, one pixel wide, in the color.
+func quad(frame *driver.Frame, target, texture draw.TextureID, column float32, tint color.RGBA) {
+	first := uint32(len(frame.Vertices))
+	for _, corner := range [4]geom.Point[float32]{geom.Pt[float32](0, 0), geom.Pt[float32](1, 0), geom.Pt[float32](1, 1), geom.Pt[float32](0, 1)} {
+		frame.Vertices = append(frame.Vertices, driver.Vertex{Position: geom.Pt(corner.X+column, corner.Y), Texel: corner, Color: tint})
+	}
+	indices := uint32(len(frame.Indices))
+	frame.Indices = append(frame.Indices, 0, 1, 2, 0, 2, 3)
+	frame.Draws = append(frame.Draws, driver.Draw{Target: target, Texture: texture, Vertices: driver.Span{First: first, Count: 4}, Indices: driver.Span{First: indices, Count: 6}})
 }
 
 // painter is a handler that fills every frame, reset, with its function.
@@ -213,3 +330,9 @@ func (c *counter) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	return nil
 }
+
+var (
+	red   = color.RGBA{R: 255, A: 255}
+	green = color.RGBA{G: 255, A: 255}
+	white = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+)
