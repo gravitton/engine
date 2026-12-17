@@ -65,6 +65,7 @@ var blendMultiply = ebiten.Blend{
 type renderer struct {
 	textures      map[draw.TextureID]*ebiten.Image
 	targets       map[draw.TextureID]bool
+	freed         []draw.TextureID
 	fill          color.RGBA
 	vertices      []ebiten.Vertex
 	options       ebiten.DrawTrianglesOptions
@@ -86,10 +87,11 @@ func newRenderer() renderer {
 	return r
 }
 
-// apply creates the textures of the frame and writes their uploads, but for those of a texture
-// never created. On its first call, once the graphics are ready, it makes the white image of the
-// zero texture, whose texels are sampled at its middle, away from the edges a filter would blend,
-// and compiles its shader, whose source never fails.
+// apply lets go of the textures the frame before freed, which Ebitengine may draw again or never,
+// creates the textures of the frame and writes their uploads, but for those of a texture never
+// created, and keeps what the frame frees for the next. On its first call, once the graphics are
+// ready, it makes the white image of the zero texture, whose texels are sampled at its middle, away
+// from the edges a filter would blend, and compiles its shader, whose source never fails.
 func (r *renderer) apply(frame *driver.Frame) {
 	if r.textures == nil {
 		white := r.newImage(image.Rect(0, 0, 3, 3))
@@ -98,6 +100,7 @@ func (r *renderer) apply(frame *driver.Frame) {
 		r.targets = map[draw.TextureID]bool{}
 		r.shader, _ = ebiten.NewShader([]byte(shaderSource))
 	}
+	r.release()
 	for _, create := range frame.Creates {
 		r.textures[create.Texture] = r.newImage(image.Rect(0, 0, create.Size.Width, create.Size.Height))
 		r.targets[create.Texture] = create.Target
@@ -105,6 +108,18 @@ func (r *renderer) apply(frame *driver.Frame) {
 	for _, upload := range frame.Uploads {
 		if texture, created := r.textures[upload.Texture]; created {
 			texture.WritePixels(upload.Pixels)
+		}
+	}
+	r.freed = append(r.freed[:0], frame.Frees...)
+}
+
+// release deallocates the textures freed, but for the zero texture, and lets go of them.
+func (r *renderer) release() {
+	for _, id := range r.freed {
+		if texture, created := r.textures[id]; created && id != 0 {
+			texture.Deallocate()
+			delete(r.textures, id)
+			delete(r.targets, id)
 		}
 	}
 }

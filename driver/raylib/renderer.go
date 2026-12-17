@@ -190,7 +190,7 @@ func (r *renderer) createTarget(create driver.Create) {
 }
 
 // draw clears the screen and fills it and the targets with the clears and the draws of the frame,
-// blended premultiplied, and captures the screen.
+// blended premultiplied, captures the screen and lets go of what the frame frees.
 func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 	rl.ClearBackground(color.RGBA{})
 	for _, c := range frame.Clears {
@@ -206,6 +206,21 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int]) {
 	}
 
 	r.captureScreen(frame.Capture)
+	r.release(frame)
+}
+
+// release unloads the textures and the targets the frame frees, once its draws are done.
+func (r *renderer) release(frame *driver.Frame) {
+	for _, id := range frame.Frees {
+		if texture, created := r.textures[id]; created {
+			rl.UnloadTexture(texture)
+			delete(r.textures, id)
+		}
+		if target, created := r.targets[id]; created {
+			rl.UnloadRenderTexture(target)
+			delete(r.targets, id)
+		}
+	}
 }
 
 // drawTriangles uploads the vertices and indices of the frame once and draws every run of them

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 )
 
@@ -19,6 +20,7 @@ func TestFrame_Reset(t *testing.T) {
 		assert.Empty(t, frame.Vertices)
 		assert.Empty(t, frame.Indices)
 		assert.Empty(t, frame.Draws)
+		assert.Empty(t, frame.Frees)
 	})
 	t.Run("lets go of the pixels of its uploads", func(t *testing.T) {
 		frame := filled(1, 1)
@@ -42,6 +44,7 @@ func TestFrame_Reset(t *testing.T) {
 		assert.Equal(t, cap(frame.Vertices), 8)
 		assert.Equal(t, cap(frame.Indices), 8)
 		assert.Equal(t, cap(frame.Draws), 8)
+		assert.Equal(t, cap(frame.Frees), 8)
 	})
 }
 
@@ -53,6 +56,7 @@ func filled(length, capacity int) driver.Frame {
 		Vertices: make([]driver.Vertex, length, capacity),
 		Indices:  make([]uint16, length, capacity),
 		Draws:    make([]driver.Draw, length, capacity),
+		Frees:    make([]draw.TextureID, length, capacity),
 		Capture:  true,
 	}
 	frame.Uploads[0].Pixels = []byte{1, 2, 3, 4}

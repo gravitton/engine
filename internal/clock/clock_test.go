@@ -61,6 +61,21 @@ func TestClock_Advance(t *testing.T) {
 	})
 }
 
+func TestClock_IsDue(t *testing.T) {
+	t.Run("reports a tick to step", func(t *testing.T) {
+		c := clock.AtRate(50, 4)
+		c.Advance(20 * time.Millisecond)
+
+		assert.True(t, c.IsDue())
+	})
+	t.Run("reports none short of a tick", func(t *testing.T) {
+		c := clock.AtRate(50, 4)
+		c.Advance(19 * time.Millisecond)
+
+		assert.False(t, c.IsDue())
+	})
+}
+
 func TestClock_Step(t *testing.T) {
 	t.Run("reports nothing to spend", func(t *testing.T) {
 		c := clock.AtRate(50, 4)

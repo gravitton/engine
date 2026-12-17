@@ -35,9 +35,14 @@ func (c *Clock) Advance(elapsed time.Duration) time.Duration {
 	return waiting - c.accumulated
 }
 
+// IsDue reports whether the accumulated time holds a tick to step.
+func (c *Clock) IsDue() bool {
+	return c.accumulated >= c.tick
+}
+
 // Step spends one tick of the accumulated time and reports whether there was one to spend.
 func (c *Clock) Step() bool {
-	if c.accumulated < c.tick {
+	if !c.IsDue() {
 		return false
 	}
 

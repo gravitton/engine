@@ -46,6 +46,11 @@ func (c *canvas) upload(texture draw.TextureID, colors ...color.RGBA) {
 	c.frame.Uploads = append(c.frame.Uploads, driver.Upload{Texture: texture, Pixels: pixels})
 }
 
+// free lets go of the textures.
+func (c *canvas) free(textures ...draw.TextureID) {
+	c.frame.Frees = append(c.frame.Frees, textures...)
+}
+
 // clear fills the screen with the color.
 func (c *canvas) clear(fill color.RGBA) {
 	c.frame.Clears = append(c.frame.Clears, driver.Clear{Color: fill})

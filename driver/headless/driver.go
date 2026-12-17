@@ -67,13 +67,15 @@ func (d *Driver) Step(handler driver.Handler, frames int) error {
 	return nil
 }
 
-// frame runs one frame of the handler, presents it and mixes the sound it lasted.
+// frame runs one frame of the handler, presents it, lets go of what it frees and mixes the sound
+// it lasted.
 func (d *Driver) frame(handler driver.Handler) error {
 	if err := handler.Frame(&d.Input, &d.Frame); err != nil {
 		return err
 	}
 	d.renderer.apply(&d.Frame)
 	d.renderer.draw(&d.Frame, d.Input.Screen, &d.Input.Screenshot)
+	d.renderer.release(&d.Frame)
 	d.mix(handler)
 
 	return nil

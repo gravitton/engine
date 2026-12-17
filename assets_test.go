@@ -392,6 +392,20 @@ func TestLoad(t *testing.T) {
 
 		assert.Equal(t, seen, [][]string{{"###"}})
 	})
+	t.Run("loads a file changed in a frame that runs no tick at the next that does", func(t *testing.T) {
+		files := files()
+		g := loading(t, files, true)
+		level, _ := engine.Load(g.assets, "level.txt", lines)
+
+		touch(files, "level.txt", []byte("###"))
+		g.Input.Elapsed = time.Second/2 - time.Second/240
+		g.step(1)
+		g.Input.Elapsed = time.Second / 120
+		g.step(1)
+		assert.Equal(t, level.Get(g.assets), []string{"#..", "..#"})
+		g.step(1)
+		assert.Equal(t, level.Get(g.assets), []string{"###"})
+	})
 	t.Run("loads again the values of the file changed alone", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
@@ -451,6 +465,66 @@ func TestLoad(t *testing.T) {
 
 		assert.Equal(t, level.Get(g.assets), []string{"#..", "..#"})
 		assert.Contains(t, logged.String(), `err.msg="engine: asset not loaded" err.fields.path=level.txt`)
+	})
+	t.Run("lets go of the textures the value it replaces created", func(t *testing.T) {
+		files := files()
+		g := loading(t, files, true)
+		canvas, _ := engine.Load(g.assets, "level.txt", canvasOf(g.services.Textures))
+		replaced := canvas.Get(g.assets)
+		g.step(1)
+
+		touch(files, "level.txt", []byte("###"))
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+
+		assert.NotEqual(t, canvas.Get(g.assets), replaced)
+		assert.Equal(t, g.Frame.Frees, []draw.TextureID{replaced.ID})
+	})
+	t.Run("lets go of the textures a decoder that fails again created, keeping the value", func(t *testing.T) {
+		files := files()
+		g := loading(t, files, true)
+		canvas, _ := engine.Load(g.assets, "level.txt", canvasOf(g.services.Textures))
+		kept := canvas.Get(g.assets)
+		g.step(1)
+		warnings(t)
+
+		touch(files, "level.txt", []byte{})
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+
+		assert.Equal(t, canvas.Get(g.assets), kept)
+		assert.Equal(t, g.Frame.Frees, []draw.TextureID{kept.ID + 1})
+	})
+	t.Run("keeps a picture its decoder loaded by path, which the value does not own", func(t *testing.T) {
+		files := files()
+		g := loading(t, files, true)
+		_, _ = engine.Load(g.assets, "sprite.txt", spriteOf)
+		g.step(1)
+
+		touch(files, "sprite.txt", []byte("red.png"))
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+
+		assert.Empty(t, g.Frame.Frees)
+	})
+	t.Run("keeps the textures of a value its decoder loaded, which are that value's own", func(t *testing.T) {
+		files := files()
+		g := loading(t, files, true)
+		outer, _ := engine.Load(g.assets, "sprite.txt", func(assets *engine.Assets, _ string, data []byte) (draw.Texture, error) {
+			if _, err := engine.Load(assets, "level.txt", canvasOf(g.services.Textures)); err != nil {
+				return draw.Texture{}, err
+			}
+
+			return g.services.Textures.CreateTarget(geom.Sz(1, 1)), nil
+		})
+		replaced := outer.Get(g.assets)
+		g.step(1)
+
+		touch(files, "sprite.txt", []byte("red.png"))
+		g.Input.Elapsed = time.Second / 2
+		g.step(1)
+
+		assert.Equal(t, g.Frame.Frees, []draw.TextureID{replaced.ID})
 	})
 	t.Run("ends the recording at a value loaded again, keeping the ticks before", func(t *testing.T) {
 		files := files()
@@ -585,6 +659,19 @@ func lines(_ *engine.Assets, _ string, data []byte) ([]string, error) {
 // spriteOf decodes the texture of the picture the file names, beside it.
 func spriteOf(assets *engine.Assets, path string, data []byte) (draw.Texture, error) {
 	return assets.Texture(strings.TrimSuffix(path, "sprite.txt") + string(data))
+}
+
+// canvasOf returns a decoder that creates a target of the textures for a file of any data but
+// none, which it fails on after creating one.
+func canvasOf(textures *engine.Textures) func(*engine.Assets, string, []byte) (draw.Texture, error) {
+	return func(_ *engine.Assets, _ string, data []byte) (draw.Texture, error) {
+		canvas := textures.CreateTarget(geom.Sz(1, 1))
+		if len(data) == 0 {
+			return draw.Texture{}, errors.New("canvas: no data")
+		}
+
+		return canvas, nil
+	}
 }
 
 // files returns the files of a game, each modified at the start of time.

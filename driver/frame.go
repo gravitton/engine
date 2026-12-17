@@ -10,7 +10,8 @@ import (
 // Frame is what one display frame presents. The screen starts every frame transparent black, and a
 // target, a texture drawn into, starts transparent black as it is created and keeps its pixels
 // from frame to frame. A driver applies the Creates, then the Uploads, then the Clears in order,
-// then the Draws in order, each into its target, and captures the screen last.
+// then the Draws in order, each into its target, and captures the screen; it lets go of the Frees
+// once the draws are done, before it applies the next frame.
 type Frame struct {
 	// Creates are the textures to create.
 	Creates []Create
@@ -24,6 +25,9 @@ type Frame struct {
 	Indices []uint16
 	// Draws are the runs of triangles to draw.
 	Draws []Draw
+	// Frees are the textures and targets to let go of, which a draw of a later frame no longer
+	// draws from or into; a free of the zero texture or of one never created is skipped.
+	Frees []draw.TextureID
 	// Capture asks for the pixels of the screen once the draws are done, which a driver with
 	// Features.Capture hands back in the Input.Screenshot of the next frame.
 	Capture bool
@@ -42,6 +46,7 @@ func (f *Frame) Reset() {
 	f.Vertices = f.Vertices[:0]
 	f.Indices = f.Indices[:0]
 	f.Draws = f.Draws[:0]
+	f.Frees = f.Frees[:0]
 	f.Capture = false
 	f.Fullscreen = false
 }

@@ -309,6 +309,46 @@ func cases() []testCase {
 			},
 		},
 		{
+			name: "a texture and a target freed are drawn from in the frame that frees them",
+			frames: []func(c *canvas){func(c *canvas) {
+				texture := c.create(geom.Sz(1, 1))
+				c.upload(texture, green)
+				target := c.createTarget(geom.Sz(1, 1))
+				c.clearTarget(target, red)
+				c.quad(quad{texture: texture, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+				c.quad(quad{texture: target, box: box(32, 0, 48, 16), texels: box(0, 0, 1, 1), color: white})
+				c.free(texture, target)
+			}},
+			check: func(p *pixels) {
+				p.expect("the texture", 8, 8, green)
+				p.expect("the target", 40, 8, red)
+			},
+		},
+		{
+			name: "a draw of a texture or a target freed is skipped, as is a free of the zero texture or of one never created",
+			frames: []func(c *canvas){
+				func(c *canvas) {
+					texture := c.create(geom.Sz(1, 1))
+					c.upload(texture, green)
+					target := c.createTarget(geom.Sz(1, 1))
+					c.clearTarget(target, green)
+					c.free(texture, target, 0, missing)
+				},
+				func(c *canvas) {
+					texture, target := c.created()-1, c.created()
+					c.clear(blue)
+					c.quad(quad{texture: texture, box: box(0, 0, 16, 16), texels: box(0, 0, 1, 1), color: white})
+					c.quad(quad{texture: target, box: box(16, 0, 32, 16), texels: box(0, 0, 1, 1), color: white})
+					c.quad(quad{box: box(32, 0, 48, 16), color: red})
+				},
+			},
+			check: func(p *pixels) {
+				p.expect("the screen beneath the texture freed", 8, 8, blue)
+				p.expect("the screen beneath the target freed", 24, 8, blue)
+				p.expect("the zero texture", 40, 8, red)
+			},
+		},
+		{
 			name: "the colors of the corners blend across a triangle, by how near each is",
 			frames: []func(c *canvas){func(c *canvas) {
 				c.quad(quad{box: box(0, 0, 64, 16), color: white, fading: true})

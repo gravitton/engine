@@ -176,12 +176,12 @@ func (e *Engine) simulate(input *driver.Input) error {
 		return driver.ErrQuit
 	}
 
-	if e.assets.reload(input.Elapsed) {
-		e.recordTo = nil
-	}
-
+	e.assets.look(input.Elapsed)
 	e.tracker.Sample(input, e.scale(input))
 	e.statistics = FrameStatistics{Elapsed: input.Elapsed, Dropped: e.clock.Advance(input.Elapsed)}
+	if e.clock.IsDue() && e.assets.reload() {
+		e.recordTo = nil
+	}
 	if err := e.fastForward(e.points(input)); err != nil {
 		return err
 	}

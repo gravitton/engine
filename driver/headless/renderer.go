@@ -59,6 +59,15 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], screenshot *
 	}
 }
 
+// release lets go of the textures the frame frees, but for the zero texture.
+func (r *renderer) release(frame *driver.Frame) {
+	for _, texture := range frame.Frees {
+		if texture != 0 {
+			delete(r.textures, texture)
+		}
+	}
+}
+
 // surfaces returns the targets the frame draws onto: the textures created to be drawn into, and
 // the screen of the given size in the pixels of the screenshot, cleared, when the frame asks for a
 // screenshot, the screenshot emptied otherwise.

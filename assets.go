@@ -19,14 +19,15 @@ const reloadInterval = time.Second / 2
 
 // Assets loads the files of a game, which gets it from its Services: a picture into a texture, a
 // sound into a clip, decoded or kept encoded, and any other file into a value through a decoder the
-// game gives, each named
-// by its path in Config.Files. With Config.HotReload, a file that changes while the game runs is
-// loaded again between two ticks, and what was loaded from it shows the change from the next tick:
-// a texture keeps its name and takes the new pixels, a clip takes the new sound for every play
-// after, and the handle of a value gives the new value. A picture of another size becomes a texture
-// of its own, which every value whose decoder loaded it is made again with; a texture the game
-// holds keeps the picture it had. A file that fails to load again keeps what it had and is logged
-// as a warning through slog. A game loads in its setup or between two ticks, never in one.
+// game gives, each named by its path in Config.Files. With Config.HotReload, a file that changes
+// while the game runs is loaded again between two ticks, and what was loaded from it shows the
+// change from the next tick: a texture keeps its name and takes the new pixels, a clip takes the new
+// sound for every play after, and the handle of a value gives the new value. A value made again lets
+// go of the textures its decoder created, so a scene keeps the handle and never the value. A picture
+// of another size becomes a texture of its own, which every value whose decoder loaded it is made
+// again with; a texture the game holds keeps the picture it had. A file that fails to load again
+// keeps what it had and is logged as a warning through slog. A game loads in its setup or between
+// two ticks, never in one.
 type Assets struct {
 	files     fs.FS
 	hotReload bool
@@ -40,6 +41,7 @@ type Assets struct {
 	encodedClips   map[string]audio.Clip
 	values         []value
 	using          *[]string
+	changed        []string
 }
 
 // Texture returns the texture of the PNG picture at the path, created by the textures of the
@@ -62,7 +64,9 @@ func (a *Assets) Texture(path string) (draw.Texture, error) {
 		return draw.Texture{}, a.fail(path, err)
 	}
 
+	outer := a.textures.record(nil)
 	texture := a.textures.CreateFromImage(picture)
+	a.textures.record(outer)
 	a.loadedTextures[path] = texture
 	a.watch.Add(path)
 
@@ -117,17 +121,29 @@ func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
 	return clip, nil
 }
 
-// reload loads again the files changed since it last looked, with hot reload on, once the elapsed
-// time of the frames adds up to the interval, and reports whether a value of Load changed. The
-// pictures and sounds go first, so a value made again loads the textures they left.
-func (a *Assets) reload(elapsed time.Duration) bool {
+// look looks at the files, with hot reload on, once the elapsed time of the frames adds up to the
+// interval, and keeps those that changed since it last looked for the next reload.
+func (a *Assets) look(elapsed time.Duration) {
 	if !a.hotReload {
+		return
+	}
+
+	for _, path := range a.watch.Advance(elapsed) {
+		if !slices.Contains(a.changed, path) {
+			a.changed = append(a.changed, path)
+		}
+	}
+}
+
+// reload loads again the files look kept, and reports whether a value of Load changed. The
+// pictures and sounds go first, so a value made again loads the textures they left.
+func (a *Assets) reload() bool {
+	if len(a.changed) == 0 {
 		return false
 	}
 
-	changed := a.watch.Advance(elapsed)
 	var resized []string
-	for _, path := range changed {
+	for _, path := range a.changed {
 		if texture, ok := a.loadedTextures[path]; ok {
 			recreated, err := a.reloadTexture(texture, path)
 			a.warn(err)
@@ -145,13 +161,15 @@ func (a *Assets) reload(elapsed time.Duration) bool {
 
 	reloaded := false
 	for i := range a.values {
-		if !a.values[i].isStale(changed, resized) {
+		if !a.values[i].isStale(a.changed, resized) {
 			continue
 		}
 		err := a.values[i].reload(a)
 		a.warn(err)
 		reloaded = reloaded || err == nil
 	}
+
+	a.changed = a.changed[:0]
 
 	return reloaded
 }
@@ -297,17 +315,19 @@ func (a Asset[T]) Get(assets *Assets) T {
 	panic(errors.Wrap(ErrUnknownAsset).WithField("asset", int(a.index)))
 }
 
-// value is a value Load made of a file, the decoder that makes it again, and the pictures it
-// loaded.
+// value is a value Load made of a file, the decoder that makes it again, the pictures it loaded
+// and the textures it created, which are its own.
 type value struct {
-	path    string
-	decode  func(assets *Assets, path string, data []byte) (any, error)
-	current any
-	uses    []string
+	path     string
+	decode   func(assets *Assets, path string, data []byte) (any, error)
+	current  any
+	uses     []string
+	textures []draw.TextureID
 }
 
-// reload makes the value again of the file, and returns ErrLoad of a file that cannot be read or
-// that the decoder fails on, keeping the value it had.
+// reload makes the value again of the file, letting go of the textures the value it replaces
+// created, and returns ErrLoad of a file that cannot be read or that the decoder fails on, keeping
+// the value it had and letting go of what the failed decoder created.
 func (v *value) reload(assets *Assets) error {
 	data, err := assets.read(v.path)
 	if err != nil {
@@ -315,14 +335,19 @@ func (v *value) reload(assets *Assets) error {
 	}
 
 	var uses []string
-	outer := assets.using
+	var made []draw.TextureID
+	using := assets.using
 	assets.using = &uses
+	recording := assets.textures.record(&made)
 	current, err := v.decode(assets, v.path, data)
-	assets.using = outer
+	assets.using = using
+	assets.textures.record(recording)
 	if err != nil {
+		assets.textures.free(made)
 		return assets.fail(v.path, err)
 	}
-	v.current, v.uses = current, uses
+	assets.textures.free(v.textures)
+	v.current, v.uses, v.textures = current, uses, made
 
 	return nil
 }
