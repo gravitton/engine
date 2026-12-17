@@ -30,6 +30,9 @@ fast forward, unseen, under the new code, a tick that diverges logged and the in
 goes on live from where the old one stood, a loop looping on; a build that fails is shown on the
 console, and the game goes on.
 
+In a browser the game has no disk and no process to replace: a bug report says on the screen that
+it could not be written, and there is no `-dev`, since a page passes the game no flags.
+
 ![Debug](screencast.gif)
 
 ## Run

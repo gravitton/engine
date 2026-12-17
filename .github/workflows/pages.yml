@@ -1,0 +1,48 @@
+name: Pages
+
+on:
+  - push
+  - pull_request
+  - workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    name: Go on js/wasm
+    env:
+      GOWORK: 'off'
+      GOOS: js
+      GOARCH: wasm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          check-latest: true
+
+      - name: Install tools
+        run: GOOS= GOARCH= go install honnef.co/go/tools/cmd/staticcheck@latest
+
+      - name: Vet
+        run: |
+          go vet ./...
+          go -C examples vet ./...
+
+      - name: Lint
+        run: |
+          staticcheck ./...
+          (cd examples && staticcheck ./...)
+
+      - name: Build
+        run: go -C examples build ./...
+
+      - name: Test
+        run: |
+          export PATH="$(go env GOROOT)/lib/wasm:$PATH"
+          go test -cover ./internal/storage
