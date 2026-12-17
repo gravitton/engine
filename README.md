@@ -198,8 +198,8 @@ origin, its center unless it is given another, on the origin of its transform, a
 gives it a tint and an order:
 
 ```go
-sheet := services.Textures.CreateFromImage(picture)
-tile := draw.Sprite{Texture: sheet, Region: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))}
+sheet := draw.Sheet{Texture: services.Textures.CreateFromImage(picture), Cell: geom.SzU(16)}
+tile := sheet.Sprite(1, 0)
 
 screen.Draw(tile, geom.TranslationMatrix[float64](200, 100), draw.Style{})
 screen.Draw(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](200, 100), draw.Style{
@@ -208,7 +208,9 @@ screen.Draw(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](2
 })
 ```
 
-A texture is created in the setup or later and reaches the driver with the next frame.
+A texture is created in the setup or later and reaches the driver with the next frame. A sheet
+cuts it into a grid of cells of one size, a sprite by column and row, and a sprite of any other
+region is a `draw.Sprite` of the texture and the box of its texels.
 `draw.SolidSprite` is plain white, which its tint colors, and `draw.UnitSprite` one of a single
 texel, which the matrix of a box draws filling it; a `draw.Color` is the tint of a style and what
 the screen is cleared to alike. The sprites of a frame are sorted by their order, lowest beneath,

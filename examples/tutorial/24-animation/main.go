@@ -24,7 +24,7 @@ const (
 )
 
 //go:embed assets/sheet.png
-var sheet []byte
+var sheetPNG []byte
 
 var (
 	background = draw.RGB(24, 24, 40)
@@ -39,15 +39,14 @@ func main() {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	picture, err := png.Decode(bytes.NewReader(sheet))
+	picture, err := png.Decode(bytes.NewReader(sheetPNG))
 	if err != nil {
 		return nil, err
 	}
 
-	texture := services.Textures.CreateFromImage(picture)
+	sheet := draw.Sheet{Texture: services.Textures.CreateFromImage(picture), Cell: geom.SzU(cell)}
 	frame := func(column, row, ticks int) animation.Frame {
-		region := geom.BoxFromSize(geom.SzU(cell)).Translate(geom.Vec(column*cell, row*cell))
-		return animation.Frame{Sprite: draw.Sprite{Texture: texture, Region: region}, Ticks: ticks}
+		return animation.Frame{Sprite: sheet.Sprite(column, row), Ticks: ticks}
 	}
 
 	s := &scene{}

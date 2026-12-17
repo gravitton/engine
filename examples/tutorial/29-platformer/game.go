@@ -240,13 +240,14 @@ type sprites struct {
 	coin       animation.Animation
 }
 
-// newSprites returns the sprites of the sheet, a cell a tile in size.
-func newSprites(sheet draw.Texture) sprites {
+// newSprites returns the sprites of the texture, a sheet of cells a tile in size.
+func newSprites(texture draw.Texture) sprites {
+	sheet := draw.Sheet{Texture: texture, Cell: geom.SzU(tileSize)}
 	s := sprites{
-		grass: cell(sheet, 0, 0),
-		dirt:  cell(sheet, 1, 0),
-		flag:  cell(sheet, 6, 0),
-		spike: cell(sheet, 7, 0),
+		grass: sheet.Sprite(0, 0),
+		dirt:  sheet.Sprite(1, 0),
+		flag:  sheet.Sprite(6, 0),
+		spike: sheet.Sprite(7, 0),
 	}
 	s.coin = s.animations.Add(strip(sheet, 0, 8, geom.Point[float64]{}, 2, 3, 4, 5))
 	s.idle = s.animations.Add(strip(sheet, 1, 30, standing, 0))
@@ -257,19 +258,12 @@ func newSprites(sheet draw.Texture) sprites {
 	return s
 }
 
-// cell returns the sprite of the cell of the sheet at the column and the row.
-func cell(sheet draw.Texture, column, row int) draw.Sprite {
-	region := geom.BoxFromSize(geom.SzU(tileSize)).Translate(geom.Vec(column*tileSize, row*tileSize))
-
-	return draw.Sprite{Texture: sheet, Region: region}
-}
-
 // strip returns the looping strip of the cells of the row of the sheet at the columns, each shown
 // for the ticks and drawn from the origin.
-func strip(sheet draw.Texture, row, ticks int, origin geom.Point[float64], columns ...int) animation.Strip {
+func strip(sheet draw.Sheet, row, ticks int, origin geom.Point[float64], columns ...int) animation.Strip {
 	frames := make([]animation.Frame, len(columns))
 	for i, column := range columns {
-		sprite := cell(sheet, column, row)
+		sprite := sheet.Sprite(column, row)
 		sprite.Origin = origin
 		frames[i] = animation.Frame{Sprite: sprite, Ticks: ticks}
 	}

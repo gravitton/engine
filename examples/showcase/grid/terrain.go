@@ -54,20 +54,13 @@ func (t terrain) cost() float64 {
 }
 
 // sprite returns the tile of the terrain on the sheet.
-func (t terrain) sprite(sheet draw.Texture) draw.Sprite {
-	return tile(sheet, int(t))
+func (t terrain) sprite(sheet draw.Sheet) draw.Sprite {
+	return sheet.Sprite(int(t), 0)
 }
 
-// tile returns the sprite of the tile at the position on the sheet, a row of equal tiles.
-func tile(sheet draw.Texture, position int) draw.Sprite {
-	size := tileSize(sheet)
-
-	return draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(position*size.Width, 0), size)}
-}
-
-// tileSize returns the size of a tile of the sheet, a row of the tiles of the terrains.
-func tileSize(sheet draw.Texture) geom.Size[int] {
-	return geom.Sz(sheet.Size.Width/(int(wall)+1), sheet.Size.Height)
+// tileSheet returns the texture cut into the tiles of the terrains, a row of one each.
+func tileSheet(texture draw.Texture) draw.Sheet {
+	return draw.Sheet{Texture: texture, Cell: geom.Sz(texture.Size.Width/(int(wall)+1), texture.Size.Height)}
 }
 
 // paint covers the cells of the grid with the terrains of the map, and returns where the map puts

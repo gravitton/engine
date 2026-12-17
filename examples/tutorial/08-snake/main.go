@@ -66,7 +66,7 @@ func load(services engine.Services) (*scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	sheet := services.Textures.CreateFromImage(picture)
+	sheet := draw.Sheet{Texture: services.Textures.CreateFromImage(picture), Cell: geom.SzU(spriteSide)}
 
 	parsed, err := opentype.Parse(goRegular)
 	if err != nil {
@@ -79,18 +79,13 @@ func load(services engine.Services) (*scene, error) {
 
 	return &scene{
 		sprites: sprites{
-			body:  region(sheet, 0),
-			head:  region(sheet, 1),
-			apple: region(sheet, 2),
+			body:  sheet.Sprite(0, 0),
+			head:  sheet.Sprite(1, 0),
+			apple: sheet.Sprite(2, 0),
 		},
 		heading: text.FontFromFace(heading, services.Textures, headingRunes),
 		font:    text.BasicFont(services.Textures),
 	}, nil
-}
-
-// region returns the sprite of the cell of the sheet at the position, counted from the left.
-func region(sheet draw.Texture, position int) draw.Sprite {
-	return draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(position*spriteSide, 0), geom.SzU(spriteSide))}
 }
 
 // sprites are the regions of the sheet the board is drawn with.

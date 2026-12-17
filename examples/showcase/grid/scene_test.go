@@ -298,7 +298,7 @@ func TestScene_Draw(t *testing.T) {
 		g := start(t)
 
 		g.Step(1)
-		width := tileSize(sheets[0]).Width
+		width := tileSheet(sheets[0]).Cell.Width
 		counts := map[terrain]int{}
 		for _, tile := range g.tiles() {
 			counts[terrain(tile.Sprite.Region.Min.X/width)]++

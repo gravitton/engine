@@ -88,16 +88,16 @@ func newScene(font text.Font, sheets [4]draw.Texture, marker draw.Texture) *scen
 	s := &scene{font: font, marker: marker, layouts: []layout{
 		{build: func(movement grid.Movement) *grid.Grid[terrain] {
 			return grid.NewRect[terrain](size, grid.RectCellScale(cellWidth), moving(movement))
-		}, sheet: sheets[0]},
+		}, sheet: tileSheet(sheets[0])},
 		{build: func(movement grid.Movement) *grid.Grid[terrain] {
 			return grid.NewIsometric[terrain](size, grid.IsometricPixelCellScale(cellWidth), moving(movement))
-		}, sheet: sheets[1]},
+		}, sheet: tileSheet(sheets[1])},
 		{build: func(grid.Movement) *grid.Grid[terrain] {
 			return grid.NewHexFlatTop[terrain](size, grid.HexFlatTopCellScale(cellWidth))
-		}, sheet: sheets[2]},
+		}, sheet: tileSheet(sheets[2])},
 		{build: func(grid.Movement) *grid.Grid[terrain] {
 			return grid.NewHexPointyTop[terrain](size, grid.HexPointyTopCellScale(cellWidth))
-		}, sheet: sheets[3]},
+		}, sheet: tileSheet(sheets[3])},
 	}}
 	scout, goal := s.build()
 	s.walk.path = []grid.Index{scout}
@@ -211,8 +211,8 @@ func (s *scene) tint(index grid.Index) draw.Color {
 
 // tileMatrix returns the transform of a tile of the sheet onto the cell of the grid at the center:
 // its top face onto the box of the cell, what stands on it above the box and its side below.
-func (s *scene) tileMatrix(g *grid.Grid[terrain], sheet draw.Texture, center geom.Point[float64]) geom.Matrix[float64] {
-	size := tileSize(sheet).Float()
+func (s *scene) tileMatrix(g *grid.Grid[terrain], sheet draw.Sheet, center geom.Point[float64]) geom.Matrix[float64] {
+	size := sheet.Cell.Float()
 	face := geom.Sz(size.Width, size.Height-tileHead-tileDepth)
 	scale := geom.Sz(g.CellWidth()/face.Width, g.CellHeight()/face.Height)
 	lift := (size.Height/2 - tileHead - face.Height/2) * scale.Height
@@ -265,7 +265,7 @@ func (s *scene) look() {
 // not take, the sheet of its tiles, and the grid built.
 type layout struct {
 	build func(grid.Movement) *grid.Grid[terrain]
-	sheet draw.Texture
+	sheet draw.Sheet
 	grid  *grid.Grid[terrain]
 }
 
