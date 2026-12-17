@@ -299,8 +299,7 @@ func (s *scene) reach(i int) float64 {
 func (s *scene) drawDomino(target engine.Target, d *domino, alpha float64) {
 	lean := d.lean.At(alpha, geom.Lerp)
 	angle := math.Asin(lean / height)
-	sprite := draw.UnitSprite()
-	sprite.Origin = geom.Pt(0.5, 0.5)
+	sprite := draw.UnitSprite().Anchored(geom.BottomRight)
 	transform := geom.TranslationMatrix(d.x+thickness/2, floorY).Rotate(angle).Scale(thickness, height)
 	target.Draw(sprite, transform, draw.Style{Order: orderDomino, Tint: orange})
 }

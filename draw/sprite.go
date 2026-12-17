@@ -26,3 +26,11 @@ func SolidSprite(size geom.Size[int]) Sprite {
 func UnitSprite() Sprite {
 	return SolidSprite(geom.SzU(1))
 }
+
+// Anchored returns the sprite with its origin at the point of its region the anchor names: a corner
+// for a diagonal, the middle of an edge for a cardinal, and the center for DirectionNone.
+func (s Sprite) Anchored(anchor geom.Direction) Sprite {
+	s.Origin = geom.BoxFromCenter(geom.Point[float64]{}, s.Region.Size().Cast[float64]()).Anchor(anchor)
+
+	return s
+}

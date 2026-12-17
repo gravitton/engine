@@ -222,9 +222,6 @@ func (g *game) applyVolume() {
 	g.audio.SetVolume(0)
 }
 
-// standing is the origin of a sprite drawn standing on the bottom edge of its cell, from its center.
-var standing = geom.Pt(0.0, tileSize/2)
-
 // sprites is the sprites of the sheet: the tiles, and the animations of the hero and the slimes,
 // standing on the bottom of their cells, and of the coins, centered in theirs.
 type sprites struct {
@@ -249,23 +246,21 @@ func newSprites(texture draw.Texture) sprites {
 		flag:  sheet.Sprite(6, 0),
 		spike: sheet.Sprite(7, 0),
 	}
-	s.coin = s.animations.Add(strip(sheet, 0, 8, geom.Point[float64]{}, 2, 3, 4, 5))
-	s.idle = s.animations.Add(strip(sheet, 1, 30, standing, 0))
-	s.run = s.animations.Add(strip(sheet, 1, 5, standing, 1, 2, 3, 2))
-	s.jump = s.animations.Add(strip(sheet, 1, 30, standing, 4))
-	s.slime = s.animations.Add(strip(sheet, 2, 12, standing, 0, 1))
+	s.coin = s.animations.Add(strip(sheet, 0, 8, geom.DirectionNone, 2, 3, 4, 5))
+	s.idle = s.animations.Add(strip(sheet, 1, 30, geom.Bottom, 0))
+	s.run = s.animations.Add(strip(sheet, 1, 5, geom.Bottom, 1, 2, 3, 2))
+	s.jump = s.animations.Add(strip(sheet, 1, 30, geom.Bottom, 4))
+	s.slime = s.animations.Add(strip(sheet, 2, 12, geom.Bottom, 0, 1))
 
 	return s
 }
 
 // strip returns the looping strip of the cells of the row of the sheet at the columns, each shown
-// for the ticks and drawn from the origin.
-func strip(sheet draw.Sheet, row, ticks int, origin geom.Point[float64], columns ...int) animation.Strip {
+// for the ticks and drawn from the point of its cell the anchor names.
+func strip(sheet draw.Sheet, row, ticks int, anchor geom.Direction, columns ...int) animation.Strip {
 	frames := make([]animation.Frame, len(columns))
 	for i, column := range columns {
-		sprite := sheet.Sprite(column, row)
-		sprite.Origin = origin
-		frames[i] = animation.Frame{Sprite: sprite, Ticks: ticks}
+		frames[i] = animation.Frame{Sprite: sheet.Sprite(column, row).Anchored(anchor), Ticks: ticks}
 	}
 
 	return animation.Strip{Frames: frames, Loop: true}
