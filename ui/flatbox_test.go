@@ -22,6 +22,7 @@ func TestFlatBox(t *testing.T) {
 			{"the radius", ui.FlatBoxOptions{Radius: 6, Width: 2}, 6},
 			{"the width", ui.FlatBoxOptions{Radius: 2, Width: 5}, 5},
 			{"one at least", ui.FlatBoxOptions{}, 1},
+			{"the chamfer and the width", ui.FlatBoxOptions{Chamfer: 6, Width: 2, Radius: 10}, 8},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -42,6 +43,15 @@ func TestFlatBox(t *testing.T) {
 		assert.Equal(t, picture.RGBAAt(320, 180), opaque(fill))
 		assert.Equal(t, picture.RGBAAt(301, 180), opaque(border))
 		assert.Equal(t, picture.RGBAAt(300, 160), opaque(background))
+	})
+	t.Run("cuts the corners straight across by the chamfer", func(t *testing.T) {
+		fill, border := draw.RGB(200, 0, 0), draw.RGB(0, 0, 200)
+		picture := captured(t, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 2, Chamfer: 10})
+
+		assert.Equal(t, picture.RGBAAt(320, 180), opaque(fill))
+		assert.Equal(t, picture.RGBAAt(301, 180), opaque(border))
+		assert.Equal(t, picture.RGBAAt(303, 163), opaque(background))
+		assert.Equal(t, picture.RGBAAt(310, 170), opaque(fill))
 	})
 	t.Run("mixes no other color into the edge of a box of no border", func(t *testing.T) {
 		picture := captured(t, ui.FlatBoxOptions{Fill: draw.RGB(200, 0, 0), Radius: 8})

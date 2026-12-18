@@ -10,7 +10,7 @@ import (
 )
 
 // FlatBoxOptions are the colors and the corners of a flat box: a fill within a border, its corners
-// rounded.
+// rounded or cut.
 type FlatBoxOptions struct {
 	// Fill is the color inside the border.
 	Fill draw.Color
@@ -20,13 +20,20 @@ type FlatBoxOptions struct {
 	Width int
 	// Radius is the radius of the corners in points; zero keeps them square.
 	Radius int
+	// Chamfer cuts each corner straight across, at 45°, this many points along each edge, in place
+	// of the radius; zero leaves the corners to the radius.
+	Chamfer int
 }
 
 // FlatBox returns a background of colors alone, as the options describe it, rasterized into a
 // texture of its own, its edges antialiased, as a nine-slice whose corners are the radius, or the
-// width where it is larger, so drawing it costs nine sprites rather than a path.
+// width where it is larger, or a chamfer with its border, so drawing it costs nine sprites rather
+// than a path.
 func FlatBox(textures *engine.Textures, options FlatBoxOptions) NineSlice {
 	inset := max(options.Radius, options.Width, 1)
+	if options.Chamfer > 0 {
+		inset = max(options.Chamfer+options.Width, 1)
+	}
 	side := 2*inset + 1
 	half := float64(float64(side) / 2)
 	picture := image.NewNRGBA(image.Rect(0, 0, side, side))
@@ -49,6 +56,13 @@ func FlatBox(textures *engine.Textures, options FlatBoxOptions) NineSlice {
 // distance returns how far a point lies outside the edge of the box, negative inside, from the
 // center of a box of the half side, its coordinates folded into the bottom right quarter.
 func (o FlatBoxOptions) distance(x, y, half float64) float64 {
+	if o.Chamfer > 0 {
+		edge := max(x-half, y-half)
+		cut := (x + y - 2*half + float64(o.Chamfer)) / math.Sqrt2
+
+		return max(edge, cut)
+	}
+
 	radius := float64(o.Radius)
 	cornerX, cornerY := x-(half-radius), y-(half-radius)
 	outside := geom.Vec(max(cornerX, 0), max(cornerY, 0)).Length()
