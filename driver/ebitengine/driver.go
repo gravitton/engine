@@ -45,6 +45,9 @@ func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	}
 
 	ebiten.SetWindowTitle(config.Title)
+	if len(config.Icon) > 0 {
+		ebiten.SetWindowIcon(config.Icon)
+	}
 	ebiten.SetWindowSize(config.WindowSize().XY())
 	ebiten.SetTPS(ebiten.SyncWithFPS)
 	ebiten.SetWindowClosingHandled(true)

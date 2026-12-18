@@ -1,6 +1,10 @@
 package driver
 
-import geom "github.com/gravitton/geometry"
+import (
+	"image"
+
+	geom "github.com/gravitton/geometry"
+)
 
 // SampleRate is the number of sample frames a second of every audio stream, one sample per
 // channel each.
@@ -57,6 +61,10 @@ type Config struct {
 	// Size is the size of the window in device-independent pixels, the default when either side
 	// is not positive.
 	Size geom.Size[int]
+	// Icon is the icon of the window at the sizes given, of which the system picks the nearest to
+	// what it shows, none when empty. A system that takes the icon from the application, as macOS
+	// does from its bundle, ignores it.
+	Icon []image.Image
 }
 
 // WindowSize returns the size of the window in device-independent pixels: Size, or 640 by 360
