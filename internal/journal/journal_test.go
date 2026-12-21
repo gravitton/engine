@@ -157,6 +157,14 @@ func TestJournal_Player(t *testing.T) {
 		tick, _ := second.Next()
 		assert.Equal(t, tick, idle)
 	})
+	t.Run("plays back allocating nothing", func(t *testing.T) {
+		j := journalOf(idle, pressed, pressed, idle, idle, pressed, idle, pressed)
+		player := j.Player()
+
+		assert.AllocatesRuns(t, func() {
+			tickSink, _ = player.Next()
+		}, 0, 4)
+	})
 }
 
 func TestPlayer_Played(t *testing.T) {
@@ -213,8 +221,11 @@ func journalOf(ticks ...journal.Tick) *journal.Journal {
 	return j
 }
 
-// The ticks of the tests: one given nothing, and one with Space pressed.
+// The sink of the ticks played, and the ticks of the tests: one given nothing, and one with Space
+// pressed.
 var (
+	tickSink journal.Tick
+
 	idle    = journal.Tick{Screen: geom.Sz(64, 32)}
 	pressed = journal.Tick{Screen: geom.Sz(64, 32), State: input.State{Keys: input.Buttons[input.Key]{
 		Held:    input.SetOf(input.KeySpace),

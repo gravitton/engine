@@ -20,8 +20,8 @@ func (j *Journal) Encoder() *save.Encoder {
 	e.Uint(uint64(j.history))
 	e.Uint64(j.layout)
 	e.Uint(uint64(len(j.runs)))
-	for _, r := range j.runs {
-		r.encode(e)
+	for i, r := range j.runs {
+		r.encode(e, j.stateOf(i))
 	}
 	for _, hash := range j.hashes {
 		e.Uint64(hash)
@@ -47,11 +47,12 @@ func (j *Journal) UnmarshalBinary(data []byte) error {
 	decoded := Journal{seed: d.Uint64(), history: int(min(d.Uint(), math.MaxInt)), layout: d.Uint64()}
 	ticks := 0
 	for count := d.Uint(); uint64(len(decoded.runs)) < count; {
-		r, err := decodeRun(d, ticks)
+		r, state, err := decodeRun(d, ticks)
 		if err != nil {
 			return err
 		}
 		decoded.runs = append(decoded.runs, r)
+		decoded.states = append(decoded.states, state...)
 		ticks += r.ticks
 	}
 	for len(decoded.hashes) < ticks {
@@ -66,33 +67,33 @@ func (j *Journal) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
-// encode writes the run: its number of ticks, the screen and the state of input.
-func (r run) encode(e *save.Encoder) {
-	state, _ := r.tick.State.AppendBinary(nil)
+// encode writes the run: its number of ticks, the screen and the encoded state of input.
+func (r run) encode(e *save.Encoder, state []byte) {
 	e.Uint(uint64(r.ticks))
-	e.Int(int64(r.tick.Screen.Width))
-	e.Int(int64(r.tick.Screen.Height))
+	e.Int(int64(r.screen.Width))
+	e.Int(int64(r.screen.Height))
 	e.Text(string(state))
 }
 
-// decodeRun reads a run of ticks from the decoder, following runs of the given number of ticks,
-// and fails with the error of the decoder once a read has failed, and with ErrNotJournal for a run
-// of no tick, of more ticks than the hashes left, or of a state input.State does not read.
-func decodeRun(d *save.Decoder, before int) (run, error) {
+// decodeRun reads a run of ticks from the decoder, following runs of the given number of ticks, and
+// returns it with its encoded state of input. It fails with the error of the decoder once a read
+// has failed, and with ErrNotJournal for a run of no tick, of more ticks than the hashes left, or of
+// a state input.State does not read.
+func decodeRun(d *save.Decoder, before int) (run, []byte, error) {
 	ticks := d.Uint()
 	width, height := d.Int(), d.Int()
 	encoded := d.Text()
 	if err := d.Err(); err != nil && d.Len() == 0 {
-		return run{}, err
+		return run{}, nil, err
 	}
 
 	var state input.State
 	if err := state.UnmarshalBinary([]byte(encoded)); err != nil {
-		return run{}, errors.Wrap(ErrNotJournal).WithField("reason", "a state input does not read").WithCause(err)
+		return run{}, nil, errors.Wrap(ErrNotJournal).WithField("reason", "a state input does not read").WithCause(err)
 	}
 	if ticks == 0 || ticks > uint64(max(d.Len()/8-before, 0)) {
-		return run{}, errors.Wrap(ErrNotJournal).WithField("reason", "a run of no tick or beyond the hashes left").WithField("ticks", ticks)
+		return run{}, nil, errors.Wrap(ErrNotJournal).WithField("reason", "a run of no tick or beyond the hashes left").WithField("ticks", ticks)
 	}
 
-	return run{tick: Tick{Screen: geom.Sz(int(width), int(height)), State: state}, ticks: int(ticks)}, nil
+	return run{screen: geom.Sz(int(width), int(height)), ticks: int(ticks)}, []byte(encoded), nil
 }

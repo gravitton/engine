@@ -1,6 +1,7 @@
 // Package journal records the ticks of a run: the seed it ran with, the length of its history, the
-// hash of the layout of the state it started from, the input and the screen of every tick, kept as runs of equal ticks, and the hash of the state each
-// tick left, played back tick by tick and written as a save the same on every architecture.
+// hash of the layout of the state it started from, the input and the screen of every tick, kept as
+// runs of equal ticks each holding its input encoded, and the hash of the state each tick left,
+// played back tick by tick and written as a save the same on every architecture.
 package journal
 
 import (
@@ -12,12 +13,15 @@ import (
 
 // Journal is the ticks of a run, kept as runs of equal ticks, with the hash of the state each left,
 // the seed and the length of the history the run ran with, and the hash of the layout of the state
-// it started from. The zero value holds no tick, of seed zero, no history and a layout of zero.
+// it started from. A run holds its input in the bytes input.State encodes it in, so a run takes the
+// room of its encoding rather than of a state. The zero value holds no tick, of seed zero, no
+// history and a layout of zero.
 type Journal struct {
 	seed    uint64
 	history int
 	layout  uint64
 	runs    []run
+	states  []byte
 	hashes  []uint64
 }
 
@@ -46,6 +50,7 @@ func (j *Journal) Len() int {
 func (j *Journal) Reset(seed uint64, history int) {
 	j.seed, j.history, j.layout = seed, history, 0
 	j.runs = j.runs[:0]
+	j.states = j.states[:0]
 	j.hashes = j.hashes[:0]
 }
 
@@ -54,20 +59,30 @@ func (j *Journal) SetLayout(layout uint64) {
 	j.layout = layout
 }
 
-// Append records a tick: what it was given and the hash of the state it left.
+// Append records a tick: what it was given and the hash of the state it left. A tick of the screen
+// and the encoded input of the tick before lengthens its run, so a negative zero differs from a
+// zero.
 func (j *Journal) Append(tick Tick, hash uint64) {
+	var room [input.StateSize]byte
+	state, _ := tick.State.AppendBinary(room[:0])
 	j.hashes = append(j.hashes, hash)
-	if last := len(j.runs) - 1; last >= 0 && j.runs[last].tick.equal(tick) {
+	if last := len(j.runs) - 1; last >= 0 && j.runs[last].screen == tick.Screen && bytes.Equal(j.stateOf(last), state) {
 		j.runs[last].ticks++
 		return
 	}
 
-	j.runs = append(j.runs, run{tick: tick, ticks: 1})
+	j.runs = append(j.runs, run{screen: tick.Screen, ticks: 1})
+	j.states = append(j.states, state...)
 }
 
 // Player returns a player of the journal from its first tick.
 func (j *Journal) Player() Player {
 	return Player{journal: j}
+}
+
+// stateOf returns the encoded input of the run at the index.
+func (j *Journal) stateOf(index int) []byte {
+	return j.states[index*input.StateSize : (index+1)*input.StateSize]
 }
 
 // Tick is what a tick is given: the screen and the state of input.
@@ -78,30 +93,23 @@ type Tick struct {
 	State input.State
 }
 
-// equal reports whether the ticks are given the same: the screen, and the input by the bytes
-// input.State encodes it in, so a run never takes a negative zero for a zero and a device added to
-// the state needs nothing here. Both are encoded into arrays on the stack, of room for a state.
-func (t Tick) equal(other Tick) bool {
-	var these, those [input.StateSize]byte
-	a, _ := t.State.AppendBinary(these[:0])
-	b, _ := other.State.AppendBinary(those[:0])
-
-	return t.Screen == other.Screen && bytes.Equal(a, b)
-}
-
-// run is a run of ticks given the same.
+// run is a run of ticks given the same: the screen, its input the encoding the journal holds at the
+// index of the run, and the number of ticks.
 type run struct {
-	tick  Tick
-	ticks int
+	screen geom.Size[int]
+	ticks  int
 }
 
-// Player plays a journal back, tick by tick: it keeps the ticks played, and the run of the next
-// tick and the ticks of it played. The zero value plays no journal and is done.
+// Player plays a journal back, tick by tick: it keeps the ticks played, the run of the next tick
+// and the ticks of it played, and the tick of that run, decoded once for the run. The zero value
+// plays no journal and is done.
 type Player struct {
 	journal *Journal
 	played  int
 	run     int
 	within  int
+	tick    Tick
+	decoded bool
 }
 
 // Played returns the number of ticks played.
@@ -117,13 +125,18 @@ func (p *Player) IsDone() bool {
 // Next returns what the next tick is given and the hash of the state it left when recorded, and
 // moves past it. It must not be called once the player is done.
 func (p *Player) Next() (Tick, uint64) {
-	r := &p.journal.runs[p.run]
+	r := p.journal.runs[p.run]
+	if !p.decoded {
+		_ = p.tick.State.UnmarshalBinary(p.journal.stateOf(p.run))
+		p.tick.Screen, p.decoded = r.screen, true
+	}
+
 	hash := p.journal.hashes[p.played]
 	p.played++
 	p.within++
 	if p.within == r.ticks {
-		p.run, p.within = p.run+1, 0
+		p.run, p.within, p.decoded = p.run+1, 0, false
 	}
 
-	return r.tick, hash
+	return p.tick, hash
 }

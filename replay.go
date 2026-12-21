@@ -12,10 +12,10 @@ import (
 // of how the state it started from is laid out, its types and their fields, and, for each of its
 // ticks, the input and the screen the tick was given and the hash of the state it left.
 // Config.RecordTo records one and Config.PlayFrom plays one back. The ticks are kept as runs of
-// equal input, so a run of ticks that held the same keys still takes the room of one. It is written
-// as a save is, behind a checksum and the version of its format, and is bound to the build that
-// recorded it: one of state laid out otherwise is refused before it ticks. The zero value has
-// recorded no tick.
+// equal input, each holding its input encoded, so a run of ticks that held the same keys still
+// takes the room of the encoding of one. It is written as a save is, behind a checksum and the
+// version of its format, and is bound to the build that recorded it: one of state laid out
+// otherwise is refused before it ticks. The zero value has recorded no tick.
 type Replay struct {
 	journal journal.Journal
 }
