@@ -108,6 +108,40 @@ func TestRebuild_Watch(t *testing.T) {
 		g.Step(60)
 		assert.Equal(t, console.Lines(), []string{"rebuilding"})
 	})
+	t.Run("looks at no source of a hidden directory or of testdata", func(t *testing.T) {
+		rebuild, console := rebuildOf(t, "package main\n\nfunc main() {}\n")
+		for _, dir := range []string{".git", "testdata"} {
+			assert.NoError(t, os.MkdirAll(filepath.Join(rebuild.Dir, dir), 0o755))
+			later := time.Now().Add(time.Hour)
+			path := filepath.Join(rebuild.Dir, dir, "newest.go")
+			assert.NoError(t, os.WriteFile(path, []byte("package newest\n"), 0o644))
+			assert.NoError(t, os.Chtimes(path, later, later))
+		}
+		g := startRebuild(t, rebuild)
+
+		g.Step(90)
+		touch(t, filepath.Join(rebuild.Dir, "main.go"), "package main\n\nfunc main() { println() }\n")
+		waitFor(t, g, func() bool {
+			return len(console.Lines()) > 0
+		})
+		assert.Equal(t, console.Lines()[0], "rebuilding")
+	})
+	t.Run("looks past a directory it cannot read", func(t *testing.T) {
+		rebuild, console := rebuildOf(t, "package main\n\nfunc main() {}\n")
+		locked := filepath.Join(rebuild.Dir, "locked")
+		assert.NoError(t, os.MkdirAll(locked, 0o000))
+		t.Cleanup(func() {
+			_ = os.Chmod(locked, 0o755)
+		})
+		g := startRebuild(t, rebuild)
+
+		g.Step(90)
+		touch(t, filepath.Join(rebuild.Dir, "main.go"), "package main\n\nfunc main() { println() }\n")
+		waitFor(t, g, func() bool {
+			return len(console.Lines()) > 0
+		})
+		assert.Equal(t, console.Lines()[0], "rebuilding")
+	})
 	t.Run("reports a build it has no directory to write to", func(t *testing.T) {
 		rebuild, console := rebuildOf(t, "package main\n\nfunc main() {}\n")
 		rebuild.Work = ""
@@ -116,7 +150,9 @@ func TestRebuild_Watch(t *testing.T) {
 
 		g.Step(90)
 		touch(t, filepath.Join(rebuild.Dir, "main.go"), "package main\n\nfunc main() { println() }\n")
-		g.Step(60)
+		waitFor(t, g, func() bool {
+			return len(console.Lines()) > 1
+		})
 		assert.True(t, strings.HasPrefix(console.Lines()[1], "the build could not be written: "))
 	})
 }

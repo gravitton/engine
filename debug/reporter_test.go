@@ -28,7 +28,7 @@ func TestReporter_Watch(t *testing.T) {
 
 		g.Step(5)
 		g.Press(input.KeyF8)
-		g.Step(1)
+		waitFor(t, g, said(console))
 		written := strings.TrimPrefix(console.Lines()[0], "bug report written to ")
 		replay := &engine.Replay{}
 		assert.NoError(t, replay.ReadFile(written+".replay"))
@@ -45,7 +45,7 @@ func TestReporter_Watch(t *testing.T) {
 		reporter.Screenshots = nil
 
 		g.Press(input.KeyF8)
-		g.Step(1)
+		waitFor(t, g, said(console))
 		written := strings.TrimPrefix(console.Lines()[0], "bug report written to ")
 		_, err := os.Stat(written + ".png")
 		assert.ErrorIs(t, err, os.ErrNotExist)
@@ -56,7 +56,7 @@ func TestReporter_Watch(t *testing.T) {
 		reporter.Screenshots = &engine.Screenshots{}
 
 		g.Press(input.KeyF8)
-		g.Step(1)
+		waitFor(t, g, said(console))
 		written := strings.TrimPrefix(console.Lines()[0], "bug report written to ")
 		_, err := os.Stat(written + ".png")
 		assert.ErrorIs(t, err, os.ErrNotExist)
@@ -71,7 +71,7 @@ func TestReporter_Watch(t *testing.T) {
 			g := startReporter(t, reporter)
 
 			g.Press(input.KeyF8)
-			g.Step(1)
+			waitFor(t, g, said(console))
 			assert.True(t, strings.HasPrefix(console.Lines()[0], "the bug report could not be written: "), dir+": ")
 		}
 	})
@@ -86,9 +86,11 @@ func TestReporter_Watch(t *testing.T) {
 		entries, _ := os.ReadDir(dir)
 		assert.Empty(t, entries)
 		g.Press(input.KeyF9)
-		g.Step(1)
-		entries, _ = os.ReadDir(dir)
-		assert.Length(t, entries, 1)
+		waitFor(t, g, func() bool {
+			entries, _ = os.ReadDir(dir)
+
+			return len(entries) == 1
+		})
 	})
 	t.Run("writes under bugs of the working directory by default", func(t *testing.T) {
 		t.Chdir(t.TempDir())
@@ -96,10 +98,11 @@ func TestReporter_Watch(t *testing.T) {
 		g := startReporter(t, reporter)
 
 		g.Press(input.KeyF8)
-		g.Step(1)
-		entries, err := os.ReadDir("bugs")
-		assert.NoError(t, err)
-		assert.Length(t, entries, 2)
+		waitFor(t, g, func() bool {
+			entries, _ := os.ReadDir("bugs")
+
+			return len(entries) == 2
+		})
 	})
 }
 
@@ -122,12 +125,20 @@ func TestReporter_Draw(t *testing.T) {
 		})
 
 		g.Press(input.KeyF8)
+		waitFor(t, g, said(console))
 		g.Step(1)
 		assert.Equal(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())), console.Lines())
 		assert.True(t, filepath.IsAbs(strings.TrimPrefix(console.Lines()[0], "bug report written to ")))
 		g.Step(3*engine.TickRate + 2)
 		assert.Empty(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())))
 	})
+}
+
+// said returns the condition that the console has said something.
+func said(console *debug.Console) func() bool {
+	return func() bool {
+		return len(console.Lines()) > 0
+	}
 }
 
 // reporterIn returns a reporter writing into the directory, and the console it says so on.

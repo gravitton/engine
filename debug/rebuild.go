@@ -22,11 +22,14 @@ const pollInterval = time.Second
 // Rebuild builds the game again whenever a source of it changes and starts the new build where the
 // game stands, in place of code reloaded while it runs: a FrameWatcher a game adds to the watchers
 // of its services while it is being made, recording its run. Once a second it looks at the Go files
-// of its directory and those below; when one changed it builds the package on a goroutine of its
-// own, so no frame waits, says so on its console, and once the build succeeds writes the replay of
-// the run so far and calls Start with the new build and its environment, which names the replay in
-// ResumeVariable; the new build goes on from it through Resume. A build that fails is reported on
-// the console, and the game goes on. It acts outside the ticks alone, so no replay depends on it.
+// of its directory and those below, but for hidden directories and testdata; when one changed since
+// it first watched, which looks on the loop once, or since it last built, it builds the package,
+// says so on its console, and once the build succeeds writes the replay of the run so far and, once
+// it has landed, calls Start with the new build and its environment, which names the replay in
+// ResumeVariable; the new build goes on from it through Resume. It looks, builds and writes on
+// goroutines of its own, so no frame waits on the tree or the disk. A build that fails is reported
+// on the console, and the game goes on. It acts outside the ticks alone, so no replay depends on
+// it.
 type Rebuild struct {
 	// Dir is the directory of the sources watched and built; empty is the working directory.
 	Dir string
@@ -45,34 +48,131 @@ type Rebuild struct {
 	Start func(binary string, environment []string) error
 
 	since   time.Duration
+	watched bool
 	newest  time.Time
-	builds  chan built
-	pending bool
+	walks   task[time.Time]
+	builds  task[built]
+	writes  task[error]
+	binary  string
+	replay  string
 }
 
 // Watch looks at the sources once a second by the time of the frames, building the game again where
-// one changed since it last looked, and starts a build that succeeded.
+// one changed since it last looked, writes the replay of a build that succeeded and starts the
+// build once the replay has landed.
 func (r *Rebuild) Watch(_ engine.Drawing, _ []audio.Play, statistics engine.FrameStatistics) {
+	if !r.watched {
+		r.watched, r.newest = true, r.newestSource()
+	}
 	r.finish()
+	r.land()
+	r.look()
 
 	r.since += statistics.Elapsed
 	if r.since < pollInterval {
 		return
 	}
 	r.since = 0
-
-	newest := r.newestSource()
-	if newest.After(r.newest) && !r.newest.IsZero() && !r.pending {
-		r.build()
-	}
-	r.newest = newest
+	r.walks.run(r.newestSource)
 }
 
-// newestSource returns when the newest Go file of the directory and those below was changed.
+// finish takes the build that finished, if any: it reports one that failed, and writes the replay
+// of one that succeeded.
+func (r *Rebuild) finish() {
+	done, ok := r.builds.take()
+	if !ok {
+		return
+	}
+
+	if done.err != nil {
+		r.say("the build failed:\n" + strings.TrimSpace(done.output))
+		return
+	}
+	r.write(done.binary)
+}
+
+// write writes the replay of the run so far beside the build, encoded now and written off the loop,
+// to start the build once it has landed; with no Start or no replay it does nothing.
+func (r *Rebuild) write(binary string) {
+	if r.Start == nil || r.Replay == nil {
+		return
+	}
+
+	data, _ := r.Replay.MarshalBinary()
+	r.binary, r.replay = binary, filepath.Join(r.Work, "run.replay")
+	replay := r.replay
+	r.writes.run(func() error {
+		return os.WriteFile(replay, data, 0o644)
+	})
+}
+
+// land takes the replay written, if it has landed, and starts the build with the replay named in
+// its environment, or reports why it could not be written.
+func (r *Rebuild) land() {
+	err, ok := r.writes.take()
+	if !ok {
+		return
+	}
+
+	if err != nil {
+		r.say("the replay could not be written: " + err.Error())
+		return
+	}
+	r.say("restarting")
+	if err := r.Start(r.binary, append(os.Environ(), ResumeVariable+"="+r.replay)); err != nil {
+		r.say("the build could not be started: " + err.Error())
+	}
+}
+
+// look takes when the newest source changed, once a walk has found it, and builds the game again
+// where it changed since the rebuild first watched or last built, unless a build or its replay is
+// under way, which a later walk waits for.
+func (r *Rebuild) look() {
+	newest, ok := r.walks.take()
+	if !ok || !newest.After(r.newest) || r.builds.isRunning() || r.writes.isRunning() {
+		return
+	}
+
+	r.newest = newest
+	r.build()
+}
+
+// build builds the package into a file of its own on a goroutine of its own.
+func (r *Rebuild) build() {
+	r.say("rebuilding")
+
+	if r.Work == "" {
+		work, err := os.MkdirTemp("", "engine-rebuild")
+		if err != nil {
+			r.say("the build could not be written: " + err.Error())
+			return
+		}
+		r.Work = work
+	}
+
+	binary := filepath.Join(r.Work, "game")
+	command := exec.Command("go", "build", "-o", binary, r.target())
+	command.Dir = r.dir()
+	r.builds.run(func() built {
+		output, err := command.CombinedOutput()
+
+		return built{binary: binary, output: string(output), err: err}
+	})
+}
+
+// newestSource returns when the newest Go file of the directory and those below was changed,
+// skipping hidden directories and testdata.
 func (r *Rebuild) newestSource() time.Time {
 	var newest time.Time
-	_ = filepath.WalkDir(r.dir(), func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+	root := r.dir()
+	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if entry.IsDir() && path != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata") {
+			return fs.SkipDir
+		}
+		if entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
 		if info, err := entry.Info(); err == nil && info.ModTime().After(newest) {
@@ -83,71 +183,6 @@ func (r *Rebuild) newestSource() time.Time {
 	})
 
 	return newest
-}
-
-// build builds the package into a file of its own on a goroutine of its own.
-func (r *Rebuild) build() {
-	r.pending = true
-	if r.builds == nil {
-		r.builds = make(chan built, 1)
-	}
-	r.say("rebuilding")
-
-	if r.Work == "" {
-		work, err := os.MkdirTemp("", "engine-rebuild")
-		if err != nil {
-			r.pending = false
-			r.say("the build could not be written: " + err.Error())
-			return
-		}
-		r.Work = work
-	}
-
-	binary := filepath.Join(r.Work, "game")
-	command := exec.Command("go", "build", "-o", binary, r.target())
-	command.Dir = r.dir()
-	go func() {
-		output, err := command.CombinedOutput()
-		r.builds <- built{binary: binary, output: string(output), err: err}
-	}()
-}
-
-// finish takes the build that finished, if any: it reports one that failed, and writes the replay
-// and starts one that succeeded.
-func (r *Rebuild) finish() {
-	if !r.pending {
-		return
-	}
-
-	select {
-	case done := <-r.builds:
-		r.pending = false
-		if done.err != nil {
-			r.say("the build failed:\n" + strings.TrimSpace(done.output))
-			return
-		}
-		r.start(done.binary)
-	default:
-	}
-}
-
-// start writes the replay of the run beside the build and starts it with the replay named in its
-// environment.
-func (r *Rebuild) start(binary string) {
-	if r.Start == nil || r.Replay == nil {
-		return
-	}
-
-	replay := filepath.Join(r.Work, "run.replay")
-	if err := r.Replay.WriteFile(replay); err != nil {
-		r.say("the replay could not be written: " + err.Error())
-		return
-	}
-
-	r.say("restarting")
-	if err := r.Start(binary, append(os.Environ(), ResumeVariable+"="+replay)); err != nil {
-		r.say("the build could not be started: " + err.Error())
-	}
 }
 
 // say prints the line on the console, where there is one.

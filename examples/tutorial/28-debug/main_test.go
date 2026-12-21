@@ -99,13 +99,19 @@ func TestPlay(t *testing.T) {
 
 		g.Press(input.KeyF8)
 		g.Step(1)
+		written := func() bool {
+			return slices.ContainsFunc(slices.Collect(p.font.Texts(g.Annotations(), g.Commands())), func(line string) bool {
+				return strings.HasPrefix(line, "bug report written to ")
+			})
+		}
+		for deadline := time.Now().Add(time.Minute); !written() && time.Now().Before(deadline); {
+			time.Sleep(time.Millisecond)
+			g.Step(1)
+		}
 		entries, err := os.ReadDir("bugs")
 		assert.NoError(t, err)
 		assert.Length(t, entries, 2)
-		said := slices.Collect(p.font.Texts(g.Annotations(), g.Commands()))
-		assert.True(t, slices.ContainsFunc(said, func(line string) bool {
-			return strings.HasPrefix(line, "bug report written to ")
-		}))
+		assert.True(t, written())
 	})
 	t.Run("replays a run the console changed", func(t *testing.T) {
 		fresh := func(services engine.Services) (engine.Scene, error) {
