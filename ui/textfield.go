@@ -4,6 +4,7 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
@@ -62,7 +63,7 @@ func (t *TextField) Draw(painter *Painter, bounds geom.Box[float64], state State
 	if state.IsFocused() {
 		box := geom.BoxFromMin(geom.Pt(left+caret, top).Round(), geom.Sz(caretWidth, style.Font.LineHeight()))
 		clipped.Tint = style.Caret
-		painter.Target().Draw(draw.UnitSprite(), box.Matrix(), clipped)
+		engine.FillBox(painter.Target(), box, clipped)
 	}
 }
 

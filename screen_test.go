@@ -6,6 +6,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
@@ -15,6 +16,14 @@ var (
 	_ engine.Target = (*engine.Canvas)(nil)
 	_ engine.Target = (*engine.View)(nil)
 )
+
+func TestFillBox(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(2.0, 3.0), geom.Pt(8.0, 5.0))
+	var target enginetest.Target
+	engine.FillBox(&target, box, draw.Style{Order: 2, Tint: dark})
+
+	assert.Equal(t, target.Commands, []draw.Command{{Sprite: draw.UnitSprite(), Transform: box.Matrix().Cast[float32](), Style: draw.Style{Order: 2, Tint: dark}}})
+}
 
 func TestScreen_Size(t *testing.T) {
 	for _, row := range []struct {

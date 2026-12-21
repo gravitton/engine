@@ -126,7 +126,7 @@ func (o *Overlay) Draw(screen *engine.Screen, _ float64) {
 	height := float64(float64(len(o.lines)) * o.Font.LineHeight())
 	corner := geom.Pt(float64(overlayMargin), float64(overlayMargin))
 	background := geom.BoxFromMin(corner, geom.Sz(width, height).Grow(2*overlayMargin))
-	screen.Draw(draw.UnitSprite(), background.Matrix(), draw.Style{Tint: draw.NRGBA(0, 0, 0, 180)})
+	engine.FillBox(screen, background, draw.Style{Tint: draw.NRGBA(0, 0, 0, 180)})
 
 	for i, line := range o.lines {
 		at := corner.AddXY(overlayMargin, overlayMargin+float64(float64(i)*o.Font.LineHeight()))

@@ -1,6 +1,7 @@
 package draw_test
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -256,6 +257,114 @@ func TestPath_Box(t *testing.T) {
 	path.Box(box)
 
 	assert.Equal(t, contours(&path), []shape{{points: slices.Collect(box.Vertices()), closed: true}})
+}
+
+func TestPath_ChamferedBox(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(0.0, 0.0), geom.Pt(6.0, 4.0))
+	t.Run("cuts each corner by the length along its sides, from the top of the left side", func(t *testing.T) {
+		var path draw.Path
+		path.ChamferedBox(box, 1)
+
+		assert.Equal(t, contours(&path), []shape{{points: []geom.Point[float64]{
+			geom.Pt(0.0, 1.0), geom.Pt(1.0, 0.0), geom.Pt(5.0, 0.0), geom.Pt(6.0, 1.0),
+			geom.Pt(6.0, 3.0), geom.Pt(5.0, 4.0), geom.Pt(1.0, 4.0), geom.Pt(0.0, 3.0),
+		}, closed: true}})
+	})
+	t.Run("holds the cut to half the shorter side", func(t *testing.T) {
+		var held, half draw.Path
+		held.ChamferedBox(box, 9)
+		half.ChamferedBox(box, 2)
+
+		assert.Equal(t, contours(&held), contours(&half))
+	})
+	t.Run("is the box for a box turned inside out", func(t *testing.T) {
+		inverted := geom.Box[float64]{Min: box.Max, Max: box.Min}
+		var path, plain draw.Path
+		path.ChamferedBox(inverted, 9)
+		plain.Box(inverted)
+
+		assert.Equal(t, contours(&path), contours(&plain))
+	})
+	t.Run("is the box for a cut of none or less", func(t *testing.T) {
+		for _, cut := range []float64{0, -1, math.NaN()} {
+			var path, plain draw.Path
+			path.ChamferedBox(box, cut)
+			plain.Box(box)
+
+			assert.Equal(t, contours(&path), contours(&plain))
+		}
+	})
+}
+
+func TestPath_RoundedBox(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(0.0, 0.0), geom.Pt(6.0, 4.0))
+	t.Run("rounds each corner to a quarter circle, the contour within the box and touching every side", func(t *testing.T) {
+		var path draw.Path
+		path.RoundedBox(box, 1)
+
+		points := contours(&path)[0].points
+		assert.EqualDelta(t, points[0].X, 0, 1e-12)
+		assert.EqualDelta(t, points[0].Y, 1, 1e-12)
+		bounds := geom.Polygon[float64]{Points: points}.Bounds()
+		assert.EqualDelta(t, bounds.Min.X, box.Min.X, 1e-9)
+		assert.EqualDelta(t, bounds.Min.Y, box.Min.Y, 1e-9)
+		assert.EqualDelta(t, bounds.Max.X, box.Max.X, 1e-9)
+		assert.EqualDelta(t, bounds.Max.Y, box.Max.Y, 1e-9)
+	})
+	t.Run("keeps a corner the radius away from both its sides", func(t *testing.T) {
+		var path draw.Path
+		path.RoundedBox(box, 1)
+
+		for _, point := range contours(&path)[0].points {
+			if point.X < 1 && point.Y < 1 {
+				assert.EqualDelta(t, point.DistanceTo(geom.Pt(1.0, 1.0)), 1, 1e-9)
+			}
+		}
+	})
+	t.Run("runs clockwise from the top of the left side, the top-left corner first", func(t *testing.T) {
+		var path draw.Path
+		path.RoundedBox(box, 1)
+
+		corners := []func(p geom.Point[float64]) bool{
+			func(p geom.Point[float64]) bool {
+				return p.X < 1 && p.Y < 1
+			},
+			func(p geom.Point[float64]) bool {
+				return p.X > 5 && p.Y < 1
+			},
+			func(p geom.Point[float64]) bool {
+				return p.X > 5 && p.Y > 3
+			},
+			func(p geom.Point[float64]) bool {
+				return p.X < 1 && p.Y > 3
+			},
+		}
+		points, last := contours(&path)[0].points, -1
+		for _, corner := range corners {
+			at := slices.IndexFunc(points, corner)
+			assert.Greater(t, at, last)
+			last = at
+		}
+	})
+	t.Run("holds the radius to half the shorter side", func(t *testing.T) {
+		var held, half draw.Path
+		held.RoundedBox(box, 9)
+		half.RoundedBox(box, 2)
+
+		assert.Equal(t, contours(&held), contours(&half))
+	})
+	t.Run("is the box for a radius of none or less, or a box turned inside out", func(t *testing.T) {
+		for _, row := range []struct {
+			box    geom.Box[float64]
+			radius float64
+		}{{box, 0}, {box, -1}, {box, math.NaN()}, {geom.Box[float64]{Min: box.Max, Max: box.Min}, 1}} {
+			var path, plain draw.Path
+			path.RoundedBox(row.box, row.radius)
+			plain.Box(row.box)
+
+			assert.Equal(t, contours(&path), contours(&plain))
+		}
+	})
 }
 
 func TestPath_Path(t *testing.T) {

@@ -157,6 +157,46 @@ func (p *Path) Box(box geom.Box[float64]) {
 	p.Close()
 }
 
+// ChamferedBox adds the box with its corners cut by the length along each side as a closed contour
+// of its own, from the top of its left side, clockwise as drawn on a screen with Y pointing down: a
+// cut held to half the shorter side, and the box itself for a cut of none or less.
+func (p *Path) ChamferedBox(box geom.Box[float64], cut float64) {
+	cut = p.cornerOf(box, cut)
+	if cut == 0 {
+		p.Box(box)
+		return
+	}
+
+	p.Break()
+	for _, point := range [...]geom.Point[float64]{
+		geom.Pt(box.Min.X, box.Min.Y+cut), geom.Pt(box.Min.X+cut, box.Min.Y),
+		geom.Pt(box.Max.X-cut, box.Min.Y), geom.Pt(box.Max.X, box.Min.Y+cut),
+		geom.Pt(box.Max.X, box.Max.Y-cut), geom.Pt(box.Max.X-cut, box.Max.Y),
+		geom.Pt(box.Min.X+cut, box.Max.Y), geom.Pt(box.Min.X, box.Max.Y-cut),
+	} {
+		p.Point(point)
+	}
+	p.Close()
+}
+
+// RoundedBox adds the box with its corners rounded to quarter circles of the radius as a closed
+// contour of its own, from the top of its left side, clockwise as drawn on a screen with Y pointing
+// down: a radius held to half the shorter side, and the box itself for a radius of none or less.
+func (p *Path) RoundedBox(box geom.Box[float64], radius float64) {
+	radius = p.cornerOf(box, radius)
+	if radius == 0 {
+		p.Box(box)
+		return
+	}
+
+	p.Break()
+	p.Arc(geom.Ac(geom.Pt(box.Min.X+radius, box.Min.Y+radius), radius, math.Pi, math.Pi/2))
+	p.Arc(geom.Ac(geom.Pt(box.Max.X-radius, box.Min.Y+radius), radius, 3*math.Pi/2, math.Pi/2))
+	p.Arc(geom.Ac(geom.Pt(box.Max.X-radius, box.Max.Y-radius), radius, 0, math.Pi/2))
+	p.Arc(geom.Ac(geom.Pt(box.Min.X+radius, box.Max.Y-radius), radius, math.Pi/2, math.Pi/2))
+	p.Close()
+}
+
 // Path adds the contours of the given path as they are, after the contours of this one, its open
 // contour left open.
 func (p *Path) Path(path *Path) {
@@ -210,6 +250,16 @@ func (p *Path) Reset() {
 // IsEmpty reports whether the path has no contour.
 func (p *Path) IsEmpty() bool {
 	return len(p.contours) == 0
+}
+
+// cornerOf returns how far a corner of the box reaches along each side for the length: no farther
+// than half the shorter side, and nothing for a length of none or less or a box turned inside out.
+func (p *Path) cornerOf(box geom.Box[float64], length float64) float64 {
+	if length <= 0 || math.IsNaN(length) {
+		return 0
+	}
+
+	return max(min(length, box.Width()/2, box.Height()/2), 0)
 }
 
 // add adds the piece to the open contour, starting one where none is open.

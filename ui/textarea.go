@@ -4,6 +4,7 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -67,7 +68,7 @@ func (t *TextArea) Draw(painter *Painter, bounds geom.Box[float64], state State)
 		y := top + float64(float64(row)*height)
 		box := geom.BoxFromMin(geom.Pt(inner.Min.X+column, y).Round(), geom.Sz(caretWidth, height))
 		clipped.Tint = style.Caret
-		painter.Target().Draw(draw.UnitSprite(), box.Matrix(), clipped)
+		engine.FillBox(painter.Target(), box, clipped)
 	}
 }
 

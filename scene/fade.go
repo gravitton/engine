@@ -51,7 +51,7 @@ func (f *Fade) Draw(screen *engine.Screen, alpha float64) {
 		return
 	}
 
-	screen.Draw(draw.UnitSprite(), screen.Bounds().Matrix(), draw.Style{Tint: tint})
+	engine.FillBox(screen, screen.Bounds(), draw.Style{Tint: tint})
 }
 
 // Snapshot passes visit the progress of the fade.

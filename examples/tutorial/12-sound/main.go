@@ -99,7 +99,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 
 	loudness := float64((s.volume - quietest) / (loudest - quietest))
 	bar := geom.Bx(geom.Pt(16.0, 16.0), geom.Pt(16+barLength*loudness, 24))
-	screen.Draw(draw.UnitSprite(), bar.Matrix(), draw.Style{Tint: blue, Order: 1})
+	engine.FillBox(screen, bar, draw.Style{Tint: blue, Order: 1})
 }
 
 func (s *scene) switchTune() {

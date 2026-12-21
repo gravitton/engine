@@ -62,7 +62,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	screen.Clear(background)
 
 	for _, b := range s.boxes {
-		screen.Draw(draw.UnitSprite(), b.bounds.Matrix(), draw.Style{Tint: b.tint})
+		engine.FillBox(screen, b.bounds, draw.Style{Tint: b.tint})
 	}
 }
 

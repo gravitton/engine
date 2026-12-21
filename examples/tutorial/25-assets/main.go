@@ -110,7 +110,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	bounds := screen.Bounds()
 	center := bounds.Center()
 	ground := center.Y + 8*zoom
-	screen.Draw(draw.UnitSprite(), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
+	engine.FillBox(screen, geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max), draw.Style{Tint: floor})
 
 	fire, props := s.fire.Get(s.assets), s.props.Get(s.assets)
 	screen.Draw(props.crate, geom.TranslationMatrix(center.X-spacing, ground).Scale(zoom, zoom), draw.Style{})

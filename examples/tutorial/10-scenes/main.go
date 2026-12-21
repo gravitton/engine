@@ -96,7 +96,7 @@ func (pause) Tick(context *engine.Context) {
 }
 
 func (pause) Draw(screen *engine.Screen, _ float64) {
-	screen.Draw(draw.UnitSprite(), screen.Bounds().Matrix(), draw.Style{Tint: shade})
+	engine.FillBox(screen, screen.Bounds(), draw.Style{Tint: shade})
 }
 
 type minimap struct {

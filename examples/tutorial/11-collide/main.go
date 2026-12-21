@@ -86,7 +86,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 
 	for _, box := range s.boxes {
-		screen.Draw(draw.UnitSprite(), box.Matrix(), draw.Style{Tint: blue})
+		engine.FillBox(screen, box, draw.Style{Tint: blue})
 	}
 	ball := s.ball.At(alpha, geom.Circle[float64].Lerp).Center
 	screen.Draw(s.disc.Sprite(), geom.TranslationMatrix(ball.XY()), draw.Style{Tint: orange})

@@ -24,6 +24,13 @@ type Target interface {
 	Annotate(text string, count int)
 }
 
+// FillBox records onto the target the box filled with the style, drawn as the unit sprite stretched
+// over it, so its tint colors it and its order, clip and blend apply as to any sprite. It is a
+// function beside Target, which every target records through alike.
+func FillBox(target Target, box geom.Box[float64], style draw.Style) {
+	target.Draw(draw.UnitSprite(), box.Matrix(), style)
+}
+
 // Screen is what the scenes record onto in one display frame: clears of the screen and of its
 // canvases, sprites and paths. The engine empties it before every frame.
 type Screen struct {

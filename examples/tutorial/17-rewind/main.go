@@ -170,7 +170,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	}
 
 	s.view.Look(screen, draw.CameraFitting(screen.Size(), field))
-	s.fill(&s.view, floor, orderFloor, empty)
+	engine.FillBox(&s.view, floor, draw.Style{Order: orderFloor, Tint: empty})
 	s.drawBell(&s.view)
 	for i := range s.set {
 		s.drawDomino(&s.view, &s.dominoes[i], alpha)
@@ -313,7 +313,7 @@ func (s *scene) drawBell(target engine.Target) {
 		tint = gold
 		s.font.Draw(target, "RUNG", geom.Bottom, geom.TranslationMatrix(bell.Center().X, bell.Min.Y-margin), draw.Style{Order: orderText, Tint: gold})
 	}
-	s.fill(target, bell, orderBell, tint)
+	engine.FillBox(target, bell, draw.Style{Order: orderBell, Tint: tint})
 }
 
 // drawClock draws the time played in the top left corner, and that the row stands in its history
@@ -334,7 +334,7 @@ func (s *scene) drawSlots(target engine.Target) {
 			tint = empty
 		}
 		at := geom.Pt(field.Max.X-margin-float64(marker*(2*(slots-i)-1)), margin+marker/2)
-		s.fill(target, geom.BoxFromCenter(at, geom.SzU[float64](marker)), orderSlot, tint)
+		engine.FillBox(target, geom.BoxFromCenter(at, geom.SzU[float64](marker)), draw.Style{Order: orderSlot, Tint: tint})
 	}
 }
 
@@ -342,12 +342,12 @@ func (s *scene) drawSlots(target engine.Target) {
 // kept, the ticks up to the one the row stands at, and a marker at that tick.
 func (s *scene) drawHistory(target engine.Target) {
 	tick := bar.Width() / float64(s.history)
-	s.fill(target, bar, orderBar, empty)
-	s.fill(target, s.span(0, float64(s.kept)*tick), orderKept, ahead)
+	engine.FillBox(target, bar, draw.Style{Order: orderBar, Tint: empty})
+	engine.FillBox(target, s.span(0, float64(s.kept)*tick), draw.Style{Order: orderKept, Tint: ahead})
 	played := float64(min(s.cursor+1, s.kept)) * tick
-	s.fill(target, s.span(0, played), orderPlayed, blue)
+	engine.FillBox(target, s.span(0, played), draw.Style{Order: orderPlayed, Tint: blue})
 	at := bar.Min.X + played
-	s.fill(target, geom.BoxFromMinMax(geom.Pt(at-1, bar.Min.Y-4), geom.Pt(at+1, bar.Max.Y+4)), orderCursor, white)
+	engine.FillBox(target, geom.BoxFromMinMax(geom.Pt(at-1, bar.Min.Y-4), geom.Pt(at+1, bar.Max.Y+4)), draw.Style{Order: orderCursor, Tint: white})
 
 	corner := geom.Pt(bar.Min.X, bar.Min.Y-margin-s.font.LineHeight())
 	s.font.Draw(target, help, geom.TopLeft, geom.TranslationMatrix(corner.XY()), draw.Style{Order: orderText, Tint: muted})
@@ -356,9 +356,4 @@ func (s *scene) drawHistory(target engine.Target) {
 // span returns the part of the bar between the given distances from its left end.
 func (s *scene) span(from, to float64) geom.Box[float64] {
 	return geom.BoxFromMinMax(geom.Pt(bar.Min.X+from, bar.Min.Y), geom.Pt(bar.Min.X+to, bar.Max.Y))
-}
-
-// fill draws the box filled with the tint.
-func (s *scene) fill(target engine.Target, box geom.Box[float64], order int32, tint draw.Color) {
-	target.Draw(draw.UnitSprite(), box.Matrix(), draw.Style{Order: order, Tint: tint})
 }

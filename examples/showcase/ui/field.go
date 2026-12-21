@@ -70,6 +70,6 @@ func (f *field) Draw(screen *engine.Screen, _ float64) {
 		left := 1 - float64(spark.age)/sparkLife
 		center := spark.at.AddXY(0, -float64(spark.age)*sparkRise)
 		bounds := geom.BoxFromCenter(center, geom.SzU(6+float64(18*(1-left))))
-		screen.Draw(draw.UnitSprite(), bounds.Matrix(), draw.Style{Tint: palette.accent.MultiplyAlpha(left)})
+		engine.FillBox(screen, bounds, draw.Style{Tint: palette.accent.MultiplyAlpha(left)})
 	}
 }

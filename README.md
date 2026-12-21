@@ -209,13 +209,13 @@ screen.Draw(draw.SolidSprite(geom.Sz(60, 60)), geom.TranslationMatrix[float64](2
 })
 ```
 
-A texture is created in the setup or later and reaches the driver with the next frame. A sheet
-cuts it into a grid of cells of one size, a sprite by column and row, and a sprite of any other
-region is a `draw.Sprite` of the texture and the box of its texels.
-`draw.SolidSprite` is plain white, which its tint colors, and `draw.UnitSprite` one of a single
-texel, which the matrix of a box draws filling it; a `draw.Color` is the tint of a style and what
-the screen is cleared to alike. The sprites of a frame are sorted by their order, lowest beneath,
-and drawn in as few draws as they fit.
+A texture is created in the setup or later and reaches the driver with the next frame. A sheet cuts
+it into a grid of cells of one size, a sprite by column and row, and a sprite of any other region is
+a `draw.Sprite` of the texture and the box of its texels. `draw.SolidSprite` is plain white, which
+its tint colors, and `draw.UnitSprite` one of a single texel, which the matrix of a box draws
+filling it, as `engine.FillBox` does; a `draw.Color` is the tint of a style and what the screen is
+cleared to alike. The sprites of a frame are sorted by their order, lowest beneath, and drawn in as
+few draws as they fit.
 
 A shape is drawn as a path: a game keeps one, adds the values of `gravitton/geometry` to it, each
 by the method named for its kind, and fills it, strokes it or both. Points and open kinds, arcs and
