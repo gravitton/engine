@@ -4,10 +4,11 @@
 // the save it reads was written, so it migrates from every version it ever wrote and refuses one it
 // does not know.
 //
-// A save is a header, its checksum and its version, and the fields: an integer in as few bytes as
-// it needs, or in eight for one that fills them, a floating-point number in eight, a string as its
-// length and its bytes. The bytes are the same on every architecture. [NewDecoder] and [ReadFile]
-// refuse bytes that are not a whole save with [ErrNotSave].
+// A save is a header, the format of its encoding, which a later release reads its fields by, its
+// checksum and its version, and the fields: an integer in as few bytes as it needs, or in eight for
+// one that fills them, a floating-point number in eight, a string as its length and its bytes. The
+// bytes are the same on every architecture. [NewDecoder] and [ReadFile] refuse bytes that are not a
+// whole save with [ErrNotSave].
 //
 // A field read past the end of the save, or wrong for its kind, fails the decoder: that read and
 // every read after it return zero, and [Decoder.Err] reports the first failure, so a game reads

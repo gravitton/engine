@@ -13,9 +13,12 @@ import (
 const (
 	// magic opens the bytes of every save.
 	magic = "GRVS"
-	// headerSize is the size of the bytes before the fields: the magic, the checksum of the rest
-	// and the version.
-	headerSize = len(magic) + 4 + 4
+	// format is the version of how the fields are encoded, the byte after the magic, which a
+	// decoder reads the fields by and refuses another of.
+	format = 1
+	// headerSize is the size of the bytes before the fields: the magic, the format, the checksum
+	// of the rest and the version.
+	headerSize = len(magic) + 1 + 4 + 4
 )
 
 // Encoder writes the fields of a save of a version, for a Decoder to read back in the order they
@@ -67,13 +70,14 @@ func (e *Encoder) Text(value string) {
 }
 
 // AppendBinary implements encoding.BinaryAppender: the save of the fields written so far, behind
-// its header, checksum and version. It never fails.
+// its header, the format of its encoding, its checksum and its version. It never fails.
 func (e *Encoder) AppendBinary(dst []byte) ([]byte, error) {
 	var version [4]byte
 	binary.LittleEndian.PutUint32(version[:], e.version)
 	checksum := crc32.Update(crc32.ChecksumIEEE(version[:]), crc32.IEEETable, e.fields)
 
 	dst = append(dst, magic...)
+	dst = append(dst, format)
 	dst = binary.LittleEndian.AppendUint32(dst, checksum)
 	dst = append(dst, version[:]...)
 

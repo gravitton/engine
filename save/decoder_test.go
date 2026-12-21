@@ -35,11 +35,11 @@ func TestNewDecoder(t *testing.T) {
 		}{
 			{"no bytes", nil, "no header", 0},
 			{"another header", changed(saveOf(1), 3), "no header", 0},
-			{"a header cut short", saveOf(1)[:11], "no header", 0},
-			{"another checksum", changed(saveOf(1), 4), "another checksum", 4},
-			{"another version", changed(saveOf(1), 8), "another checksum", 4},
-			{"a field changed", changed(saveOf(1, 1), 12), "another checksum", 4},
-			{"fields cut short", saveOf(1, 1, 2)[:13], "another checksum", 4},
+			{"a header cut short", saveOf(1)[:12], "no header", 0},
+			{"another checksum", changed(saveOf(1), 5), "another checksum", 5},
+			{"another version", changed(saveOf(1), 9), "another checksum", 5},
+			{"a field changed", changed(saveOf(1, 1), 13), "another checksum", 5},
+			{"fields cut short", saveOf(1, 1, 2)[:14], "another checksum", 5},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -52,6 +52,20 @@ func TestNewDecoder(t *testing.T) {
 			})
 		}
 	})
+	t.Run("fails for a save of another format of encoding, naming it", func(t *testing.T) {
+		data := saveOf(1)
+		data[4] = 2
+		d, err := save.NewDecoder(data)
+
+		assert.Nil(t, d)
+		assert.ErrorIs(t, err, save.ErrNotSave)
+		errorstest.AssertFields(t, err, map[string]any{"reason": "another format", "offset": 4, "format": 2})
+	})
+	t.Run("fails for a save of another format whose header is shorter, naming it", func(t *testing.T) {
+		_, err := save.NewDecoder([]byte("GRVS\x02"))
+
+		errorstest.AssertFields(t, err, map[string]any{"reason": "another format", "offset": 4, "format": 2})
+	})
 }
 
 func FuzzNewDecoder(f *testing.F) {
@@ -59,6 +73,7 @@ func FuzzNewDecoder(f *testing.F) {
 	f.Add(whole, []byte{0, 1, 2, 3, 4, 5})
 	f.Add(saveOf(1, 0xff, 0xff), []byte{4, 4})
 	f.Add([]byte("GRVS"), []byte{})
+	f.Add([]byte("GRVS\x02"), []byte{})
 	f.Fuzz(func(t *testing.T, data, reads []byte) {
 		d, err := save.NewDecoder(data)
 		if err != nil {
@@ -133,13 +148,13 @@ func TestDecoder_Bool(t *testing.T) {
 
 		assert.False(t, d.Bool())
 		assert.False(t, d.Bool())
-		assertFailed(t, d, "a boolean of another value", 12)
+		assertFailed(t, d, "a boolean of another value", 13)
 	})
 	t.Run("fails past the end", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1))
 
 		assert.False(t, d.Bool())
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 }
 
@@ -161,13 +176,13 @@ func TestDecoder_Int(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Zero(t, d.Int())
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 	t.Run("fails for a number too long", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01))
 
 		assert.Zero(t, d.Int())
-		assertFailed(t, d, "a number too long", 12)
+		assertFailed(t, d, "a number too long", 13)
 	})
 }
 
@@ -189,13 +204,13 @@ func TestDecoder_Uint(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Zero(t, d.Uint())
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 	t.Run("fails for a number too long", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01))
 
 		assert.Zero(t, d.Uint())
-		assertFailed(t, d, "a number too long", 12)
+		assertFailed(t, d, "a number too long", 13)
 	})
 }
 
@@ -217,7 +232,7 @@ func TestDecoder_Uint64(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0, 0, 0, 0, 0, 0, 0))
 
 		assert.Zero(t, d.Uint64())
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 }
 
@@ -239,7 +254,7 @@ func TestDecoder_Float(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0, 0, 0, 0, 0, 0, 0))
 
 		assert.Zero(t, d.Float())
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 }
 
@@ -261,13 +276,13 @@ func TestDecoder_Text(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 3, 'o', 'k'))
 
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 	t.Run("fails for a length cut short", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 0x80))
 
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "cut short", 12)
+		assertFailed(t, d, "cut short", 13)
 	})
 }
 
@@ -279,7 +294,7 @@ func TestDecoder_Err(t *testing.T) {
 		err := d.Err()
 		assert.ErrorIs(t, err, save.ErrNotSave)
 		assert.Equal(t, err.Error(), "save: not a save")
-		errorstest.AssertFields(t, err, map[string]any{"reason": "fields left over", "offset": 13, "size": 2})
+		errorstest.AssertFields(t, err, map[string]any{"reason": "fields left over", "offset": 14, "size": 2})
 	})
 	t.Run("keeps the first failure, every read after it zero", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0))
@@ -290,7 +305,7 @@ func TestDecoder_Err(t *testing.T) {
 		assert.Zero(t, d.Uint())
 		assert.Zero(t, d.Float())
 		assert.Equal(t, d.Text(), "")
-		assertFailed(t, d, "a boolean of another value", 12)
+		assertFailed(t, d, "a boolean of another value", 13)
 	})
 }
 

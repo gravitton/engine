@@ -19,16 +19,24 @@ type Decoder struct {
 }
 
 // NewDecoder returns the decoder of the fields of the save, and an error matching ErrNotSave, with
-// what was wrong and the offset as fields, for bytes with no header or of another checksum.
+// what was wrong and the offset as fields, for bytes with no header, of another format of encoding,
+// with the format as a field, or of another checksum.
 func NewDecoder(data []byte) (*Decoder, error) {
-	if len(data) < headerSize || string(data[:len(magic)]) != magic {
+	if len(data) <= len(magic) || string(data[:len(magic)]) != magic {
 		return nil, errors.Wrap(ErrNotSave).WithField("reason", "no header").WithField("offset", 0)
 	}
-	if binary.LittleEndian.Uint32(data[len(magic):]) != crc32.ChecksumIEEE(data[len(magic)+4:]) {
-		return nil, errors.Wrap(ErrNotSave).WithField("reason", "another checksum").WithField("offset", len(magic))
+	if data[len(magic)] != format {
+		return nil, errors.Wrap(ErrNotSave).WithField("reason", "another format").WithField("offset", len(magic)).WithField("format", int(data[len(magic)]))
+	}
+	if len(data) < headerSize {
+		return nil, errors.Wrap(ErrNotSave).WithField("reason", "no header").WithField("offset", 0)
+	}
+	checksum := len(magic) + 1
+	if binary.LittleEndian.Uint32(data[checksum:]) != crc32.ChecksumIEEE(data[checksum+4:]) {
+		return nil, errors.Wrap(ErrNotSave).WithField("reason", "another checksum").WithField("offset", checksum)
 	}
 
-	return &Decoder{data: data, offset: headerSize, version: binary.LittleEndian.Uint32(data[len(magic)+4:])}, nil
+	return &Decoder{data: data, offset: headerSize, version: binary.LittleEndian.Uint32(data[checksum+4:])}, nil
 }
 
 // ReadFile returns the decoder of the save in the file of the path, the error of reading the file,

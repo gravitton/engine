@@ -58,11 +58,11 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 			{"another version", savedOf(2, func(*save.Encoder) {}), journal.ErrNotJournal, map[string]any{"reason": "another version", "version": uint32(2)}},
 			{"a header cut short", savedOf(1, func(e *save.Encoder) {
 				e.Uint64(0)
-			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 20}},
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 21}},
 			{"a run cut short", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				e.Uint(1)
-			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 31}},
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 32}},
 			{"a run of no tick", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 0, state)
@@ -90,7 +90,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				e.Uint64(0)
 				e.Uint(1)
 				e.Uint(0)
-			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 503}},
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 504}},
 			{"a file past the ticks", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 1, state)
@@ -112,7 +112,7 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				e.Uint64(0)
 				e.Uint(0)
 				e.Bool(true)
-			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 502, "size": 1}},
+			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 503, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {

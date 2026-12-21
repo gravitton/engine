@@ -93,7 +93,7 @@ func saveOf(version uint32, fields ...byte) []byte {
 	rest := binary.LittleEndian.AppendUint32(nil, version)
 	rest = append(rest, fields...)
 
-	data := binary.LittleEndian.AppendUint32([]byte("GRVS"), crc32.ChecksumIEEE(rest))
+	data := binary.LittleEndian.AppendUint32([]byte("GRVS\x01"), crc32.ChecksumIEEE(rest))
 
 	return append(data, rest...)
 }
