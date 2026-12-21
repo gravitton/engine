@@ -3,7 +3,7 @@
 The smallest game: a window cleared to one color until it is closed. One scene that draws a clear
 and nothing else, run by `engine.Run` on the driver `main` picks.
 
-![Hello](screenshot.png)
+![Hello](https://gravitton.github.io/engine/tutorial/01-hello/screenshot.png)
 
 ## Run
 

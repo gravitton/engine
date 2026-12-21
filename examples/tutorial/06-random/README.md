@@ -9,7 +9,7 @@ another seed other fields: a run is the seed and the input it was given. The fir
 scattered as the scene enters, an `Enter` the engine calls at the start of the first tick, the first
 the source reaches.
 
-![Random](screenshot.png)
+![Random](https://gravitton.github.io/engine/tutorial/06-random/screenshot.png)
 
 ## Run
 

@@ -20,7 +20,7 @@ same runes of ASCII, which needs no file.
 The font is Go Regular by Bigelow & Holmes, under the license in
 [assets/go-regular-license.txt](assets/go-regular-license.txt).
 
-![Text](screenshot.png)
+![Text](https://gravitton.github.io/engine/tutorial/07-text/screenshot.png)
 
 ## Run
 

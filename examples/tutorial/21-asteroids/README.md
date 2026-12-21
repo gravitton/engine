@@ -69,7 +69,7 @@ flight recorded on one machine is checked on another; after a change to the simu
 `go -C examples test ./tutorial/21-asteroids -run TestReplay -record` records it again. Its
 `-record` is a switch of the test; the game's own takes the file a run is written to.
 
-![Asteroids](screencast.gif)
+![Asteroids](https://gravitton.github.io/engine/tutorial/21-asteroids/screencast.gif)
 
 ## Run
 

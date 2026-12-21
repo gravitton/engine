@@ -65,6 +65,9 @@ jobs:
           go-version: '1.27'
           check-latest: true
 
+      - name: Pictures
+        run: DEMO=1 go -C examples test -run TestDemo ./...
+
       - name: Build
         run: go -C examples run ./internal/web -out "$RUNNER_TEMP/site"
 

@@ -29,7 +29,7 @@ map as it lies unturned. A click is taken back through the camera into the world
 is panned and zoomed. Switching the layout frames it again and keeps the scout, its goal and its
 way.
 
-![Grid](screencast.gif)
+![Grid](https://gravitton.github.io/engine/showcase/grid/screencast.gif)
 
 ## Run
 

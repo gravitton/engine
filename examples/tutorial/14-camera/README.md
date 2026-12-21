@@ -12,7 +12,7 @@ and `RotateAt` zoom and turn keeping the point under the cursor where it is; the
 where it starts and where R puts it back. The camera changes in `Tick` and is drawn between its last two ticks with
 `Lerp`. A mark is a point of the world, so it stays on its box however the camera moves.
 
-![Camera](screencast.gif)
+![Camera](https://gravitton.github.io/engine/tutorial/14-camera/screencast.gif)
 
 ## Run
 

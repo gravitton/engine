@@ -1,7 +1,7 @@
 package main
 
 import (
-	"bufio"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,12 +15,14 @@ import (
 // The groups of the examples, in the order the index lists them.
 var groups = []string{"tutorial", "showcase"}
 
-// game is an example the site runs: its directory in the module of the examples, slashed, and the
-// title and the first paragraph of its README.
+// game is an example the site runs: its directory in the module of the examples, slashed, the
+// title and the first paragraph of its README, and the name of the picture its README shows from
+// the site.
 type game struct {
 	Dir         string
 	Title       string
 	Description string
+	Picture     string
 }
 
 // gamesIn returns the games of the examples in the directory, the tutorial in the order of its
@@ -51,36 +53,40 @@ func gamesIn(examples string) ([]game, error) {
 
 // readGame returns the game of the directory, named and described by its README: the title its
 // first heading gives and the paragraph after it, its links reduced to their text and its code to
-// its words.
+// its words, and the picture it shows from the directory of the game on the site.
 func readGame(examples, dir string) (game, error) {
-	file, err := os.Open(filepath.Join(examples, filepath.FromSlash(dir), "README.md"))
+	data, err := os.ReadFile(filepath.Join(examples, filepath.FromSlash(dir), "README.md"))
 	if err != nil {
 		return game{}, errors.Wrap(err)
 	}
-	defer file.Close()
 
 	g := game{Dir: dir}
 	var paragraph []string
-	lines := bufio.NewScanner(file)
-	for lines.Scan() {
-		line := strings.TrimSpace(lines.Text())
-		switch {
-		case g.Title == "" && strings.HasPrefix(line, "# "):
-			g.Title = strings.TrimPrefix(line, "# ")
-		case g.Title != "" && line != "":
-			paragraph = append(paragraph, line)
-		case len(paragraph) > 0:
-			g.Description = plain(strings.Join(paragraph, " "))
-			return g, nil
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if g.Title == "" {
+			if title, ok := strings.CutPrefix(line, "# "); ok {
+				g.Title = title
+			}
+			continue
 		}
-	}
-	if err := lines.Err(); err != nil {
-		return game{}, errors.Wrap(err)
+		if line == "" && len(paragraph) > 0 {
+			break
+		}
+		if line != "" {
+			paragraph = append(paragraph, line)
+		}
 	}
 	if g.Title == "" {
 		return game{}, errors.New("web: a README of no title").WithField("game", dir)
 	}
 	g.Description = plain(strings.Join(paragraph, " "))
+
+	picture, ok := g.pictureIn(string(data))
+	if !ok {
+		return game{}, errors.New("web: a README of no picture on the site").WithField("game", dir)
+	}
+	g.Picture = picture
 
 	return g, nil
 }
@@ -88,6 +94,38 @@ func readGame(examples, dir string) (game, error) {
 // Source returns the address of the code of the game.
 func (g game) Source() string {
 	return source + g.Dir
+}
+
+// pictureIn returns the name of the PNG or GIF picture the README shows from the directory of the
+// game on the site, the first where it shows several, and false where it shows none.
+func (g game) pictureIn(readme string) (string, bool) {
+	shown := regexp.MustCompile(`!\[[^\]]*\]\(` + regexp.QuoteMeta(site+g.Dir+"/") + `([\w-]+\.(?:png|gif))\)`)
+	found := shown.FindStringSubmatch(readme)
+	if found == nil {
+		return "", false
+	}
+
+	return found[1], true
+}
+
+// copyPicture copies the picture of the game, which its demo draws, into its directory of the site,
+// and fails for one not drawn.
+func (g game) copyPicture(examples, out string) error {
+	data, err := os.ReadFile(filepath.Join(examples, filepath.FromSlash(g.Dir), g.Picture))
+	if errors.Is(err, fs.ErrNotExist) {
+		return errors.New("web: a picture not drawn").
+			WithField("game", g.Dir).
+			WithField("picture", g.Picture)
+	}
+	if err != nil {
+		return errors.Wrap(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(out, filepath.FromSlash(g.Dir), g.Picture), data, 0o644); err != nil {
+		return errors.Wrap(err)
+	}
+
+	return nil
 }
 
 // exists reports whether there is a file at the path.

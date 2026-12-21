@@ -16,7 +16,7 @@ spread out within a few ticks. The count at the top says how few of all the poss
 gives, and how many of them touch; H shows the cells, the pairs as white lines and the contacts as
 orange ones. Once grown, a tick allocates nothing.
 
-![Crowd](screencast.gif)
+![Crowd](https://gravitton.github.io/engine/tutorial/19-crowd/screencast.gif)
 
 ## Run
 

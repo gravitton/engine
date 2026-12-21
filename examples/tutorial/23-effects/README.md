@@ -12,7 +12,7 @@ and its `Effect` changes its colors as they land, here turning them toward gray 
 scene eases between ticks. The glow is a picture of sixteen texels a side, made in the setup, and
 drawn ten points a texel.
 
-![Effects](screenshot.png)
+![Effects](https://gravitton.github.io/engine/tutorial/23-effects/screenshot.png)
 
 ## Run
 

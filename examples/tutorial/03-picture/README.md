@@ -6,7 +6,7 @@ New: the setup gets the engine's services and creates a texture from an embedded
 `Services.Textures`. `Texture.Sprite` is the sprite of the whole texture, and a `draw.Sprite` of a
 smaller `Region` draws only those texels; the transform scales a texel to several points.
 
-![Picture](screenshot.png)
+![Picture](https://gravitton.github.io/engine/tutorial/03-picture/screenshot.png)
 
 ## Run
 

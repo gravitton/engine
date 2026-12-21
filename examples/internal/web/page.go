@@ -9,6 +9,8 @@ import (
 )
 
 const (
+	// site is the address the site is published at.
+	site = "https://gravitton.github.io/engine/"
 	// source is where the code of the examples is read.
 	source = "https://github.com/gravitton/engine/tree/main/examples/"
 	// style is the look the pages share: light on dark, as the games are.

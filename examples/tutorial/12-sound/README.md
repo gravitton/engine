@@ -37,7 +37,7 @@ with `Plays`, not the samples they became.
 The tune is synthesized for this example, eight notes of a pentatonic scale, each fading out, and
 encoded to QOA.
 
-![Sound](screenshot.png)
+![Sound](https://gravitton.github.io/engine/tutorial/12-sound/screenshot.png)
 
 ## Run
 

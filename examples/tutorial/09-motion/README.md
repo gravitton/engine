@@ -11,7 +11,7 @@ it: it moves at the same speed and smoothly on a screen of any rate. The distanc
 `engine.Interpolated`, set once a tick and drawn by `At`, between the last two ticks by
 `geom.Lerp`.
 
-![Motion](screencast.gif)
+![Motion](https://gravitton.github.io/engine/tutorial/09-motion/screencast.gif)
 
 ## Run
 

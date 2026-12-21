@@ -17,7 +17,7 @@ is refused, as is a save cut short, changed or holding a box the board cannot, a
 empty. A save is not a capture of the rewind: a capture holds memory as one build lays it out,
 while a save names its fields, so a build that changes its state still reads it.
 
-![Saves](screenshot.png)
+![Saves](https://gravitton.github.io/engine/tutorial/20-saves/screenshot.png)
 
 ## Run
 

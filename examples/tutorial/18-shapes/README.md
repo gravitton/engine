@@ -21,7 +21,7 @@ however close it gets, and every edge fades out over a pixel, so none is jagged.
 a point wide: zoomed out, it is thinner than a pixel and drawn a pixel wide but fainter, rather
 than breaking up.
 
-![Shapes](screenshot.png)
+![Shapes](https://gravitton.github.io/engine/tutorial/18-shapes/screenshot.png)
 
 ## Run
 

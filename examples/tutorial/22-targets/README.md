@@ -12,7 +12,7 @@ tick keeps the strokes of the drag and `Draw` paints them and lets them go. What
 a canvas lands before what it draws on the screen, so every copy shows this frame's paint. The
 strokes are white, so the tint of each copy is its color.
 
-![Targets](screencast.gif)
+![Targets](https://gravitton.github.io/engine/tutorial/22-targets/screencast.gif)
 
 ## Run
 

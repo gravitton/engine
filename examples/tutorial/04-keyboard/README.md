@@ -9,7 +9,7 @@ are held, made one way by the set's `Direction`, opposite keys cancelling; `Pres
 went down since the tick before, so Space switches the color once however long it is held. Both are
 sets, and `IsEmpty` tells whether any key at all is in one.
 
-![Keyboard](screenshot.png)
+![Keyboard](https://gravitton.github.io/engine/tutorial/04-keyboard/screenshot.png)
 
 ## Run
 

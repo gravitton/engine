@@ -15,8 +15,8 @@ import (
 )
 
 // build writes the site of the games of the examples in the directory into out: the pages, the
-// runtime and every game compiled, and returns the errors of all the games that fail to build, in
-// no order to rely on.
+// picture of every game as its demo drew it, the runtime and every game compiled, and returns the
+// errors of all the games that fail to build, in no order to rely on.
 func build(examples, out string) error {
 	games, err := gamesIn(examples)
 	if err != nil {
@@ -27,6 +27,11 @@ func build(examples, out string) error {
 	}
 	if err := writePages(out, games); err != nil {
 		return err
+	}
+	for _, g := range games {
+		if err := g.copyPicture(examples, out); err != nil {
+			return err
+		}
 	}
 	if err := copyRuntime(out); err != nil {
 		return err
@@ -57,8 +62,8 @@ func reset(out string) error {
 	return nil
 }
 
-// compileAll builds every game for a browser into its directory of the site, as many at once as there
-// are processors, stripped of its symbols and its paths.
+// compileAll builds every game for a browser into its directory of the site, as many at once as
+// there are processors, stripped of its symbols and its paths.
 func compileAll(examples, out string, games []game) error {
 	var (
 		wait   sync.WaitGroup

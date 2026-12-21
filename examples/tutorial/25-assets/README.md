@@ -25,7 +25,7 @@ A picture changed is uploaded into its texture, a sound into its clip, and a JSO
 again, so the scene reads the new walker from the next tick, its players going on where they were.
 A file that fails to load keeps what it had and is logged: rename a tag and the walker plays on.
 
-![Assets](screenshot.png)
+![Assets](https://gravitton.github.io/engine/tutorial/25-assets/screenshot.png)
 
 ## Run
 

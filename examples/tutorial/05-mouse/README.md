@@ -8,7 +8,7 @@ box is kept as a `geom.Box`, and drawn by the matrix of the box, which maps `dra
 sprite of one point, onto all of it: the way every later step fills a box it holds, where a sprite
 of its own size under a translation draws what is held as a point.
 
-![Mouse](screenshot.png)
+![Mouse](https://gravitton.github.io/engine/tutorial/05-mouse/screenshot.png)
 
 ## Run
 

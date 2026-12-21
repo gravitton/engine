@@ -43,7 +43,7 @@ The font is Go Regular by Bigelow & Holmes, under the license in
 [assets/go-regular-license.txt](assets/go-regular-license.txt). The sprites are cut from the packs
 of Kenney, in the public domain as [assets/kenney-license.txt](assets/kenney-license.txt) says.
 
-![UI](screencast.gif)
+![UI](https://gravitton.github.io/engine/showcase/ui/screencast.gif)
 
 ## Run
 

@@ -10,7 +10,7 @@ another, each for a number of ticks of its own, looping or stopping on the last.
 tick and asks it to `Play` the animation of what the walker does, which starts it over only when it
 changes, and `IsDone` tells it the wave has ended. `Sprite` is the sprite to draw.
 
-![Animation](screencast.gif)
+![Animation](https://gravitton.github.io/engine/tutorial/24-animation/screencast.gif)
 
 ## Run
 

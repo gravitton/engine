@@ -20,7 +20,7 @@ and the east button of a gamepad, which the root leaves alone.
 The font is Go Regular by Bigelow & Holmes, under the license in
 [assets/go-regular-license.txt](assets/go-regular-license.txt).
 
-![UI](screencast.gif)
+![UI](https://gravitton.github.io/engine/tutorial/27-ui/screencast.gif)
 
 ## Run
 

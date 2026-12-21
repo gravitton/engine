@@ -74,7 +74,7 @@ when a cave is cleared and when the settings are left, where `Config.Saves` plac
 the save it lists its buttons by, so a run played back from another save parts at once rather than
 pressing another button.
 
-![Platformer](screencast.gif)
+![Platformer](https://gravitton.github.io/engine/tutorial/29-platformer/screencast.gif)
 
 ## Run
 
