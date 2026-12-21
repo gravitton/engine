@@ -103,10 +103,11 @@
 // sprite of the texture of the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no
 // area, the methods of Textures that create, those of Assets that load, the methods of Audio that
 // load, Audio.IsHeard, Saves.Read and Watchers.Add with [ErrInTick] asked from a tick, Shared.Track
-// with [ErrNotInSetup] asked once the setup has returned, Audio.Load with [ErrNoFormat] for a
-// buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a draw or a frame watcher
-// and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and Audio.SetBusVolume with
-// [ErrUnknownBus] for a bus beyond the buses.
+// with [ErrNotInSetup] asked once the setup has returned, [Hash] with snapshot.ErrNotPointer and
+// snapshot.ErrNotPlain for a value passed that is no pointer or no plain data, Audio.Load with
+// [ErrNoFormat] for a buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a draw
+// or a frame watcher and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and
+// Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
 //
 // What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
 // the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to
