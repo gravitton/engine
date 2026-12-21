@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -251,7 +253,7 @@ func (s *scene) drawCount(screen *engine.Screen) {
 // it was and is: at is where the tick moves it, shown where it is drawn from. Touching is whether
 // it overlapped another in the last tick.
 type circle struct {
-	shown    engine.Interpolated[geom.Point[float64]]
+	shown    clock.Interpolated[geom.Point[float64]]
 	at       geom.Point[float64]
 	radius   float64
 	velocity geom.Vector[float64]

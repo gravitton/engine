@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/ecs"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -22,7 +24,7 @@ import (
 
 const (
 	seed        = 2026
-	interval    = engine.TickRate / 2
+	interval    = clock.TickRate / 2
 	volley      = 3
 	minFuse     = 50
 	maxFuse     = 80
@@ -257,7 +259,7 @@ func (s *scene) drawCount(screen *engine.Screen) {
 // body is where an entity is, in units of the field, and is drawn between where it was and is: at
 // is where the tick moved it, shown where it is drawn from.
 type body struct {
-	shown engine.Interpolated[geom.Point[float64]]
+	shown clock.Interpolated[geom.Point[float64]]
 	at    geom.Point[float64]
 }
 

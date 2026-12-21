@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/debug"
@@ -82,7 +84,7 @@ func TestLoop_Draw(t *testing.T) {
 }
 
 // tick is the duration of one tick.
-const tick = time.Second / engine.TickRate
+const tick = time.Second / clock.TickRate
 
 // startLoop returns a game of a counting play under a loop, keeping the history.
 func startLoop(t *testing.T, history time.Duration) (*enginetest.Game, *counting, *debug.Loop) {

@@ -14,6 +14,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -127,7 +129,7 @@ type scene struct {
 // its height lying, and speed how far it goes the next tick while it falls.
 type domino struct {
 	x       float64
-	lean    engine.Interpolated[float64]
+	lean    clock.Interpolated[float64]
 	speed   float64
 	falling bool
 }
@@ -317,7 +319,7 @@ func (s *scene) drawBell(target engine.Target) {
 // drawClock draws the time played in the top left corner, and that the row stands in its history
 // while it does.
 func (s *scene) drawClock(target engine.Target) {
-	clock := fmt.Sprintf("%.2f s", float64(s.played)/engine.TickRate)
+	clock := fmt.Sprintf("%.2f s", float64(s.played)/clock.TickRate)
 	if s.rewinding {
 		clock += "   in the history, click to go on"
 	}

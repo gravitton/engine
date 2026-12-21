@@ -1,7 +1,7 @@
 // Package engine runs a 2D game above a replaceable driver.
 //
-// A game is a stack of [Scene]s. The simulation runs in ticks of a fixed duration, [TickRate] a
-// second, whatever the rate of the display: each display frame runs the ticks the time since the
+// A game is a stack of [Scene]s. The simulation runs in ticks of a fixed duration, [clock.TickRate]
+// a second, whatever the rate of the display: each display frame runs the ticks the time since the
 // last one owes, each ticking the top scene after the scenes it keeps ticking below it and applying
 // the changes of the stack they queued on [Scenes], and then draws the scenes from the lowest one
 // the top keeps drawn, those that tick interpolated between their last two ticks. After a hitch a
@@ -10,7 +10,7 @@
 // features of the driver among them, which a tick never reads, and [Run] hands the engine to a
 // driver, which owns the window and calls it; only package main picks the driver. The game ends
 // when the user asks to close the window or its last scene is popped. A scene keeps a value it
-// draws between its ticks in an [Interpolated], set once a tick and drawn at the alpha of the
+// draws between its ticks in a clock.Interpolated, set once a tick and drawn at the alpha of the
 // frame.
 //
 // A scene is told of the changes of the stack that concern it through the interfaces it may

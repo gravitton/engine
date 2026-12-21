@@ -28,7 +28,7 @@ the history; a tick run again, which `Timeline.IsRerun` reports, was live when i
 leaves that mode alone and plays as it did. The bar reads `Timeline.Cap`,
 the ticks the history may keep, `Timeline.Len`, the ticks kept, and `Timeline.Cursor`, the one the
 row stands at, and the clock the ticks the scene played, a value of its snapshot, over
-`engine.TickRate`.
+`clock.TickRate`.
 
 The slots are `engine.Capture` values the scene keeps: a number asks `Timeline.Capture` to fill one
 with the state the tick leaves, and Shift with it asks `Timeline.Restore` to put it back. Each is an

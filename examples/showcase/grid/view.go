@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -21,7 +22,7 @@ const (
 // view is the camera the map is drawn through, moved by the input of each tick and drawn between
 // where its last two ticks left it, and its zoom against the one that fits the map.
 type view struct {
-	camera engine.Interpolated[draw.Camera]
+	camera clock.Interpolated[draw.Camera]
 	level  float64
 }
 

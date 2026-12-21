@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/errors"
@@ -181,7 +182,7 @@ func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, sprites 
 			return errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no duration").WithField("name", tag.Name).WithField("frame", index)
 		}
 		elapsed += frame.Duration
-		ticks := max(1, (elapsed*engine.TickRate+500)/1000-ended)
+		ticks := max(1, (elapsed*clock.TickRate+500)/1000-ended)
 		ended += ticks
 		frames[i] = animation.Frame{Sprite: sprites[index], Ticks: ticks}
 	}

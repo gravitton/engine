@@ -12,6 +12,8 @@ import (
 	"math"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -23,8 +25,8 @@ const (
 	glow  = 16
 	scale = 10
 	orbit = 44.0
-	spin  = math.Pi / 3 / engine.TickRate
-	fade  = 2.0 / engine.TickRate
+	spin  = math.Pi / 3 / clock.TickRate
+	fade  = 2.0 / clock.TickRate
 )
 
 var (
@@ -62,8 +64,8 @@ func picture() image.Image {
 
 type scene struct {
 	glow   draw.Texture
-	turned engine.Interpolated[float64]
-	gray   engine.Interpolated[float64]
+	turned clock.Interpolated[float64]
+	gray   clock.Interpolated[float64]
 	mode   int
 	smooth bool
 	faded  bool

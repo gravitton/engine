@@ -8,6 +8,8 @@ import (
 	"math"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -51,7 +53,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 
 type scene struct {
 	tile    draw.Texture
-	turned  engine.Interpolated[float64]
+	turned  clock.Interpolated[float64]
 	strokes []geom.Capsule[float64]
 	wipe    bool
 	path    draw.Path

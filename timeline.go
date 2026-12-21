@@ -5,13 +5,14 @@ package engine
 import (
 	"github.com/gravitton/container"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/snapshot"
 )
 
 // checkpointInterval is how many ticks the history keeps between two of its captures: a step
 // restores the capture at or before the tick it moves to and runs the ticks after it again.
-const checkpointInterval = TickRate / 4
+const checkpointInterval = clock.TickRate / 4
 
 // Timeline is the history of a game: its last ticks, as many as Config.Rewind holds, and a cursor
 // at the tick the game is at, which Step moves along them. It keeps the input of every tick and a

@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -48,13 +50,13 @@ func TestScene(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{}, setup)
 
 		g.Press(input.KeyD)
-		g.Step(engine.TickRate)
+		g.Step(clock.TickRate)
 		for _, command := range g.Commands() {
 			assert.Equal(t, command.Style.Effect, draw.Effect{Desaturation: 1})
 		}
 
 		g.Press(input.KeyD)
-		g.Step(engine.TickRate)
+		g.Step(clock.TickRate)
 		for _, command := range g.Commands() {
 			assert.Equal(t, command.Style.Effect, draw.Effect{})
 		}

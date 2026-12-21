@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/animation"
 	"github.com/gravitton/engine/draw"
@@ -62,7 +64,7 @@ type scene struct {
 	idle, walk, wave animation.Animation
 
 	player animation.Player
-	x      engine.Interpolated[float64]
+	x      clock.Interpolated[float64]
 	left   bool
 }
 

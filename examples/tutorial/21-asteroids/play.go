@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
@@ -63,7 +65,7 @@ type play struct {
 
 	hash    *spatial.WrappedHash[body, float64]
 	pairs   []spatial.Pair[body]
-	camera  engine.Interpolated[draw.Camera]
+	camera  clock.Interpolated[draw.Camera]
 	turning bool
 	stars   starfield
 	path    draw.Path

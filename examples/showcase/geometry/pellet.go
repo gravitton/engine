@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
@@ -18,7 +19,7 @@ const (
 // tick, it stops at the first shape of the field it would touch, and is gone once it leaves the
 // field. at is where the tick moves it, shown where it is drawn from.
 type pellet struct {
-	shown    engine.Interpolated[geom.Point[float64]]
+	shown    clock.Interpolated[geom.Point[float64]]
 	at       geom.Point[float64]
 	velocity geom.Vector[float64]
 	flying   bool

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/enginetest"
@@ -14,7 +16,7 @@ import (
 
 const (
 	settled = 0.5
-	grown   = engine.TickRate
+	grown   = clock.TickRate
 )
 
 func TestCrowd(t *testing.T) {
@@ -38,7 +40,7 @@ func TestCrowd(t *testing.T) {
 		g.Press(input.KeySpace)
 		assert.Greater(t, deepest(s), float64(maxRadius))
 
-		g.Step(2 * engine.TickRate)
+		g.Step(2 * clock.TickRate)
 		assert.Less(t, deepest(s), settled)
 	})
 	t.Run("counts the circles, the pairs the hash gives and those that touch", func(t *testing.T) {

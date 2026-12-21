@@ -10,7 +10,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -190,7 +191,7 @@ func (s *Screencast) delay(index int) int {
 
 // end returns the hundredth of a second the frame at the index ends at, rounded.
 func (s *Screencast) end(index int) int {
-	return ((index+1)*s.every*100 + engine.TickRate/2) / engine.TickRate
+	return ((index+1)*s.every*100 + clock.TickRate/2) / clock.TickRate
 }
 
 // palette is the colors of a GIF and the index of every color met, of the palette color nearest it.

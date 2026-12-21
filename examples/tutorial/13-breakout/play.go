@@ -3,6 +3,8 @@ package main
 import (
 	"strconv"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
@@ -54,8 +56,8 @@ type play struct {
 	bricks   *grid.Grid[bool]
 	standing int
 	wave     int
-	paddle   engine.Interpolated[float64]
-	ball     engine.Interpolated[geom.Point[float64]]
+	paddle   clock.Interpolated[float64]
+	ball     clock.Interpolated[geom.Point[float64]]
 	velocity geom.Vector[float64]
 	speed    float64
 	launched bool

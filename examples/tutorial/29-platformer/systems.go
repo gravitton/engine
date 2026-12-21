@@ -7,6 +7,7 @@ import (
 
 	"github.com/gravitton/ecs"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -38,26 +39,28 @@ func (p *play) control(context *engine.Context) {
 		b.facing = step
 	}
 
-	h.coyote = max(h.coyote-1, 0)
+	h.coyote.Tick()
 	if b.grounded {
-		h.coyote = coyoteTicks
+		h.coyote.Start(coyoteTicks)
 	}
-	if h.coyote > 0 && actions.PressedWithin(jump, jumpBuffer) {
-		b.velocity.Y, h.coyote = -jumpSpeed, 0
+	if h.coyote.IsRunning() && actions.PressedWithin(jump, jumpBuffer) {
+		b.velocity.Y, h.coyote = -jumpSpeed, clock.Timer{}
 		p.game.sound(p.game.sounds.jump)
 	}
 	if b.velocity.Y < -jumpCut && !actions.Held.Contains(jump) {
 		b.velocity.Y = -jumpCut
 	}
 
-	h.safe = max(h.safe-1, 0)
-	h.cooldown = max(h.cooldown-1, 0)
-	if h.cooldown == 0 && actions.Held.Contains(fire) {
-		h.cooldown = fireTicks
+	h.safe.Tick()
+	h.cooldown.Tick()
+	if !h.cooldown.IsRunning() && actions.Held.Contains(fire) {
+		h.cooldown.Start(fireTicks)
 		muzzle := b.box().Center().Add(geom.Vec(b.facing*b.size.Width/2, 0))
 		flying := bodyOn(muzzle.Add(geom.Vec(0, shotSize.Height/2)), shotSize)
 		flying.velocity, flying.facing = geom.Vec(b.facing*shotSpeed, 0), b.facing
-		p.shots.New(flying, shot{ticks: shotTicks})
+		fired := shot{}
+		fired.life.Start(shotTicks)
+		p.shots.New(flying, fired)
 		p.game.sound(p.game.sounds.shot)
 	}
 }
@@ -96,7 +99,7 @@ func (p *play) fly() {
 	for row := range p.flying.All() {
 		b, s := row.Get()
 		b.moveTo(b.at.Add(b.velocity))
-		if s.ticks--; s.ticks == 0 || l.isSolidAt(b.box().Center()) {
+		if s.life.Tick() || l.isSolidAt(b.box().Center()) {
 			p.world.Delete(row.Entity())
 		}
 	}
@@ -147,7 +150,7 @@ func (p *play) endanger() {
 	b, _, h := p.player.Get(p.status.hero)
 	l := p.level()
 	if b.at.Y > l.bounds().Max.Y {
-		h.safe = 0
+		h.safe = clock.Timer{}
 		p.hurt()
 		return
 	}
@@ -160,12 +163,12 @@ func (p *play) endanger() {
 // it is safe already.
 func (p *play) hurt() {
 	b, _, h := p.player.Get(p.status.hero)
-	if h.safe > 0 {
+	if h.safe.IsRunning() {
 		return
 	}
 
 	p.status.lives--
-	h.safe = safeTicks
+	h.safe.Start(safeTicks)
 	b.place(p.level().start)
 	p.game.sound(p.game.sounds.hurt)
 }

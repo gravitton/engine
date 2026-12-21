@@ -7,6 +7,8 @@ import (
 	"math"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -35,7 +37,7 @@ func setup(engine.Services) (engine.Scene, error) {
 }
 
 type scene struct {
-	gone engine.Interpolated[float64]
+	gone clock.Interpolated[float64]
 }
 
 func (s *scene) Tick(*engine.Context) {

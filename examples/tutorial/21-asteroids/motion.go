@@ -3,14 +3,14 @@
 package main
 
 import (
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	geom "github.com/gravitton/geometry"
 )
 
 // motion is how a body moves across the world: position is where the tick moves it, shown where
 // it is drawn from, and velocity how far it moves in a tick.
 type motion struct {
-	shown    engine.Interpolated[geom.Point[float64]]
+	shown    clock.Interpolated[geom.Point[float64]]
 	position geom.Point[float64]
 	velocity geom.Vector[float64]
 }

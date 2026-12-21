@@ -59,7 +59,7 @@ display frame, starting from the scene its setup returns, on the driver `main` p
 ```go
 type Play struct {
 	crate draw.Texture
-	x     engine.Interpolated[float64]
+	x     clock.Interpolated[float64]
 }
 
 func (p *Play) Tick(context *engine.Context) {
@@ -98,8 +98,9 @@ func main() {
 
 `Tick` advances the game by one tick of a fixed duration. `Draw` is given how far the frame is past
 the last tick, as a fraction of a tick: drawing between the last two ticks moves the crate smoothly
-whatever the rate of the display. `Interpolated` keeps a value at both ticks, set once a tick, and
-`Reset` jumps it with nothing drawn between.
+whatever the rate of the display. `clock.Interpolated` keeps a value at both ticks, set once a
+tick, and `Reset` jumps it with nothing drawn between; beside it, `clock` counts spans of ticks, a
+`Timer` that ends and a `Ticker` that repeats, each drawn by its progress at the alpha.
 
 The errors are those of [`gravitton/errors`][link-errors]: a message the same wherever a kind of
 error happens, and what varies, such as the offset of a file that broke, as fields beside it, which

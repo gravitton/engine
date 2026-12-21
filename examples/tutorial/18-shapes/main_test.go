@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -32,7 +34,7 @@ func TestScene(t *testing.T) {
 		g.Step(1)
 		before := polygons(g.Shape(g.CommandsOfOrder(orderShape)[0]).Path)
 
-		g.Step(2 * engine.TickRate)
+		g.Step(2 * clock.TickRate)
 		after := polygons(g.Shape(g.CommandsOfOrder(orderShape)[0]).Path)
 		for i := range before {
 			if i == 2 {

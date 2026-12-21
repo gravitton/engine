@@ -10,6 +10,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
@@ -77,7 +79,7 @@ func TestScene(t *testing.T) {
 		touch(files, "fire.json", variant(t, "fire-2.json"))
 		g.Input.Elapsed = time.Second / 2
 		g.Step(1)
-		g.Input.Elapsed = time.Second / engine.TickRate
+		g.Input.Elapsed = time.Second / clock.TickRate
 		assert.Equal(t, ticksPerFrame(g), 24)
 	})
 	t.Run("keeps the fire of a sheet that loses a tag", func(t *testing.T) {
@@ -89,7 +91,7 @@ func TestScene(t *testing.T) {
 		touch(files, "fire.json", broken)
 		g.Input.Elapsed = time.Second / 2
 		g.Step(1)
-		g.Input.Elapsed = time.Second / engine.TickRate
+		g.Input.Elapsed = time.Second / clock.TickRate
 		assert.Equal(t, ticksPerFrame(g), 9)
 		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
 		g.Step(1)
@@ -130,14 +132,14 @@ func flame(g *enginetest.Game) geom.Point[int] {
 // that frame for, or none where the fire stays on one frame for a second.
 func ticksPerFrame(g *enginetest.Game) int {
 	shown := flame(g)
-	for range engine.TickRate {
+	for range clock.TickRate {
 		g.Step(1)
 		if flame(g) != shown {
 			break
 		}
 	}
 	shown = flame(g)
-	for ticks := range engine.TickRate {
+	for ticks := range clock.TickRate {
 		g.Step(1)
 		if flame(g) != shown {
 			return ticks + 1

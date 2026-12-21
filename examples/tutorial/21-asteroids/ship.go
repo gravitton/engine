@@ -5,7 +5,8 @@ package main
 import (
 	"math"
 
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
+
 	geom "github.com/gravitton/geometry"
 )
 
@@ -38,7 +39,7 @@ var upward = geom.Vec(0.0, -1.0)
 // until it fires again.
 type ship struct {
 	motion
-	turned    engine.Interpolated[geom.Vector[float64]]
+	turned    clock.Interpolated[geom.Vector[float64]]
 	heading   geom.Vector[float64]
 	thrusting bool
 	cooldown  int

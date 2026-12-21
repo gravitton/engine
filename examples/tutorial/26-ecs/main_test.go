@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/ecs"
 	"github.com/gravitton/engine"
@@ -14,7 +16,7 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-const grown = 4 * engine.TickRate
+const grown = 4 * clock.TickRate
 
 func TestFireworks(t *testing.T) {
 	t.Run("launches the same rockets from one seed, and others from another", func(t *testing.T) {

@@ -8,6 +8,8 @@ import (
 	"math"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -60,7 +62,7 @@ func (title) Draw(screen *engine.Screen, _ float64) {
 }
 
 type play struct {
-	gone engine.Interpolated[float64]
+	gone clock.Interpolated[float64]
 }
 
 func (p *play) Tick(context *engine.Context) {

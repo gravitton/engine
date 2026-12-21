@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
@@ -83,7 +85,7 @@ func TestReplay(t *testing.T) {
 		replay := recordTaped(t, engine.Config{Rewind: time.Second}, 1, nil)
 		g, _ := startTaped(t, engine.Config{Rewind: 2 * time.Second, PlayFrom: replay})
 
-		assert.Equal(t, g.engine.Timeline().Cap(), engine.TickRate)
+		assert.Equal(t, g.engine.Timeline().Cap(), clock.TickRate)
 	})
 	t.Run("records the input as read, before a scene changes it", func(t *testing.T) {
 		var recorded *taped
@@ -294,7 +296,7 @@ func TestReplay_MarshalBinary(t *testing.T) {
 	d, err := save.NewDecoder(data)
 	assert.NoError(t, err)
 	assert.Equal(t, d.Uint64(), uint64(0x0102))
-	assert.Equal(t, d.Uint(), uint64(engine.TickRate))
+	assert.Equal(t, d.Uint(), uint64(clock.TickRate))
 	assert.NotEqual(t, d.Uint64(), uint64(0))
 }
 

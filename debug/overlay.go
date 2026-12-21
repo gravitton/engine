@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
@@ -170,7 +172,7 @@ func (o *Overlay) toggle() input.Key {
 
 // seconds returns the number of ticks in seconds, to a tenth.
 func (o *Overlay) seconds(ticks int) string {
-	return strconv.FormatFloat(float64(ticks)/engine.TickRate, 'f', 1, 64) + " s"
+	return strconv.FormatFloat(float64(ticks)/clock.TickRate, 'f', 1, 64) + " s"
 }
 
 // milliseconds returns the duration in milliseconds, to a tenth.

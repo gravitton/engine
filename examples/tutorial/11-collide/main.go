@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -59,7 +61,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 
 type scene struct {
 	disc     draw.Texture
-	ball     engine.Interpolated[geom.Circle[float64]]
+	ball     clock.Interpolated[geom.Circle[float64]]
 	velocity geom.Vector[float64]
 	boxes    []geom.Box[float64]
 }

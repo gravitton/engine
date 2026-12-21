@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
@@ -54,7 +55,7 @@ var (
 // scene is the lab: the shapes of the field, the balls moving among them, the diamond and the
 // pellet, seen through a camera, with the ray cast toward the cursor drawn over them.
 type scene struct {
-	camera  engine.Interpolated[draw.Camera]
+	camera  clock.Interpolated[draw.Camera]
 	font    text.Font
 	cursor  geom.Point[float64]
 	field   field

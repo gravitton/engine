@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -65,7 +67,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 type play struct {
 	bindings input.Bindings
 	font     text.Font
-	box      engine.Interpolated[geom.Point[float64]]
+	box      clock.Interpolated[geom.Point[float64]]
 	fall     float64
 }
 

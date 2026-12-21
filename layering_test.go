@@ -107,6 +107,7 @@ var (
 		"input":             "io",
 		"audio":             "io",
 		"snapshot":          "simulation",
+		"clock":             "simulation",
 		"random":            "simulation",
 		"save":              "simulation",
 		"animation":         "simulation",

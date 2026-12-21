@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -73,7 +75,7 @@ func TestFrameStatistics(t *testing.T) {
 
 		g.Input.Elapsed = time.Second
 		g.step(1)
-		tick := time.Second / engine.TickRate
+		tick := time.Second / clock.TickRate
 		assert.Equal(t, g.recording.Statistics.Ticks, 4)
 		assert.Equal(t, g.recording.Statistics.Dropped, time.Second-4*tick)
 	})

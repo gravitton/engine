@@ -1,12 +1,12 @@
-// Package clock spends the elapsed time of display frames in ticks of a fixed duration.
 package clock
 
 import "time"
 
-// Clock accumulates the elapsed time of display frames and spends it in ticks of one duration;
-// what is left over is the fraction of a tick drawing interpolates by. It holds at most the ticks
-// of one frame, so a long hitch runs a bounded number of catch-up ticks and drops the time beyond
-// them. It is made by AtRate; the zero value is not ready to use.
+// Clock accumulates elapsed time and spends it in ticks of one duration; what is left over is the
+// fraction of a tick drawing interpolates by. It holds at most a number of ticks, so a long hitch
+// runs a bounded number of catch-up ticks and drops the time beyond them. It reads no wall time:
+// the loop feeds it the time of each display frame, and a tick may feed it durations made of ticks,
+// which it adds with no error. It is made by AtRate; the zero value is not ready to use.
 type Clock struct {
 	tick        time.Duration
 	limit       time.Duration

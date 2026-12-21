@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/gravitton/assert"
-	"github.com/gravitton/engine/internal/clock"
+	"github.com/gravitton/engine/clock"
 )
 
 func TestAtRate(t *testing.T) {

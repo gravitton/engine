@@ -4,9 +4,9 @@ import (
 	"time"
 
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
-	"github.com/gravitton/engine/internal/clock"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/internal/render"
 	"github.com/gravitton/engine/internal/storage"
@@ -19,8 +19,6 @@ import (
 )
 
 const (
-	// TickRate is the number of ticks of the simulation per second.
-	TickRate = 60
 	// maxTicksPerFrame bounds the catch-up ticks of a display frame after a hitch.
 	maxTicksPerFrame = 4
 )
@@ -63,7 +61,7 @@ type Engine struct {
 // the config is the driver's to open.
 func New(config Config, setup Setup, features driver.Features) (*Engine, error) {
 	e := &Engine{
-		clock: clock.AtRate(TickRate, maxTicksPerFrame),
+		clock: clock.AtRate(clock.TickRate, maxTicksPerFrame),
 		replays: replays{
 			record:  config.RecordTo,
 			play:    config.PlayFrom,
@@ -92,7 +90,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.watchers.phase = &e.phase
 	e.context.Random = &e.random
 	e.visitor = e.stream.Visit
-	seed, history := e.replays.open(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
+	seed, history := e.replays.open(config.Seed, int(max(config.Rewind, 0)/(time.Second/clock.TickRate)))
 	e.random.Seed(seed)
 	e.timeline.open(history, config.CheckHistory)
 

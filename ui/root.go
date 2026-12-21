@@ -3,6 +3,8 @@ package ui
 import (
 	"reflect"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
@@ -16,9 +18,9 @@ const (
 	treeOffset = 14695981039346656037
 	treePrime  = 1099511628211
 	// repeatDelay is how many ticks a key is held before it repeats: 400 ms.
-	repeatDelay = engine.TickRate * 2 / 5
+	repeatDelay = clock.TickRate * 2 / 5
 	// repeatInterval is how many ticks a key held past the delay repeats after: 50 ms.
-	repeatInterval = engine.TickRate / 20
+	repeatInterval = clock.TickRate / 20
 )
 
 // Root is the host of a tree of widgets on the screen: it holds the top widget, laid out over the

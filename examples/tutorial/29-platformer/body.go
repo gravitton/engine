@@ -3,8 +3,8 @@
 package main
 
 import (
-	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/clock"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -12,7 +12,7 @@ import (
 // tick and the way it faces, and what the level told it of its last move. It is drawn between
 // where it was and is.
 type body struct {
-	shown    engine.Interpolated[geom.Point[float64]]
+	shown    clock.Interpolated[geom.Point[float64]]
 	at       geom.Point[float64]
 	size     geom.Size[float64]
 	velocity geom.Vector[float64]
@@ -69,12 +69,12 @@ type look struct {
 // heavy is the tag of a body gravity pulls down and the ground stops.
 type heavy struct{}
 
-// hero is what makes a body the hero: the ticks left in which a jump still takes off after the
-// ground was left, those before the next shot, and those it cannot be hurt for.
+// hero is what makes a body the hero: the time in which a jump still takes off after the ground
+// was left, the time before the next shot, and the time it cannot be hurt for.
 type hero struct {
-	coyote   int
-	cooldown int
-	safe     int
+	coyote   clock.Timer
+	cooldown clock.Timer
+	safe     clock.Timer
 }
 
 // slime is the tag of a body that patrols its ground and hurts the hero.
@@ -83,7 +83,7 @@ type slime struct{}
 // coin is the tag of a body the hero collects.
 type coin struct{}
 
-// shot is what makes a body a shot: the ticks before it fades.
+// shot is what makes a body a shot: the time before it fades.
 type shot struct {
-	ticks int
+	life clock.Timer
 }

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/debug"
@@ -129,7 +131,7 @@ func TestReporter_Draw(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())), console.Lines())
 		assert.True(t, filepath.IsAbs(strings.TrimPrefix(console.Lines()[0], "bug report written to ")))
-		g.Step(3*engine.TickRate + 2)
+		g.Step(3*clock.TickRate + 2)
 		assert.Empty(t, slices.Collect(reporter.Font.Texts(g.Annotations(), g.Commands())))
 	})
 }

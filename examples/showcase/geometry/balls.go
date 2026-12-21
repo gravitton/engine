@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
@@ -13,7 +14,7 @@ const tintTicks = 12
 // was and is: at is where the tick moves it, shown where it is drawn from, and tinted the ticks it
 // stays tinted for.
 type ball struct {
-	shown    engine.Interpolated[geom.Point[float64]]
+	shown    clock.Interpolated[geom.Point[float64]]
 	at       geom.Point[float64]
 	radius   float64
 	velocity geom.Vector[float64]

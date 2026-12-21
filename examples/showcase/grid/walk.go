@@ -3,7 +3,8 @@ package main
 import (
 	"math"
 
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
+
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/grid"
 )
@@ -12,7 +13,7 @@ import (
 // how far along it it is, in steps, at this tick and at the one before.
 type walk struct {
 	path  []grid.Index
-	along engine.Interpolated[float64]
+	along clock.Interpolated[float64]
 }
 
 // advance moves the scout a tick along the path, stopping at its end.

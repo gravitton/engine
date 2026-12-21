@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -91,14 +93,14 @@ func setup(engine.Services) (engine.Scene, error) {
 // scene is the field: its bindings, and its state, which it snapshots: the player and the drifters.
 type scene struct {
 	bindings input.Bindings
-	player   engine.Interpolated[geom.Point[float64]]
+	player   clock.Interpolated[geom.Point[float64]]
 	drifters [drifters]drifter
 	view     engine.View
 }
 
 // drifter is a box drifting across the field, bouncing off its edges.
 type drifter struct {
-	at       engine.Interpolated[geom.Point[float64]]
+	at       clock.Interpolated[geom.Point[float64]]
 	velocity geom.Vector[float64]
 }
 

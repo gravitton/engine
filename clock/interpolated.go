@@ -1,4 +1,6 @@
-package engine
+//engine:simulation
+
+package clock
 
 // Interpolated is a value a scene changes in its ticks and draws between them: its value at the
 // last tick and at the tick before. The zero value holds the zero value of T at both.

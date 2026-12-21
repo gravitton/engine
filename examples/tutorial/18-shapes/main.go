@@ -11,6 +11,8 @@ import (
 	"math"
 	"os"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
@@ -30,7 +32,7 @@ const (
 	outlineWidth = 6
 	guideWidth   = 1
 	zoomStep     = 1.25
-	spinStep     = math.Pi / 4 / engine.TickRate
+	spinStep     = math.Pi / 4 / clock.TickRate
 )
 
 const (
@@ -60,8 +62,8 @@ func setup(engine.Services) (engine.Scene, error) {
 }
 
 type scene struct {
-	camera engine.Interpolated[draw.Camera]
-	spin   engine.Interpolated[float64]
+	camera clock.Interpolated[draw.Camera]
+	spin   clock.Interpolated[float64]
 	cursor geom.Point[float64]
 	points []geom.Point[float64]
 	join   draw.Join

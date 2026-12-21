@@ -5,7 +5,8 @@ package main
 import (
 	"math"
 
-	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/engine/random"
 	geom "github.com/gravitton/geometry"
 )
@@ -48,7 +49,7 @@ var tiers = [...]struct {
 type rock struct {
 	motion
 	tier    tier
-	spin    engine.Interpolated[float64]
+	spin    clock.Interpolated[float64]
 	turning float64
 	corners [rockCorners]float64
 	spent   bool

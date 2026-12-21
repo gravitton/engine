@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/gravitton/ecs"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -68,15 +69,15 @@ type play struct {
 }
 
 // status is where a run stands: the number of its level, from zero, the coins collected and the
-// lives left in it, the ticks its name is still shown for, the hero, and the point the camera looks
+// lives left in it, the time its name is still shown for, the hero, and the point the camera looks
 // at.
 type status struct {
 	number int
 	coins  int
 	lives  int
-	banner int
+	banner clock.Timer
 	hero   ecs.Entity
-	camera engine.Interpolated[geom.Point[float64]]
+	camera clock.Interpolated[geom.Point[float64]]
 }
 
 // newPlay returns the play of the game, which starts from its first level once it enters, its
@@ -160,7 +161,7 @@ func (p *play) Tick(context *engine.Context) {
 	p.endanger()
 	p.animate()
 	p.follow()
-	p.status.banner = max(p.status.banner-1, 0)
+	p.status.banner.Tick()
 	p.finish(context)
 }
 
@@ -169,7 +170,8 @@ func (p *play) Tick(context *engine.Context) {
 // shown.
 func (p *play) begin(number int) {
 	p.world.DeleteBatch(p.bodies.Batch())
-	p.status = status{number: number, lives: lives, banner: bannerTicks}
+	p.status = status{number: number, lives: lives}
+	p.status.banner.Start(bannerTicks)
 
 	l := p.level()
 	p.status.hero = p.heroes.New(bodyOn(l.start, heroSize), look{}, hero{}, heavy{})

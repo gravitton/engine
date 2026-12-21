@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gravitton/engine/clock"
+
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -210,7 +212,7 @@ func TestRewind(t *testing.T) {
 	})
 	t.Run("fills its bar over the history and no further", func(t *testing.T) {
 		g := enginetest.Start(t, config, setup)
-		held(g, 10*engine.TickRate+30)
+		held(g, 10*clock.TickRate+30)
 
 		assert.EqualDelta(t, width(g, orderKept), float32(bar.Width()), 1e-3)
 	})
