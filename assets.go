@@ -5,11 +5,13 @@ import (
 	"image/png"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/draw"
+	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/internal/watch"
 	"github.com/gravitton/errors"
 )
@@ -42,6 +44,8 @@ type Assets struct {
 	values         []value
 	using          *[]string
 	changed        []string
+	replayed       map[string][]byte
+	made           []journal.File
 }
 
 // Texture returns the texture of the PNG picture at the path, created by the textures of the
@@ -157,21 +161,98 @@ func (a *Assets) look(elapsed time.Duration) {
 	}
 
 	for _, path := range a.watch.Advance(elapsed) {
+		delete(a.replayed, path)
 		if !slices.Contains(a.changed, path) {
 			a.changed = append(a.changed, path)
 		}
 	}
 }
 
-// reload loads again the files look kept, and reports whether a value of Assets.Load changed. The
-// pictures and sounds go first, so a value made again loads the textures they left.
-func (a *Assets) reload() bool {
-	if len(a.changed) == 0 {
-		return false
+// reload loads again the files look kept. The pictures and sounds go first, so a value made again
+// loads the textures they left.
+func (a *Assets) reload() {
+	a.reloadPaths(a.changed)
+	a.changed = a.changed[:0]
+}
+
+// replay takes, of the files a replay recorded values were made of before a tick, the last of each
+// path, and where no value of the path is made of its bytes, gives the path those bytes, which
+// stand for the file until it changes again or the replay ends, and loads again, of those paths
+// alone, the values made of other bytes.
+//
+//engine:simulation
+func (a *Assets) replay(files []journal.File) {
+	if len(files) == 0 {
+		return
 	}
 
+	var seen, remade []string
+	for i := len(files) - 1; i >= 0; i-- {
+		file := files[i]
+		if slices.Contains(seen, file.Path) {
+			continue
+		}
+		seen = append(seen, file.Path)
+		if a.isMadeOf(file) {
+			continue
+		}
+		if a.replayed == nil {
+			a.replayed = map[string][]byte{}
+		}
+		a.replayed[file.Path] = file.Data
+		remade = append(remade, file.Path)
+	}
+	a.reloadPaths(remade)
+}
+
+// isMadeOf reports whether the values of the path of the file are made of its bytes, at least one
+// of them.
+//
+//engine:simulation
+func (a *Assets) isMadeOf(file journal.File) bool {
+	made := false
+	for _, v := range a.values {
+		if v.path == file.Path && !bytes.Equal(v.data, file.Data) {
+			return false
+		}
+		made = made || v.path == file.Path
+	}
+
+	return made
+}
+
+// endReplay lets the files a replay gave be read from the files again, each loaded again at the
+// next reload.
+//
+//engine:simulation
+func (a *Assets) endReplay() {
+	for _, path := range slices.Sorted(maps.Keys(a.replayed)) {
+		if !slices.Contains(a.changed, path) {
+			a.changed = append(a.changed, path)
+		}
+	}
+	clear(a.replayed)
+}
+
+// takeMade returns the path and the bytes of the file of every value made since it was last asked,
+// at its first load and at every reload, in the order made, which a record keeps so a replay makes
+// each value again of the same bytes before the same tick; they are the assets' until the next ask.
+//
+//engine:simulation
+func (a *Assets) takeMade() []journal.File {
+	made := a.made
+	a.made = a.made[:0]
+
+	return made
+}
+
+// reloadPaths loads again the files at the paths: the pictures and sounds first, then every value
+// made of one of them or of a picture of them resized.
+//
+//engine:simulation
+func (a *Assets) reloadPaths(paths []string) {
 	var resized []string
-	for _, path := range a.changed {
+	for _, path := range paths {
 		if texture, ok := a.loadedTextures[path]; ok {
 			recreated, err := a.reloadTexture(texture, path)
 			a.warn(err)
@@ -187,19 +268,11 @@ func (a *Assets) reload() bool {
 		}
 	}
 
-	reloaded := false
 	for i := range a.values {
-		if !a.values[i].isStale(a.changed, resized) {
-			continue
+		if a.values[i].isStale(paths, resized) {
+			a.warn(a.values[i].reload(a))
 		}
-		err := a.values[i].reload(a)
-		a.warn(err)
-		reloaded = reloaded || err == nil
 	}
-
-	a.changed = a.changed[:0]
-
-	return reloaded
 }
 
 // reloadTexture uploads the picture at the path into the texture, or creates a texture of its own
@@ -265,8 +338,12 @@ func (a *Assets) buffer(path string) (audio.Buffer, error) {
 	return audio.DecodeWAV(bytes.NewReader(data))
 }
 
-// read returns the bytes of the file at the path, and fs.ErrNotExist for a game of no files.
+// read returns the bytes of the file at the path, those a replay gave it where it gave any, and
+// fs.ErrNotExist for a game of no files.
 func (a *Assets) read(path string) ([]byte, error) {
+	if data, ok := a.replayed[path]; ok {
+		return data, nil
+	}
 	if a.files == nil {
 		return nil, &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
 	}
@@ -322,6 +399,7 @@ func (a Asset[T]) Get(assets *Assets) T {
 type value struct {
 	path     string
 	decode   func(assets *Assets, path string, data []byte) (any, error)
+	data     []byte
 	current  any
 	uses     []string
 	textures []draw.TextureID
@@ -349,7 +427,8 @@ func (v *value) reload(assets *Assets) error {
 		return assets.fail(v.path, err)
 	}
 	assets.textures.free(v.textures)
-	v.current, v.uses, v.textures = current, uses, made
+	v.data, v.current, v.uses, v.textures = data, current, uses, made
+	assets.made = append(assets.made, journal.File{Path: v.path, Data: data})
 
 	return nil
 }

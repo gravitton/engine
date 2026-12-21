@@ -60,10 +60,11 @@ type Config struct {
 	// Files are the files the Assets load from. They may be nil for a game of no files.
 	Files fs.FS
 	// HotReload looks at the files loaded twice a second while the game runs, and loads again those
-	// that changed before the next tick. A value of Assets.Load loaded again ends the recording of
-	// RecordTo, which keeps the ticks before it, since what follows is no longer the game it
-	// recorded; a picture or a sound loaded again changes nothing a tick reads, and the recording
-	// goes on.
+	// that changed before the next tick. RecordTo records the path and the bytes of the file of
+	// every value of Assets.Load made, at its first load and at every reload, before the tick it
+	// lands in, and PlayFrom makes each again from those bytes before the same tick, whatever the
+	// files hold, so a run played back, or resumed after a rebuild, stands where the game stood. A
+	// file a replay gave is read from the file again once it changes or the replay ends.
 	HotReload bool
 
 	// Saves places the saves the Saves keep: a directory on a desktop, under the user's

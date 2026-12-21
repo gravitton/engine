@@ -427,8 +427,9 @@ rows := p.level.Get(p.assets)
 sheet: a sprite by the name of its frame, and the strip of an animation by its tag, each frame shown
 for the time the editor gave it. With `HotReload` in the config, a file saved while the game runs is
 loaded again between two ticks: a texture takes the new pixels, a clip the new sound, and a handle
-the new value from the next tick, which ends the recording of a replay, since the run that follows
-is no longer the one recorded. A file that fails to load again keeps what it had.
+the new value from the next tick. A value loaded again is recorded with a replay, the bytes of its
+files before the tick it lands in, so the replay loads it again at that tick. A file that fails to
+load again keeps what it had.
 
 ### Scenes
 

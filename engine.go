@@ -161,8 +161,8 @@ func (e *Engine) simulate(input *driver.Input) error {
 	e.assets.look(input.Elapsed)
 	e.tracker.Sample(input, e.scale(input))
 	e.statistics = FrameStatistics{Elapsed: input.Elapsed, Dropped: e.clock.Advance(input.Elapsed)}
-	if e.clock.IsDue() && e.assets.reload() {
-		e.replays.stopRecording()
+	if e.clock.IsDue() {
+		e.assets.reload()
 	}
 	if err := e.fastForward(e.points(input)); err != nil {
 		return err
@@ -184,9 +184,15 @@ func (e *Engine) simulate(input *driver.Input) error {
 //
 //engine:simulation
 func (e *Engine) step(screen geom.Size[int]) error {
+	e.assets.replay(e.replays.files())
+	playing := e.replays.isPlaying()
 	if e.replays.finish() {
 		return driver.ErrQuit
 	}
+	if playing && !e.replays.isPlaying() {
+		e.assets.endReplay()
+	}
+	e.replays.recordFiles(e.assets.takeMade())
 
 	e.phase.ticking = true
 	defer e.endTick()

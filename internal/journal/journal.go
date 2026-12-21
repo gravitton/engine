@@ -1,7 +1,8 @@
 // Package journal records the ticks of a run: the seed it ran with, the length of its history, the
 // hash of the layout of the state it started from, the input and the screen of every tick, kept as
 // runs of equal ticks each holding its input encoded, and the hash of the state each tick left,
-// played back tick by tick and written as a save the same on every architecture.
+// with the files values were made of before a tick, played back tick by tick and written as a save
+// the same on every architecture.
 package journal
 
 import (
@@ -23,6 +24,7 @@ type Journal struct {
 	runs    []run
 	states  []byte
 	hashes  []uint64
+	files   []File
 }
 
 // Seed returns the seed the run ran with.
@@ -52,6 +54,8 @@ func (j *Journal) Reset(seed uint64, history int) {
 	j.runs = j.runs[:0]
 	j.states = j.states[:0]
 	j.hashes = j.hashes[:0]
+	clear(j.files)
+	j.files = j.files[:0]
 }
 
 // SetLayout stores the hash of the layout of the state the run started from.
@@ -75,6 +79,14 @@ func (j *Journal) Append(tick Tick, hash uint64) {
 	j.states = append(j.states, state...)
 }
 
+// AppendFiles records the files values were made of before the next tick, in the order given.
+func (j *Journal) AppendFiles(files []File) {
+	for _, file := range files {
+		file.Tick = len(j.hashes)
+		j.files = append(j.files, file)
+	}
+}
+
 // Player returns a player of the journal from its first tick.
 func (j *Journal) Player() Player {
 	return Player{journal: j}
@@ -93,6 +105,17 @@ type Tick struct {
 	State input.State
 }
 
+// File is a file a value was made of before a tick: the path and the bytes it held. The journal
+// keeps the bytes, which the caller leaves unchanged.
+type File struct {
+	// Tick is the number of ticks before it, which the journal sets as it records it.
+	Tick int
+	// Path is the path of the file.
+	Path string
+	// Data is what the file held.
+	Data []byte
+}
+
 // run is a run of ticks given the same: the screen, its input the encoding the journal holds at the
 // index of the run, and the number of ticks.
 type run struct {
@@ -101,8 +124,8 @@ type run struct {
 }
 
 // Player plays a journal back, tick by tick: it keeps the ticks played, the run of the next tick
-// and the ticks of it played, and the tick of that run, decoded once for the run. The zero value
-// plays no journal and is done.
+// and the ticks of it played, the tick of that run, decoded once for the run, and the files it
+// handed out. The zero value plays no journal and is done.
 type Player struct {
 	journal *Journal
 	played  int
@@ -110,6 +133,7 @@ type Player struct {
 	within  int
 	tick    Tick
 	decoded bool
+	file    int
 }
 
 // Played returns the number of ticks played.
@@ -120,6 +144,22 @@ func (p *Player) Played() int {
 // IsDone reports whether every tick of the journal played.
 func (p *Player) IsDone() bool {
 	return p.journal == nil || p.played == p.journal.Len()
+}
+
+// Files returns the files values were made of before the next tick, in the order recorded, and
+// once the player is done, those recorded after its last tick, and moves past them. The journal
+// holds them.
+func (p *Player) Files() []File {
+	if p.journal == nil {
+		return nil
+	}
+
+	first := p.file
+	for p.file < len(p.journal.files) && p.journal.files[p.file].Tick == p.played {
+		p.file++
+	}
+
+	return p.journal.files[first:p.file]
 }
 
 // Next returns what the next tick is given and the hash of the state it left when recorded, and

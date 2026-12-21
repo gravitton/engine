@@ -12,7 +12,7 @@ import (
 )
 
 func TestJournal_Encoder(t *testing.T) {
-	t.Run("writes a save of the seed, the history, the layout and the count of runs", func(t *testing.T) {
+	t.Run("writes a save of the seed, the history, the layout and the counts of runs and files", func(t *testing.T) {
 		var j journal.Journal
 		j.Reset(0x0102, 30)
 		j.SetLayout(0x0304)
@@ -25,6 +25,7 @@ func TestJournal_Encoder(t *testing.T) {
 		assert.Equal(t, d.Uint(), uint64(30))
 		assert.Equal(t, d.Uint64(), uint64(0x0304))
 		assert.Equal(t, d.Uint(), uint64(0))
+		assert.Equal(t, d.Uint(), uint64(0))
 		assert.NoError(t, d.Err())
 	})
 }
@@ -34,8 +35,10 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 		j := &journal.Journal{}
 		j.Reset(5, 600)
 		j.SetLayout(7)
+		j.AppendFiles([]journal.File{{Path: "level.txt", Data: []byte("#.#")}})
 		for i, tick := range []journal.Tick{idle, idle, pressed, {Screen: geom.Sz(-3, 5)}} {
 			j.Append(tick, uint64(i))
+			j.AppendFiles([]journal.File{{Path: "a", Data: []byte{byte(i)}}})
 		}
 		data, _ := j.Encoder().AppendBinary(nil)
 
@@ -81,12 +84,35 @@ func TestJournal_UnmarshalBinary(t *testing.T) {
 				runOf(e, 1, state[:90])
 				e.Uint64(0)
 			}), journal.ErrNotJournal, map[string]any{"reason": "a state input does not read"}},
+			{"a file cut short", savedOf(1, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 1, state)
+				e.Uint64(0)
+				e.Uint(1)
+				e.Uint(0)
+			}), save.ErrNotSave, map[string]any{"reason": "cut short", "offset": 503}},
+			{"a file past the ticks", savedOf(1, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 1, state)
+				e.Uint64(0)
+				e.Uint(1)
+				fileOf(e, 2)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a file past the ticks or before the one before it", "tick": 2}},
+			{"a file before the one before it", savedOf(1, func(e *save.Encoder) {
+				headerOf(e, 1)
+				runOf(e, 1, state)
+				e.Uint64(0)
+				e.Uint(2)
+				fileOf(e, 1)
+				fileOf(e, 0)
+			}), journal.ErrNotJournal, map[string]any{"reason": "a file past the ticks or before the one before it", "tick": 0}},
 			{"fields left over", savedOf(1, func(e *save.Encoder) {
 				headerOf(e, 1)
 				runOf(e, 1, state)
 				e.Uint64(0)
+				e.Uint(0)
 				e.Bool(true)
-			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 501, "size": 1}},
+			}), save.ErrNotSave, map[string]any{"reason": "fields left over", "offset": 502, "size": 1}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -150,6 +176,13 @@ func headerOf(e *save.Encoder, runs uint64) {
 	e.Uint(0)
 	e.Uint64(0)
 	e.Uint(runs)
+}
+
+// fileOf writes a file before the tick of a file of no path and no bytes.
+func fileOf(e *save.Encoder, tick uint64) {
+	e.Uint(tick)
+	e.Text("")
+	e.Text("")
 }
 
 // runOf writes a run of the ticks on a screen of no size, of the encoded state.

@@ -84,6 +84,15 @@ func TestJournal_Reset(t *testing.T) {
 		player := j.Player()
 		assert.True(t, player.IsDone())
 	})
+	t.Run("drops every file", func(t *testing.T) {
+		j := journalOf(idle)
+		j.AppendFiles([]journal.File{level})
+
+		j.Reset(1, 0)
+		j.Append(idle, 0)
+		player := j.Player()
+		assert.Empty(t, player.Files())
+	})
 	t.Run("allocates nothing to record again what it held", func(t *testing.T) {
 		j := journalOf(idle, pressed, idle, pressed)
 
@@ -125,6 +134,27 @@ func TestJournal_Append(t *testing.T) {
 		j := journalOf(idle, wide)
 
 		assert.Equal(t, played(j), []journal.Tick{idle, wide})
+	})
+}
+
+func TestJournal_AppendFiles(t *testing.T) {
+	t.Run("records the files before the next tick, in the order given", func(t *testing.T) {
+		var j journal.Journal
+		j.Append(idle, 0)
+		j.AppendFiles([]journal.File{level, {Path: "b"}})
+		j.Append(idle, 1)
+
+		player := j.Player()
+		player.Next()
+		assert.Equal(t, player.Files(), []journal.File{{Tick: 1, Path: "level.txt", Data: level.Data}, {Tick: 1, Path: "b"}})
+	})
+	t.Run("records files before the first tick", func(t *testing.T) {
+		var j journal.Journal
+		j.AppendFiles([]journal.File{level})
+		j.Append(idle, 0)
+
+		player := j.Player()
+		assert.Length(t, player.Files(), 1)
 	})
 }
 
@@ -199,6 +229,40 @@ func TestPlayer_IsDone(t *testing.T) {
 	})
 }
 
+func TestPlayer_Files(t *testing.T) {
+	t.Run("hands the files of each tick once, before it", func(t *testing.T) {
+		var j journal.Journal
+		j.AppendFiles([]journal.File{level})
+		j.Append(idle, 0)
+		j.Append(idle, 1)
+		j.AppendFiles([]journal.File{{Path: "b"}})
+		j.Append(pressed, 2)
+
+		player := j.Player()
+		var handed [][]journal.File
+		for !player.IsDone() {
+			handed = append(handed, player.Files())
+			player.Next()
+		}
+		assert.Equal(t, handed, [][]journal.File{{{Path: "level.txt", Data: level.Data}}, {}, {{Tick: 2, Path: "b"}}})
+	})
+	t.Run("hands the files after the last tick once it is done", func(t *testing.T) {
+		var j journal.Journal
+		j.Append(idle, 0)
+		j.AppendFiles([]journal.File{level})
+
+		player := j.Player()
+		player.Next()
+		assert.Length(t, player.Files(), 1)
+		assert.Empty(t, player.Files())
+	})
+	t.Run("hands none of the zero player", func(t *testing.T) {
+		var player journal.Player
+
+		assert.Empty(t, player.Files())
+	})
+}
+
 // played returns every tick of the journal, played back.
 func played(j *journal.Journal) []journal.Tick {
 	player := j.Player()
@@ -221,11 +285,12 @@ func journalOf(ticks ...journal.Tick) *journal.Journal {
 	return j
 }
 
-// The sink of the ticks played, and the ticks of the tests: one given nothing, and one with Space
-// pressed.
+// The sink of the ticks played, a file of a level, and the ticks of the tests: one given nothing,
+// and one with Space pressed.
 var (
 	tickSink journal.Tick
 
+	level   = journal.File{Path: "level.txt", Data: []byte("#.#")}
 	idle    = journal.Tick{Screen: geom.Sz(64, 32)}
 	pressed = journal.Tick{Screen: geom.Sz(64, 32), State: input.State{Keys: input.Buttons[input.Key]{
 		Held:    input.SetOf(input.KeySpace),

@@ -10,12 +10,13 @@ import (
 
 // Replay is a recorded run of a game: the seed and the length of the history it ran with, the hash
 // of how the state it started from is laid out, its types and their fields, and, for each of its
-// ticks, the input and the screen the tick was given and the hash of the state it left.
-// Config.RecordTo records one and Config.PlayFrom plays one back. The ticks are kept as runs of
-// equal input, each holding its input encoded, so a run of ticks that held the same keys still
-// takes the room of the encoding of one. It is written as a save is, behind a checksum and the
-// version of its format, and is bound to the build that recorded it: one of state laid out
-// otherwise is refused before it ticks. The zero value has recorded no tick.
+// ticks, the input and the screen the tick was given, the hash of the state it left and the files
+// the values of Assets.Load were made of before it. Config.RecordTo records one and Config.PlayFrom
+// plays one back. The ticks are kept as runs of equal input, each holding its input encoded, so a
+// run of ticks that held the same keys still takes the room of the encoding of one. It is written
+// as a save is, behind a checksum and the version of its format, and is bound to the build that
+// recorded it: one of state laid out otherwise is refused before it ticks. The zero value has
+// recorded no tick.
 type Replay struct {
 	journal journal.Journal
 }
@@ -26,16 +27,17 @@ func (r *Replay) Seed() uint64 {
 }
 
 // MarshalBinary implements encoding.BinaryMarshaler: the save of the seed, the length of the
-// history, the layout, the runs of input and the hash of every tick, the same on every architecture. It never
-// fails.
+// history, the layout, the runs of input, the hash of every tick and the files values were made of,
+// the same on every architecture. It never fails.
 func (r *Replay) MarshalBinary() ([]byte, error) {
 	return r.journal.Encoder().AppendBinary(nil)
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes MarshalBinary writes. It
 // fails with ErrNotReplay, caused by an error with what was wrong as a field, and leaves the replay
-// as it was, for other bytes: no whole save, a save of another version of the format, or a run of no
-// tick, of more ticks than the hashes left or of an input input.State does not read.
+// as it was, for other bytes: no whole save, a save of another version of the format, a run of no
+// tick, of more ticks than the hashes left or of an input input.State does not read, or a file past
+// the ticks or before the one before it.
 func (r *Replay) UnmarshalBinary(data []byte) error {
 	if err := r.journal.UnmarshalBinary(data); err != nil {
 		return errors.Wrap(ErrNotReplay).WithCause(err)
@@ -95,6 +97,13 @@ func (r *replays) isOff() bool {
 	return r.record == nil && r.play == nil
 }
 
+// isPlaying reports whether a replay plays.
+//
+//engine:simulation
+func (r *replays) isPlaying() bool {
+	return r.play != nil
+}
+
 // isFastForward reports whether a replay fast forwarded has ticks left to play.
 //
 //engine:simulation
@@ -131,9 +140,25 @@ func (r *replays) next(live journal.Tick) (journal.Tick, uint64) {
 	return live, 0
 }
 
-// stopRecording ends the record, keeping the ticks it holds.
-func (r *replays) stopRecording() {
-	r.record = nil
+// recordFiles records the files values were made of before the next tick.
+//
+//engine:simulation
+func (r *replays) recordFiles(files []journal.File) {
+	if r.record != nil {
+		r.record.journal.AppendFiles(files)
+	}
+}
+
+// files returns the files the replay recorded values were made of before its next tick, none while
+// none plays.
+//
+//engine:simulation
+func (r *replays) files() []journal.File {
+	if r.play == nil {
+		return nil
+	}
+
+	return r.player.Files()
 }
 
 // followLayout records the hash of the layout of the state the run starts from and checks it

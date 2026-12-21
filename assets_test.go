@@ -425,8 +425,7 @@ func TestAssets_Load(t *testing.T) {
 	})
 	t.Run("makes the value again with a picture it loaded resized into a texture of its own", func(t *testing.T) {
 		files := files()
-		replay := &engine.Replay{}
-		g := loadingWith(t, engine.Config{Files: files, HotReload: true, RecordTo: replay})
+		g := loading(t, files, true)
 		sprite, _ := g.assets.Load("sprite.txt", spriteOf)
 		g.step(2)
 
@@ -436,7 +435,6 @@ func TestAssets_Load(t *testing.T) {
 
 		resized, _ := g.assets.Texture("red.png")
 		assert.Equal(t, sprite.Get(g.assets), resized)
-		assert.Equal(t, recordedTicks(t, replay), 2)
 	})
 	t.Run("keeps the value of a picture it loaded changed in place", func(t *testing.T) {
 		files := files()
@@ -526,20 +524,81 @@ func TestAssets_Load(t *testing.T) {
 
 		assert.Equal(t, g.Frame.Frees, []draw.TextureID{replaced.ID})
 	})
-	t.Run("ends the recording at a value loaded again, keeping the ticks before", func(t *testing.T) {
-		files := files()
+	t.Run("records the files of a value with the run, played back from them whatever the files hold", func(t *testing.T) {
+		edited := files()
 		replay := &engine.Replay{}
-		g := loadingWith(t, engine.Config{Files: files, HotReload: true, RecordTo: replay})
+		g := loadingWith(t, engine.Config{Files: edited, HotReload: true, RecordTo: replay})
 		_, _ = g.assets.Load("level.txt", lines)
 		g.step(2)
-
-		touch(files, "level.txt", []byte("###"))
+		touch(edited, "level.txt", []byte("###"))
 		g.Input.Elapsed = time.Second / 2
 		g.step(1)
 		g.Input.Elapsed = time.Second / 60
 		g.step(3)
 
-		assert.Equal(t, recordedTicks(t, replay), 2)
+		rebuilt := files()
+		touch(rebuilt, "level.txt", []byte("!!!"))
+		played := loadingWith(t, engine.Config{Files: rebuilt, PlayFrom: replay})
+		level, _ := played.assets.Load("level.txt", lines)
+		var seen [][]string
+		played.scene.every = func(*engine.Context) {
+			seen = append(seen, level.Get(played.assets))
+		}
+		for played.Step(played.engine, 1) == nil {
+		}
+		before := []string{"#..", "..#"}
+		assert.Equal(t, seen, [][]string{before, before, {"###"}, {"###"}, {"###"}, {"###"}, {"###"}, {"###"}, {"###"}})
+	})
+	t.Run("loads a file a replay gave again from the file once it changes", func(t *testing.T) {
+		edited := files()
+		replay := &engine.Replay{}
+		recorded := loadingWith(t, engine.Config{Files: edited, HotReload: true, RecordTo: replay})
+		_, _ = recorded.assets.Load("level.txt", lines)
+		recorded.step(1)
+		touch(edited, "level.txt", []byte("###"))
+		recorded.Input.Elapsed = time.Second / 2
+		recorded.step(1)
+
+		live := files()
+		played := loadingWith(t, engine.Config{Files: live, HotReload: true, PlayFrom: replay, Resume: true})
+		level, _ := played.assets.Load("level.txt", lines)
+		played.step(2)
+		assert.Equal(t, level.Get(played.assets), []string{"###"})
+		touch(live, "level.txt", []byte("!!!"))
+		played.Input.Elapsed = time.Second / 2
+		played.step(1)
+		assert.Equal(t, level.Get(played.assets), []string{"!!!"})
+	})
+	t.Run("plays back the last bytes a value was made of before a tick", func(t *testing.T) {
+		edited := files()
+		replay := &engine.Replay{}
+		recorded := loadingWith(t, engine.Config{Files: edited, HotReload: true, RecordTo: replay})
+		_, _ = recorded.assets.Load("level.txt", lines)
+		touch(edited, "level.txt", []byte("###"))
+		recorded.Input.Elapsed = time.Second / 2
+		recorded.step(1)
+
+		rebuilt := files()
+		touch(rebuilt, "level.txt", []byte("###"))
+		played := loadingWith(t, engine.Config{Files: rebuilt, PlayFrom: replay})
+		level, _ := played.assets.Load("level.txt", lines)
+		played.step(1)
+		assert.Equal(t, level.Get(played.assets), []string{"###"})
+	})
+	t.Run("loads the files a replay gave from the files again once it ends", func(t *testing.T) {
+		replay := &engine.Replay{}
+		recorded := loadingWith(t, engine.Config{Files: files(), RecordTo: replay})
+		_, _ = recorded.assets.Load("level.txt", lines)
+		recorded.step(1)
+
+		rebuilt := files()
+		touch(rebuilt, "level.txt", []byte("!!!"))
+		played := loadingWith(t, engine.Config{Files: rebuilt, HotReload: true, PlayFrom: replay, Resume: true})
+		level, _ := played.assets.Load("level.txt", lines)
+		played.step(1)
+		assert.Equal(t, level.Get(played.assets), []string{"#..", "..#"})
+		played.step(2)
+		assert.Equal(t, level.Get(played.assets), []string{"!!!"})
 	})
 	t.Run("goes on recording through a value that fails to load again", func(t *testing.T) {
 		files := files()

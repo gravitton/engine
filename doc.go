@@ -41,11 +41,11 @@
 //
 // The simulation of a game is its seed and its input. A run is recorded into the [Replay] of
 // Config.RecordTo: the seed and the length of the history, the input and the screen of every tick,
-// and the hash of the state it left, the random source, the actions and every scene that is a
-// [Snapshotter], which passes its state to a visitor. Config.PlayFrom plays a run back on a game of
-// its own from the seed and with the history, each tick given the input it was recorded with and
-// the game ended after the last; a tick that leaves another state ends the frame with
-// [ErrDiverged].
+// the hash of the state it left, the random source, the actions and every scene that is a
+// [Snapshotter], which passes its state to a visitor, and the files the values of the assets were
+// made of before it. Config.PlayFrom plays a run back on a game of its own from the seed and with
+// the history, each tick given the input it was recorded with and the game ended after the last; a
+// tick that leaves another state ends the frame with [ErrDiverged].
 //
 // A tick goes back in time through the [Timeline] of its [Context]. A [Capture] holds the state a
 // tick left, the scenes on the stack, what every Snapshotter passes its visitor and the last voice
