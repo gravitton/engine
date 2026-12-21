@@ -3,6 +3,8 @@ package text_test
 import (
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -167,6 +169,7 @@ func TestFont_Lines(t *testing.T) {
 		lines []string
 	}{
 		{"breaks at the spaces to fit the width", "one two three", 50, []string{"one two", "three"}},
+		{"breaks a paragraph into as many lines as its words fill", "one two three four", 50, []string{"one two", "three", "four"}},
 		{"breaks none for an infinite width", "one two three", math.Inf(1), []string{"one two three"}},
 		{"keeps the lines of the newlines, an empty one between two", "one\n\ntwo", math.Inf(1), []string{"one", "", "two"}},
 		{"starts no line after a trailing newline", "one\n", math.Inf(1), []string{"one"}},
@@ -209,6 +212,24 @@ func TestFont_Lines(t *testing.T) {
 			}
 			assert.Equal(t, float64(count)*font.LineHeight(), font.Measure(each).Height, each)
 		}
+	})
+}
+
+func FuzzFont_Lines(f *testing.F) {
+	f.Add("one two three four", 50.0)
+	f.Add("  one   two\nthree  ", 20.0)
+	f.Add("é x ünïcode", 0.0)
+	var font text.Font
+	f.Fuzz(func(t *testing.T, paragraphs string, width float64) {
+		if font.LineHeight() == 0 {
+			font = text.BasicFont(textures(t))
+		}
+
+		var lines []string
+		for start, line := range font.Lines(paragraphs, width) {
+			lines = append(lines, strconv.Itoa(start)+":"+line)
+		}
+		assert.Equal(t, lines, linesOf(font, paragraphs, width))
 	})
 }
 
@@ -411,6 +432,37 @@ func (w writer) Tick(*engine.Context) {
 
 func (w writer) Draw(screen *engine.Screen, _ float64) {
 	w.font.Draw(screen, w.text, geom.TopLeft, identity, draw.Style{})
+}
+
+// linesOf returns the lines of the text, each with the index of its first byte, as Lines breaks
+// them, by the reference of a line measured whole from its start at every space.
+func linesOf(font text.Font, paragraphs string, width float64) []string {
+	var lines []string
+	for start := 0; start < len(paragraphs); {
+		paragraph := paragraphs[start:]
+		end := strings.IndexByte(paragraph, '\n')
+		if end < 0 {
+			end = len(paragraph)
+		}
+		cut := 0
+		for i := 0; i <= end; i++ {
+			if i < end && (paragraph[i] != ' ' || i > 0 && paragraph[i-1] == ' ') {
+				continue
+			}
+			if cut > 0 && font.Measure(paragraph[:i]).Width > width {
+				break
+			}
+			cut = i
+		}
+		lines = append(lines, strconv.Itoa(start)+":"+paragraph[:cut])
+		next := cut + len(paragraph[cut:end]) - len(strings.TrimLeft(paragraph[cut:end], " "))
+		if next == end {
+			next = end + 1
+		}
+		start += next
+	}
+
+	return lines
 }
 
 func textures(t *testing.T) *engine.Textures {

@@ -254,20 +254,25 @@ func (f Font) round(length float64) float64 {
 // fit returns how much of the paragraph its first line takes: the words that fit the width, the
 // first of them whatever its width, up to the end of the last of them.
 func (f Font) fit(paragraph string, width float64) int {
-	cut := 0
-	for i := 0; i <= len(paragraph); i++ {
-		if i < len(paragraph) && (paragraph[i] != ' ' || i > 0 && paragraph[i-1] == ' ') {
-			continue
+	cut, measured := 0, float64(0)
+	previous := rune(-1)
+	for i, r := range paragraph {
+		if r == ' ' && (i == 0 || paragraph[i-1] != ' ') {
+			if cut > 0 && measured > width {
+				return cut
+			}
+			cut = i
 		}
-
-		if cut > 0 && f.Measure(paragraph[:i]).Width > width {
-			break
+		if g, ok := f.glyphs[r]; ok {
+			measured += f.kerning(previous, r) + g.advance
+			previous = r
 		}
-
-		cut = i
+	}
+	if cut > 0 && measured > width {
+		return cut
 	}
 
-	return cut
+	return len(paragraph)
 }
 
 // drew reports whether the font drew the annotation: whether it covers commands, all of them glyphs
