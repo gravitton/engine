@@ -16,7 +16,7 @@ func TestState_AppendBinary(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.Equal(t, data[0], byte(7))
-		assert.Length(t, data, 496)
+		assert.Length(t, data, 544)
 	})
 	t.Run("encodes the keys and the buttons a bit each, the numbers little-endian and the device last", func(t *testing.T) {
 		state := input.State{
@@ -26,12 +26,12 @@ func TestState_AppendBinary(t *testing.T) {
 		}
 		data, _ := state.AppendBinary(nil)
 
-		want := make([]byte, 495)
+		want := make([]byte, 543)
 		want[0] = 1 << input.KeyA
 		want[44] = 1 << input.MouseButtonLeft
 		want[51], want[52] = 0xf0, 0x3f
 		want[76] = 0x40
-		want[494] = byte(input.DeviceMouse)
+		want[542] = byte(input.DeviceMouse)
 		assert.Equal(t, data, want)
 	})
 	t.Run("is StateSize long for every state", func(t *testing.T) {
@@ -69,11 +69,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 			fields map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
-				return data[:494]
-			}, map[string]any{"reason": "of another length", "size": 494}},
+				return data[:542]
+			}, map[string]any{"reason": "of another length", "size": 542}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, map[string]any{"reason": "of another length", "size": 496}},
+			}, map[string]any{"reason": "of another length", "size": 544}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
@@ -87,11 +87,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				return data
 			}, map[string]any{"reason": "a key or a button that is none"}},
 			{"a gamepad neither connected nor not", func(data []byte) []byte {
-				data[109] = 2
+				data[157] = 2
 				return data
 			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
 			{"the none of the buttons of a gamepad", func(data []byte) []byte {
-				data[110] |= 1
+				data[158] |= 1
 				return data
 			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
 			{"the none of the pushes", func(data []byte) []byte {
@@ -99,11 +99,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				return data
 			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
 			{"a push beyond the last", func(data []byte) []byte {
-				data[109+1+3*3+6*8+2] |= 0x80
+				data[157+1+3*3+6*8+2] |= 0x80
 				return data
 			}, map[string]any{"reason": "a gamepad of an unknown button or connection"}},
 			{"a text of more runes than it holds", func(data []byte) []byte {
-				data[365] = input.MaxText + 1
+				data[413] = input.MaxText + 1
 				return data
 			}, map[string]any{"reason": "a text of more runes than it holds"}},
 			{"a device used last that is none of the devices", func(data []byte) []byte {
@@ -174,6 +174,7 @@ func everything() input.State {
 			PressedAt: geom.Pt(7.5, -2.0),
 			Delta:     geom.Vec(-3.0, 4),
 			Wheel:     geom.Vec(0.25, math.NaN()),
+			Travel:    [input.MouseButtonMax + 1]float64{0, 3.5, 0, 12},
 		},
 	}
 }

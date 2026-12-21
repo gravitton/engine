@@ -25,6 +25,7 @@ func TestState_Without(t *testing.T) {
 			PressedAt: geom.Pt(3.0, 1),
 			Delta:     geom.Vec(1.0, 1),
 			Wheel:     geom.Vec(0.0, 1),
+			Travel:    [input.MouseButtonMax + 1]float64{0, 2},
 		},
 	}
 

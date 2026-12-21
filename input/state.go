@@ -24,10 +24,10 @@ type State struct {
 }
 
 // Without returns the state with the devices taken away: the keys of the keyboard neither held,
-// pressed nor released and no text typed, the buttons and the wheel of the mouse neither held,
-// pressed, released nor scrolled, and the buttons of every gamepad neither held, pressed nor
-// released and its sticks and triggers let go, its pushes too. Where the cursor is, which gamepads
-// are connected, and the device used last stay.
+// pressed nor released and no text typed, the buttons, the wheel and the travel of the mouse
+// neither held, pressed, released, scrolled nor traveled, and the buttons of every gamepad neither
+// held, pressed nor released and its sticks and triggers let go, its pushes too. Where the cursor
+// is, which gamepads are connected, and the device used last stay.
 func (s State) Without(devices Set[Device]) State {
 	if devices.Contains(DeviceKeyboard) {
 		s.Keys = Buttons[Key]{}
@@ -37,6 +37,7 @@ func (s State) Without(devices Set[Device]) State {
 		s.Mouse.Buttons = Buttons[MouseButton]{}
 		s.Mouse.PressedAt = geom.Point[float64]{}
 		s.Mouse.Wheel = geom.Vector[float64]{}
+		s.Mouse.Travel = [MouseButtonMax + 1]float64{}
 	}
 	if devices.Contains(DeviceGamepad) {
 		for i := range s.Gamepads {
@@ -80,6 +81,10 @@ type Mouse struct {
 	// Wheel is how far the wheel scrolled since the previous tick, in notches, fractional on a
 	// trackpad, with positive Y scrolling up and positive X scrolling left.
 	Wheel geom.Vector[float64]
+	// Travel is how far the cursor has moved since each button went down, along its path, in
+	// points: while the button is held and in the tick it is released, so a click is told from a
+	// drag, and nothing otherwise.
+	Travel [MouseButtonMax + 1]float64
 }
 
 // Gamepad is the state of a gamepad at a tick. The zero value is no gamepad connected.

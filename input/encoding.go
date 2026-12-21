@@ -16,8 +16,8 @@ const (
 	keyBytes         = (int(KeyMax+1) + 7) / 8
 	mouseButtonBytes = (int(MouseButtonMax+1) + 7) / 8
 	// mouseNumbers is the numbers of a Mouse: the cursor, where it was pressed, the delta and the
-	// wheel, each X and Y.
-	mouseNumbers = 8
+	// wheel, each X and Y, and the travel of each button.
+	mouseNumbers = 8 + int(MouseButtonMax) + 1
 	// mouseBytes is the bytes a Mouse is encoded in: three sets of mouse buttons and its numbers.
 	mouseBytes = 3*mouseButtonBytes + mouseNumbers*8
 	// gamepadButtonBytes and pushBytes are the bytes a set of gamepad buttons and of pushes is
@@ -84,11 +84,15 @@ func (s *State) UnmarshalBinary(data []byte) error {
 }
 
 // appendBinary appends the buttons, and the numbers of where the cursor is and was pressed, how far
-// it moved and how far the wheel scrolled, each X before Y and little-endian.
+// it moved and how far the wheel scrolled, each X before Y, and how far each button traveled, all
+// little-endian.
 func (m Mouse) appendBinary(dst []byte) []byte {
 	dst = m.Buttons.appendBinary(dst, MouseButtonMax+1)
-	for _, number := range [mouseNumbers]float64{m.Cursor.X, m.Cursor.Y, m.PressedAt.X, m.PressedAt.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y} {
+	for _, number := range [...]float64{m.Cursor.X, m.Cursor.Y, m.PressedAt.X, m.PressedAt.Y, m.Delta.X, m.Delta.Y, m.Wheel.X, m.Wheel.Y} {
 		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(number))
+	}
+	for _, travel := range m.Travel {
+		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(travel))
 	}
 
 	return dst
@@ -107,6 +111,7 @@ func (m *Mouse) unmarshalBinary(data []byte) bool {
 	m.PressedAt = geom.Pt(values[2], values[3])
 	m.Delta = geom.Vec(values[4], values[5])
 	m.Wheel = geom.Vec(values[6], values[7])
+	copy(m.Travel[:], values[8:])
 
 	return buttons
 }

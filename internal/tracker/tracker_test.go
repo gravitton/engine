@@ -294,6 +294,56 @@ func TestTracker_Sample(t *testing.T) {
 		assert.Equal(t, held, input.Buttons[input.Push]{Held: input.SetOf(right)})
 		assert.Equal(t, tracking.State().Gamepads[0].Pushes, input.Buttons[input.Push]{Released: input.SetOf(right)})
 	})
+	t.Run("measures how far the cursor travels since a button went down, the frame of the press too", func(t *testing.T) {
+		var tracking tracker.Tracker
+		left := input.SetOf(input.MouseButtonLeft)
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(0.0, 0)}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: left, Cursor: geom.Pt(3.0, 0)}, 1)
+		tracking.Clear()
+		tracking.Sample(&driver.Input{MouseButtons: left, Cursor: geom.Pt(3.0, 4)}, 1)
+		tracking.Clear()
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(3.0, 6)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.Travel, travelOf(input.MouseButtonLeft, 9))
+	})
+	t.Run("forgets the travel of a button let go once a tick has seen it", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{MouseButtons: input.SetOf(input.MouseButtonLeft)}, 1)
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(5.0, 0)}, 1)
+		tracking.Clear()
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(9.0, 0)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.Travel, [input.MouseButtonMax + 1]float64{})
+	})
+	t.Run("starts the travel anew at a press after a release within one tick", func(t *testing.T) {
+		var tracking tracker.Tracker
+		left := input.SetOf(input.MouseButtonLeft)
+		tracking.Sample(&driver.Input{MouseButtons: left}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: left, Cursor: geom.Pt(6.0, 0)}, 1)
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(6.0, 0)}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: left, Cursor: geom.Pt(6.0, 2)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.Travel, travelOf(input.MouseButtonLeft, 2))
+	})
+	t.Run("measures the travel in points of the scale", func(t *testing.T) {
+		var tracking tracker.Tracker
+		left := input.SetOf(input.MouseButtonLeft)
+		tracking.Sample(&driver.Input{MouseButtons: left}, 2)
+		tracking.Sample(&driver.Input{MouseButtons: left, Cursor: geom.Pt(8.0, 0)}, 2)
+
+		assert.Equal(t, tracking.State().Mouse.Travel, travelOf(input.MouseButtonLeft, 4))
+	})
+	t.Run("starts the travel anew at the next press", func(t *testing.T) {
+		var tracking tracker.Tracker
+		right := input.SetOf(input.MouseButtonRight)
+		tracking.Sample(&driver.Input{MouseButtons: right}, 1)
+		tracking.Sample(&driver.Input{MouseButtons: right, Cursor: geom.Pt(8.0, 0)}, 1)
+		tracking.Sample(&driver.Input{Cursor: geom.Pt(8.0, 0)}, 1)
+		tracking.Clear()
+		tracking.Sample(&driver.Input{MouseButtons: right, Cursor: geom.Pt(8.0, 1)}, 1)
+
+		assert.Equal(t, tracking.State().Mouse.Travel, travelOf(input.MouseButtonRight, 1))
+	})
 }
 
 func TestTracker_State(t *testing.T) {
@@ -323,8 +373,17 @@ func TestTracker_Clear(t *testing.T) {
 		Mouse: input.Mouse{
 			Buttons: input.Buttons[input.MouseButton]{Held: input.SetOf(input.MouseButtonLeft)},
 			Cursor:  geom.Pt(15.0, 20.0),
+			Travel:  travelOf(input.MouseButtonLeft, 5),
 		},
 	})
+}
+
+// travelOf returns the travel of the mouse buttons of the one given alone.
+func travelOf(button input.MouseButton, distance float64) [input.MouseButtonMax + 1]float64 {
+	var travel [input.MouseButtonMax + 1]float64
+	travel[button] = distance
+
+	return travel
 }
 
 // keys returns the input of a frame with the keys held alone.

@@ -56,6 +56,7 @@ func (t *Tracker) Sample(report *driver.Input, scale float64) {
 	if t.state.Mouse.Pressed.IsEmpty() && !buttons.Pressed.IsEmpty() {
 		t.state.Mouse.PressedAt = t.pressedAt(cursor)
 	}
+	t.travel(report.MouseButtons, cursor)
 	t.state.Mouse.Buttons = buttons
 	if t.sampled {
 		t.state.Mouse.Delta = t.state.Mouse.Delta.Add(cursor.Subtract(t.state.Mouse.Cursor))
@@ -79,13 +80,18 @@ func (t *Tracker) State() input.State {
 }
 
 // Clear clears what a tick has seen of the state: the buttons pressed and released and where, the
-// cursor moved, the wheel scrolled and the text typed.
+// cursor moved, the wheel scrolled, the travel of the buttons let go and the text typed.
 func (t *Tracker) Clear() {
 	t.state.Keys = input.Buttons[input.Key]{Held: t.state.Keys.Held}
 	t.state.Mouse.Buttons = input.Buttons[input.MouseButton]{Held: t.state.Mouse.Held}
 	t.state.Mouse.PressedAt = geom.Point[float64]{}
 	t.state.Mouse.Delta = geom.Vector[float64]{}
 	t.state.Mouse.Wheel = geom.Vector[float64]{}
+	for button := range t.state.Mouse.Travel {
+		if !t.state.Mouse.Held.Contains(input.MouseButton(button)) {
+			t.state.Mouse.Travel[button] = 0
+		}
+	}
 	for i := range t.state.Gamepads {
 		t.state.Gamepads[i].Buttons = input.Buttons[input.GamepadButton]{Held: t.state.Gamepads[i].Held}
 		t.state.Gamepads[i].Pushes = input.Buttons[input.Push]{Held: t.state.Gamepads[i].Pushes.Held}
@@ -141,6 +147,25 @@ func (t *Tracker) isGamepadUsed(report *driver.Input) bool {
 	}
 
 	return false
+}
+
+// travel adds the move of the cursor in the frame to how far each button held in it has traveled:
+// a button that went down in it starts from that move, since the frame sees a press together with
+// the moves after it, and one held before adds it, released in the frame or not.
+func (t *Tracker) travel(held input.Set[input.MouseButton], cursor geom.Point[float64]) {
+	moved := 0.0
+	if t.sampled {
+		moved = cursor.DistanceTo(t.state.Mouse.Cursor)
+	}
+	for button := range t.state.Mouse.Travel {
+		down, before := held.Contains(input.MouseButton(button)), t.state.Mouse.Held.Contains(input.MouseButton(button))
+		switch {
+		case down && !before:
+			t.state.Mouse.Travel[button] = moved
+		case before:
+			t.state.Mouse.Travel[button] += moved
+		}
+	}
 }
 
 // pressedAt returns where the cursor was when a button went down in the frame of the cursor: where
