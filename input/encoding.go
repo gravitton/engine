@@ -20,11 +20,13 @@ const (
 	mouseNumbers = 8
 	// mouseBytes is the bytes a Mouse is encoded in: three sets of mouse buttons and its numbers.
 	mouseBytes = 3*mouseButtonBytes + mouseNumbers*8
-	// gamepadButtonBytes is the bytes a set of gamepad buttons is encoded in.
+	// gamepadButtonBytes and pushBytes are the bytes a set of gamepad buttons and of pushes is
+	// encoded in.
 	gamepadButtonBytes = (int(GamepadButtonMax+1) + 7) / 8
+	pushBytes          = (int(PushMax+1) + 7) / 8
 	// gamepadBytes is the bytes a Gamepad is encoded in: whether it is connected, three sets of
-	// its buttons and its axes.
-	gamepadBytes = 1 + 3*gamepadButtonBytes + (int(GamepadAxisMax)+1)*8
+	// its buttons, its axes and three sets of its pushes.
+	gamepadBytes = 1 + 3*gamepadButtonBytes + (int(GamepadAxisMax)+1)*8 + 3*pushBytes
 	// textBytes is the bytes a Text is encoded in: its count and every rune it holds room for.
 	textBytes = 1 + MaxText*4
 	// stateBytes is the bytes a State is encoded in: three sets of keys, a mouse, the gamepads, the
@@ -109,8 +111,8 @@ func (m *Mouse) unmarshalBinary(data []byte) bool {
 	return buttons
 }
 
-// appendBinary appends whether the gamepad is connected, its buttons and its axes, each
-// little-endian.
+// appendBinary appends whether the gamepad is connected, its buttons, its axes, each little-endian,
+// and its pushes.
 func (g Gamepad) appendBinary(dst []byte) []byte {
 	connected := byte(0)
 	if g.Connected {
@@ -123,11 +125,11 @@ func (g Gamepad) appendBinary(dst []byte) []byte {
 		dst = binary.LittleEndian.AppendUint64(dst, math.Float64bits(axis))
 	}
 
-	return dst
+	return g.Pushes.appendBinary(dst, PushMax+1)
 }
 
 // unmarshalBinary reads the gamepad appendBinary appended as data into the zero gamepad, and
-// reports whether it is connected or not, and its buttons are only buttons.
+// reports whether it is connected or not, and its buttons and its pushes are only those.
 func (g *Gamepad) unmarshalBinary(data []byte) bool {
 	if data[0] > 1 {
 		return false
@@ -139,8 +141,9 @@ func (g *Gamepad) unmarshalBinary(data []byte) bool {
 	for i := range g.Axes {
 		g.Axes[i] = math.Float64frombits(binary.LittleEndian.Uint64(axes[i*8:]))
 	}
+	pushes := g.Pushes.unmarshalBinary(axes[(int(GamepadAxisMax)+1)*8:], PushMax+1)
 
-	return buttons
+	return buttons && pushes
 }
 
 // appendBinary appends the count of the runes and every rune it holds room for, the runes past the

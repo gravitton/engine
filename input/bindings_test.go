@@ -6,6 +6,7 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/errors/errorstest"
+	geom "github.com/gravitton/geometry"
 )
 
 func TestBindings_BindKeys(t *testing.T) {
@@ -238,6 +239,38 @@ func TestBindings_BindGamepad(t *testing.T) {
 		state.Gamepads[0] = input.Gamepad{Connected: true, Buttons: input.Buttons[input.GamepadButton]{Held: input.SetOf(input.GamepadButtonSouth)}}
 
 		assert.Equal(t, input.Actions{}.Next(state, &menu, &play).Held, input.SetOf(confirm))
+	})
+}
+
+func TestBindings_BindStick(t *testing.T) {
+	pushed := func(pushes input.Buttons[input.Push]) input.State {
+		var state input.State
+		state.Gamepads[1] = input.Gamepad{Connected: true, Pushes: pushes}
+
+		return state
+	}
+	right := input.PushOf(input.StickLeft, geom.DirectionRight)
+
+	t.Run("holds the action while the stick is pushed toward the direction, and presses it as it crosses there", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindStick(jump, input.StickLeft, geom.DirectionRight)
+
+		actions := input.Actions{}.Next(pushed(input.Buttons[input.Push]{Held: input.SetOf(right), Pressed: input.SetOf(right)}), &bindings)
+		assert.Equal(t, actions.Held, input.SetOf(jump))
+		assert.Equal(t, actions.Pressed, input.SetOf(jump))
+	})
+	t.Run("binds nothing of no direction", func(t *testing.T) {
+		var bindings input.Bindings
+		bindings.BindStick(jump, input.StickLeft, geom.DirectionNone)
+
+		assert.True(t, input.Actions{}.Next(pushed(input.Buttons[input.Push]{Held: input.SetOf(right)}), &bindings).Held.IsEmpty())
+	})
+	t.Run("hides the pushes it binds from the bindings after it", func(t *testing.T) {
+		var menu, play input.Bindings
+		menu.BindStick(confirm, input.StickLeft, geom.DirectionRight)
+		play.BindStick(jump, input.StickLeft, geom.DirectionRight)
+
+		assert.Equal(t, input.Actions{}.Next(pushed(input.Buttons[input.Push]{Held: input.SetOf(right)}), &menu, &play).Held, input.SetOf(confirm))
 	})
 }
 

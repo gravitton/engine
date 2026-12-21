@@ -26,8 +26,8 @@ type State struct {
 // Without returns the state with the devices taken away: the keys of the keyboard neither held,
 // pressed nor released and no text typed, the buttons and the wheel of the mouse neither held,
 // pressed, released nor scrolled, and the buttons of every gamepad neither held, pressed nor
-// released and its sticks and triggers let go. Where the cursor is, which gamepads are connected,
-// and the device used last stay.
+// released and its sticks and triggers let go, its pushes too. Where the cursor is, which gamepads
+// are connected, and the device used last stay.
 func (s State) Without(devices Set[Device]) State {
 	if devices.Contains(DeviceKeyboard) {
 		s.Keys = Buttons[Key]{}
@@ -94,6 +94,40 @@ type Gamepad struct {
 	// past 0.925, its length rescaled between along its direction, and a trigger let go and pulled
 	// in alike.
 	Axes [GamepadAxisMax + 1]float64
+	// Pushes are the pushes of both sticks held, pressed and released as buttons, a diagonal held
+	// together with its two sides.
+	Pushes Buttons[Push]
+}
+
+// Stick returns where the stick is, its axes across and down, and no vector for a stick that is
+// none of the sticks.
+func (g Gamepad) Stick(stick Stick) geom.Vector[float64] {
+	switch stick {
+	case StickLeft:
+		return geom.Vec(g.Axes[GamepadAxisLeftX], g.Axes[GamepadAxisLeftY])
+	case StickRight:
+		return geom.Vec(g.Axes[GamepadAxisRightX], g.Axes[GamepadAxisRightY])
+	default:
+		return geom.Vector[float64]{}
+	}
+}
+
+// Pushed returns the pushes the sticks of the gamepad lie at least half way toward: a stick pushes
+// toward a side at least half way across it, and toward a diagonal at least half way across both
+// its sides.
+func (g Gamepad) Pushed() Set[Push] {
+	var pushes Set[Push]
+	for _, stick := range [...]Stick{StickLeft, StickRight} {
+		at := g.Stick(stick)
+		for direction := range geom.Direction(pushDirections) {
+			side := direction.Offset[float64]()
+			if (side.X == 0 || side.X*at.X >= pushReach) && (side.Y == 0 || side.Y*at.Y >= pushReach) {
+				pushes = pushes.Add(PushOf(stick, direction))
+			}
+		}
+	}
+
+	return pushes
 }
 
 // Buttons is the state of one kind of button at a tick. A button pressed and released between two

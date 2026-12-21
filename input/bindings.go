@@ -7,18 +7,20 @@ import (
 	"slices"
 
 	"github.com/gravitton/errors"
+	geom "github.com/gravitton/geometry"
 )
 
 // modifierCount is the number of modifiers.
 const modifierCount = 4
 
-// Bindings is one context of input: the keys, mouse buttons and gamepad buttons that make each
-// action, alone or with modifiers. A source may make several actions, and an action be made by
-// several sources. Its zero value binds nothing.
+// Bindings is one context of input: the keys, mouse buttons, gamepad buttons and pushes of sticks
+// that make each action, alone or with modifiers. A source may make several actions, and an action
+// be made by several sources. Its zero value binds nothing.
 type Bindings struct {
 	keys    sourceBindings[Key]
 	mouse   sourceBindings[MouseButton]
 	gamepad sourceBindings[GamepadButton]
+	pushes  sourceBindings[Push]
 }
 
 // BindKeys binds the keys to the action: the action is held while any of them is held.
@@ -57,6 +59,18 @@ func (b *Bindings) BindGamepad(action Action, buttons ...GamepadButton) {
 	b.gamepad.bind(action, modifierNone, buttons)
 }
 
+// BindStick binds the stick of every gamepad pushed toward the direction to the action: the action
+// is held while the stick lies past half way toward it on any gamepad, and pressed as it crosses
+// there. DirectionNone binds nothing. It panics with ErrUnknownStick for a stick that is none of
+// the sticks.
+func (b *Bindings) BindStick(action Action, stick Stick, direction geom.Direction) {
+	if direction.IsNone() {
+		return
+	}
+
+	b.pushes.bind(action, modifierNone, []Push{PushOf(stick, direction)})
+}
+
 // read adds to the reading the actions the bindings make of the state, and returns the state the
 // contexts below are left: the state without every source the bindings bind. The modifiers are
 // those held in the state as the bindings are given it.
@@ -70,6 +84,7 @@ func (b *Bindings) read(r reading, state State) (reading, State) {
 	state.Mouse.Buttons = b.mouse.read(&r, state.Mouse.Buttons, modifiers)
 	for i := range state.Gamepads {
 		state.Gamepads[i].Buttons = b.gamepad.read(&r, state.Gamepads[i].Buttons, modifiers)
+		state.Gamepads[i].Pushes = b.pushes.read(&r, state.Gamepads[i].Pushes, modifiers)
 	}
 
 	return r, state

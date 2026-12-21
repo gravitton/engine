@@ -15,6 +15,7 @@ func TestState_Without(t *testing.T) {
 			Connected: true,
 			Buttons:   input.Buttons[input.GamepadButton]{Held: input.SetOf(input.GamepadButtonSouth)},
 			Axes:      [input.GamepadAxisMax + 1]float64{0.5},
+			Pushes:    input.Buttons[input.Push]{Held: input.SetOf(input.PushOf(input.StickLeft, geom.DirectionRight))},
 		}},
 		Text: input.Text{}.Add('a'),
 		Last: input.DeviceGamepad,
@@ -49,6 +50,11 @@ func TestState_Without(t *testing.T) {
 	})
 	t.Run("takes nothing for no devices", func(t *testing.T) {
 		assert.Equal(t, state.Without(input.Set[input.Device]{}), state)
+	})
+	t.Run("takes the pushes of the sticks away with the gamepads", func(t *testing.T) {
+		without := state.Without(input.SetOf(input.DeviceGamepad))
+
+		assert.Equal(t, without.Gamepads[0].Pushes, input.Buttons[input.Push]{})
 	})
 	t.Run("keeps the device used last", func(t *testing.T) {
 		without := state.Without(input.SetOf(input.DeviceKeyboard, input.DeviceMouse, input.DeviceGamepad))
@@ -157,4 +163,39 @@ func changed(key input.Key, before bool, changes int) input.Buttons[input.Key] {
 	}
 
 	return buttons
+}
+
+func TestGamepad_Stick(t *testing.T) {
+	pad := input.Gamepad{Axes: [input.GamepadAxisMax + 1]float64{0.5, -0.25, 1, 0.75}}
+
+	assert.Equal(t, pad.Stick(input.StickLeft), geom.Vec(0.5, -0.25))
+	assert.Equal(t, pad.Stick(input.StickRight), geom.Vec(1.0, 0.75))
+	assert.Equal(t, pad.Stick(input.Stick(7)), geom.Vector[float64]{})
+}
+
+func TestGamepad_Pushed(t *testing.T) {
+	for _, row := range []struct {
+		name   string
+		axes   [input.GamepadAxisMax + 1]float64
+		pushes input.Set[input.Push]
+	}{
+		{"pushes nothing of a stick at rest", [input.GamepadAxisMax + 1]float64{}, input.Set[input.Push]{}},
+		{"pushes a stick half way toward its side", [input.GamepadAxisMax + 1]float64{0.5}, input.SetOf(input.PushOf(input.StickLeft, geom.DirectionRight))},
+		{"pushes nothing of a stick short of half way", [input.GamepadAxisMax + 1]float64{0.49}, input.Set[input.Push]{}},
+		{"pushes a stick back toward its other side", [input.GamepadAxisMax + 1]float64{-0.7, 0.7}, input.SetOf(
+			input.PushOf(input.StickLeft, geom.DirectionLeft),
+			input.PushOf(input.StickLeft, geom.DirectionDownLeft),
+			input.PushOf(input.StickLeft, geom.DirectionDown),
+		)},
+		{"pushes no diagonal of a stick short of half way across one side", [input.GamepadAxisMax + 1]float64{0.5, 0.49}, input.SetOf(input.PushOf(input.StickLeft, geom.DirectionRight))},
+		{"pushes a stick between two sides toward both and the diagonal", [input.GamepadAxisMax + 1]float64{0, 0, 0.6, -0.6}, input.SetOf(
+			input.PushOf(input.StickRight, geom.DirectionRight),
+			input.PushOf(input.StickRight, geom.DirectionUpRight),
+			input.PushOf(input.StickRight, geom.DirectionUp),
+		)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			assert.Equal(t, input.Gamepad{Axes: row.axes}.Pushed(), row.pushes)
+		})
+	}
 }

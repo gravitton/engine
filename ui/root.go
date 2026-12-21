@@ -437,6 +437,12 @@ func (r *Root) pressKeys(context *engine.Context) {
 				r.pressKey(context, button.key, false, false)
 			}
 		}
+		for _, push := range pushKeys {
+			if gamepad.Pushes.Pressed.Contains(push.push) {
+				r.held = heldKey{key: push.key, gamepad: index, push: push.push}
+				r.pressKey(context, push.key, false, false)
+			}
+		}
 	}
 }
 
@@ -636,6 +642,21 @@ var gamepadKeys = [...]gamepadKey{
 	{input.GamepadButtonSouth, input.KeyEnter},
 }
 
+// pushKey is a push of a stick and the key the interface takes it for.
+type pushKey struct {
+	push input.Push
+	key  input.Key
+}
+
+// pushKeys are the pushes of a stick the interface takes for keys: the left stick toward the four
+// sides for the arrows.
+var pushKeys = [...]pushKey{
+	{input.PushOf(input.StickLeft, geom.DirectionUp), input.KeyArrowUp},
+	{input.PushOf(input.StickLeft, geom.DirectionDown), input.KeyArrowDown},
+	{input.PushOf(input.StickLeft, geom.DirectionLeft), input.KeyArrowLeft},
+	{input.PushOf(input.StickLeft, geom.DirectionRight), input.KeyArrowRight},
+}
+
 // places are where the last tick laid out the widgets the root keeps, each the index of its entry,
 // or -1 for none.
 type places struct {
@@ -646,12 +667,13 @@ type places struct {
 }
 
 // heldKey is the key the root repeats while it is held, pressed on the keyboard or standing for a
-// button of a gamepad, and how many ticks it has been held since it was pressed. The zero value
-// holds no key.
+// button or a push of a gamepad, and how many ticks it has been held since it was pressed. The zero
+// value holds no key.
 type heldKey struct {
 	key     input.Key
 	gamepad int
 	button  input.GamepadButton
+	push    input.Push
 	ticks   int
 }
 
@@ -662,6 +684,9 @@ type heldKey struct {
 func (h *heldKey) isHeld(state input.State) bool {
 	if !h.button.IsNone() {
 		return state.Gamepads[h.gamepad].Held.Contains(h.button)
+	}
+	if h.push != 0 {
+		return state.Gamepads[h.gamepad].Pushes.Held.Contains(h.push)
 	}
 
 	return state.Keys.Held.Contains(h.key)

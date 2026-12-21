@@ -279,6 +279,21 @@ func TestTracker_Sample(t *testing.T) {
 			assert.Equal(t, tracking.State().Last, row.last)
 		})
 	}
+	t.Run("presses a push as the stick crosses half way, holds it and releases it as it comes back", func(t *testing.T) {
+		var tracking tracker.Tracker
+		right := input.PushOf(input.StickLeft, geom.DirectionRight)
+		tracking.Sample(&driver.Input{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.9)}, 1)
+		pressed := tracking.State().Gamepads[0].Pushes
+		tracking.Clear()
+		tracking.Sample(&driver.Input{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.9)}, 1)
+		held := tracking.State().Gamepads[0].Pushes
+		tracking.Clear()
+		tracking.Sample(&driver.Input{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0)}, 1)
+
+		assert.Equal(t, pressed, input.Buttons[input.Push]{Held: input.SetOf(right), Pressed: input.SetOf(right)})
+		assert.Equal(t, held, input.Buttons[input.Push]{Held: input.SetOf(right)})
+		assert.Equal(t, tracking.State().Gamepads[0].Pushes, input.Buttons[input.Push]{Released: input.SetOf(right)})
+	})
 }
 
 func TestTracker_State(t *testing.T) {

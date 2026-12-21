@@ -68,6 +68,7 @@ func (t *Tracker) Sample(report *driver.Input, scale float64) {
 		gamepad.Connected = pad.Connected
 		gamepad.Buttons = t.track(gamepad.Buttons, pad.Buttons)
 		gamepad.Axes = t.axes(pad.Axes)
+		gamepad.Pushes = t.track(gamepad.Pushes, gamepad.Pushed())
 	}
 	t.state.Text = t.state.Text.Append(report.Text)
 }
@@ -87,6 +88,7 @@ func (t *Tracker) Clear() {
 	t.state.Mouse.Wheel = geom.Vector[float64]{}
 	for i := range t.state.Gamepads {
 		t.state.Gamepads[i].Buttons = input.Buttons[input.GamepadButton]{Held: t.state.Gamepads[i].Held}
+		t.state.Gamepads[i].Pushes = input.Buttons[input.Push]{Held: t.state.Gamepads[i].Pushes.Held}
 	}
 	t.state.Text = input.Text{}
 }

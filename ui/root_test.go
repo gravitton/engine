@@ -305,6 +305,46 @@ func TestRoot_Tick(t *testing.T) {
 		g.PressGamepadButton(0, input.GamepadButtonDpadUp)
 		assert.Equal(t, root.Focused(), buttons[0])
 	})
+	t.Run("moves the focus by the left stick of any gamepad, as by the arrows", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}, &ui.Button{Text: "C"}}
+		g, root := start(t, centered(&ui.Column{Children: buttons}))
+
+		root.Focus(buttons[0])
+		g.Step(1)
+		pad := &g.Input.Gamepads[1]
+		pad.Connected = true
+		pad.Axes[input.GamepadAxisLeftY] = 0.9
+		g.Step(1)
+		pad.Axes[input.GamepadAxisLeftY] = 0
+		g.Step(1)
+		assert.Equal(t, root.Focused(), buttons[1])
+	})
+	t.Run("moves no focus by the right stick", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}}
+		g, root := start(t, centered(&ui.Column{Children: buttons}))
+
+		root.Focus(buttons[0])
+		g.Step(1)
+		pad := &g.Input.Gamepads[0]
+		pad.Connected = true
+		pad.Axes[input.GamepadAxisRightY] = 0.9
+		g.Step(2)
+		assert.Equal(t, root.Focused(), buttons[0])
+	})
+	t.Run("repeats a push of the left stick held as the arrow it stands for", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}, &ui.Button{Text: "C"}, &ui.Button{Text: "D"}}
+		g, root := start(t, centered(&ui.Column{Children: buttons}))
+
+		root.Focus(buttons[0])
+		g.Step(1)
+		pad := &g.Input.Gamepads[0]
+		pad.Connected = true
+		pad.Axes[input.GamepadAxisLeftY] = 0.9
+		g.Step(28)
+		pad.Axes[input.GamepadAxisLeftY] = 0
+		g.Step(10)
+		assert.Equal(t, root.Focused(), buttons[3])
+	})
 	t.Run("presses the widget with the focus by the south button of a gamepad, as by Enter", func(t *testing.T) {
 		clicks := 0
 		button := &ui.Button{Text: "Go", OnClick: func(*ui.Event) {
