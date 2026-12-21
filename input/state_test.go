@@ -17,6 +17,7 @@ func TestState_Without(t *testing.T) {
 			Axes:      [input.GamepadAxisMax + 1]float64{0.5},
 		}},
 		Text: input.Text{}.Add('a'),
+		Last: input.DeviceGamepad,
 		Mouse: input.Mouse{
 			Buttons:   buttonsDown(input.MouseButtonLeft),
 			Cursor:    geom.Pt(4.0, 2),
@@ -49,6 +50,11 @@ func TestState_Without(t *testing.T) {
 	t.Run("takes nothing for no devices", func(t *testing.T) {
 		assert.Equal(t, state.Without(input.Set[input.Device]{}), state)
 	})
+	t.Run("keeps the device used last", func(t *testing.T) {
+		without := state.Without(input.SetOf(input.DeviceKeyboard, input.DeviceMouse, input.DeviceGamepad))
+
+		assert.Equal(t, without.Last, input.DeviceGamepad)
+	})
 }
 
 func TestState_Below(t *testing.T) {
@@ -61,6 +67,11 @@ func TestState_Below(t *testing.T) {
 	})
 	t.Run("hides the devices a claim takes", func(t *testing.T) {
 		assert.Equal(t, held.Below(&input.Claim{Devices: input.SetOf(input.DeviceKeyboard)}).Keys, input.Buttons[input.Key]{})
+	})
+	t.Run("keeps the device used last through a claim of it", func(t *testing.T) {
+		used := input.State{Last: input.DeviceKeyboard}
+
+		assert.Equal(t, used.Below(&input.Claim{Devices: input.SetOf(input.DeviceKeyboard)}).Last, input.DeviceKeyboard)
 	})
 	t.Run("hides nothing for nil bindings or no level", func(t *testing.T) {
 		var none *input.Bindings

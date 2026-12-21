@@ -9,7 +9,7 @@ const (
 	DeviceNone Device = iota
 	// DeviceKeyboard is the keyboard: its keys and the text they type.
 	DeviceKeyboard
-	// DeviceMouse is the mouse: its buttons and its wheel.
+	// DeviceMouse is the mouse: its buttons and its wheel, and its cursor for the device used last.
 	DeviceMouse
 	// DeviceGamepad is every gamepad: its buttons, sticks and triggers.
 	DeviceGamepad

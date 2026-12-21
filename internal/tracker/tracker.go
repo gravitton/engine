@@ -18,6 +18,12 @@ const (
 	// axisSteps is how many steps of an axis make one, so the state of a tick holds the same few
 	// values on every machine and a replay records as few changes.
 	axisSteps = 128
+	// cursorMotion is how far in points the cursor moves, at least, since a device was last used
+	// before the mouse is, so a bump of the desk changes nothing.
+	cursorMotion = 4
+	// axisMotion is how far a stick or a trigger is pushed, at least, as it crosses from below it,
+	// for the gamepad to be the device used last.
+	axisMotion = 0.5
 )
 
 // Tracker turns the input of each display frame into the state of input of each tick. What happens
@@ -26,17 +32,25 @@ const (
 // it, and of several ticks in one frame only the first sees it. A stick reads as centered within a
 // radial dead zone and as pushed all the way past a full zone near its edge, its length rescaled
 // from the one to the other along its direction, a trigger alike, every axis held to its range and
-// in steps of 1/128 toward zero. The zero value is ready to use, with nothing held before the first
-// Sample, which the cursor does not move to.
+// in steps of 1/128 toward zero. Sample sets the device used last, which Clear keeps. The zero
+// value is ready to use, with nothing held before the first Sample, which the cursor does not move
+// to.
 type Tracker struct {
 	state   input.State
 	sampled bool
+	drift   float64
 }
 
 // Sample adds the input of a display frame to the state of the next tick, its cursor in points of
 // the scale, pixels of the screen to a point.
 func (t *Tracker) Sample(report *driver.Input, scale float64) {
 	cursor := report.Cursor.Divide(scale)
+	if t.sampled {
+		t.drift += cursor.DistanceTo(t.state.Mouse.Cursor)
+	}
+	if used := t.used(report); used != input.DeviceNone {
+		t.state.Last, t.drift = used, 0
+	}
 	t.state.Keys = t.track(t.state.Keys, report.Keys)
 	buttons := t.track(t.state.Mouse.Buttons, report.MouseButtons)
 	if t.state.Mouse.Pressed.IsEmpty() && !buttons.Pressed.IsEmpty() {
@@ -85,6 +99,46 @@ func (t *Tracker) track[E ~uint8](buttons input.Buttons[E], held input.Set[E]) i
 		Pressed:  buttons.Pressed.Union(held.Difference(buttons.Held)),
 		Released: buttons.Released.Union(buttons.Held.Difference(held)),
 	}
+}
+
+// used returns the device the frame uses: the keyboard where a key went down or text was typed,
+// else the mouse where a button went down, the wheel turned or the cursor moved far enough since a
+// device was last used, else a gamepad where a button went down or an axis crossed far enough, and
+// DeviceNone where it uses none.
+func (t *Tracker) used(report *driver.Input) input.Device {
+	switch {
+	case !report.Keys.Difference(t.state.Keys.Held).IsEmpty() || !report.Text.IsEmpty():
+		return input.DeviceKeyboard
+	case t.isMouseUsed(report):
+		return input.DeviceMouse
+	case t.isGamepadUsed(report):
+		return input.DeviceGamepad
+	default:
+		return input.DeviceNone
+	}
+}
+
+// isMouseUsed reports whether a mouse button went down in the frame, the wheel turned, or the
+// cursor moved far enough since a device was last used.
+func (t *Tracker) isMouseUsed(report *driver.Input) bool {
+	return !report.MouseButtons.Difference(t.state.Mouse.Held).IsEmpty() || !report.Wheel.IsZero() || t.drift >= cursorMotion
+}
+
+// isGamepadUsed reports whether a button of a gamepad went down in the frame, or one of its axes
+// crossed far enough from nearer its rest.
+func (t *Tracker) isGamepadUsed(report *driver.Input) bool {
+	for i, pad := range report.Gamepads {
+		if !pad.Buttons.Difference(t.state.Gamepads[i].Held).IsEmpty() {
+			return true
+		}
+		for axis, at := range t.axes(pad.Axes) {
+			if math.Abs(at) >= axisMotion && math.Abs(t.state.Gamepads[i].Axes[axis]) < axisMotion {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // pressedAt returns where the cursor was when a button went down in the frame of the cursor: where

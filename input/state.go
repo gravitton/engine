@@ -16,13 +16,18 @@ type State struct {
 	Gamepads [MaxGamepads]Gamepad
 	// Text is the text typed since the tick before.
 	Text Text
+	// Last is the device the player used last: the one of the latest key, button, text or turn of
+	// the wheel, of the cursor moved a few points since a device was last used, or of a stick or a
+	// trigger pushed past half way, kept from tick to tick and through a claim, DeviceNone before
+	// any.
+	Last Device
 }
 
 // Without returns the state with the devices taken away: the keys of the keyboard neither held,
 // pressed nor released and no text typed, the buttons and the wheel of the mouse neither held,
 // pressed, released nor scrolled, and the buttons of every gamepad neither held, pressed nor
-// released and its sticks and triggers let go. Where the cursor is, and which gamepads are
-// connected, stay.
+// released and its sticks and triggers let go. Where the cursor is, which gamepads are connected,
+// and the device used last stay.
 func (s State) Without(devices Set[Device]) State {
 	if devices.Contains(DeviceKeyboard) {
 		s.Keys = Buttons[Key]{}

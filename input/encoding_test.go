@@ -16,20 +16,22 @@ func TestState_AppendBinary(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.Equal(t, data[0], byte(7))
-		assert.Length(t, data, 459)
+		assert.Length(t, data, 460)
 	})
-	t.Run("encodes the keys and the buttons a bit each and the numbers little-endian", func(t *testing.T) {
+	t.Run("encodes the keys and the buttons a bit each, the numbers little-endian and the device last", func(t *testing.T) {
 		state := input.State{
+			Last:  input.DeviceMouse,
 			Keys:  input.Buttons[input.Key]{Held: input.SetOf(input.KeyA)},
 			Mouse: input.Mouse{Buttons: input.Buttons[input.MouseButton]{Released: input.SetOf(input.MouseButtonLeft)}, Cursor: geom.Pt(1.0, 0), PressedAt: geom.Pt(0, 2.0)},
 		}
 		data, _ := state.AppendBinary(nil)
 
-		want := make([]byte, 458)
+		want := make([]byte, 459)
 		want[0] = 1 << input.KeyA
 		want[44] = 1 << input.MouseButtonLeft
 		want[51], want[52] = 0xf0, 0x3f
 		want[76] = 0x40
+		want[458] = byte(input.DeviceMouse)
 		assert.Equal(t, data, want)
 	})
 	t.Run("is StateSize long for every state", func(t *testing.T) {
@@ -67,11 +69,11 @@ func TestState_UnmarshalBinary(t *testing.T) {
 			fields map[string]any
 		}{
 			{"fewer bytes", func(data []byte) []byte {
-				return data[:457]
-			}, map[string]any{"reason": "of another length", "size": 457}},
+				return data[:458]
+			}, map[string]any{"reason": "of another length", "size": 458}},
 			{"more bytes", func(data []byte) []byte {
 				return append(data, 0)
-			}, map[string]any{"reason": "of another length", "size": 459}},
+			}, map[string]any{"reason": "of another length", "size": 460}},
 			{"the none of the keys", func(data []byte) []byte {
 				data[14] |= 1
 				return data
@@ -96,6 +98,10 @@ func TestState_UnmarshalBinary(t *testing.T) {
 				data[329] = input.MaxText + 1
 				return data
 			}, map[string]any{"reason": "a text of more runes than it holds"}},
+			{"a device used last that is none of the devices", func(data []byte) []byte {
+				data[len(data)-1] = byte(input.DeviceGamepad) + 1
+				return data
+			}, map[string]any{"reason": "an unknown device"}},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
@@ -145,6 +151,7 @@ func everything() input.State {
 	}
 
 	return input.State{
+		Last:     input.DeviceGamepad,
 		Gamepads: [input.MaxGamepads]input.Gamepad{pad, pad, pad},
 		Text:     text,
 		Keys:     input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},

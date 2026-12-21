@@ -241,6 +241,44 @@ func TestTracker_Sample(t *testing.T) {
 
 		assert.True(t, tracking.State().Text.IsEmpty())
 	})
+	for _, row := range []struct {
+		name   string
+		inputs []driver.Input
+		last   input.Device
+	}{
+		{"uses no device before any", []driver.Input{{}}, input.DeviceNone},
+		{"uses the keyboard a key goes down on", []driver.Input{{Keys: input.SetOf(input.KeyA)}}, input.DeviceKeyboard},
+		{"uses the keyboard text is typed on", []driver.Input{{Text: input.Text{}.Add('a')}}, input.DeviceKeyboard},
+		{"uses the mouse a button goes down on", []driver.Input{{MouseButtons: input.SetOf(input.MouseButtonLeft)}}, input.DeviceMouse},
+		{"uses the mouse the wheel turns", []driver.Input{{Wheel: geom.Vec(0.0, 1)}}, input.DeviceMouse},
+		{"uses the mouse the cursor moves far on", []driver.Input{{Cursor: geom.Pt(0.0, 0)}, {Cursor: geom.Pt(0.0, 4)}}, input.DeviceMouse},
+		{"uses no device for a nudge of the cursor", []driver.Input{{Cursor: geom.Pt(0.0, 0)}, {Cursor: geom.Pt(0.0, 3)}}, input.DeviceNone},
+		{"uses the gamepad a button goes down on", []driver.Input{{Gamepads: gamepads(input.SetOf(input.GamepadButtonSouth), 0)}}, input.DeviceGamepad},
+		{"uses the gamepad a stick is pushed half way on", []driver.Input{{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.6)}}, input.DeviceGamepad},
+		{"uses no device for a stick barely pushed", []driver.Input{{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.3)}}, input.DeviceNone},
+		{"keeps the device used last while nothing else is", []driver.Input{{Keys: input.SetOf(input.KeyA)}, {Keys: input.SetOf(input.KeyA)}, {}}, input.DeviceKeyboard},
+		{"takes a key held as no use again", []driver.Input{{Keys: input.SetOf(input.KeyA)}, {Keys: input.SetOf(input.KeyA), MouseButtons: input.SetOf(input.MouseButtonLeft)}}, input.DeviceMouse},
+		{"takes a button held as no use again", []driver.Input{{MouseButtons: input.SetOf(input.MouseButtonLeft)}, {MouseButtons: input.SetOf(input.MouseButtonLeft), Keys: input.SetOf(input.KeyA)}, {MouseButtons: input.SetOf(input.MouseButtonLeft), Keys: input.SetOf(input.KeyA)}}, input.DeviceKeyboard},
+		{"uses no device for where the cursor is in the first frame", []driver.Input{{Cursor: geom.Pt(100.0, 100)}}, input.DeviceNone},
+		{"uses the mouse a slow drag adds up to far", []driver.Input{{Cursor: geom.Pt(0.0, 0)}, {Cursor: geom.Pt(0.0, 2)}, {Cursor: geom.Pt(0.0, 4)}}, input.DeviceMouse},
+		{"takes the keyboard of a key and the mouse in one frame", []driver.Input{{Keys: input.SetOf(input.KeyA), MouseButtons: input.SetOf(input.MouseButtonLeft)}}, input.DeviceKeyboard},
+		{"takes the mouse of the mouse and a gamepad in one frame", []driver.Input{{MouseButtons: input.SetOf(input.MouseButtonLeft), Gamepads: gamepads(input.SetOf(input.GamepadButtonSouth), 0)}}, input.DeviceMouse},
+		{"uses the gamepad a stick is pushed exactly half way on", []driver.Input{{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.53)}}, input.DeviceGamepad},
+		{"uses the gamepad a stick is pushed back on", []driver.Input{{Gamepads: gamepads(input.Set[input.GamepadButton]{}, -0.9)}}, input.DeviceGamepad},
+		{"uses the gamepad a trigger is pulled on", []driver.Input{{Gamepads: pulled(input.GamepadAxisLeftTrigger, 0.9)}}, input.DeviceGamepad},
+		{"uses the gamepad of any place", []driver.Input{{Gamepads: pulled(input.GamepadAxisRightX, 0.9, 1)}}, input.DeviceGamepad},
+		{"keeps the mouse used after a stick that stays held", []driver.Input{{Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.9)}, {Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.9), Cursor: geom.Pt(0.0, 5)}, {Gamepads: gamepads(input.Set[input.GamepadButton]{}, 0.9), Cursor: geom.Pt(0.0, 5)}}, input.DeviceMouse},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			var tracking tracker.Tracker
+			for i := range row.inputs {
+				tracking.Sample(&row.inputs[i], 1)
+				tracking.Clear()
+			}
+
+			assert.Equal(t, tracking.State().Last, row.last)
+		})
+	}
 }
 
 func TestTracker_State(t *testing.T) {
@@ -265,6 +303,7 @@ func TestTracker_Clear(t *testing.T) {
 	tracking.Clear()
 
 	assert.Equal(t, tracking.State(), input.State{
+		Last: input.DeviceMouse,
 		Keys: input.Buttons[input.Key]{Held: input.SetOf(input.KeyA)},
 		Mouse: input.Mouse{
 			Buttons: input.Buttons[input.MouseButton]{Held: input.SetOf(input.MouseButtonLeft)},
@@ -314,4 +353,28 @@ func sample(raw axes) axes {
 	tracking.Sample(report, 1)
 
 	return tracking.State().Gamepads[0].Axes
+}
+
+// gamepads returns the gamepads of a report of one connected, holding the buttons, its left stick
+// pushed right as far as given.
+func gamepads(buttons input.Set[input.GamepadButton], push float64) [input.MaxGamepads]driver.Gamepad {
+	var pads [input.MaxGamepads]driver.Gamepad
+	pads[0] = driver.Gamepad{Connected: true, Buttons: buttons}
+	pads[0].Axes[input.GamepadAxisLeftX] = push
+
+	return pads
+}
+
+// pulled returns the gamepads of a report of one connected, in the place given or the first, the
+// axis at the value.
+func pulled(axis input.GamepadAxis, value float64, place ...int) [input.MaxGamepads]driver.Gamepad {
+	var pads [input.MaxGamepads]driver.Gamepad
+	at := 0
+	if len(place) > 0 {
+		at = place[0]
+	}
+	pads[at].Connected = true
+	pads[at].Axes[axis] = value
+
+	return pads
 }

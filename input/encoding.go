@@ -27,9 +27,9 @@ const (
 	gamepadBytes = 1 + 3*gamepadButtonBytes + (int(GamepadAxisMax)+1)*8
 	// textBytes is the bytes a Text is encoded in: its count and every rune it holds room for.
 	textBytes = 1 + MaxText*4
-	// stateBytes is the bytes a State is encoded in: three sets of keys, a mouse, the gamepads and
-	// the text.
-	stateBytes = 3*keyBytes + mouseBytes + MaxGamepads*gamepadBytes + textBytes
+	// stateBytes is the bytes a State is encoded in: three sets of keys, a mouse, the gamepads, the
+	// text and the device used last.
+	stateBytes = 3*keyBytes + mouseBytes + MaxGamepads*gamepadBytes + textBytes + 1
 )
 
 // AppendBinary implements encoding.BinaryAppender: the state in a fixed number of bytes, the
@@ -42,13 +42,13 @@ func (s State) AppendBinary(dst []byte) ([]byte, error) {
 	}
 	dst = s.Text.appendBinary(dst)
 
-	return dst, nil
+	return append(dst, byte(s.Last)), nil
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes AppendBinary appends, and
 // fails with ErrNotState, leaving the state as it was, for bytes of another length, holding a key
-// or a button that is none, a gamepad neither connected nor not, or a text of more runes than it
-// holds.
+// or a button that is none, a gamepad neither connected nor not, a text of more runes than it
+// holds, or a device used last that is none of the devices.
 func (s *State) UnmarshalBinary(data []byte) error {
 	if len(data) != stateBytes {
 		return errors.Wrap(ErrNotState).WithField("reason", "of another length").WithField("size", len(data))
@@ -68,8 +68,13 @@ func (s *State) UnmarshalBinary(data []byte) error {
 		}
 	}
 
-	if !state.Text.unmarshalBinary(gamepads[MaxGamepads*gamepadBytes:]) {
+	text := gamepads[MaxGamepads*gamepadBytes:]
+	if !state.Text.unmarshalBinary(text[:textBytes]) {
 		return errors.Wrap(ErrNotState).WithField("reason", "a text of more runes than it holds")
+	}
+	state.Last = Device(text[textBytes])
+	if state.Last > DeviceGamepad {
+		return errors.Wrap(ErrNotState).WithField("reason", "an unknown device")
 	}
 	*s = state
 
