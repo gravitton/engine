@@ -34,6 +34,7 @@ type Timeline struct {
 	restored *Capture
 	stepped  bool
 	rerun    bool
+	checked  bool
 	captures []*Capture
 }
 
@@ -93,6 +94,74 @@ func (t *Timeline) Step(ticks int) {
 
 	t.cursor = t.oldest + min(max(t.Cursor()+ticks, 0), t.Len()-1)
 	t.restored, t.stepped = nil, true
+}
+
+// open sizes the history to the number of ticks, checked where each kept is hashed and the ticks
+// between two checkpoints run again to check them.
+func (t *Timeline) open(capacity int, checked bool) {
+	t.capacity, t.checked = capacity, checked
+}
+
+// isChecked reports whether the history is checked.
+func (t *Timeline) isChecked() bool {
+	return t.checked
+}
+
+// at returns the place of the cursor among the moments.
+func (t *Timeline) at() int {
+	return t.cursor
+}
+
+// momentAt returns the moment at the place.
+func (t *Timeline) momentAt(index int) moment {
+	return t.moments.At(index)
+}
+
+// relative returns the index of the moment at the place among the ticks the history keeps, as
+// Cursor counts them.
+func (t *Timeline) relative(index int) int {
+	return index - t.oldest
+}
+
+// asked returns what the tick asked of the history: the capture to restore, nil for none, and
+// whether it stepped.
+func (t *Timeline) asked() (*Capture, bool) {
+	return t.restored, t.stepped
+}
+
+// capturesAsked returns the captures the tick asked to be filled, in the order asked.
+func (t *Timeline) capturesAsked() []*Capture {
+	return t.captures
+}
+
+// beginRerun starts running ticks again from the history, which IsRerun reports.
+func (t *Timeline) beginRerun() {
+	t.rerun = true
+}
+
+// endRerun ends running ticks again.
+func (t *Timeline) endRerun() {
+	t.rerun = false
+}
+
+// mark returns where the asks of a tick run again start.
+func (t *Timeline) mark() asks {
+	return asks{cursor: t.cursor, captures: len(t.captures)}
+}
+
+// unask takes back the step or the restore a tick run again asked since the mark, since the tick
+// was live when it first ran.
+func (t *Timeline) unask(mark asks) {
+	t.cursor, t.restored, t.stepped = mark.cursor, nil, true
+}
+
+// takeCaptures returns the captures asked since the mark, to be filled before another is asked,
+// and forgets them.
+func (t *Timeline) takeCaptures(mark asks) []*Capture {
+	captures := t.captures[mark.captures:]
+	t.captures = t.captures[:mark.captures]
+
+	return captures
 }
 
 // isLive reports whether the history keeps the tick asked of it: it keeps ticks, and the tick asks
@@ -173,6 +242,13 @@ type moment struct {
 	actions    input.Actions
 	hash       uint64
 	checkpoint *Capture
+}
+
+// asks is where the asks of a tick run again start: the cursor before it, and the number of
+// captures asked before it.
+type asks struct {
+	cursor   int
+	captures int
 }
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was

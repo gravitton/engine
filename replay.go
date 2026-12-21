@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"log/slog"
 	"os"
 
 	"github.com/gravitton/engine/internal/journal"
@@ -58,4 +59,124 @@ func (r *Replay) ReadFile(path string) error {
 	}
 
 	return r.UnmarshalBinary(data)
+}
+
+// replays is what a run records and plays back: the replay of Config.RecordTo it records, the
+// replay of Config.PlayFrom it plays back with the player reading it, whether it fast forwards the
+// replay and resumes the game after it, and whether a replay resumed has diverged, after which it
+// plays on unchecked.
+type replays struct {
+	record   *Replay
+	play     *Replay
+	player   journal.Player
+	forward  bool
+	resume   bool
+	diverged bool
+}
+
+// open readies the replay to play and the record to record, and returns the seed and the number of
+// ticks of history the run starts from: the replay's while one plays, and those given otherwise.
+func (r *replays) open(seed uint64, history int) (uint64, int) {
+	if r.play != nil {
+		seed, history = r.play.journal.Seed(), r.play.journal.History()
+		r.player = r.play.journal.Player()
+	}
+	if r.record != nil {
+		r.record.journal.Reset(seed, history)
+	}
+
+	return seed, history
+}
+
+// isOff reports whether the run neither records nor plays back.
+//
+//engine:simulation
+func (r *replays) isOff() bool {
+	return r.record == nil && r.play == nil
+}
+
+// isFastForward reports whether a replay fast forwarded has ticks left to play.
+//
+//engine:simulation
+func (r *replays) isFastForward() bool {
+	return r.forward && r.play != nil && !r.player.IsDone()
+}
+
+// finish ends the replay once it has played its last tick and reports whether the game ends with
+// it: it plays on live where it resumes.
+//
+//engine:simulation
+func (r *replays) finish() bool {
+	if r.play == nil || !r.player.IsDone() {
+		return false
+	}
+	if r.resume {
+		r.play = nil
+
+		return false
+	}
+
+	return true
+}
+
+// next returns the tick of the replay to play, with the hash it was recorded with, or the live tick
+// with no hash while none plays.
+//
+//engine:simulation
+func (r *replays) next(live journal.Tick) (journal.Tick, uint64) {
+	if r.play != nil {
+		return r.player.Next()
+	}
+
+	return live, 0
+}
+
+// stopRecording ends the record, keeping the ticks it holds.
+func (r *replays) stopRecording() {
+	r.record = nil
+}
+
+// followLayout records the hash of the layout of the state the run starts from and checks it
+// against the layout the replay started from, failing with ErrOtherLayout where they differ; a
+// replay resumed plays on unchecked.
+//
+//engine:simulation
+func (r *replays) followLayout(layout uint64) error {
+	if r.record != nil {
+		r.record.journal.SetLayout(layout)
+	}
+	if r.play == nil || layout == r.play.journal.Layout() {
+		return nil
+	}
+
+	if !r.resume {
+		return errors.Wrap(ErrOtherLayout)
+	}
+	slog.Warn("replay", "err", errors.Wrap(ErrOtherLayout))
+	r.diverged = true
+
+	return nil
+}
+
+// follow records the tick, as it was read, with the hash of the state it left, and checks the hash
+// against the one the replay recorded the tick with, failing with an error matching ErrDiverged
+// where they differ, until a replay resumed has diverged.
+//
+//engine:simulation
+func (r *replays) follow(tick journal.Tick, hash, recorded uint64) error {
+	if r.record != nil {
+		r.record.journal.Append(tick, hash)
+	}
+	if r.play == nil || r.diverged || hash == recorded {
+		return nil
+	}
+
+	diverged := errors.Wrap(ErrDiverged).WithField("tick", r.player.Played()).WithField("ticks", r.play.journal.Len())
+	if !r.resume {
+		return diverged
+	}
+	slog.Warn("replay", "err", diverged)
+	r.diverged = true
+
+	return nil
 }
