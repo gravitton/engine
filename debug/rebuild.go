@@ -43,8 +43,8 @@ type Rebuild struct {
 	// Console says the game rebuilds and what a build that failed answered; nil says nothing.
 	Console *Console
 	// Start starts the build at the path in place of the game, with the environment given, and
-	// returns why it could not; the game's main replaces its process, or starts the build and
-	// ends. Nil builds and starts nothing.
+	// returns why it could not: Restart, or a start of the game's own. Nil builds and starts
+	// nothing.
 	Start func(binary string, environment []string) error
 
 	since   time.Duration

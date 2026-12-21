@@ -24,8 +24,8 @@ the bug again, and says where along the top of the screen.
 With `-dev` the game checks its history, `Config.CheckHistory`, every tick run again from its
 checkpoint against the hash it left live, and a `debug.Rebuild` watches its source: once a file
 changes it builds the game again off the loop, and on success writes the replay of the run and
-starts the new build in place of this one through `restart`, which replaces the process, or on
-Windows starts the build and ends. The new build reads the replay through `debug.Resume`, plays it
+starts the new build in place of this one through `debug.Restart`, which replaces the process, or
+on Windows starts the build and ends. The new build reads the replay through `debug.Resume`, plays it
 fast forward, unseen, under the new code, a tick that diverges logged and the input played on, and
 goes on live from where the old one stood, a loop looping on; a build that fails is shown on the
 console, and the game goes on.

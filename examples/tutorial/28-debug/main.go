@@ -59,7 +59,7 @@ func main() {
 
 	tools := newTools(run.RecordTo)
 	if *dev {
-		tools.rebuild = &debug.Rebuild{Dir: "tutorial/28-debug", Replay: run.RecordTo, Console: tools.console, Start: restart}
+		tools.rebuild = &debug.Rebuild{Dir: "tutorial/28-debug", Replay: run.RecordTo, Console: tools.console, Start: debug.Restart}
 	}
 	if err := engine.Run(run, tools.setup, window.New()); err != nil {
 		slog.Error("run", "err", err)

@@ -46,6 +46,7 @@ jobs:
         run: |
           export PATH="$(go env GOROOT)/lib/wasm:$PATH"
           go test -cover ./internal/storage
+          go test -cover -run TestRestart ./debug
 
   site:
     runs-on: ubuntu-latest
