@@ -1,15 +1,22 @@
 // Package mixer mixes the clips a game plays into a stereo stream: each clip a voice of stereo
 // samples at the rate of the stream, held whole or decoded and resampled from a QOA file as it
 // plays, at the gain and the pan of its playback and the volume of its bus, the voices summed,
-// changed by one volume and clamped to [-1, 1]. It is not safe for concurrent use.
+// changed by one volume and clamped to [-1, 1]. A voice stopped fades out, and a volume changed
+// while a voice plays moves to its gain, over the declick, so neither clicks. It is not safe for
+// concurrent use.
 package mixer
 
 import (
 	"math"
 
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
 	geom "github.com/gravitton/geometry"
 )
+
+// declick is how many sample frames a voice stopped fades out over, and a volume changed moves to
+// its gain over: five milliseconds of the stream.
+const declick = driver.SampleRate / 200
 
 // maxVoices is the number of voices that play at once.
 const maxVoices = 64
@@ -19,8 +26,8 @@ const maxVoices = 64
 type Mixer struct {
 	voices  [maxVoices]voice
 	streams [maxVoices]*stream
-	volume  decibels
-	buses   [audio.MaxBuses]decibels
+	volume  ramp
+	buses   [audio.MaxBuses]ramp
 }
 
 // Clip is the sound of a clip as a voice plays it: its samples, or the bytes of a QOA file it
@@ -35,8 +42,9 @@ type Clip struct {
 }
 
 // Start starts the clip with the playback in the voice, and drops it where the most voices that
-// play at once, sixty-four, play already, or where it is encoded in a file it does not decode. An
-// encoded clip allocates the buffers of its voice the first time one plays in it.
+// play at once, sixty-four, play already, a voice fading out since it was stopped among them, or
+// where it is encoded in a file it does not decode. An encoded clip allocates the buffers of its
+// voice the first time one plays in it.
 func (m *Mixer) Start(playing audio.Voice, clip Clip, playback audio.Playback) {
 	for i := range m.voices {
 		if m.voices[i].isPlaying() {
@@ -62,7 +70,8 @@ func (m *Mixer) Start(playing audio.Voice, clip Clip, playback audio.Playback) {
 	}
 }
 
-// Stop ends the voice, and leaves alone the zero voice and one that ended already.
+// Stop ends the voice, fading it out over the declick under no number, and leaves alone the zero
+// voice and one that ended already.
 func (m *Mixer) Stop(playing audio.Voice) {
 	if playing == 0 {
 		return
@@ -70,56 +79,67 @@ func (m *Mixer) Stop(playing audio.Voice) {
 
 	for i := range m.voices {
 		if m.voices[i].id == playing {
-			m.voices[i] = voice{}
+			m.voices[i].fadeOut()
 
 			return
 		}
 	}
 }
 
-// StopAfter ends every voice numbered after the given one.
+// StopAfter ends every voice numbered after the given one, as Stop ends it.
 func (m *Mixer) StopAfter(last audio.Voice) {
 	for i := range m.voices {
 		if m.voices[i].id > last {
-			m.voices[i] = voice{}
+			m.voices[i].fadeOut()
 		}
 	}
 }
 
-// SetVolume sets the change of loudness of the mix in decibels, NaN taken as zero.
+// SetVolume sets the change of loudness of the mix in decibels, NaN taken as zero, moving to it
+// over the declick while a voice plays.
 func (m *Mixer) SetVolume(volume float32) {
-	m.volume = decibels(volume)
+	m.volume.set(decibels(volume).gain(), !m.isPlaying(-1))
 }
 
-// SetBusVolume sets the change of loudness of the voices of the bus in decibels, NaN taken as zero.
-// The bus is below audio.MaxBuses.
+// SetBusVolume sets the change of loudness of the voices of the bus in decibels, NaN taken as zero,
+// moving to it over the declick while a voice of the bus plays. The bus is below audio.MaxBuses.
 func (m *Mixer) SetBusVolume(bus audio.Bus, volume float32) {
-	m.buses[bus] = decibels(volume)
+	m.buses[bus].set(decibels(volume).gain(), !m.isPlaying(int(bus)))
 }
 
 // Mix fills the samples with the next sample frames of every voice, each changed by the volume of
 // its bus, summed, changed by the volume and clamped to [-1, 1], and moves the voices on by them.
 // A sum a volume beyond float32 leaves without a value is silence.
 func (m *Mixer) Mix(samples []float32) {
-	var gains [audio.MaxBuses]float32
-	for i, bus := range m.buses {
-		gains[i] = bus.gain()
-	}
-
 	clear(samples)
 	for i := range m.voices {
-		m.voices[i].mix(samples, gains[m.voices[i].bus])
+		m.voices[i].mix(samples, m.buses[m.voices[i].bus])
 	}
 
-	gain := m.volume.gain()
 	for i, sample := range samples {
-		samples[i] = geom.Clamp(finite(float32(sample*gain)), -1, 1)
+		samples[i] = geom.Clamp(finite(float32(sample*m.volume.at(i/2))), -1, 1)
+	}
+	m.volume.advance(len(samples) / 2)
+	for i := range m.buses {
+		m.buses[i].advance(len(samples) / 2)
 	}
 }
 
-// voice is a clip playing: the voice Start was given for it, its samples or the stream of its
-// encoded clip, both nil once it ended, how far it played of its samples, the gain of each
-// channel, whether it starts again where it ends and its bus.
+// isPlaying reports whether a voice plays on the bus, or on any for a negative one.
+func (m *Mixer) isPlaying(bus int) bool {
+	for i := range m.voices {
+		if m.voices[i].isPlaying() && (bus < 0 || int(m.voices[i].bus) == bus) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// voice is a clip playing: the voice Start was given for it, none once it is stopped, its samples
+// or the stream of its encoded clip, both nil once it ended, how far it played of its samples, the
+// gain of each channel, whether it starts again where it ends, its bus, and the sample frames left
+// of its fade out once stopped.
 type voice struct {
 	id       audio.Voice
 	samples  []float32
@@ -129,6 +149,7 @@ type voice struct {
 	right    float32
 	loop     bool
 	bus      audio.Bus
+	fading   int
 }
 
 // voiceOf returns the voice of the identity starting with the playback, of no clip yet.
@@ -147,23 +168,54 @@ func (v *voice) isPlaying() bool {
 	return v.samples != nil || v.stream != nil
 }
 
-// mix adds the next sample frames of the voice to the samples, changed by the gain of its bus.
-// Where its clip ends, the voice starts it again if it loops and the clip holds a sample, and ends
-// otherwise.
-func (v *voice) mix(samples []float32, gain float32) {
-	left, right := float32(v.left*gain), float32(v.right*gain)
-	for written := 0; v.isPlaying() && written+1 < len(samples); {
-		chunk := v.next((len(samples) - written) / 2)
+// mix adds the next sample frames of the voice to the samples, changed by the gain of its bus as it
+// moves, and faded once it is stopped, ending when its fade does. Where its clip ends, the voice
+// starts it again if it loops and the clip holds a sample, and ends otherwise.
+func (v *voice) mix(samples []float32, bus ramp) {
+	frames := len(samples) / 2
+	if v.fading > 0 {
+		frames = min(frames, v.fading)
+	}
+
+	for written := 0; v.isPlaying() && written < frames; {
+		chunk := v.next(frames - written)
 		for i := 0; i+1 < len(chunk); i += 2 {
-			samples[written+i] += float32(chunk[i] * left)
-			samples[written+i+1] += float32(chunk[i+1] * right)
+			frame := written + i/2
+			gain := float32(bus.at(frame) * v.fade(frame))
+			samples[2*frame] += float32(chunk[i] * float32(v.left*gain))
+			samples[2*frame+1] += float32(chunk[i+1] * float32(v.right*gain))
 		}
-		written += len(chunk)
+		written += len(chunk) / 2
 
 		if v.isAtEnd() {
 			v.restart()
 		}
 	}
+	if v.fading == 0 {
+		return
+	}
+
+	v.fading -= frames
+	if v.fading == 0 {
+		*v = voice{}
+	}
+}
+
+// fadeOut stops a voice playing, fading it out over the declick under no number.
+func (v *voice) fadeOut() {
+	if v.isPlaying() && v.fading == 0 {
+		v.id, v.fading = 0, declick
+	}
+}
+
+// fade returns the part of its gain the voice plays at the frame of the mix: all of it until it is
+// stopped, and less each frame of its fade out after.
+func (v *voice) fade(frame int) float32 {
+	if v.fading == 0 {
+		return 1
+	}
+
+	return float32(v.fading-frame) / declick
 }
 
 // next returns at most the number of sample frames of the clip next, in stereo, and moves the
@@ -201,6 +253,42 @@ func (v *voice) restart() {
 	}
 
 	*v = voice{}
+}
+
+// ramp is a gain moving to the gain last set over the declick: the gain it moves from, the gain it
+// moves to, the sample frames it has moved and whether one was given. Its zero value is a gain of
+// one.
+type ramp struct {
+	from  float32
+	to    float32
+	moved int
+	given bool
+}
+
+// at returns the gain at the frame of the next mix.
+func (r ramp) at(frame int) float32 {
+	if !r.given {
+		return 1
+	}
+	if r.moved+frame >= declick {
+		return r.to
+	}
+
+	return r.from + float32((r.to-r.from)*float32(r.moved+frame)/declick)
+}
+
+// set moves the ramp from the gain it is at to the gain given, at once where sudden or where either
+// gain is infinite, which no ramp spans.
+func (r *ramp) set(gain float32, sudden bool) {
+	r.from, r.to, r.moved, r.given = r.at(0), gain, 0, true
+	if sudden || math.IsInf(float64(r.from), 0) || math.IsInf(float64(gain), 0) {
+		r.moved = declick
+	}
+}
+
+// advance moves the ramp on by the frames of a mix.
+func (r *ramp) advance(frames int) {
+	r.moved = min(r.moved+frames, declick)
 }
 
 // decibels is a change of loudness in decibels.

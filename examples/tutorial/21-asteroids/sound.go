@@ -20,7 +20,7 @@ func (p *play) sound(s sound, at geom.Point[float64]) {
 }
 
 // thrum starts the rumble of the thrust, looping, as the ship starts thrusting, and stops it as
-// the ship stops, the rumble dying away over the cut, which a voice stopped short would click at.
+// the ship stops, the mixer fading it out.
 func (p *play) thrum() {
 	switch {
 	case p.ship.thrusting && p.rumble == 0:
@@ -28,8 +28,6 @@ func (p *play) thrum() {
 		p.rumble = p.game.audio.Play(loop.clip, audio.Playback{Volume: loop.volume, Loop: true})
 	case !p.ship.thrusting && p.rumble != 0:
 		p.game.audio.Stop(p.rumble)
-		tail := p.game.sounds.thrustEnd
-		p.game.audio.Play(tail.clip, audio.Playback{Volume: tail.volume})
 		p.rumble = 0
 	}
 }

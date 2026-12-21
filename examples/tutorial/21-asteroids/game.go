@@ -33,13 +33,12 @@ type game struct {
 	audio  *engine.Audio
 	best   int
 	sounds struct {
-		shot      sound
-		rocks     [len(tiers)]sound
-		crash     sound
-		crystal   sound
-		wave      sound
-		thrust    sound
-		thrustEnd sound
+		shot    sound
+		rocks   [len(tiers)]sound
+		crash   sound
+		crystal sound
+		wave    sound
+		thrust  sound
 	}
 }
 
@@ -70,7 +69,6 @@ func newGame(services engine.Services) (*game, error) {
 		{"crystal.wav", &g.sounds.crystal, crystalVolume},
 		{"wave.wav", &g.sounds.wave, waveVolume},
 		{"thrust.wav", &g.sounds.thrust, thrustVolume},
-		{"thrust-end.wav", &g.sounds.thrustEnd, thrustVolume},
 	}
 	for _, file := range files {
 		wav, err := wavs.ReadFile("assets/" + file.name)

@@ -15,6 +15,9 @@ import (
 	"github.com/gravitton/errors/errorstest"
 )
 
+// declick is how many sample frames a voice stopped fades out over, and a volume set moves over.
+const declick = driver.SampleRate / 200
+
 var _ driver.Mixer = (*engine.Engine)(nil)
 
 func TestAudio_Load(t *testing.T) {
@@ -343,10 +346,11 @@ func TestAudio_Stop(t *testing.T) {
 	t.Run("ends the voice and leaves the others playing", func(t *testing.T) {
 		e, a := sounding(t)
 		loud, quiet := a.Load(mono(0.5, 0.5)), a.Load(mono(0.25, 0.25))
-		voice := a.Play(loud, audio.Playback{})
-		a.Play(quiet, audio.Playback{})
+		voice := a.Play(loud, audio.Playback{Loop: true})
+		a.Play(quiet, audio.Playback{Loop: true})
 
 		a.Stop(voice)
+		mixed(e, 2*declick)
 		assert.Equal(t, mixed(e, 4), []float32{0.25, 0.25, 0.25, 0.25})
 	})
 	t.Run("ends a looping voice", func(t *testing.T) {
@@ -355,6 +359,7 @@ func TestAudio_Stop(t *testing.T) {
 		mixed(e, 4)
 
 		a.Stop(voice)
+		mixed(e, 2*declick)
 		assert.Equal(t, mixed(e, 2), []float32{0, 0})
 	})
 	t.Run("frees the place of the voice for the next clip", func(t *testing.T) {
@@ -412,10 +417,11 @@ func TestAudio_SetVolume(t *testing.T) {
 	})
 	t.Run("changes the loudness of the clips playing by the decibels, beside their own", func(t *testing.T) {
 		e, a := sounding(t)
-		a.Play(a.Load(mono(0.5, 0.5)), audio.Playback{Volume: -20})
-		a.Play(a.Load(mono(0.25, 0.25)), audio.Playback{})
+		a.Play(a.Load(mono(0.5, 0.5)), audio.Playback{Volume: -20, Loop: true})
+		a.Play(a.Load(mono(0.25, 0.25)), audio.Playback{Loop: true})
 
 		a.SetVolume(-20)
+		mixed(e, 2*declick)
 		samples := mixed(e, 2)
 		assert.EqualDelta(t, samples[0], float32(0.03), 1e-6)
 		assert.EqualDelta(t, samples[1], float32(0.03), 1e-6)
@@ -429,9 +435,10 @@ func TestAudio_SetVolume(t *testing.T) {
 	})
 	t.Run("silences everything at negative infinity", func(t *testing.T) {
 		e, a := sounding(t)
-		a.Play(a.Load(mono(1, -1)), audio.Playback{Volume: 20})
+		a.Play(a.Load(mono(1, -1)), audio.Playback{Volume: 20, Loop: true})
 
 		a.SetVolume(float32(math.Inf(-1)))
+		mixed(e, 2*declick)
 		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
 	})
 	t.Run("takes NaN as zero", func(t *testing.T) {
@@ -471,10 +478,11 @@ func TestAudio_SetVolume(t *testing.T) {
 func TestAudio_SetBusVolume(t *testing.T) {
 	t.Run("changes the loudness of the clips of the bus playing, the others as they are", func(t *testing.T) {
 		e, a := sounding(t)
-		a.Play(a.Load(mono(0.5)), audio.Playback{Bus: 1, Pan: -1})
-		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: 1})
+		a.Play(a.Load(mono(0.5)), audio.Playback{Bus: 1, Pan: -1, Loop: true})
+		a.Play(a.Load(mono(0.5)), audio.Playback{Pan: 1, Loop: true})
 
 		a.SetBusVolume(1, -20)
+		mixed(e, 2*declick)
 		samples := mixed(e, 2)
 		assert.EqualDelta(t, samples[0], float32(0.05), 1e-6)
 		assert.Equal(t, samples[1], float32(0.5))
@@ -488,17 +496,19 @@ func TestAudio_SetBusVolume(t *testing.T) {
 	})
 	t.Run("changes them beside their own volume and the mix's", func(t *testing.T) {
 		e, a := sounding(t)
-		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: -10, Bus: 1})
+		a.Play(a.Load(mono(0.5)), audio.Playback{Volume: -10, Bus: 1, Loop: true})
 
 		a.SetBusVolume(1, -5)
 		a.SetVolume(-5)
+		mixed(e, 2*declick)
 		assert.EqualDelta(t, mixed(e, 2)[0], float32(0.05), 1e-6)
 	})
 	t.Run("silences the bus at negative infinity", func(t *testing.T) {
 		e, a := sounding(t)
-		a.Play(a.Load(mono(1, -1)), audio.Playback{Bus: 1})
+		a.Play(a.Load(mono(1, -1)), audio.Playback{Bus: 1, Loop: true})
 
 		a.SetBusVolume(1, float32(math.Inf(-1)))
+		mixed(e, 2*declick)
 		assert.Equal(t, mixed(e, 4), []float32{0, 0, 0, 0})
 	})
 	t.Run("takes NaN as zero", func(t *testing.T) {

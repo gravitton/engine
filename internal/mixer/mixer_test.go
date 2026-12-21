@@ -8,18 +8,23 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/internal/mixer"
 )
 
 // rate is the rate of the stream the tests mix.
 const rate = 48000
 
+// declick is how many sample frames a voice stopped fades out over, and a volume set moves over.
+const declick = driver.SampleRate / 200
+
 func TestMixer_Start(t *testing.T) {
 	t.Run("plays the clip in the voice given", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(7, clip(0.5, 0.5), audio.Playback{})
+		m.Start(7, clip(0.5, 0.5), audio.Playback{Loop: true})
 
 		m.Stop(7)
+		mixed(&m, declick)
 		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
 	t.Run("drops a clip beyond the most that play at once", func(t *testing.T) {
@@ -66,6 +71,7 @@ func TestMixer_Start(t *testing.T) {
 		encoded.Start(1, mixer.Clip{Encoded: mono, Rate: rate}, audio.Playback{})
 		mixed(&encoded, 100)
 		encoded.Stop(1)
+		mixed(&encoded, declick)
 
 		encoded.Start(2, mixer.Clip{Encoded: stereo, Rate: rate}, audio.Playback{})
 		whole.Start(2, decoded(t, stereo), audio.Playback{})
@@ -76,6 +82,7 @@ func TestMixer_Start(t *testing.T) {
 		m.Start(1, mixer.Clip{Encoded: []byte("qoaf"), Rate: rate}, audio.Playback{})
 		m.Start(2, mixer.Clip{Encoded: read(t, "testdata/mono.qoa"), Rate: rate}, audio.Playback{})
 		m.Stop(2)
+		mixed(&m, declick)
 
 		m.Start(3, mixer.Clip{Encoded: []byte("qoaf"), Rate: rate}, audio.Playback{})
 		m.Start(4, clip(0.5), audio.Playback{})
@@ -103,10 +110,11 @@ func TestMixer_Start(t *testing.T) {
 func TestMixer_Stop(t *testing.T) {
 	t.Run("ends the voice and leaves the others playing", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(1, clip(0.5, 0.5), audio.Playback{})
-		m.Start(2, clip(0.25, 0.25), audio.Playback{})
+		m.Start(1, clip(0.5, 0.5), audio.Playback{Loop: true})
+		m.Start(2, clip(0.25, 0.25), audio.Playback{Loop: true})
 
 		m.Stop(1)
+		mixed(&m, declick)
 		assert.Equal(t, mixed(&m, 1), []float32{0.25, 0.25})
 	})
 	t.Run("ends a looping voice", func(t *testing.T) {
@@ -114,7 +122,31 @@ func TestMixer_Stop(t *testing.T) {
 		m.Start(1, clip(0.5), audio.Playback{Loop: true})
 
 		m.Stop(1)
+		mixed(&m, declick)
 		assert.Equal(t, mixed(&m, 2), []float32{0, 0, 0, 0})
+	})
+	t.Run("fades the voice out over five milliseconds, so it does not click", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{Loop: true})
+
+		m.Stop(1)
+		faded := mixed(&m, declick)
+		assert.Equal(t, faded[0], float32(1))
+		assert.EqualDelta(t, faded[2*declick-2], 1.0/declick, 1e-6)
+		for i := 2; i < len(faded); i += 2 {
+			assert.Less(t, faded[i], faded[i-2])
+		}
+		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
+	})
+	t.Run("frees the number of the voice at once, for a later clip to play under", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Loop: true})
+		m.Stop(1)
+		m.Start(1, clip(0.25), audio.Playback{Loop: true})
+
+		m.Stop(1)
+		mixed(&m, declick)
+		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
 	t.Run("leaves alone the zero voice and a voice that ended", func(t *testing.T) {
 		var m mixer.Mixer
@@ -136,6 +168,7 @@ func TestMixer_StopAfter(t *testing.T) {
 		m.Start(3, clip(0.125), audio.Playback{})
 
 		m.StopAfter(1)
+		mixed(&m, declick)
 		assert.Equal(t, mixed(&m, 1), []float32{0.25, 0.25})
 	})
 	t.Run("ends every voice after the zero voice", func(t *testing.T) {
@@ -143,6 +176,7 @@ func TestMixer_StopAfter(t *testing.T) {
 		m.Start(1, clip(0.25), audio.Playback{Loop: true})
 
 		m.StopAfter(0)
+		mixed(&m, declick)
 		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
 }
@@ -150,16 +184,16 @@ func TestMixer_StopAfter(t *testing.T) {
 func TestMixer_SetVolume(t *testing.T) {
 	t.Run("changes the loudness of the mix by the decibels", func(t *testing.T) {
 		var m mixer.Mixer
+		m.SetVolume(-6.0206)
 		m.Start(1, clip(0.5), audio.Playback{})
 
-		m.SetVolume(-6.0206)
 		assert.EqualDelta(t, mixed(&m, 1)[0], 0.25, 1e-4)
 	})
 	t.Run("silences the mix at negative infinity", func(t *testing.T) {
 		var m mixer.Mixer
+		m.SetVolume(float32(math.Inf(-1)))
 		m.Start(1, clip(0.5), audio.Playback{})
 
-		m.SetVolume(float32(math.Inf(-1)))
 		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
 	t.Run("takes NaN as zero", func(t *testing.T) {
@@ -169,40 +203,68 @@ func TestMixer_SetVolume(t *testing.T) {
 		m.SetVolume(float32(math.NaN()))
 		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
 	})
+	t.Run("moves to a volume set while a voice plays over five milliseconds, so it does not zip", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{Loop: true})
+
+		m.SetVolume(float32(math.Inf(-1)))
+		ramped := mixed(&m, declick+1)
+		assert.Equal(t, ramped[0], float32(1))
+		assert.EqualDelta(t, ramped[declick], 0.5, 1e-6)
+		assert.Equal(t, ramped[2*declick], float32(0))
+	})
+	t.Run("moves to an infinite volume and from it at once, which no ramp spans", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(0.5), audio.Playback{Loop: true})
+
+		m.SetVolume(float32(math.Inf(1)))
+		assert.Equal(t, mixed(&m, 1), []float32{1, 1})
+		m.SetVolume(0)
+		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
+	})
+	t.Run("moves on from where a ramp stood when set again", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{Loop: true})
+
+		m.SetVolume(float32(math.Inf(-1)))
+		mixed(&m, declick/2)
+		m.SetVolume(0)
+		assert.EqualDelta(t, mixed(&m, 1)[0], 0.5, 1e-6)
+	})
 }
 
 func TestMixer_SetBusVolume(t *testing.T) {
 	t.Run("changes the loudness of the voices of the bus by the decibels, the others as they are", func(t *testing.T) {
 		var m mixer.Mixer
+		m.SetBusVolume(3, -6.0206)
 		m.Start(1, clip(0.5), audio.Playback{Bus: 3, Pan: -1})
 		m.Start(2, clip(0.5), audio.Playback{Pan: 1})
 
-		m.SetBusVolume(3, -6.0206)
 		samples := mixed(&m, 1)
 		assert.EqualDelta(t, samples[0], 0.25, 1e-4)
 		assert.Equal(t, samples[1], float32(0.5))
 	})
 	t.Run("changes a voice as its playback changes it, by the same decibels", func(t *testing.T) {
 		var bus, own mixer.Mixer
+		bus.SetBusVolume(1, -9)
 		bus.Start(1, clip(0.5, -0.25), audio.Playback{Bus: 1, Pan: 0.5})
 		own.Start(1, clip(0.5, -0.25), audio.Playback{Volume: -9, Pan: 0.5})
 
-		bus.SetBusVolume(1, -9)
 		assert.EqualDelta(t, mixed(&bus, 2)[0], mixed(&own, 2)[0], 1e-6)
 	})
 	t.Run("changes the voice beside the volume of the mix", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(1, clip(0.5), audio.Playback{Bus: 15})
-
 		m.SetBusVolume(15, -6.0206)
 		m.SetVolume(-6.0206)
+		m.Start(1, clip(0.5), audio.Playback{Bus: 15})
+
 		assert.EqualDelta(t, mixed(&m, 1)[0], 0.125, 1e-4)
 	})
 	t.Run("silences the bus at negative infinity", func(t *testing.T) {
 		var m mixer.Mixer
+		m.SetBusVolume(2, float32(math.Inf(-1)))
 		m.Start(1, clip(0.5), audio.Playback{Bus: 2})
 
-		m.SetBusVolume(2, float32(math.Inf(-1)))
 		assert.Equal(t, mixed(&m, 1), []float32{0, 0})
 	})
 	t.Run("takes NaN as zero", func(t *testing.T) {
@@ -211,6 +273,16 @@ func TestMixer_SetBusVolume(t *testing.T) {
 
 		m.SetBusVolume(2, float32(math.NaN()))
 		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
+	})
+	t.Run("moves the voices of the bus to a volume set while one plays, the others at once", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{Bus: 1, Loop: true, Pan: -1})
+
+		m.SetBusVolume(1, float32(math.Inf(-1)))
+		m.SetBusVolume(2, float32(math.Inf(-1)))
+		m.Start(2, clip(1), audio.Playback{Bus: 2, Loop: true, Pan: 1})
+		ramped := mixed(&m, 1)
+		assert.Equal(t, ramped, []float32{1, 0})
 	})
 }
 

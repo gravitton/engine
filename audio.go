@@ -103,8 +103,9 @@ func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 	return a.last
 }
 
-// Stop ends the voice, and leaves alone the zero voice, one that ended already, whose place a later
-// clip may play in, and one that was dropped.
+// Stop ends the voice, fading it out over five milliseconds so it does not click, and leaves alone
+// the zero voice, one that ended already, whose place a later clip may play in, and one that was
+// dropped.
 func (a *Audio) Stop(playing audio.Voice) {
 	if playing == 0 {
 		return
@@ -119,7 +120,8 @@ func (a *Audio) Stop(playing audio.Voice) {
 // SetVolume sets the change of loudness of everything playing and played later, in decibels:
 // zero, as it starts, leaves every clip as its playback has it, a negative value makes them all
 // quieter, negative infinity silent, and a positive one louder; NaN leaves them as zero does. It
-// changes the sound from the next sample the driver pulls.
+// changes the sound from the next sample the driver pulls, over five milliseconds while a clip
+// plays, so it does not zip.
 func (a *Audio) SetVolume(volume float32) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
@@ -130,8 +132,9 @@ func (a *Audio) SetVolume(volume float32) {
 // SetBusVolume sets the change of loudness of the clips of the bus, playing and played later, in
 // decibels, beside their own and the whole mix's: zero, as it starts, leaves them as they are, a
 // negative value makes them quieter, negative infinity silent, and a positive one louder; NaN
-// leaves them as zero does. It changes the sound from the next sample the driver pulls, and panics
-// with ErrUnknownBus for a bus of audio.MaxBuses or more.
+// leaves them as zero does. It changes the sound from the next sample the driver pulls, over five
+// milliseconds while a clip of the bus plays, and panics with ErrUnknownBus for a bus of
+// audio.MaxBuses or more.
 func (a *Audio) SetBusVolume(bus audio.Bus, volume float32) {
 	if bus >= audio.MaxBuses {
 		panic(errors.Wrap(ErrUnknownBus).WithField("bus", int(bus)))

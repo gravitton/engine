@@ -225,7 +225,7 @@ func TestPlay(t *testing.T) {
 		assert.Contains(t, clips(g), p.game.sounds.crystal.clip)
 		assert.Contains(t, clips(g), p.game.sounds.wave.clip)
 	})
-	t.Run("rumbles while the ship thrusts, looping, and dies away as it stops", func(t *testing.T) {
+	t.Run("rumbles while the ship thrusts, looping, and stops it as the ship stops", func(t *testing.T) {
 		g, p := playing(t)
 
 		g.Input.Keys = input.SetOf(input.KeyArrowUp)
@@ -237,7 +237,6 @@ func TestPlay(t *testing.T) {
 		g.Input.Keys = input.Set[input.Key]{}
 		g.Step(1)
 		assert.Equal(t, p.rumble, 0)
-		assert.Contains(t, clips(g), p.game.sounds.thrustEnd.clip)
 	})
 	t.Run("zooms the camera by the wheel, never out past the world", func(t *testing.T) {
 		g, p := playing(t)
