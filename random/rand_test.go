@@ -1,6 +1,7 @@
 package random_test
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -126,6 +127,99 @@ func drawn(r random.Rand) [4]int {
 	}
 
 	return numbers
+}
+
+func TestRand_UnitVector(t *testing.T) {
+	t.Run("returns the same bits on every architecture", func(t *testing.T) {
+		s := seeded(7)
+		direction := s.UnitVector()
+
+		assert.Equal(t, math.Float64bits(direction.X), uint64(0xbfe05e32fc125869))
+		assert.Equal(t, math.Float64bits(direction.Y), uint64(0x3feb7f40fd73fc76))
+		next := s.UnitVector()
+		assert.Equal(t, math.Float64bits(next.X), uint64(0xbfeff8666375d06e))
+		assert.Equal(t, math.Float64bits(next.Y), uint64(0x3fa60ca744184b01))
+	})
+	t.Run("returns a vector of length one", func(t *testing.T) {
+		s := seeded(7)
+		for range 100 {
+			assert.EqualDelta(t, s.UnitVector().Length(), 1, 1e-15)
+		}
+	})
+	t.Run("favours no direction", func(t *testing.T) {
+		s := seeded(7)
+		var octants [8]int
+		const draws = 80000
+		for range draws {
+			direction := s.UnitVector()
+			octants[int(math.Floor((math.Atan2(direction.Y, direction.X)+math.Pi)/(math.Pi/4)))%8]++
+		}
+
+		for _, count := range octants {
+			assert.EqualDelta(t, float64(count), draws/8, draws/8*0.05)
+		}
+	})
+}
+
+func TestRand_Weighted(t *testing.T) {
+	t.Run("returns the same indices on every architecture", func(t *testing.T) {
+		s := seeded(7)
+		var picked []int
+		for range 6 {
+			picked = append(picked, s.Weighted([]int{1, 2, 3, 4}))
+		}
+
+		assert.Equal(t, picked, []int{2, 2, 2, 3, 1, 2})
+	})
+	t.Run("draws one number, as IntN does, and none for no positive weight", func(t *testing.T) {
+		weighted, counted := seeded(7), seeded(7)
+		weighted.Weighted([]int{1, 2})
+		weighted.Weighted(nil)
+		counted.IntN(3)
+
+		assert.Equal(t, weighted, counted)
+	})
+	t.Run("picks each index as often as its weight is of their sum, a weight not positive never", func(t *testing.T) {
+		s := seeded(7)
+		var picked [4]int
+		const draws = 60000
+		for range draws {
+			picked[s.Weighted([]int{1, 0, 2, -5})]++
+		}
+
+		assert.EqualDelta(t, float64(picked[0]), draws/3, draws/3*0.05)
+		assert.Zero(t, picked[1])
+		assert.EqualDelta(t, float64(picked[2]), draws*2/3, draws*2/3*0.05)
+		assert.Zero(t, picked[3])
+	})
+	t.Run("returns -1 for no positive weight", func(t *testing.T) {
+		s := seeded(7)
+
+		assert.Equal(t, s.Weighted(nil), -1)
+		assert.Equal(t, s.Weighted([]int{0, -1}), -1)
+	})
+}
+
+func FuzzRand_Weighted(f *testing.F) {
+	f.Add(uint64(7), int64(1), int64(0), int64(3))
+	f.Fuzz(func(t *testing.T, seed uint64, a, b, c int64) {
+		weights := []int{int(a % 1000), int(b % 1000), int(c % 1000)}
+		s := seeded(seed)
+		picked := s.Weighted(weights)
+
+		if picked == -1 {
+			assert.LessOrEqual(t, max(weights[0], weights[1], weights[2]), 0)
+			return
+		}
+		assert.Greater(t, weights[picked], 0)
+	})
+}
+
+func ExampleRand_Weighted() {
+	var r random.Rand
+	r.Seed(7)
+	fmt.Println(r.Weighted([]int{0, 5, 0}))
+	// Output: 1
 }
 
 // seeded returns the generator of the seed.
