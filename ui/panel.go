@@ -37,6 +37,15 @@ func (p *Panel) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(p.Child, bounds.Inset(p.style(layout.Theme()).Padding))
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (p *Panel) VisitChildren(visit func(widget Widget)) {
+	if p.Child != nil {
+		visit(p.Child)
+	}
+}
+
 // Draw records the background over the bounds.
 func (p *Panel) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
 	style := p.style(painter.Theme())

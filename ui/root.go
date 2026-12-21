@@ -1,13 +1,20 @@
 package ui
 
 import (
+	"reflect"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
+	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
 const (
+	// treeOffset and treePrime are the offset basis and the prime of 64-bit FNV-1a, which hashes
+	// the shape of a tree.
+	treeOffset = 14695981039346656037
+	treePrime  = 1099511628211
 	// repeatDelay is how many ticks a key is held before it repeats: 400 ms.
 	repeatDelay = engine.TickRate * 2 / 5
 	// repeatInterval is how many ticks a key held past the delay repeats after: 50 ms.
@@ -32,15 +39,24 @@ type Root struct {
 	// the call alone.
 	Observe func(event *Event)
 
-	layout  Layout
-	painter Painter
-	event   Event
-	hovered Widget
-	pressed [input.MouseButtonMax + 1]Widget
-	focused Widget
-	told    Widget
-	held    heldKey
-	visited places
+	layout    Layout
+	painter   Painter
+	event     Event
+	hovered   Widget
+	pressed   [input.MouseButtonMax + 1]Widget
+	focused   Widget
+	told      Widget
+	held      heldKey
+	visited   places
+	widgets   snapshot.Group
+	shape     uint64
+	tree      uint64
+	measuring bool
+	shaper    snapshot.Stream
+	shaping   func(pointer any)
+	visiting  func(pointer any)
+	walking   func(widget Widget)
+	owner     *Root
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
@@ -180,10 +196,13 @@ func (r *Root) Draw(target engine.Target) {
 	}
 }
 
-// Snapshot passes visit the key held and how long it has been, and the widgets hovered,
-// pressed, focused and told they have the focus, each as where the last tick laid it out, so a
-// restore gives them back to the widgets laid out in those places, and none to a widget the last
-// tick did not lay out. The widgets keep their own state, which their scene passes visit.
+// Snapshot passes visit the key held and how long it has been, and the widgets hovered, pressed,
+// focused and told they have the focus, each as where the last tick laid it out, so a restore gives
+// them back to the widgets laid out in those places, and none to a widget the last tick did not lay
+// out. It then passes every widget of the tree that is a Snapshotter, each before those it holds
+// as a Container, in the order they are held. A restore puts their state back only into a tree of
+// the same shape: widgets of the same types, holding as many as when captured, which pass values
+// laid out as those captured; it leaves every widget of a tree of another shape as it is.
 //
 //engine:simulation
 func (r *Root) Snapshot(visit func(pointer any)) {
@@ -194,6 +213,94 @@ func (r *Root) Snapshot(visit func(pointer any)) {
 	visit(&r.visited)
 	if r.visited != kept {
 		r.place(r.visited)
+	}
+
+	shape := r.shapeOf()
+	r.shape = shape
+	visit(&r.shape)
+	r.widgets = snapshot.Group{}
+	visit(&r.widgets)
+	if r.shape == shape {
+		r.visitWidgets(visit)
+	}
+	visit(&r.widgets)
+}
+
+// shapeOf returns the hash of the shape of the tree: the type of every widget, how many it holds,
+// and the layout of the values each passes.
+//
+//engine:simulation
+func (r *Root) shapeOf() uint64 {
+	r.bind()
+	r.shaper, r.tree, r.measuring = snapshot.HashLayout(), treeOffset, true
+	r.visitWidgets(r.shaping)
+	r.measuring = false
+
+	return r.tree ^ r.shaper.Sum()
+}
+
+// visitWidgets passes visit every widget of the tree that is a Snapshotter, each before those it
+// holds.
+//
+//engine:simulation
+func (r *Root) visitWidgets(visit func(pointer any)) {
+	r.bind()
+	if r.Child == nil {
+		return
+	}
+
+	r.visiting = visit
+	r.walk(r.Child)
+	r.visiting = nil
+}
+
+// bind binds the walk and the stream of the shape to this root, once and again for a copy of
+// another, so a visit allocates nothing after the first.
+//
+//engine:simulation
+func (r *Root) bind() {
+	if r.owner == r {
+		return
+	}
+
+	r.owner, r.walking, r.shaping = r, r.walk, r.shaper.Visit
+}
+
+// walk passes the visit of the walk the widget where it is a Snapshotter, then every widget it
+// holds, mixing the type of the widget and the bounds of what it holds into the shape of the tree
+// as it measures it.
+//
+//engine:simulation
+func (r *Root) walk(widget Widget) {
+	if r.measuring {
+		r.mix(reflect.TypeOf(widget).String())
+	}
+	if snapshotter, ok := widget.(engine.Snapshotter); ok {
+		snapshotter.Snapshot(r.visiting)
+	}
+	if container, ok := widget.(Container); ok {
+		r.mixIfMeasuring("(")
+		container.VisitChildren(r.walking)
+		r.mixIfMeasuring(")")
+	}
+}
+
+// mixIfMeasuring mixes the text into the shape of the tree while the walk measures it.
+//
+//engine:simulation
+func (r *Root) mixIfMeasuring(text string) {
+	if r.measuring {
+		r.mix(text)
+	}
+}
+
+// mix mixes the bytes of the text into the shape of the tree, by 64-bit FNV-1a, the same on every
+// architecture.
+//
+//engine:simulation
+func (r *Root) mix(text string) {
+	for i := range len(text) {
+		r.tree = (r.tree ^ uint64(text[i])) * treePrime
 	}
 }
 

@@ -34,6 +34,15 @@ func (e *Expanded) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(e.Child, bounds)
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (e *Expanded) VisitChildren(visit func(widget Widget)) {
+	if e.Child != nil {
+		visit(e.Child)
+	}
+}
+
 // Draw records nothing: an expanded is only where its child is.
 func (e *Expanded) Draw(*Painter, geom.Box[float64], State) {
 }

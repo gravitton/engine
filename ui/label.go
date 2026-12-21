@@ -58,6 +58,13 @@ func (l *Label) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
 	}
 }
 
+// Snapshot passes visit the text.
+//
+//engine:simulation
+func (l *Label) Snapshot(visit func(pointer any)) {
+	visit(&l.Text)
+}
+
 // style returns the style of the label, its own or the theme's.
 //
 //engine:simulation

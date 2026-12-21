@@ -38,6 +38,17 @@ func (o *Overlay) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	}
 }
 
+// VisitChildren passes visit every child, in order, those that are nil left out.
+//
+//engine:simulation
+func (o *Overlay) VisitChildren(visit func(widget Widget)) {
+	for _, child := range o.Children {
+		if child != nil {
+			visit(child)
+		}
+	}
+}
+
 // Draw records nothing: an overlay is only where its children are.
 func (o *Overlay) Draw(*Painter, geom.Box[float64], State) {
 }

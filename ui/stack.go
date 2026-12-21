@@ -41,6 +41,17 @@ func (s *Stack) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(shown, bounds)
 }
 
+// VisitChildren passes visit every child, in order, those that are nil left out.
+//
+//engine:simulation
+func (s *Stack) VisitChildren(visit func(widget Widget)) {
+	for _, child := range s.Children {
+		if child != nil {
+			visit(child)
+		}
+	}
+}
+
 // Draw records nothing: a stack is only where its children are.
 func (s *Stack) Draw(*Painter, geom.Box[float64], State) {
 }

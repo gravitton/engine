@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Anchor)(nil)
-	_ ui.Arranger = (*ui.Anchor)(nil)
+	_ ui.Widget    = (*ui.Anchor)(nil)
+	_ ui.Arranger  = (*ui.Anchor)(nil)
+	_ ui.Container = (*ui.Anchor)(nil)
 )
 
 func TestAnchor_Measure(t *testing.T) {
@@ -70,5 +71,16 @@ func TestAnchor_Arrange(t *testing.T) {
 
 		g.Step(1)
 		assert.Nil(t, *hovered)
+	})
+}
+
+func TestAnchor_VisitChildren(t *testing.T) {
+	t.Run("passes the child", func(t *testing.T) {
+		child := &block{size: geom.SzU(4.0)}
+
+		assert.Equal(t, childrenOf(&ui.Anchor{Child: child}), []ui.Widget{child})
+	})
+	t.Run("passes none for no child", func(t *testing.T) {
+		assert.Empty(t, childrenOf(&ui.Anchor{}))
 	})
 }

@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Grid)(nil)
-	_ ui.Arranger = (*ui.Grid)(nil)
+	_ ui.Widget    = (*ui.Grid)(nil)
+	_ ui.Arranger  = (*ui.Grid)(nil)
+	_ ui.Container = (*ui.Grid)(nil)
 )
 
 func TestGrid_Measure(t *testing.T) {
@@ -66,6 +67,12 @@ func TestGrid_Arrange(t *testing.T) {
 		assert.Equal(t, boundsOf(t, g, root, grid).Size(), geom.Sz(36.0, 9))
 		assert.Equal(t, boundsOf(t, g, root, inner).Min, boundsOf(t, g, root, grid).Min.AddXY(4, 0))
 	})
+}
+
+func TestGrid_VisitChildren(t *testing.T) {
+	first, second := &block{size: geom.SzU(4.0)}, &block{size: geom.SzU(8.0)}
+
+	assert.Equal(t, childrenOf(&ui.Grid{Children: []ui.Widget{first, nil, second}}), []ui.Widget{first, second})
 }
 
 // cells returns five blocks of sizes of their own, the third of them nil.

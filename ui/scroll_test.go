@@ -13,9 +13,11 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Scroll)(nil)
-	_ ui.Arranger = (*ui.Scroll)(nil)
-	_ ui.Handler  = (*ui.Scroll)(nil)
+	_ ui.Widget          = (*ui.Scroll)(nil)
+	_ ui.Arranger        = (*ui.Scroll)(nil)
+	_ ui.Container       = (*ui.Scroll)(nil)
+	_ ui.Handler         = (*ui.Scroll)(nil)
+	_ engine.Snapshotter = (*ui.Scroll)(nil)
 )
 
 func TestScroll_Measure(t *testing.T) {
@@ -109,6 +111,17 @@ func TestScroll_Arrange(t *testing.T) {
 	})
 }
 
+func TestScroll_VisitChildren(t *testing.T) {
+	t.Run("passes the child", func(t *testing.T) {
+		child := &block{size: geom.SzU(4.0)}
+
+		assert.Equal(t, childrenOf(&ui.Scroll{Child: child}), []ui.Widget{child})
+	})
+	t.Run("passes none for no child", func(t *testing.T) {
+		assert.Empty(t, childrenOf(&ui.Scroll{}))
+	})
+}
+
 func TestScroll_Draw(t *testing.T) {
 	t.Run("draws the bar and the thumb over the part shown, while the child is longer", func(t *testing.T) {
 		scroll := &ui.Scroll{Child: &block{size: geom.Sz(40.0, 200)}, Size: geom.Sz(100.0, 50), Offset: 50}
@@ -188,4 +201,13 @@ func TestScroll_Handle(t *testing.T) {
 
 		assert.Equal(t, held, []string{"press", "release", "click"})
 	})
+}
+
+func TestScroll_Snapshot(t *testing.T) {
+	scroll := &ui.Scroll{Offset: 12}
+	capture := captureOf(scroll)
+
+	scroll.Offset = 0
+	restore(t, capture, scroll)
+	assert.Equal(t, scroll.Offset, 12.0)
 }

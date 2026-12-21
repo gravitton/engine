@@ -81,6 +81,13 @@ func (c *Checkbox) IsFocusable() bool {
 	return !c.Disabled
 }
 
+// Snapshot passes visit whether the box is checked.
+//
+//engine:simulation
+func (c *Checkbox) Snapshot(visit func(pointer any)) {
+	visit(&c.Checked)
+}
+
 // style returns the style of the checkbox, its own or the theme's.
 //
 //engine:simulation

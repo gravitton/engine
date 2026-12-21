@@ -93,6 +93,13 @@ func (s *Slider) IsFocusable() bool {
 	return !s.Disabled
 }
 
+// Snapshot passes visit the value.
+//
+//engine:simulation
+func (s *Slider) Snapshot(visit func(pointer any)) {
+	visit(&s.Value)
+}
+
 // pressKey steps the value by the arrow key of the event, toward Max by the right and the up arrow,
 // a step or a twentieth of the range without one, and stops the key; any other key it leaves.
 //

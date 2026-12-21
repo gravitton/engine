@@ -70,6 +70,17 @@ func (g *Grid) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	}
 }
 
+// VisitChildren passes visit every child, in order, those that are nil left out.
+//
+//engine:simulation
+func (g *Grid) VisitChildren(visit func(widget Widget)) {
+	for _, child := range g.Children {
+		if child != nil {
+			visit(child)
+		}
+	}
+}
+
 // Draw records nothing: a grid is only where its children are.
 func (g *Grid) Draw(*Painter, geom.Box[float64], State) {
 }

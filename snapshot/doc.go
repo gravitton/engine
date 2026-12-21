@@ -16,6 +16,11 @@
 // process alone, and the type of every value, so a restore into other values than were captured
 // fails with [ErrMismatch].
 //
+// A [Group] is a run of values whose number and types may change from tick to tick, visited before
+// and after them: a restore puts its values back while they are those captured and skips the rest
+// of the group, and a stream of the layout hashes it as one value, so state whose shape changes
+// between ticks restores and records the same as the rest.
+//
 // A stream of [HashLayout] hashes what the values are, not what they hold: their types, and the
 // kinds and names of the fields within them, the same on every architecture, so state recorded by
 // one build can be told apart from that of a build that lays it out otherwise.

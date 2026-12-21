@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Expanded)(nil)
-	_ ui.Arranger = (*ui.Expanded)(nil)
+	_ ui.Widget    = (*ui.Expanded)(nil)
+	_ ui.Arranger  = (*ui.Expanded)(nil)
+	_ ui.Container = (*ui.Expanded)(nil)
 )
 
 func TestExpanded_Measure(t *testing.T) {
@@ -62,6 +63,17 @@ func TestExpanded_Arrange(t *testing.T) {
 
 		g.Step(1)
 		assert.Equal(t, boundsOf(t, g, root, expanded).Size().Width, 640.0)
+	})
+}
+
+func TestExpanded_VisitChildren(t *testing.T) {
+	t.Run("passes the child", func(t *testing.T) {
+		child := &block{size: geom.SzU(4.0)}
+
+		assert.Equal(t, childrenOf(&ui.Expanded{Child: child}), []ui.Widget{child})
+	})
+	t.Run("passes none for no child", func(t *testing.T) {
+		assert.Empty(t, childrenOf(&ui.Expanded{}))
 	})
 }
 

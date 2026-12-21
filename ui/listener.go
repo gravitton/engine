@@ -33,6 +33,15 @@ func (l *Listener) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(l.Child, bounds)
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (l *Listener) VisitChildren(visit func(widget Widget)) {
+	if l.Child != nil {
+		visit(l.Child)
+	}
+}
+
 // Draw records nothing: a listener is only where its child is.
 func (l *Listener) Draw(*Painter, geom.Box[float64], State) {
 }

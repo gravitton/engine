@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Stack)(nil)
-	_ ui.Arranger = (*ui.Stack)(nil)
+	_ ui.Widget    = (*ui.Stack)(nil)
+	_ ui.Arranger  = (*ui.Stack)(nil)
+	_ ui.Container = (*ui.Stack)(nil)
 )
 
 func TestStack_Measure(t *testing.T) {
@@ -73,4 +74,10 @@ func TestStack_Arrange(t *testing.T) {
 			assert.False(t, laid)
 		})
 	}
+}
+
+func TestStack_VisitChildren(t *testing.T) {
+	first, second := &block{size: geom.SzU(4.0)}, &block{size: geom.SzU(8.0)}
+
+	assert.Equal(t, childrenOf(&ui.Stack{Children: []ui.Widget{first, nil, second}}), []ui.Widget{first, second})
 }

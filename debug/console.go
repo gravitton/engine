@@ -8,6 +8,7 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/ui"
+	geom "github.com/gravitton/geometry"
 )
 
 // keptLines is how many lines the console keeps of what it answered, the newest.
@@ -35,7 +36,7 @@ type Console struct {
 	Toggle input.Key
 
 	root     ui.Root
-	log      ui.Label
+	log      answers
 	prompt   ui.Label
 	field    ui.TextField
 	style    ui.TextFieldStyle
@@ -76,19 +77,28 @@ func (c *Console) IsShown() bool {
 	return c.shown
 }
 
-// Snapshot passes whether the console is shown, and the state of its widgets.
+// Snapshot passes whether the console is shown, and the state of its interface and its line,
+// building the interface first where no tick has, so every snapshot walks the same tree.
 func (c *Console) Snapshot(visit func(pointer any)) {
+	if c.root.Child == nil {
+		c.build()
+	}
+
 	visit(&c.shown)
 	c.root.Snapshot(visit)
-	c.field.Snapshot(visit)
 }
 
-// Tick shows or hides the console where its toggle is pressed, which types nothing into it, and
-// hands a console shown the keys and the text typed, its line keeping the focus, and runs the line
-// by Enter, printing what it answers in a tick run live alone.
+// Tick builds the interface of the console where nothing has, shows or hides the console where its
+// toggle is pressed, which types nothing into it, and hands a console shown the keys and the text
+// typed, its line keeping the focus, and runs the line by Enter, printing what it answers in a tick
+// run live alone.
 //
 //engine:simulation
 func (c *Console) Tick(context *engine.Context) {
+	if c.root.Child == nil {
+		c.build()
+	}
+
 	keys := context.Input.Keys
 	if keys.Pressed.Contains(c.toggle()) {
 		c.shown = !c.shown
@@ -98,9 +108,6 @@ func (c *Console) Tick(context *engine.Context) {
 		return
 	}
 
-	if c.root.Child == nil {
-		c.build()
-	}
 	if c.root.Focused() == nil {
 		c.root.Focus(&c.field)
 	}
@@ -152,7 +159,7 @@ func (c *Console) toggle() input.Key {
 //
 //engine:simulation
 func (c *Console) build() {
-	c.log = ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logOf()}
+	c.log = answers{label: ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logOf()}}
 	c.prompt = ui.Label{Align: ui.AlignStart, Text: "> "}
 	c.field.Style = &c.style
 	c.root.Child = &ui.Anchor{Y: ui.AlignStart, X: ui.AlignFill, Child: &ui.Panel{Child: &ui.Column{
@@ -231,7 +238,7 @@ func (c *Console) print(text string) {
 		c.lines = slices.Delete(c.lines, 0, len(c.lines)-keptLines)
 	}
 
-	c.log.Text = c.logOf()
+	c.log.label.Text = c.logOf()
 }
 
 // logOf returns the text of the lines the console shows, or the hint to type help before any.
@@ -262,4 +269,22 @@ func (c *Console) names() string {
 type command struct {
 	name string
 	run  Command
+}
+
+// answers is the label of the lines the console answered, which passes no snapshot: the lines are
+// printed live alone, and kept by no capture.
+type answers struct {
+	label ui.Label
+}
+
+// Measure returns the size of the label.
+//
+//engine:simulation
+func (a *answers) Measure(layout *ui.Layout, available geom.Size[float64]) geom.Size[float64] {
+	return a.label.Measure(layout, available)
+}
+
+// Draw records the label.
+func (a *answers) Draw(painter *ui.Painter, bounds geom.Box[float64], state ui.State) {
+	a.label.Draw(painter, bounds, state)
 }

@@ -568,6 +568,177 @@ func TestStream_Visit(t *testing.T) {
 			errSink = restored.Err()
 		}, 0)
 	})
+	t.Run("hashes the values of a group as it hashes them outside one", func(t *testing.T) {
+		first, second := int32(3), "text"
+		var group snapshot.Group
+		var grouped, bare snapshot.Stream
+		grouped.Visit(&group)
+		grouped.Visit(&first)
+		grouped.Visit(&second)
+		grouped.Visit(&group)
+		bare.Visit(&first)
+		bare.Visit(&second)
+
+		assert.Equal(t, grouped.Sum(), bare.Sum())
+	})
+	t.Run("hashes the layout of a group as one value, whatever it holds", func(t *testing.T) {
+		count, speed := int32(3), 1.5
+		layout := func(values ...any) uint64 {
+			var group snapshot.Group
+			stream := snapshot.HashLayout()
+			stream.Visit(&group)
+			for _, value := range values {
+				stream.Visit(value)
+			}
+			stream.Visit(&group)
+			stream.Visit(&count)
+
+			return stream.Sum()
+		}
+
+		assert.Equal(t, layout(&count, &speed), layout(&speed))
+		assert.NotEqual(t, layout(), layoutOf(count))
+	})
+	t.Run("restores a group into values laid out as those captured", func(t *testing.T) {
+		count, text, after := int32(3), "text", 1.5
+		capture := capturedGroup(&count, &text, &after)
+
+		var restoredCount int32
+		var restoredText string
+		var restoredAfter float64
+		var group snapshot.Group
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&restoredText)
+		restored.Visit(&group)
+		restored.Visit(&restoredAfter)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredCount, count)
+		assert.Equal(t, restoredText, text)
+		assert.Equal(t, restoredAfter, after)
+	})
+	t.Run("restores the values of a group while they match, skips the rest and goes on after it", func(t *testing.T) {
+		count, text, after := int32(3), "text", 1.5
+		capture := capturedGroup(&count, &text, &after)
+
+		var restoredCount int32
+		restoredSpeed, restoredAfter := 7.0, 0.0
+		var group snapshot.Group
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&restoredSpeed)
+		restored.Visit(&group)
+		restored.Visit(&restoredAfter)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredCount, count)
+		assert.Equal(t, restoredSpeed, 7.0)
+		assert.Equal(t, restoredAfter, after)
+	})
+	t.Run("restores a group grown or shrunk as far as it matches", func(t *testing.T) {
+		count, text, after := int32(3), "text", 1.5
+		capture := capturedGroup(&count, &text, &after)
+
+		var restoredCount, extra int32
+		var restoredText string
+		var restoredAfter float64
+		var group snapshot.Group
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&restoredText)
+		restored.Visit(&extra)
+		restored.Visit(&group)
+		restored.Visit(&restoredAfter)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredText, text)
+		assert.Equal(t, restoredAfter, after)
+
+		restoredCount, restoredAfter = 0, 0
+		restored = snapshot.RestoreFrom(&capture)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&group)
+		restored.Visit(&restoredAfter)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredCount, count)
+		assert.Equal(t, restoredAfter, after)
+	})
+	t.Run("restores a group within a group", func(t *testing.T) {
+		outer, inner, after := int32(1), int32(2), int32(3)
+		var outside, inside snapshot.Group
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Visit(&outside)
+		captured.Visit(&outer)
+		captured.Visit(&inside)
+		captured.Visit(&inner)
+		captured.Visit(&inside)
+		captured.Visit(&outside)
+		captured.Visit(&after)
+
+		var restoredOuter, restoredAfter int32
+		restoredSpeed := 7.0
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&outside)
+		restored.Visit(&restoredOuter)
+		restored.Visit(&inside)
+		restored.Visit(&restoredSpeed)
+		restored.Visit(&inside)
+		restored.Visit(&outside)
+		restored.Visit(&restoredAfter)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredOuter, outer)
+		assert.Equal(t, restoredSpeed, 7.0)
+		assert.Equal(t, restoredAfter, after)
+	})
+	t.Run("fails a restore of a group where the capture holds another value, and of a value where it holds a group", func(t *testing.T) {
+		count := int32(3)
+		restoredCount := int32(0)
+		var group snapshot.Group
+		plain := captureOf(count)
+		restored := snapshot.RestoreFrom(&plain)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&group)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+
+		grouped := capturedGroup(&count)
+		restored = snapshot.RestoreFrom(&grouped)
+		restored.Visit(&restoredCount)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+	})
+	t.Run("keeps a restore that failed before a group failed past it", func(t *testing.T) {
+		count, after := int32(3), int32(4)
+		capture := capturedGroup(&count, &after)
+
+		var wrong float64
+		var restoredCount, restoredAfter int32
+		var group snapshot.Group
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&wrong)
+		restored.Visit(&group)
+		restored.Visit(&restoredCount)
+		restored.Visit(&group)
+		restored.Visit(&restoredAfter)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, restoredAfter, int32(0))
+	})
+	t.Run("captures a group into a capture with room, allocating nothing", func(t *testing.T) {
+		count := int32(3)
+		var group snapshot.Group
+		var capture snapshot.Capture
+		capturing := func() {
+			captured := snapshot.CaptureTo(&capture)
+			captured.Visit(&group)
+			captured.Visit(&count)
+			captured.Visit(&group)
+		}
+		capturing()
+
+		assert.Allocates(t, capturing, 0)
+	})
 }
 
 func TestStream_Sum(t *testing.T) {
@@ -674,6 +845,21 @@ func TestStream_Err(t *testing.T) {
 		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
 		assert.Equal(t, value, int64(1))
 	})
+}
+
+// capturedGroup returns the capture of the values within a group, the last after it.
+func capturedGroup(values ...any) snapshot.Capture {
+	var group snapshot.Group
+	var capture snapshot.Capture
+	captured := snapshot.CaptureTo(&capture)
+	captured.Visit(&group)
+	for _, value := range values[:len(values)-1] {
+		captured.Visit(value)
+	}
+	captured.Visit(&group)
+	captured.Visit(values[len(values)-1])
+
+	return capture
 }
 
 // visitOf visits the zero value of the type.

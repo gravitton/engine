@@ -40,6 +40,15 @@ func (a *Anchor) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(a.Child, geom.BoxFromMin(geom.Pt(x, y).Round(), geom.Sz(width, height)))
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (a *Anchor) VisitChildren(visit func(widget Widget)) {
+	if a.Child != nil {
+		visit(a.Child)
+	}
+}
+
 // Draw records nothing: an anchor is only where its child is.
 func (a *Anchor) Draw(*Painter, geom.Box[float64], State) {
 }

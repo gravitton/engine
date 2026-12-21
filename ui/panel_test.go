@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Panel)(nil)
-	_ ui.Arranger = (*ui.Panel)(nil)
-	_ ui.Handler  = (*ui.Panel)(nil)
+	_ ui.Widget    = (*ui.Panel)(nil)
+	_ ui.Arranger  = (*ui.Panel)(nil)
+	_ ui.Container = (*ui.Panel)(nil)
+	_ ui.Handler   = (*ui.Panel)(nil)
 )
 
 func TestPanel_Measure(t *testing.T) {
@@ -53,6 +54,17 @@ func TestPanel_Arrange(t *testing.T) {
 
 	g.Step(1)
 	assert.Equal(t, boundsOf(t, g, root, child), boundsOf(t, g, root, panel).Inset(geom.PadU(4.0)))
+}
+
+func TestPanel_VisitChildren(t *testing.T) {
+	t.Run("passes the child", func(t *testing.T) {
+		child := &block{size: geom.SzU(4.0)}
+
+		assert.Equal(t, childrenOf(&ui.Panel{Child: child}), []ui.Widget{child})
+	})
+	t.Run("passes none for no child", func(t *testing.T) {
+		assert.Empty(t, childrenOf(&ui.Panel{}))
+	})
 }
 
 func TestPanel_Draw(t *testing.T) {

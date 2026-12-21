@@ -27,6 +27,17 @@ func (c *Column) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	c.flex().arrange(layout, bounds)
 }
 
+// VisitChildren passes visit every child, in order, those that are nil left out.
+//
+//engine:simulation
+func (c *Column) VisitChildren(visit func(widget Widget)) {
+	for _, child := range c.Children {
+		if child != nil {
+			visit(child)
+		}
+	}
+}
+
 // Draw records nothing: a column is only where its children are.
 func (c *Column) Draw(*Painter, geom.Box[float64], State) {
 }

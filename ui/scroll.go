@@ -63,6 +63,15 @@ func (s *Scroll) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.restore(clip, clipped)
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (s *Scroll) VisitChildren(visit func(widget Widget)) {
+	if s.Child != nil {
+		visit(s.Child)
+	}
+}
+
 // Draw records the bar along the right edge of the bounds and the thumb over the part of it the
 // scroll shows, while the child is longer than the scroll.
 func (s *Scroll) Draw(painter *Painter, bounds geom.Box[float64], _ State) {
@@ -97,6 +106,13 @@ func (s *Scroll) Handle(event *Event) {
 
 	event.Stop()
 	s.Offset = offset
+}
+
+// Snapshot passes visit how far the child is scrolled.
+//
+//engine:simulation
+func (s *Scroll) Snapshot(visit func(pointer any)) {
+	visit(&s.Offset)
 }
 
 // style returns the style of the scroll, its own or the theme's.

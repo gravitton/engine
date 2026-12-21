@@ -28,8 +28,12 @@
 //
 // A tick may run again from a history, so a scene that keeps one passes its stream to
 // [Root.Snapshot], which keeps the widgets hovered, pressed and focused as where the last tick laid
-// them out and the key it repeats, and to the Snapshot of each [TextField] and [TextArea] it holds,
-// beside its other state; the root gives a restore back to the tree laid out as when captured.
+// them out, the key it repeats, and the state of every widget laid out that passes its own: the
+// value of a [Slider], whether a [Checkbox] is checked, the text of a [Label], the text and the
+// caret of a [TextField] and a [TextArea], and how far a [Scroll] is scrolled. The root gives a
+// restore back to the tree laid out as when captured, and leaves a tree of another shape, of
+// other widgets or holding others, as it is. The text of a label is state too, so a label of what a
+// tick does not decide is a widget of the game that passes no snapshot.
 //
 // Positions and sizes are in points of the screen, and the bounds of every widget are in the
 // coordinates of the screen, never of the widget holding it.

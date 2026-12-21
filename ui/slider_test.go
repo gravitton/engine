@@ -13,9 +13,10 @@ import (
 )
 
 var (
-	_ ui.Widget    = (*ui.Slider)(nil)
-	_ ui.Handler   = (*ui.Slider)(nil)
-	_ ui.Focusable = (*ui.Slider)(nil)
+	_ ui.Widget          = (*ui.Slider)(nil)
+	_ ui.Handler         = (*ui.Slider)(nil)
+	_ ui.Focusable       = (*ui.Slider)(nil)
+	_ engine.Snapshotter = (*ui.Slider)(nil)
 )
 
 func TestSlider_Measure(t *testing.T) {
@@ -194,6 +195,15 @@ func TestSlider_IsFocusable(t *testing.T) {
 	t.Run("false while disabled", func(t *testing.T) {
 		assert.False(t, (&ui.Slider{Disabled: true}).IsFocusable())
 	})
+}
+
+func TestSlider_Snapshot(t *testing.T) {
+	slider := &ui.Slider{Max: 1, Value: 0.5}
+	capture := captureOf(slider)
+
+	slider.Value = 1
+	restore(t, capture, slider)
+	assert.Equal(t, slider.Value, 0.5)
 }
 
 // coveredBy returns the box the sprites of the commands cover together.

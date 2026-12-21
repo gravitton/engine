@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Sized)(nil)
-	_ ui.Arranger = (*ui.Sized)(nil)
+	_ ui.Widget    = (*ui.Sized)(nil)
+	_ ui.Arranger  = (*ui.Sized)(nil)
+	_ ui.Container = (*ui.Sized)(nil)
 )
 
 func TestSized_Measure(t *testing.T) {
@@ -48,4 +49,15 @@ func TestSized_Arrange(t *testing.T) {
 
 	g.Step(1)
 	assert.Equal(t, boundsOf(t, g, root, child), boundsOf(t, g, root, sized))
+}
+
+func TestSized_VisitChildren(t *testing.T) {
+	t.Run("passes the child", func(t *testing.T) {
+		child := &block{size: geom.SzU(4.0)}
+
+		assert.Equal(t, childrenOf(&ui.Sized{Child: child}), []ui.Widget{child})
+	})
+	t.Run("passes none for no child", func(t *testing.T) {
+		assert.Empty(t, childrenOf(&ui.Sized{}))
+	})
 }

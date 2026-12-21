@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Column)(nil)
-	_ ui.Arranger = (*ui.Column)(nil)
+	_ ui.Widget    = (*ui.Column)(nil)
+	_ ui.Arranger  = (*ui.Column)(nil)
+	_ ui.Container = (*ui.Column)(nil)
 )
 
 func TestColumn_Measure(t *testing.T) {
@@ -71,4 +72,10 @@ func TestColumn_Arrange(t *testing.T) {
 		corner := boundsOf(t, g, root, narrow).Min
 		assert.Equal(t, corner, corner.Round())
 	})
+}
+
+func TestColumn_VisitChildren(t *testing.T) {
+	first, second := &block{size: geom.SzU(4.0)}, &block{size: geom.SzU(8.0)}
+
+	assert.Equal(t, childrenOf(&ui.Column{Children: []ui.Widget{first, nil, second}}), []ui.Widget{first, second})
 }

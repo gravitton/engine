@@ -16,6 +16,11 @@ const (
 	// hashOffset and hashPrime are the offset basis and the prime of 64-bit FNV-1a.
 	hashOffset = 14695981039346656037
 	hashPrime  = 1099511628211
+	// groupSize is the bytes a capture keeps of the size of a group: how many values it holds and
+	// how many bytes they take.
+	groupSize = 16
+	// groupLayout is what a stream of the layout hashes of a group, whatever it holds.
+	groupLayout = 0x67726f7570
 )
 
 // The modes of a stream.
@@ -42,6 +47,9 @@ type Stream struct {
 	offset int
 	// failed reports whether a restoring stream met a value the capture does not hold next.
 	failed bool
+	// grouped is how many groups a stream of the layout is within, whose values it hashes nothing
+	// of.
+	grouped int
 }
 
 // HashLayout returns a stream that hashes how the values it visits are laid out, not what they
@@ -94,13 +102,18 @@ func (s *Stream) Text(text *string) {
 
 // Visit visits the value the pointer points to, a slice as Slice does, a string as Text does and
 // any other as Value does, so a value visited by one is restored by the other; a string of a type
-// of its own is visited as of that type, which a value Text captured does not restore into. It
-// panics with ErrNotPointer for anything but a pointer, and with ErrNotPlain for a value that is
-// not plain data.
+// of its own is visited as of that type, which a value Text captured does not restore into; a
+// Group opens or closes the group. It panics with ErrNotPointer for anything but a pointer, and
+// with ErrNotPlain for a value that is not plain data.
 func (s *Stream) Visit(pointer any) {
 	value := reflect.ValueOf(pointer)
 	if value.Kind() != reflect.Pointer {
 		panic(errors.Wrap(ErrNotPointer).WithField("kind", value.Kind().String()))
+	}
+
+	if group, ok := pointer.(*Group); ok {
+		s.group(group)
+		return
 	}
 
 	target := value.Elem()
@@ -122,13 +135,71 @@ func (s *Stream) Sum() uint64 {
 
 // Err returns ErrMismatch for a restoring stream that visited other values than its capture
 // holds: one of another type, more values or fewer. A restore stops at the first value of another
-// type or beyond the capture, and leaves it and every value after it as it was.
+// type or beyond the capture, and leaves it and every value after it as it was, but for a value
+// within a group, which skips the rest of the group and goes on after it with no error.
 func (s *Stream) Err() error {
 	if s.mode == modeRestore && (s.failed || s.restored != len(s.capture.types)) {
 		return ErrMismatch
 	}
 
 	return nil
+}
+
+// group opens the group at its first visit and closes it at its second. A capture records how
+// many values and bytes the group holds, a restore reads them as it opens the group and skips to
+// its end as it closes it, forgiving a value within it the capture does not hold, and a stream of
+// the layout hashes the group as one value, none of what it holds.
+func (s *Stream) group(group *Group) {
+	group.open = !group.open
+	switch s.mode {
+	case modeHash:
+	case modeHashLayout:
+		if group.open {
+			s.hash = s.hash.word(groupLayout)
+			s.grouped++
+			return
+		}
+		s.grouped--
+	case modeCapture:
+		s.captureGroup(group)
+	case modeRestore:
+		s.restoreGroup(group)
+	}
+}
+
+// captureGroup records the group as it opens, with room for its size, and its size as it closes:
+// the values it holds and their bytes.
+func (s *Stream) captureGroup(group *Group) {
+	if group.open {
+		s.capture.types = append(s.capture.types, reflect.TypeFor[Group]())
+		group.values, group.bytes = len(s.capture.types), len(s.capture.data)
+		s.capture.data = append(s.capture.data, make([]byte, groupSize)...)
+		return
+	}
+
+	header := s.capture.data[group.bytes:]
+	binary.LittleEndian.PutUint64(header, uint64(len(s.capture.types)-group.values))
+	binary.LittleEndian.PutUint64(header[8:], uint64(len(s.capture.data)-group.bytes-groupSize))
+}
+
+// restoreGroup reads the size of the group as it opens, where the capture holds one next, and goes
+// on past what the group holds as it closes, failing again only where the stream failed before it
+// or the capture held no group.
+func (s *Stream) restoreGroup(group *Group) {
+	if group.open {
+		group.failed = s.failed
+		if !s.begin(reflect.TypeFor[Group]()) {
+			group.values, group.bytes, group.failed = s.restored, s.offset, true
+			return
+		}
+		header := s.capture.data[s.offset:]
+		s.offset += groupSize
+		group.values = s.restored + int(binary.LittleEndian.Uint64(header))
+		group.bytes = s.offset + int(binary.LittleEndian.Uint64(header[8:]))
+		return
+	}
+
+	s.restored, s.offset, s.failed = group.values, group.bytes, group.failed
 }
 
 // slice visits the slice the value is: its length and its elements, a restore setting the length
@@ -175,7 +246,9 @@ func (s *Stream) begin(t reflect.Type) bool {
 	switch s.mode {
 	case modeHash:
 	case modeHashLayout:
-		s.hash = s.hash.word(layoutHashOf(t))
+		if s.grouped == 0 {
+			s.hash = s.hash.word(layoutHashOf(t))
+		}
 		return false
 	case modeCapture:
 		s.capture.types = append(s.capture.types, t)

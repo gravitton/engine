@@ -6,12 +6,16 @@ import (
 	"testing"
 
 	"github.com/gravitton/assert"
+	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
 )
 
-var _ ui.Widget = (*ui.Label)(nil)
+var (
+	_ ui.Widget          = (*ui.Label)(nil)
+	_ engine.Snapshotter = (*ui.Label)(nil)
+)
 
 func TestLabel_Measure(t *testing.T) {
 	cases := []struct {
@@ -101,6 +105,15 @@ func TestLabel_Draw(t *testing.T) {
 			assert.Equal(t, corner, corner.Round())
 		}
 	})
+}
+
+func TestLabel_Snapshot(t *testing.T) {
+	label := &ui.Label{Text: "one"}
+	capture := captureOf(label)
+
+	label.Text = "two"
+	restore(t, capture, label)
+	assert.Equal(t, label.Text, "one")
 }
 
 // tints returns the tints of the commands, in the order recorded.

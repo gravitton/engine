@@ -17,6 +17,14 @@ type Arranger interface {
 	Arrange(layout *Layout, bounds geom.Box[float64])
 }
 
+// Container is a widget that holds others, which Root walks to pass the state of every widget of
+// its tree: a widget of a game that holds others implements it, or the state of those it holds is
+// not passed.
+type Container interface {
+	// VisitChildren passes visit every child of the widget, in the order it holds them.
+	VisitChildren(visit func(widget Widget))
+}
+
 // Handler is a widget handed events: those of the pointer over it, and of the keys and the text
 // typed while it has the focus, each then, but for an enter, a leave, a focus or a blur, handed to
 // every handler holding it, until one stops it.

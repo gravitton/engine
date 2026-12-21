@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	_ ui.Widget   = (*ui.Overlay)(nil)
-	_ ui.Arranger = (*ui.Overlay)(nil)
+	_ ui.Widget    = (*ui.Overlay)(nil)
+	_ ui.Arranger  = (*ui.Overlay)(nil)
+	_ ui.Container = (*ui.Overlay)(nil)
 )
 
 func TestOverlay_Measure(t *testing.T) {
@@ -41,4 +42,10 @@ func TestOverlay_Arrange(t *testing.T) {
 		g.Step(1)
 		assert.Equal[ui.Widget](t, *hovered, top)
 	})
+}
+
+func TestOverlay_VisitChildren(t *testing.T) {
+	first, second := &block{size: geom.SzU(4.0)}, &block{size: geom.SzU(8.0)}
+
+	assert.Equal(t, childrenOf(&ui.Overlay{Children: []ui.Widget{first, nil, second}}), []ui.Widget{first, second})
 }

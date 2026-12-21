@@ -38,6 +38,15 @@ func (s *Sized) Arrange(layout *Layout, bounds geom.Box[float64]) {
 	layout.Arrange(s.Child, bounds)
 }
 
+// VisitChildren passes visit the child, where there is one.
+//
+//engine:simulation
+func (s *Sized) VisitChildren(visit func(widget Widget)) {
+	if s.Child != nil {
+		visit(s.Child)
+	}
+}
+
 // Draw records nothing: a sized is only where its child is.
 func (s *Sized) Draw(*Painter, geom.Box[float64], State) {
 }

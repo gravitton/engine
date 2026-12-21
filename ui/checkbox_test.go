@@ -12,9 +12,10 @@ import (
 )
 
 var (
-	_ ui.Widget    = (*ui.Checkbox)(nil)
-	_ ui.Handler   = (*ui.Checkbox)(nil)
-	_ ui.Focusable = (*ui.Checkbox)(nil)
+	_ ui.Widget          = (*ui.Checkbox)(nil)
+	_ ui.Handler         = (*ui.Checkbox)(nil)
+	_ ui.Focusable       = (*ui.Checkbox)(nil)
+	_ engine.Snapshotter = (*ui.Checkbox)(nil)
 )
 
 func TestCheckbox_Measure(t *testing.T) {
@@ -126,4 +127,13 @@ func TestCheckbox_IsFocusable(t *testing.T) {
 	t.Run("false while disabled", func(t *testing.T) {
 		assert.False(t, (&ui.Checkbox{Disabled: true}).IsFocusable())
 	})
+}
+
+func TestCheckbox_Snapshot(t *testing.T) {
+	box := &ui.Checkbox{Checked: true}
+	capture := captureOf(box)
+
+	box.Checked = false
+	restore(t, capture, box)
+	assert.True(t, box.Checked)
 }

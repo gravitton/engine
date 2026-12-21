@@ -736,18 +736,89 @@ func TestRoot_Snapshot(t *testing.T) {
 		held := input.State{Mouse: input.Mouse{Cursor: geom.Pt(1.0, 1), Held: input.SetOf(input.MouseButtonLeft)}}
 		assert.True(t, root.Claim(held).Contains(input.DeviceMouse))
 	})
-	t.Run("allocates nothing", func(t *testing.T) {
-		button := &ui.Button{Text: "One"}
-		g, root := start(t, centered(button))
-		root.Focus(button)
+	t.Run("passes the state of every widget of the tree, in the order held", func(t *testing.T) {
+		field, slider, box, label := &ui.TextField{Text: "one"}, &ui.Slider{Max: 1, Value: 0.5}, &ui.Checkbox{Checked: true}, &ui.Label{Text: "two"}
+		g, root := start(t, centered(&ui.Column{Children: []ui.Widget{field, slider, box, label}}))
 		g.Step(1)
 		capture := captureOf(root)
 
+		field.Text, slider.Value, box.Checked, label.Text = "", 0, false, ""
+		restore(t, capture, root)
+		assert.Equal(t, field.Text, "one")
+		assert.Equal(t, slider.Value, 0.5)
+		assert.True(t, box.Checked)
+		assert.Equal(t, label.Text, "two")
+	})
+	t.Run("passes no widget of no tree", func(t *testing.T) {
+		restore(t, captureOf(&ui.Root{}), &ui.Root{})
+	})
+	t.Run("passes the widgets of the tree before it is laid out", func(t *testing.T) {
+		slider := &ui.Slider{Max: 1, Value: 0.5}
+		root := &ui.Root{Child: &ui.Anchor{Child: slider}}
+		capture := captureOf(root)
+
+		slider.Value = 1
+		restore(t, capture, root)
+		assert.Equal(t, slider.Value, 0.5)
+	})
+	t.Run("leaves the widgets of a tree of another shape as they are, and restores the state after it", func(t *testing.T) {
+		first, second := &ui.Slider{Max: 1, Value: 0.5}, &ui.Slider{Max: 1, Value: 0.25}
+		column := &ui.Column{Children: []ui.Widget{first, second}}
+		g, root := start(t, centered(column))
+		g.Step(1)
+		capture := &snapshot.Capture{}
+		captured := snapshot.CaptureTo(capture)
+		root.Snapshot(captured.Visit)
+		after := 7
+		captured.Visit(&after)
+
+		box := &ui.Checkbox{}
+		column.Children = []ui.Widget{first, box}
+		g.Step(1)
+		first.Value, box.Checked, after = 0, true, 0
+		restored := snapshot.RestoreFrom(capture)
+		root.Snapshot(restored.Visit)
+		restored.Visit(&after)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, first.Value, 0.0)
+		assert.True(t, box.Checked)
+		assert.Equal(t, after, 7)
+	})
+	t.Run("leaves the widgets of a tree that holds the same values otherwise as they are", func(t *testing.T) {
+		label := &ui.Label{Text: "one"}
+		root := &ui.Root{Child: &ui.Anchor{Child: label}}
+		capture := captureOf(root)
+
+		root.Child = &ui.Anchor{Child: &ui.Sized{Child: label}}
+		label.Text = "two"
+		restore(t, capture, root)
+		assert.Equal(t, label.Text, "two")
+	})
+	t.Run("passes the widgets of a copy of a root snapshotted before", func(t *testing.T) {
+		slider := &ui.Slider{Max: 1, Value: 0.5}
+		root := ui.Root{Child: &ui.Anchor{Child: slider}}
+		captureOf(&root)
+		copied := root
+		capture := captureOf(&copied)
+
+		slider.Value = 1
+		restore(t, capture, &copied)
+		assert.Equal(t, slider.Value, 0.5)
+	})
+	t.Run("allocates nothing through visitors bound once", func(t *testing.T) {
+		field := &ui.TextField{Text: "one"}
+		g, root := start(t, centered(&ui.Column{Children: []ui.Widget{field, &ui.Slider{Max: 1}, &ui.Label{Text: "two"}}}))
+		root.Focus(field)
+		g.Step(1)
+		capture := captureOf(root)
+		var captured, restored snapshot.Stream
+		capturing, restoring := captured.Visit, restored.Visit
+
 		assert.Allocates(t, func() {
-			captured := snapshot.CaptureTo(capture)
-			root.Snapshot(captured.Visit)
-			restored := snapshot.RestoreFrom(capture)
-			root.Snapshot(restored.Visit)
+			captured = snapshot.CaptureTo(capture)
+			root.Snapshot(capturing)
+			restored = snapshot.RestoreFrom(capture)
+			root.Snapshot(restoring)
 		}, 0)
 	})
 }
@@ -758,6 +829,16 @@ func restore(t *testing.T, capture *snapshot.Capture, value engine.Snapshotter) 
 	stream := snapshot.RestoreFrom(capture)
 	value.Snapshot(stream.Visit)
 	assert.NoError(t, stream.Err())
+}
+
+// childrenOf returns the children the container passes, in the order passed.
+func childrenOf(container ui.Container) []ui.Widget {
+	var children []ui.Widget
+	container.VisitChildren(func(widget ui.Widget) {
+		children = append(children, widget)
+	})
+
+	return children
 }
 
 // host is a scene of a root, whose tick the test may pause, or have the root left and then pause.
@@ -792,7 +873,6 @@ type rewound struct {
 
 func (r *rewound) Snapshot(visit func(pointer any)) {
 	r.root.Snapshot(visit)
-	r.field.Snapshot(visit)
 }
 
 func (r *rewound) Tick(context *engine.Context) {
