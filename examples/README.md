@@ -75,9 +75,9 @@ hundred lines in files split by subject, its README showing which steps it uses 
     black multiplied, cut at its edges and faded to gray: blends, filters, clips and effects.
 24. [animation](tutorial/24-animation) – a walker standing, walking and waving: the frames of a
     sheet played in ticks, the animation switched by what the walker does.
-25. [assets](tutorial/25-assets) – a walker standing, walking and waving beside a crate and a
-    barrel, and a knock on a click: pictures, sounds and atlases loaded from files, and a file
-    changed while it runs shown at once.
+25. [assets](tutorial/25-assets) – a campfire between a crate and a barrel, blazing up as a click
+    throws a log on: pictures, sounds and atlases loaded from files, and a file changed while it
+    runs shown at once.
 26. [ecs](tutorial/26-ecs) – fireworks: rockets rising and bursting into rings of sparks that fall
     and burn out: entities of components, systems that range queries of them, and entities ended
     and made while ranged.

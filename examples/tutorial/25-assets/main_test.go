@@ -20,63 +20,86 @@ import (
 )
 
 func TestScene(t *testing.T) {
-	t.Run("plays the walker standing, walking and waving side by side", func(t *testing.T) {
+	t.Run("burns the fire frame by frame", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Files: files()}, setup)
 
 		g.Step(1)
-		assert.Equal(t, cells(g), []geom.Point[int]{geom.Pt(0, 0), geom.Pt(0, 1), geom.Pt(0, 2)})
-		g.Step(8)
-		assert.Equal(t, cells(g), []geom.Point[int]{geom.Pt(0, 0), geom.Pt(1, 1), geom.Pt(1, 2)})
-		g.Step(22)
-		assert.Equal(t, cells(g), []geom.Point[int]{geom.Pt(1, 0), geom.Pt(3, 1), geom.Pt(1, 2)})
+		assert.Equal(t, flame(g), geom.Pt(0, 0))
+		g.Step(9)
+		assert.Equal(t, flame(g), geom.Pt(1, 0))
+		assert.Equal(t, ticksPerFrame(g), 9)
 	})
-	t.Run("stands the crate and the barrel between them", func(t *testing.T) {
+	t.Run("stands the crate, the fire and the barrel on one ground", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Files: files()}, setup)
 		g.Step(1)
 
-		crate, barrel := g.Commands()[4], g.Commands()[5]
+		crate, fire, barrel := g.Commands()[1], g.Commands()[2], g.Commands()[3]
 		assert.Equal(t, crate.Sprite.Region, geom.BoxFromSize(geom.Sz(16, 16)))
 		assert.Equal(t, barrel.Sprite.Region, geom.BoxFromMin(geom.Pt(16, 0), geom.Sz(12, 16)))
 		assert.Equal(t, enginetest.Center(crate).Y, enginetest.Center(barrel).Y)
+		assert.Equal(t, enginetest.Center(fire).Y, enginetest.Center(crate).Y-4*zoom)
 	})
-	t.Run("knocks on a click", func(t *testing.T) {
+	t.Run("knocks and blazes up on a click, and burns again once the blaze has played through", func(t *testing.T) {
 		g := enginetest.Start(t, engine.Config{Files: files()}, setup)
 
 		g.Step(1)
 		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
 		g.Step(1)
-
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
 		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1}})
+		assert.Equal(t, flame(g), geom.Pt(0, 1))
+		g.Step(23)
+		assert.Equal(t, flame(g), geom.Pt(3, 1))
+		g.Step(1)
+		assert.Equal(t, flame(g), geom.Pt(0, 0))
 	})
-	t.Run("times the walker anew as its second sheet is copied in while it runs", func(t *testing.T) {
+	t.Run("blazes up anew on a click during a blaze", func(t *testing.T) {
+		g := enginetest.Start(t, engine.Config{Files: files()}, setup)
+
+		g.Step(1)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		g.Step(18)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		g.Input.MouseButtons = input.Set[input.MouseButton]{}
+		assert.Equal(t, g.Plays(), []audio.Play{{Clip: 1}})
+		assert.Equal(t, flame(g), geom.Pt(0, 1))
+		g.Step(12)
+		assert.Equal(t, flame(g), geom.Pt(2, 1))
+	})
+	t.Run("slows the fire as its second sheet is copied in while it runs", func(t *testing.T) {
 		files := watched()
 		g := enginetest.Start(t, engine.Config{Files: files, HotReload: true}, setup)
 		g.Step(1)
 
-		touch(files, "walker.json", variant(t, "walker-2.json"))
+		touch(files, "fire.json", variant(t, "fire-2.json"))
 		g.Input.Elapsed = time.Second / 2
 		g.Step(1)
-		assert.Equal(t, cells(g)[0], geom.Pt(0, 0))
 		g.Input.Elapsed = time.Second / engine.TickRate
-		g.Step(4)
-		assert.Equal(t, cells(g)[0], geom.Pt(1, 0))
+		assert.Equal(t, ticksPerFrame(g), 24)
 	})
-	t.Run("keeps the walker of a sheet that loses a tag", func(t *testing.T) {
+	t.Run("keeps the fire of a sheet that loses a tag", func(t *testing.T) {
 		files := watched()
 		g := enginetest.Start(t, engine.Config{Files: files, HotReload: true}, setup)
 		g.Step(1)
 
-		touch(files, "walker.json", bytes.ReplaceAll(files["walker.json"].Data, []byte(`"wave"`), []byte(`"bow"`)))
+		broken := bytes.ReplaceAll(variant(t, "fire-2.json"), []byte(`"blaze"`), []byte(`"flare"`))
+		touch(files, "fire.json", broken)
 		g.Input.Elapsed = time.Second / 2
 		g.Step(1)
-
-		assert.Equal(t, cells(g)[2].Y, 2)
+		g.Input.Elapsed = time.Second / engine.TickRate
+		assert.Equal(t, ticksPerFrame(g), 9)
+		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
+		g.Step(1)
+		assert.Equal(t, flame(g).Y, 1)
 	})
 	t.Run("draws the second picture as it is copied in while it runs", func(t *testing.T) {
 		files := watched()
 		g := enginetest.Start(t, engine.Config{Files: files, HotReload: true}, setup)
 		g.Step(1)
-		crate := enginetest.Center(g.Commands()[4])
+		crate := enginetest.Center(g.Commands()[1])
 
 		data := variant(t, "props-2.png")
 		touch(files, "props.png", data)
@@ -89,7 +112,7 @@ func TestScene(t *testing.T) {
 	})
 	t.Run("loads the first of each pair of variants", func(t *testing.T) {
 		assert.Equal(t, variant(t, "props.png"), variant(t, "props-1.png"))
-		assert.Equal(t, variant(t, "walker.json"), variant(t, "walker-1.json"))
+		assert.Equal(t, variant(t, "fire.json"), variant(t, "fire-1.json"))
 	})
 	t.Run("fails to start without its files", func(t *testing.T) {
 		_, err := engine.New(engine.Config{}, setup, driver.Features{})
@@ -98,14 +121,30 @@ func TestScene(t *testing.T) {
 	})
 }
 
-// cells returns the cells of the sheet each walker shows, from the left.
-func cells(g *enginetest.Game) []geom.Point[int] {
-	var cells []geom.Point[int]
-	for _, command := range g.Commands()[1:4] {
-		cells = append(cells, command.Sprite.Region.Min.Divide(16))
+// flame returns the cell of the sheet the fire shows: its frame across, and its tag down.
+func flame(g *enginetest.Game) geom.Point[int] {
+	return g.Commands()[2].Sprite.Region.Min.DivideXY(16, 24)
+}
+
+// ticksPerFrame steps the game to the next frame of the fire, and returns the ticks it then shows
+// that frame for, or none where the fire stays on one frame for a second.
+func ticksPerFrame(g *enginetest.Game) int {
+	shown := flame(g)
+	for range engine.TickRate {
+		g.Step(1)
+		if flame(g) != shown {
+			break
+		}
+	}
+	shown = flame(g)
+	for ticks := range engine.TickRate {
+		g.Step(1)
+		if flame(g) != shown {
+			return ticks + 1
+		}
 	}
 
-	return cells
+	return 0
 }
 
 // watched returns the files of the game in a file system a test changes, each modified at the

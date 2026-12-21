@@ -1,6 +1,6 @@
-// Assets is a little stage of sprites loaded from files: a walker standing, walking and waving side
-// by side, each an animation of a sheet exported from an editor of sprites, between a crate and a
-// barrel packed into a picture of their own, and a knock on a click. Run with -files, it reads them
+// Assets is a campfire between a crate and a barrel, loaded from files: the fire an animation of a
+// sheet exported from an editor of sprites, the props packed into a picture of their own, and a
+// click throwing a log on, which knocks and makes the fire blaze up. Run with -files, it reads them
 // from a directory and shows a file changed there while it runs.
 package main
 
@@ -28,7 +28,7 @@ const (
 	spacing = 160
 )
 
-//go:embed assets/walker.json assets/walker.png assets/props.json assets/props.png assets/knock.wav
+//go:embed assets/fire.json assets/fire.png assets/props.json assets/props.png assets/knock.wav
 var embedded embed.FS
 
 var (
@@ -61,7 +61,7 @@ func files() fs.FS {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	walker, err := services.Assets.Load("walker.json", loadWalker)
+	fire, err := services.Assets.Load("fire.json", loadFire)
 	if err != nil {
 		return nil, err
 	}
@@ -74,27 +74,33 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	return &scene{assets: services.Assets, audio: services.Audio, walker: walker, props: props, knock: knock}, nil
+	return &scene{assets: services.Assets, audio: services.Audio, fire: fire, props: props, knock: knock}, nil
 }
 
 type scene struct {
 	assets *engine.Assets
 	audio  *engine.Audio
-	walker engine.Asset[walker]
+	fire   engine.Asset[fire]
 	props  engine.Asset[props]
 	knock  audio.Clip
-
-	players [3]animation.Player
+	player animation.Player
 }
 
+// Tick burns the fire, and blazes it up for one play of the blaze each time a click throws a log
+// on.
+//
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
-	walker := s.walker.Get(s.assets)
-	for i, played := range []animation.Animation{walker.idle, walker.walk, walker.wave} {
-		s.players[i] = s.players[i].Play(played).Tick()
-	}
+	fire := s.fire.Get(s.assets)
+	s.player = s.player.Tick()
 
-	if context.Input.Mouse.Pressed.Contains(input.MouseButtonLeft) {
+	switch {
+	case context.Input.Mouse.Pressed.Contains(input.MouseButtonLeft):
 		s.audio.Play(s.knock, audio.Playback{})
+		s.player = animation.Player{Animation: fire.blaze}
+	case s.player.Animation == fire.blaze && !fire.animations.IsDone(s.player):
+	default:
+		s.player = s.player.Play(fire.burn)
 	}
 }
 
@@ -106,55 +112,49 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	ground := center.Y + 8*zoom
 	screen.Draw(draw.UnitSprite(), geom.Bx(geom.Pt(bounds.Min.X, ground), bounds.Max).Matrix(), draw.Style{Tint: floor})
 
-	walker, props := s.walker.Get(s.assets), s.props.Get(s.assets)
-	for i, player := range s.players {
-		x := center.X + float64(i-1)*spacing
-		screen.Draw(walker.animations.Sprite(player), geom.TranslationMatrix(x, ground).Scale(zoom, zoom), draw.Style{})
-	}
-	screen.Draw(props.crate, geom.TranslationMatrix(center.X-spacing/2, ground).Scale(zoom, zoom), draw.Style{})
-	screen.Draw(props.barrel, geom.TranslationMatrix(center.X+spacing/2, ground).Scale(zoom, zoom), draw.Style{})
+	fire, props := s.fire.Get(s.assets), s.props.Get(s.assets)
+	screen.Draw(props.crate, geom.TranslationMatrix(center.X-spacing, ground).Scale(zoom, zoom), draw.Style{})
+	screen.Draw(fire.animations.Sprite(s.player), geom.TranslationMatrix(center.X, ground).Scale(zoom, zoom), draw.Style{})
+	screen.Draw(props.barrel, geom.TranslationMatrix(center.X+spacing, ground).Scale(zoom, zoom), draw.Style{})
 }
 
-// walker is the animations of the walker, standing, walking and waving.
-type walker struct {
-	animations       animation.Animations
-	idle, walk, wave animation.Animation
+// fire is the animations of the fire, burning and blazing up.
+type fire struct {
+	animations  animation.Animations
+	burn, blaze animation.Animation
 }
 
-// loadWalker returns the walker of the atlas in the data, with its picture named from the path,
-// every frame standing on its feet.
-func loadWalker(assets *engine.Assets, file string, data []byte) (walker, error) {
+// loadFire returns the fire of the atlas in the data, with its picture named from the path, every
+// frame standing on its logs.
+func loadFire(assets *engine.Assets, file string, data []byte) (fire, error) {
 	sheet, texture, err := loadAtlas(assets, file, data)
 	if err != nil {
-		return walker{}, err
+		return fire{}, err
 	}
 
-	var w walker
-	if w.idle, err = w.add(sheet, texture, "idle"); err != nil {
-		return walker{}, err
+	var f fire
+	if f.burn, err = f.add(sheet, texture, "burn"); err != nil {
+		return fire{}, err
 	}
-	if w.walk, err = w.add(sheet, texture, "walk"); err != nil {
-		return walker{}, err
-	}
-	if w.wave, err = w.add(sheet, texture, "wave"); err != nil {
-		return walker{}, err
+	if f.blaze, err = f.add(sheet, texture, "blaze"); err != nil {
+		return fire{}, err
 	}
 
-	return w, nil
+	return f, nil
 }
 
-// add adds the strip of the tag of the sheet to the animations of the walker, every frame standing
-// on its feet, and returns its animation.
-func (w *walker) add(sheet atlas.Atlas, texture draw.Texture, tag string) (animation.Animation, error) {
+// add adds the strip of the tag of the sheet to the animations of the fire, and returns its
+// animation.
+func (f *fire) add(sheet atlas.Atlas, texture draw.Texture, tag string) (animation.Animation, error) {
 	strip, ok := sheet.Strip(texture, tag)
 	if !ok {
-		return animation.Animation{}, errors.New("assets: no tag of the walker").WithField("name", tag)
+		return animation.Animation{}, errors.New("assets: no tag of the fire").WithField("name", tag)
 	}
 	for i := range strip.Frames {
 		strip.Frames[i].Sprite = feet(strip.Frames[i].Sprite)
 	}
 
-	return w.animations.Add(strip), nil
+	return f.animations.Add(strip), nil
 }
 
 // props is the sprites of the props, a crate and a barrel.
