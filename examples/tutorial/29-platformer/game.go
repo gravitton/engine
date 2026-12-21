@@ -215,13 +215,13 @@ func (g *game) playTune(tune sound) {
 	g.tune.voice = g.audio.Play(tune.clip, audio.Playback{Volume: tune.volume, Loop: true, Bus: musicBus})
 }
 
-// applyVolume sets the volumes of the audio from the profile: the music and the effects each at its
-// volume in decibels while the sound is on, and the whole mix silent while it is off.
+// applyVolume sets the volumes of the audio from the profile: the music and the effects each at the
+// decibels of its share while the sound is on, and the whole mix silent while it is off.
 //
 //engine:simulation
 func (g *game) applyVolume() {
-	g.audio.SetBusVolume(musicBus, float32(g.profile.music))
-	g.audio.SetBusVolume(effectsBus, float32(g.profile.effects))
+	g.audio.SetBusVolume(musicBus, audio.Volume(g.profile.music))
+	g.audio.SetBusVolume(effectsBus, audio.Volume(g.profile.effects))
 	if !g.profile.sound {
 		g.audio.SetVolume(float32(math.Inf(-1)))
 		return

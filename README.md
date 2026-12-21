@@ -430,6 +430,18 @@ of its own; the audio is the one part of the engine safe for concurrent use. On 
 audio, or on a machine with no audio device, the game plays silent, and `IsHeard` says so, for a
 menu to show.
 
+A listener places a sound in the world: panned by how far across from it the sound lies, quieter
+with the distance and dropped past its hearing. `Volume` turns the share a slider shows into the
+volume it is heard at, the same bits on every machine, so a tick sets a bus by it:
+
+```go
+listener := audio.Listener{At: p.ship, Spread: 200, Hearing: 600, Fading: 18}
+if placed, heard := listener.Place(rock, audio.Playback{Volume: -6}); heard {
+	p.audio.Play(crash, placed)
+}
+p.audio.SetBusVolume(musicBus, audio.Volume(p.profile.music))
+```
+
 ### Assets
 
 The files of a game are an `fs.FS` in its config, embedded in the program or a directory on disk,

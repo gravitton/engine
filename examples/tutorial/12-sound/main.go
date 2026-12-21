@@ -124,9 +124,8 @@ func (s *scene) turn(step float32) {
 
 func (s *scene) knockAt(point geom.Point[float64], screen geom.Size[int]) {
 	width, height := float64(screen.Width), float64(screen.Height)
-	s.audio.Play(s.knock, audio.Playback{
-		Volume: bottomVolume * float32(point.Y/height),
-		Pan:    float32(point.X/width*2 - 1),
-	})
+	listener := audio.Listener{At: geom.Pt(width/2, height/2), Spread: width / 2}
+	placed, _ := listener.Place(point, audio.Playback{Volume: bottomVolume * float32(point.Y/height)})
+	s.audio.Play(s.knock, placed)
 	s.marks = append(s.marks, point)
 }

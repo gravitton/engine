@@ -13,17 +13,17 @@ import (
 
 func TestProfile_Load(t *testing.T) {
 	t.Run("reads the profile kept", func(t *testing.T) {
-		kept := profileIn(t, keeping(t, profileOf(profileVersion, 2, -20, -4, false)))
+		kept := profileIn(t, keeping(t, profileOf(profileVersion, 2, 0.2, 0.9, false)))
 
-		assert.Equal(t, kept, profile{cleared: 2, music: -20, effects: -4, sound: false})
+		assert.Equal(t, kept, profile{cleared: 2, music: 0.2, effects: 0.9, sound: false})
 	})
 	t.Run("leaves the profile new with none kept", func(t *testing.T) {
 		assert.Equal(t, profileIn(t, t.TempDir()), newProfile())
 	})
 	t.Run("keeps the levels and the volumes within the game's", func(t *testing.T) {
-		kept := profileIn(t, keeping(t, profileOf(profileVersion, 7, 12, -90, true)))
+		kept := profileIn(t, keeping(t, profileOf(profileVersion, 7, 1.5, -0.5, true)))
 
-		assert.Equal(t, kept, profile{cleared: levelCount, music: loudest, effects: quietest, sound: true})
+		assert.Equal(t, kept, profile{cleared: levelCount, music: 1, effects: 0, sound: true})
 	})
 	t.Run("leaves the profile new where the save holds no profile it reads", func(t *testing.T) {
 		cutShort, _ := save.NewEncoder(profileVersion).AppendBinary(nil)
@@ -34,10 +34,10 @@ func TestProfile_Load(t *testing.T) {
 			directory string
 		}{
 			{"bytes that are not a save", keeping(t, []byte("profile"))},
-			{"another version", keeping(t, profileOf(profileVersion+1, 1, -10, -10, true))},
+			{"another version", keeping(t, profileOf(profileVersion+1, 1, 0.5, 0.5, true))},
 			{"no fields", keeping(t, cutShort)},
-			{"no volume of the music", keeping(t, profileOf(profileVersion, 1, math.NaN(), -10, true))},
-			{"no volume of the effects", keeping(t, profileOf(profileVersion, 1, -10, math.NaN(), true))},
+			{"no volume of the music", keeping(t, profileOf(profileVersion, 1, math.NaN(), 0.5, true))},
+			{"no volume of the effects", keeping(t, profileOf(profileVersion, 1, 0.5, math.NaN(), true))},
 			{"a file it cannot read", unreadable},
 		}
 		for _, c := range cases {
@@ -50,7 +50,7 @@ func TestProfile_Load(t *testing.T) {
 
 func TestProfile_Encoder(t *testing.T) {
 	directory := t.TempDir()
-	kept := profile{cleared: 1, music: -24, effects: -8, sound: false}
+	kept := profile{cleared: 1, music: 0.3, effects: 0.6, sound: false}
 
 	assert.NoError(t, kept.encoder().WriteFile(filepath.Join(directory, "profile.save")))
 	assert.Equal(t, profileIn(t, directory), kept)

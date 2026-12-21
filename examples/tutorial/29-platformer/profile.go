@@ -13,19 +13,15 @@ const (
 	profileVersion = 1
 	// profileName is the name the profile is kept under.
 	profileName = "profile"
-	// quietest is the least volume of the profile, in decibels.
-	quietest = -40
-	// loudest is the most volume of the profile, in decibels.
-	loudest = 0
 )
 
 // profile is what the player keeps between runs: the levels cleared, and the settings.
 type profile struct {
 	// cleared is the number of levels cleared, the number of the level a game continues from.
 	cleared int
-	// music is the volume of the tunes, in decibels.
+	// music is the volume of the tunes, a share of their full loudness.
 	music float64
-	// effects is the volume of the sounds of the play, in decibels.
+	// effects is the volume of the sounds of the play, a share of their full loudness.
 	effects float64
 	// sound is whether the sound is on.
 	sound bool
@@ -34,7 +30,7 @@ type profile struct {
 // newProfile returns the profile of a player who has cleared no level, the sound on, the effects a
 // little turned down and the music more.
 func newProfile() profile {
-	return profile{music: -12, effects: -6, sound: true}
+	return profile{music: 0.5, effects: 0.7, sound: true}
 }
 
 // load reads the profile kept, leaving it as it is where none is kept, and returns an error for a
@@ -84,7 +80,7 @@ func (p profile) hasProgress() bool {
 	return p.cleared > 0 && p.cleared < levelCount
 }
 
-// volumeOf returns the volume kept, within the game's.
+// volumeOf returns the volume kept, a share between none and the full loudness.
 func volumeOf(kept float64) float64 {
-	return min(max(kept, quietest), loudest)
+	return min(max(kept, 0), 1)
 }

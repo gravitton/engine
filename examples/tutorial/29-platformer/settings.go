@@ -3,6 +3,7 @@
 package main
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/gravitton/engine"
@@ -14,9 +15,9 @@ import (
 const (
 	// nameWidth is the width kept for the name of a volume before its slider, so the sliders line up.
 	nameWidth = 72.0
-	// decibelsWidth is the width kept for a volume beside its slider, so the screen keeps its width
+	// shareWidth is the width kept for a volume beside its slider, so the screen keeps its width
 	// whatever the volume is.
-	decibelsWidth = 64.0
+	shareWidth = 48.0
 )
 
 // settings is the screen of the settings of the profile: the volumes of the music and the effects,
@@ -121,31 +122,31 @@ func (s *settings) close(context *engine.Context) {
 	context.Scenes.Pop()
 }
 
-// volume is the slider of a volume of the profile and the decibels written beside it.
+// volume is the slider of a volume of the profile and the share written beside it.
 type volume struct {
-	slider   ui.Slider
-	decibels ui.Label
+	slider ui.Slider
+	share  ui.Label
 }
 
-// newVolume returns the slider of the volume in steps of two decibels, disabled or not, telling
-// the function of every change.
-func newVolume(decibels float64, disabled bool, changed func(*ui.Event)) volume {
-	v := volume{decibels: ui.Label{Align: ui.AlignEnd}}
-	v.slider = ui.Slider{Value: decibels, Min: quietest, Max: loudest, Step: 2, Length: 200, Disabled: disabled, OnChange: changed}
+// newVolume returns the slider of the share in steps of a tenth, disabled or not, telling the
+// function of every change.
+func newVolume(share float64, disabled bool, changed func(*ui.Event)) volume {
+	v := volume{share: ui.Label{Align: ui.AlignEnd}}
+	v.slider = ui.Slider{Value: share, Max: 1, Step: 0.1, Length: 200, Disabled: disabled, OnChange: changed}
 	v.show()
 
 	return v
 }
 
-// row returns the row of the volume: its name, its slider and its decibels.
+// row returns the row of the volume: its name, its slider and its share.
 func (v *volume) row(name string) ui.Widget {
 	label := &ui.Sized{Child: &ui.Label{Text: name}, Size: geom.Sz(nameWidth, 0)}
-	decibels := &ui.Sized{Child: &v.decibels, Size: geom.Sz(decibelsWidth, 0)}
+	share := &ui.Sized{Child: &v.share, Size: geom.Sz(shareWidth, 0)}
 
-	return &ui.Row{Children: []ui.Widget{label, &v.slider, decibels}, Spacing: spacing}
+	return &ui.Row{Children: []ui.Widget{label, &v.slider, share}, Spacing: spacing}
 }
 
-// show writes the volume beside its slider, in decibels.
+// show writes the volume beside its slider, in percent.
 func (v *volume) show() {
-	v.decibels.Text = strconv.Itoa(int(v.slider.Value)) + " dB"
+	v.share.Text = strconv.Itoa(int(math.Round(v.slider.Value*100))) + "%"
 }

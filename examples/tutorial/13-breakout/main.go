@@ -170,9 +170,12 @@ func (g *game) fit(screen geom.Size[int]) geom.Matrix[float64] {
 	return geom.TranslationMatrix(corner.XY()).Scale(zoom, zoom)
 }
 
-// sound plays the clip from where along the playfield x is, from the left speaker to the right.
+// sound plays the clip from where along the playfield x is, from the left speaker to the right,
+// heard from its middle.
 func (g *game) sound(clip audio.Clip, x float64) {
-	g.audio.Play(clip, audio.Playback{Volume: soundVolume, Pan: float32(x/field.Width()*2 - 1)})
+	listener := audio.Listener{At: geom.Pt(field.Width()/2, 0), Spread: field.Width() / 2}
+	placed, _ := listener.Place(geom.Pt(x, 0), audio.Playback{Volume: soundVolume})
+	g.audio.Play(clip, placed)
 }
 
 // turnVolume turns the whole mix a step down on minus and up on equals, silent at the bottom.

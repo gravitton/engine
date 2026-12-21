@@ -10,13 +10,13 @@ import (
 // most. Sound is what the player hears of a tick, never what a tick reads.
 func (p *play) sound(s sound, at geom.Point[float64]) {
 	offset := world.nearest(at, p.ship.position).Subtract(p.ship.position).Rotate(-p.camera.Current().Angle)
-	distance := offset.Length()
-	if distance > hearing {
+	listener := audio.Listener{Spread: panSpread, Hearing: hearing, Fading: farFading}
+	placed, heard := listener.Place(geom.Pt(offset.XY()), audio.Playback{Volume: s.volume})
+	if !heard {
 		return
 	}
 
-	pan := geom.Clamp(offset.X/panReach, -1, 1)
-	p.game.audio.Play(s.clip, audio.Playback{Volume: s.volume - float32(distance/hearing*farFading), Pan: float32(pan)})
+	p.game.audio.Play(s.clip, placed)
 }
 
 // thrum starts the rumble of the thrust, looping, as the ship starts thrusting, and stops it as

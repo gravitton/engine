@@ -28,7 +28,7 @@ const (
 	cellSize     = 64
 	blinkTicks   = 8
 	hearing      = 1200
-	panReach     = 600
+	panSpread    = 600
 	farFading    = 18
 	help         = "ARROWS OR W, A AND D FLY - SPACE FIRES - WHEEL ZOOMS - C TURNS THE VIEW - TAB SHOWS THE MAP"
 )
