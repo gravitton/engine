@@ -66,6 +66,7 @@ type scene struct {
 	line    []geom.Point[float64]
 	hits    []geom.Hit[float64]
 	clip    []geom.Point[float64]
+	view    engine.View
 }
 
 // newScene returns the lab with its shapes in place, its balls at their start, the diamond below
@@ -100,13 +101,13 @@ func (s *scene) Tick(context *engine.Context) {
 // two ticks, the normals where the balls touch, the ray and the legend.
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(s.camera.At(alpha, draw.Camera.Lerp))
+	s.view.Look(screen, s.camera.At(alpha, draw.Camera.Lerp))
 
-	s.drawField(world)
-	s.drawProbe(world)
-	s.drawBalls(world, alpha)
-	s.drawPellet(world, alpha)
-	s.drawRay(world, alpha)
+	s.drawField(&s.view)
+	s.drawProbe(&s.view)
+	s.drawBalls(&s.view, alpha)
+	s.drawPellet(&s.view, alpha)
+	s.drawRay(&s.view, alpha)
 	s.drawLegend(screen)
 }
 
@@ -116,14 +117,14 @@ func (s *scene) drawLegend(screen *engine.Screen) {
 }
 
 // fillAndOutline fills the path and outlines it, at the order.
-func (s *scene) fillAndOutline(world engine.View, fill, edge draw.Color, order int32) {
+func (s *scene) fillAndOutline(world *engine.View, fill, edge draw.Color, order int32) {
 	identity := geom.IdentityMatrix[float64]()
 	world.Fill(&s.path, identity, draw.Style{Order: order, Tint: fill})
 	world.Stroke(&s.path, draw.Stroke{Width: outlineWidth, Join: draw.JoinRound}, identity, draw.Style{Order: order, Tint: edge})
 }
 
 // drawNormal draws the normal from the point, normalLength long.
-func (s *scene) drawNormal(world engine.View, point geom.Point[float64], normal geom.Vector[float64]) {
+func (s *scene) drawNormal(world *engine.View, point geom.Point[float64], normal geom.Vector[float64]) {
 	s.path.Reset()
 	s.path.Segment(geom.Seg(point, point.Add(normal.Multiply(normalLength))))
 	world.Stroke(&s.path, draw.Stroke{Width: normalWidth, Cap: draw.CapRound}, geom.IdentityMatrix[float64](), draw.Style{Order: orderRay, Tint: normalTint})

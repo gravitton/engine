@@ -27,18 +27,18 @@ func (t *title) Draw(screen *engine.Screen, _ float64) {
 func (p *play) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
 	camera, sight := p.view(screen.Size(), alpha)
-	view := screen.View(camera)
+	p.lens.Look(screen, camera)
 
 	p.stars.draw(screen, camera)
-	p.drawCrystals(view, sight, alpha)
-	p.drawRocks(view, sight, alpha)
-	p.drawShots(view, sight, alpha)
-	p.drawShip(view, sight, alpha)
+	p.drawCrystals(&p.lens, sight, alpha)
+	p.drawRocks(&p.lens, sight, alpha)
+	p.drawShots(&p.lens, sight, alpha)
+	p.drawShip(&p.lens, sight, alpha)
 	p.drawStatus(screen)
 }
 
 // drawCrystals fills the crystals, each copy the sight shows.
-func (p *play) drawCrystals(view engine.View, sight geom.Box[float64], alpha float64) {
+func (p *play) drawCrystals(view *engine.View, sight geom.Box[float64], alpha float64) {
 	p.path.Reset()
 	for i := range p.crystals {
 		c := &p.crystals[i]
@@ -55,7 +55,7 @@ func (p *play) drawCrystals(view engine.View, sight geom.Box[float64], alpha flo
 
 // drawRocks fills and strokes the outline of every rock, turned and at its size, each copy the
 // sight shows.
-func (p *play) drawRocks(view engine.View, sight geom.Box[float64], alpha float64) {
+func (p *play) drawRocks(view *engine.View, sight geom.Box[float64], alpha float64) {
 	for i := range p.rocks {
 		r := &p.rocks[i]
 		p.path.Reset()
@@ -72,7 +72,7 @@ func (p *play) drawRocks(view engine.View, sight geom.Box[float64], alpha float6
 }
 
 // drawShots fills the shots, each copy the sight shows.
-func (p *play) drawShots(view engine.View, sight geom.Box[float64], alpha float64) {
+func (p *play) drawShots(view *engine.View, sight geom.Box[float64], alpha float64) {
 	p.path.Reset()
 	for i := range p.shots {
 		p.copies = world.appendCopies(p.copies[:0], p.shots[i].positionAt(alpha), shotRadius, sight)
@@ -85,7 +85,7 @@ func (p *play) drawShots(view engine.View, sight geom.Box[float64], alpha float6
 
 // drawShip strokes the ship with its flame and its shield, blinking while it is shielded, or the
 // ring of its burst while it is down, each copy the sight shows.
-func (p *play) drawShip(view engine.View, sight geom.Box[float64], alpha float64) {
+func (p *play) drawShip(view *engine.View, sight geom.Box[float64], alpha float64) {
 	s := &p.ship
 	p.copies = world.appendCopies(p.copies[:0], s.positionAt(alpha), burstRadius, sight)
 	if !s.isFlying() {
@@ -115,7 +115,7 @@ func (p *play) drawShip(view engine.View, sight geom.Box[float64], alpha float64
 
 // drawBurst strokes the ring of the ship's burst at each copy, widening and fading as it comes
 // back.
-func (p *play) drawBurst(view engine.View) {
+func (p *play) drawBurst(view *engine.View) {
 	gone := 1 - float64(p.ship.down)/downTicks
 	tint := orange.WithAlpha(1 - gone)
 	for _, at := range p.copies {
@@ -124,7 +124,7 @@ func (p *play) drawBurst(view engine.View) {
 }
 
 // drawRing strokes a circle of the radius about the point.
-func (p *play) drawRing(view engine.View, at geom.Point[float64], radius float64, tint draw.Color) {
+func (p *play) drawRing(view *engine.View, at geom.Point[float64], radius float64, tint draw.Color) {
 	p.path.Reset()
 	p.path.Circle(geom.Circ(at, radius))
 	view.Stroke(&p.path, draw.Stroke{Width: lineWidth}, geom.IdentityMatrix[float64](), draw.Style{Order: orderShip, Tint: tint})

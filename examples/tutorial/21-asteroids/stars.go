@@ -34,6 +34,7 @@ var starLayers = [...]struct {
 // of their own, not the random source of the simulation.
 type starfield struct {
 	layers [len(starLayers)][]geom.Point[float64]
+	view   engine.View
 }
 
 // newStarfield returns the starfield of its own seed.
@@ -62,13 +63,14 @@ func (s *starfield) draw(screen *engine.Screen, camera draw.Camera) {
 			Zoom:   1 + (camera.Zoom-1)*layer.depth,
 			Angle:  camera.Angle,
 		}
-		view, sight := screen.View(deep), deep.WorldView(screen.Size()).Bounds()
+		s.view.Look(screen, deep)
+		sight := deep.WorldView(screen.Size()).Bounds()
 		size, style := starSize/deep.Zoom, draw.Style{Order: orderStar, Tint: layer.tint}
 
 		for x := math.Floor(sight.Min.X / starTile); x*starTile <= sight.Max.X; x++ {
 			for y := math.Floor(sight.Min.Y / starTile); y*starTile <= sight.Max.Y; y++ {
 				for _, star := range s.layers[i] {
-					view.Draw(draw.UnitSprite(), geom.TRSMatrix(star.X+x*starTile, star.Y+y*starTile, 0, size, size), style)
+					s.view.Draw(draw.UnitSprite(), geom.TRSMatrix(star.X+x*starTile, star.Y+y*starTile, 0, size, size), style)
 				}
 			}
 		}

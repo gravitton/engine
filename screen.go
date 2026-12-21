@@ -27,13 +27,13 @@ type Target interface {
 // Screen is what the scenes record onto in one display frame: clears of the screen and of its
 // canvases, sprites and paths. The engine empties it before every frame.
 type Screen struct {
-	drawing     Drawing
-	size        geom.Size[int]
-	scale       float64
-	layer       uint32
-	projections []projection
-	targets     []draw.Texture
-	paths       render.Paths
+	drawing Drawing
+	size    geom.Size[int]
+	scale   float64
+	layer   uint32
+	frame   uint64
+	targets []draw.Texture
+	paths   render.Paths
 }
 
 // Size returns the size of the screen in points, the space a transform maps into, each as many
@@ -98,27 +98,6 @@ func (s *Screen) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matr
 // positive. It draws nothing: it tells a test or a tool what the commands mean.
 func (s *Screen) Annotate(text string, count int) {
 	s.annotate(text, count)
-}
-
-// Canvas returns the target texture as a canvas recorded onto in this frame. What is drawn into the
-// canvases of a frame lands before what is drawn on the screen, each canvas in the order it was
-// first drawn into, so the screen, and a canvas first drawn into later, draws from it what this
-// frame drew into it. It panics with ErrNotTarget for a texture that is not a target.
-func (s *Screen) Canvas(texture draw.Texture) Canvas {
-	if !texture.Target {
-		panic(errors.Wrap(ErrNotTarget).WithField("texture", texture.ID))
-	}
-
-	if !slices.Contains(s.targets, texture) {
-		s.targets = append(s.targets, texture)
-	}
-
-	return Canvas{projection: s.project(texture, geom.IdentityMatrix[float64]())}
-}
-
-// View returns the screen seen through the camera, for the sprites of the world.
-func (s *Screen) View(camera draw.Camera) View {
-	return View{projection: s.project(draw.Texture{}, camera.Matrix(s.size))}
 }
 
 // clear records a fill of the target with the color.
@@ -190,16 +169,9 @@ func (s *Screen) annotate(text string, count int) {
 	s.drawing.annotations = append(s.drawing.annotations, draw.Annotation{Text: text, First: first, Count: count})
 }
 
-// project returns the projection of the target, the screen for the zero texture, through the
-// matrix, kept with the others of the frame.
-func (s *Screen) project(target draw.Texture, matrix geom.Matrix[float64]) *projection {
-	s.projections = append(s.projections, projection{screen: s, target: target, matrix: matrix})
-
-	return &s.projections[len(s.projections)-1]
-}
-
 // reset empties the screen, keeping its capacity, for a screen of the size in points, each the
-// scale of pixels wide, and of the pixels given.
+// scale of pixels wide, and of the pixels given, and starts the next frame, which no view or
+// canvas aimed before is of.
 func (s *Screen) reset(size, pixels geom.Size[int], scale float64) {
 	s.drawing.clears = s.drawing.clears[:0]
 	s.drawing.commands = s.drawing.commands[:0]
@@ -207,7 +179,7 @@ func (s *Screen) reset(size, pixels geom.Size[int], scale float64) {
 	s.drawing.annotations = s.drawing.annotations[:0]
 	s.size, s.scale = size, scale
 	s.layer = 0
-	s.projections = s.projections[:0]
+	s.frame++
 	s.targets = append(s.targets[:0], draw.Texture{Size: pixels})
 	s.paths.Reset()
 }
@@ -227,109 +199,156 @@ func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
 // texels, keeping what was drawn into it the frames before until it is cleared, and drawn onto the
 // screen or another canvas as a sprite of its texture. What it keeps is presentation, held by no
 // capture, so a rewind leaves it as it is and a game that rewinds paints it again from its state.
-// It lasts the Draw it is made in, after which the screen reuses it for a canvas of a later frame;
-// its zero value has no screen to record onto.
+// A game keeps the canvas and aims it in every frame it draws into it; its zero value is aimed at
+// nothing.
 type Canvas struct {
-	projection *projection
+	screen *Screen
+	target draw.Texture
+	frame  uint64
+}
+
+// Aim aims the canvas at the target texture through the screen, for this frame. What is drawn into
+// the canvases of a frame lands before what is drawn on the screen, each canvas in the order it was
+// first aimed at, so the screen, and a canvas first aimed at later, draws from it what this frame
+// drew into it. It panics with ErrNotTarget for a texture that is not a target.
+func (c *Canvas) Aim(screen *Screen, texture draw.Texture) {
+	if !texture.Target {
+		panic(errors.Wrap(ErrNotTarget).WithField("texture", texture.ID))
+	}
+
+	if !slices.Contains(screen.targets, texture) {
+		screen.targets = append(screen.targets, texture)
+	}
+
+	c.screen, c.target, c.frame = screen, texture, screen.frame
 }
 
 // Size returns the size of the canvas in texels, the space a transform maps into. It panics with
-// ErrNoScreen for the zero canvas.
-func (c Canvas) Size() geom.Size[int] {
-	return c.projection.checked().target.Size
+// ErrNoScreen for a canvas never aimed, and with ErrPastFrame for one aimed in an earlier frame.
+func (c *Canvas) Size() geom.Size[int] {
+	c.aimed()
+
+	return c.target.Size
 }
 
 // Bounds returns the box of the canvas, from its top-left corner at the origin to its size. It
-// panics with ErrNoScreen for the zero canvas.
-func (c Canvas) Bounds() geom.Box[float64] {
+// panics as Size does.
+func (c *Canvas) Bounds() geom.Box[float64] {
 	return geom.BoxFromSize(c.Size().Float())
 }
 
 // Clear records a fill of the canvas with the color, which lands before anything is drawn into it
-// this frame. Of several clears, the last one recorded shows. It panics with ErrNoScreen for the
-// zero canvas.
-func (c Canvas) Clear(fill draw.Color) {
-	p := c.projection.checked()
-	p.screen.clear(p.target.ID, fill)
+// this frame. Of several clears, the last one recorded shows. It panics as Size does.
+func (c *Canvas) Clear(fill draw.Color) {
+	c.aimed().clear(c.target.ID, fill)
 }
 
 // Draw records a draw of the sprite, mapped into the canvas by the transform, as Screen.Draw does.
-// It panics with ErrNoScreen for the zero canvas, with ErrOwnTexture for a sprite of the texture of
-// the canvas, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
-func (c Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
-	p := c.projection.checked()
-	p.screen.sprite(p.target.ID, sprite, transform, style)
+// It panics as Size does, with ErrOwnTexture for a sprite of the texture of the canvas, and with
+// ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
+func (c *Canvas) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+	c.aimed().sprite(c.target.ID, sprite, transform, style)
 }
 
 // Fill records a fill of the path, mapped into the canvas by the transform, as Screen.Fill does, a
-// pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and with
-// ErrUnknownBlend and ErrUnknownFilter as Screen.Fill does.
-func (c Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	p := c.projection.checked()
-	p.screen.fill(p.target.ID, path, transform, style)
+// pixel being a texel of the canvas. It panics as Size does, and with ErrUnknownBlend and
+// ErrUnknownFilter as Screen.Fill does.
+func (c *Canvas) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	c.aimed().fill(c.target.ID, path, transform, style)
 }
 
 // Stroke records a stroke of the path, mapped into the canvas by the transform, as Screen.Stroke
-// does, a pixel being a texel of the canvas. It panics with ErrNoScreen for the zero canvas, and
-// with ErrUnknownJoin, ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as Screen.Stroke does.
-func (c Canvas) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	p := c.projection.checked()
-	p.screen.stroke(p.target.ID, path, stroke, transform, style)
+// does, a pixel being a texel of the canvas. It panics as Size does, and with ErrUnknownJoin,
+// ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as Screen.Stroke does.
+func (c *Canvas) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	c.aimed().stroke(c.target.ID, path, stroke, transform, style)
 }
 
 // Annotate records the text as what the last count commands draw, as Screen.Annotate does. It
-// panics with ErrNoScreen for the zero canvas.
-func (c Canvas) Annotate(text string, count int) {
-	c.projection.checked().screen.annotate(text, count)
+// panics as Size does.
+func (c *Canvas) Annotate(text string, count int) {
+	c.aimed().annotate(text, count)
 }
 
-// View returns the canvas seen through the camera, for the sprites of the world. It panics with
-// ErrNoScreen for the zero canvas.
-func (c Canvas) View(camera draw.Camera) View {
-	p := c.projection.checked()
+// aimed returns the screen the canvas is aimed through, and panics with ErrNoScreen for one never
+// aimed and with ErrPastFrame for one aimed in an earlier frame.
+func (c *Canvas) aimed() *Screen {
+	if c.screen == nil {
+		panic(ErrNoScreen)
+	}
+	if c.frame != c.screen.frame {
+		panic(ErrPastFrame)
+	}
 
-	return View{projection: p.screen.project(p.target, camera.Matrix(p.target.Size))}
+	return c.screen
 }
 
 // View is the screen or a canvas seen through a camera: the sprites and paths it records are placed
-// in the world and mapped onto its target by the camera, at the size of the target when it was
-// made. It lasts the Draw it is made in, after which the screen reuses it for a view of a later
-// frame; its zero value has no screen to record onto.
+// in the world and mapped onto its target by the camera, at the size of the target when it looked.
+// A game keeps the view and makes it look in every frame it draws through it; its zero value looks
+// at nothing.
 type View struct {
-	projection *projection
+	screen *Screen
+	target draw.TextureID
+	matrix geom.Matrix[float64]
+	frame  uint64
+}
+
+// Look makes the view see the screen through the camera, for this frame.
+func (v *View) Look(screen *Screen, camera draw.Camera) {
+	v.screen, v.target, v.matrix, v.frame = screen, 0, camera.Matrix(screen.size), screen.frame
+}
+
+// LookInto makes the view see the canvas through the camera, for this frame, into the texture the
+// canvas is aimed at now, whatever it is aimed at later. It panics as Canvas.Size does.
+func (v *View) LookInto(canvas *Canvas, camera draw.Camera) {
+	screen := canvas.aimed()
+	v.screen, v.target, v.matrix, v.frame = screen, canvas.target.ID, camera.Matrix(canvas.target.Size), canvas.frame
 }
 
 // Draw records a draw of the sprite, placed in the world by the transform and mapped onto the
 // target by the camera, the clip of its style staying in the space of the target. It panics with
-// ErrNoScreen for the zero view, with ErrOwnTexture for a sprite of the texture of the canvas it
-// sees, and with ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
-func (v View) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
-	p := v.projection.checked()
-	p.screen.sprite(p.target.ID, sprite, p.matrix.Multiply(transform), style)
+// ErrNoScreen for a view that never looked, with ErrPastFrame for one that looked in an earlier
+// frame, with ErrOwnTexture for a sprite of the texture of the canvas it sees, and with
+// ErrUnknownBlend and ErrUnknownFilter as Screen.Draw does.
+func (v *View) Draw(sprite draw.Sprite, transform geom.Matrix[float64], style draw.Style) {
+	v.looked().sprite(v.target, sprite, v.matrix.Multiply(transform), style)
 }
 
 // Fill records a fill of the path, placed in the world by the transform and mapped onto the target
 // by the camera, as Screen.Fill does, the clip of its style staying in the space of the target. It
-// panics with ErrNoScreen for the zero view, and with ErrUnknownBlend and ErrUnknownFilter as
-// Screen.Fill does.
-func (v View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
-	p := v.projection.checked()
-	p.screen.fill(p.target.ID, path, p.matrix.Multiply(transform), style)
+// panics with ErrNoScreen and ErrPastFrame as Draw does, and with ErrUnknownBlend and
+// ErrUnknownFilter as Screen.Fill does.
+func (v *View) Fill(path *draw.Path, transform geom.Matrix[float64], style draw.Style) {
+	v.looked().fill(v.target, path, v.matrix.Multiply(transform), style)
 }
 
 // Stroke records a stroke of the path, placed in the world by the transform and mapped onto the
 // target by the camera, as Screen.Stroke does, so the camera's zoom scales its width, the clip of
-// its style staying in the space of the target. It panics with ErrNoScreen for the zero view, and
-// with ErrUnknownJoin, ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as Screen.Stroke does.
-func (v View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
-	p := v.projection.checked()
-	p.screen.stroke(p.target.ID, path, stroke, p.matrix.Multiply(transform), style)
+// its style staying in the space of the target. It panics with ErrNoScreen and ErrPastFrame as Draw
+// does, and with ErrUnknownJoin, ErrUnknownCap, ErrUnknownBlend and ErrUnknownFilter as
+// Screen.Stroke does.
+func (v *View) Stroke(path *draw.Path, stroke draw.Stroke, transform geom.Matrix[float64], style draw.Style) {
+	v.looked().stroke(v.target, path, stroke, v.matrix.Multiply(transform), style)
 }
 
 // Annotate records the text as what the last count commands draw, as Screen.Annotate does. It
-// panics with ErrNoScreen for the zero view.
-func (v View) Annotate(text string, count int) {
-	v.projection.checked().screen.annotate(text, count)
+// panics with ErrNoScreen and ErrPastFrame as Draw does.
+func (v *View) Annotate(text string, count int) {
+	v.looked().annotate(text, count)
+}
+
+// looked returns the screen the view looks through, and panics with ErrNoScreen for one that never
+// looked and with ErrPastFrame for one that looked in an earlier frame.
+func (v *View) looked() *Screen {
+	if v.screen == nil {
+		panic(ErrNoScreen)
+	}
+	if v.frame != v.screen.frame {
+		panic(ErrPastFrame)
+	}
+
+	return v.screen
 }
 
 // Drawing is what a screen recorded in one display frame, read through its methods. Its slices are
@@ -362,25 +381,4 @@ func (d Drawing) Shapes() []draw.Shape {
 // the commands it covers by their places.
 func (d Drawing) Annotations() []draw.Annotation {
 	return d.annotations
-}
-
-// projection is what a view or a canvas records through: the screen, the target it records into,
-// the zero texture for the screen, and the matrix of its camera. The screen keeps those of a frame
-// in one slice it reuses, and a view or a canvas points into it, so one, a single pointer, is held
-// as a Target without a copy. One made before the slice grew points into the array it outgrew,
-// which nothing writes again, so it still reads its own.
-type projection struct {
-	screen *Screen
-	target draw.Texture
-	matrix geom.Matrix[float64]
-}
-
-// checked returns the projection, and panics with ErrNoScreen for the nil one of a zero view or
-// canvas.
-func (p *projection) checked() *projection {
-	if p == nil {
-		panic(ErrNoScreen)
-	}
-
-	return p
 }

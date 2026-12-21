@@ -269,33 +269,35 @@ screen.Draw(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 1
 
 A target is what a scene draws onto: the screen, or a texture created to be drawn into, such as
 pixel art drawn at its own size and then onto the screen at a whole zoom, every texel a square. The
-screen hands out a canvas of such a texture each frame, recorded onto as the screen is, in its
-texels, and the texture is then drawn as any texture's sprite:
+scene keeps a canvas and aims it at such a texture in every frame it draws into it, recorded onto as
+the screen is, in its texels, and the texture is then drawn as any texture's sprite:
 
 ```go
 pixels := services.Textures.CreateTarget(geom.Sz(320, 180))
 
-canvas := screen.Canvas(pixels)
-canvas.Clear(draw.RGB(24, 24, 40))
-canvas.Draw(hero, geom.TranslationMatrix[float64](160, 90), draw.Style{})
+s.canvas.Aim(screen, pixels)
+s.canvas.Clear(draw.RGB(24, 24, 40))
+s.canvas.Draw(hero, geom.TranslationMatrix[float64](160, 90), draw.Style{})
 
 screen.Draw(pixels.Sprite(), geom.TranslationMatrix[float64](640, 360).Scale(4, 4), draw.Style{})
 ```
 
 What a frame draws into its canvases lands before what it draws on the screen, so the screen shows
 the picture of the same frame. A target keeps what it was drawn into until it is cleared, and a
-canvas is seen through a camera as the screen is.
+canvas is seen through a camera as the screen is. A canvas or a view kept from an earlier frame and
+not aimed again panics as it draws, so one never draws into another frame's target.
 
 ### Camera
 
 A camera maps the world onto the screen: its center to the middle, zoomed and turned about it. The
-sprites of the world are drawn onto the view of the screen through it, the rest straight onto the
-screen, and the cursor is taken back into the world through `WorldAt`:
+sprites of the world are drawn through a view the scene keeps and makes look through it every
+frame, the rest straight onto the screen, and the cursor is taken back into the world through
+`WorldAt`:
 
 ```go
 camera := draw.Camera{Center: level.Bounds().Center(), Zoom: 2}
-world := screen.View(camera)
-world.Draw(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
+s.world.Look(screen, camera)
+s.world.Draw(tile, cell.Matrix().Scale(1.0/16, 1.0/16), draw.Style{})
 
 clicked := level.IndexAt(camera.WorldAt(context.Screen, context.Input.Mouse.Cursor))
 ```

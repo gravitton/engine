@@ -21,7 +21,7 @@ func newProbe() probe {
 
 // drawProbe fills the part of the diamond in common with each polygon of the field and outlines the
 // diamond, tinted where it overlaps any shape.
-func (s *scene) drawProbe(world engine.View) {
+func (s *scene) drawProbe(world *engine.View) {
 	polygon := geom.RegPol(s.probe.center, geom.Sz[float64](probeRadius, probeRadius), 4, 0, 0).Polygon()
 
 	s.path.Reset()

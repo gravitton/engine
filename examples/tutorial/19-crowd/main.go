@@ -92,6 +92,7 @@ type scene struct {
 	pairs    []spatial.Pair[int]
 	contacts []spatial.Pair[int]
 	path     draw.Path
+	view     engine.View
 }
 
 func (s *scene) Bindings() *input.Bindings {
@@ -134,14 +135,14 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(draw.CameraFitting(screen.Size(), field))
+	s.view.Look(screen, draw.CameraFitting(screen.Size(), field))
 
-	s.drawCircles(world, alpha, false, orderCircle, blue)
-	s.drawCircles(world, alpha, true, orderTouching, orange)
+	s.drawCircles(&s.view, alpha, false, orderCircle, blue)
+	s.drawCircles(&s.view, alpha, true, orderTouching, orange)
 	if s.shown {
-		s.drawCells(world)
-		s.drawLines(world, alpha, s.pairs, orderPair, white)
-		s.drawLines(world, alpha, s.contacts, orderContact, orange)
+		s.drawCells(&s.view)
+		s.drawLines(&s.view, alpha, s.pairs, orderPair, white)
+		s.drawLines(&s.view, alpha, s.contacts, orderContact, orange)
 	}
 	s.drawCount(screen)
 }
@@ -202,7 +203,7 @@ func (s *scene) separate() {
 }
 
 // drawCircles fills the circles that touched another in the last tick, or those that did not.
-func (s *scene) drawCircles(world engine.View, alpha float64, touching bool, order int32, tint draw.Color) {
+func (s *scene) drawCircles(world *engine.View, alpha float64, touching bool, order int32, tint draw.Color) {
 	s.path.Reset()
 	for i := range s.circles {
 		if c := &s.circles[i]; c.touching == touching {
@@ -213,7 +214,7 @@ func (s *scene) drawCircles(world engine.View, alpha float64, touching bool, ord
 }
 
 // drawCells strokes the borders of the cells of the hash across the field.
-func (s *scene) drawCells(world engine.View) {
+func (s *scene) drawCells(world *engine.View) {
 	s.path.Reset()
 	for x := 0.0; x <= field.Width(); x += cellSize {
 		s.path.Segment(geom.Seg(geom.Pt(x, 0), geom.Pt(x, field.Height())))
@@ -227,7 +228,7 @@ func (s *scene) drawCells(world engine.View) {
 }
 
 // drawLines strokes a line between the centers of the circles of each pair.
-func (s *scene) drawLines(world engine.View, alpha float64, pairs []spatial.Pair[int], order int32, tint draw.Color) {
+func (s *scene) drawLines(world *engine.View, alpha float64, pairs []spatial.Pair[int], order int32, tint draw.Color) {
 	s.path.Reset()
 	for _, pair := range pairs {
 		s.path.Segment(geom.Seg(s.circles[pair.A].centerAt(alpha), s.circles[pair.B].centerAt(alpha)))

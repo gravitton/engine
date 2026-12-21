@@ -37,7 +37,7 @@ func newField() field {
 
 // drawField fills and outlines every shape of the field, the segment outlined alone, and outlines
 // the field.
-func (s *scene) drawField(world engine.View) {
+func (s *scene) drawField(world *engine.View) {
 	s.path.Reset()
 	for _, shape := range s.field {
 		s.addShape(shape)

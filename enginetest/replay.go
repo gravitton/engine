@@ -12,7 +12,8 @@ import (
 // played back diverges, and where the scene of the setup ends the playback holding another value
 // than it ended the recording with, naming the field: a value a tick sets otherwise on another run
 // that no Snapshot passes, so no hash caught it. It follows pointers, slices, maps and interfaces,
-// and leaves functions and channels out.
+// and leaves out functions, channels, and the screen, the views and the canvases a scene draws
+// through.
 func CheckReplay(t testing.TB, config engine.Config, setup engine.Setup, play func(g *Game)) {
 	t.Helper()
 	var recorded, played engine.Scene

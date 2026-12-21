@@ -67,6 +67,7 @@ type scene struct {
 	join   draw.Join
 	cap    draw.Cap
 	path   draw.Path
+	view   engine.View
 }
 
 //engine:simulation
@@ -100,14 +101,14 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(s.camera.At(alpha, draw.Camera.Lerp))
+	s.view.Look(screen, s.camera.At(alpha, draw.Camera.Lerp))
 
-	s.drawShapes(world, s.spin.At(alpha, geom.Lerp))
-	s.drawTrack(world)
-	s.drawLine(world)
+	s.drawShapes(&s.view, s.spin.At(alpha, geom.Lerp))
+	s.drawTrack(&s.view)
+	s.drawLine(&s.view)
 }
 
-func (s *scene) drawShapes(world engine.View, spin float64) {
+func (s *scene) drawShapes(world *engine.View, spin float64) {
 	s.path.Reset()
 	s.star(s.center(0), spin)
 	s.path.RegularPolygon(geom.RegularPolygonWithOrientation(s.center(1), geom.Sz[float64](shapeRadius, shapeRadius), 6, geom.OrientationPointyTop).Rotate(-spin))
@@ -137,7 +138,7 @@ func (s *scene) star(center geom.Point[float64], spin float64) {
 	s.path.Close()
 }
 
-func (s *scene) drawTrack(world engine.View) {
+func (s *scene) drawTrack(world *engine.View) {
 	s.path.Reset()
 	s.path.PointXY(-280, 130)
 	s.path.Arc(geom.Ac(geom.Pt(-160.0, 130.0), 40.0, math.Pi, math.Pi))
@@ -150,7 +151,7 @@ func (s *scene) drawTrack(world engine.View) {
 	world.Stroke(&s.path, draw.Stroke{Width: guideWidth, Join: draw.JoinBevel}, identity, draw.Style{Order: orderGuide, Tint: white})
 }
 
-func (s *scene) drawLine(world engine.View) {
+func (s *scene) drawLine(world *engine.View) {
 	if len(s.points) == 0 {
 		return
 	}

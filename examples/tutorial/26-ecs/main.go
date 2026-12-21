@@ -99,6 +99,7 @@ type scene struct {
 	falling   *ecs.Query1[motion]
 	burning   *ecs.Query2[body, fuse]
 	glowing   *ecs.Query2[body, spark]
+	view      engine.View
 }
 
 func (s *scene) Bindings() *input.Bindings {
@@ -136,10 +137,10 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(draw.CameraFitting(screen.Size(), field))
+	s.view.Look(screen, draw.CameraFitting(screen.Size(), field))
 
-	s.drawRockets(world, alpha)
-	s.drawSparks(world, alpha)
+	s.drawRockets(&s.view, alpha)
+	s.drawSparks(&s.view, alpha)
 	s.drawCount(screen)
 }
 
@@ -220,7 +221,7 @@ func (s *scene) fade() {
 }
 
 // drawRockets fills a small square at every rocket.
-func (s *scene) drawRockets(world engine.View, alpha float64) {
+func (s *scene) drawRockets(world *engine.View, alpha float64) {
 	s.rocket.Reset()
 	for row := range s.burning.All() {
 		b, _ := row.Get()
@@ -230,7 +231,7 @@ func (s *scene) drawRockets(world engine.View, alpha float64) {
 }
 
 // drawSparks fills every spark in its hue, smaller the more it burned down.
-func (s *scene) drawSparks(world engine.View, alpha float64) {
+func (s *scene) drawSparks(world *engine.View, alpha float64) {
 	for i := range s.glows {
 		s.glows[i].Reset()
 	}

@@ -12,8 +12,8 @@ import (
 
 var (
 	_ engine.Target = (*engine.Screen)(nil)
-	_ engine.Target = engine.Canvas{}
-	_ engine.Target = engine.View{}
+	_ engine.Target = (*engine.Canvas)(nil)
+	_ engine.Target = (*engine.View)(nil)
 )
 
 func TestScreen_Size(t *testing.T) {
@@ -292,63 +292,11 @@ func TestScreen_Annotate(t *testing.T) {
 	})
 }
 
-func TestScreen_View(t *testing.T) {
-	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
-		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
-		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(camera).Draw(unit, at(3), draw.Style{Order: 1})
-		}))
-
-		g.step(1)
-		assert.Equal(t, g.recording.Commands, []draw.Command{
-			{Sprite: unit, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
-		})
-	})
-	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
-		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(draw.Camera{}).Draw(unit, at(0), draw.Style{})
-		}))
-		g.Input.Screen = geom.Sz(320, 180)
-
-		g.step(1)
-		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](160, 90))
-	})
-	t.Run("keeps each view of a frame its own camera", func(t *testing.T) {
-		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			left := screen.View(draw.Camera{Center: geom.Pt(10.0, 0.0)})
-			right := screen.View(draw.Camera{Center: geom.Pt(-10.0, 0.0)})
-			left.Draw(unit, at(0), draw.Style{})
-			right.Draw(unit, at(0), draw.Style{})
-		}))
-		g.Input.Screen = geom.Sz(320, 180)
-
-		g.step(1)
-		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](150, 90))
-		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](170, 90))
-	})
-	t.Run("allocates nothing drawn through as a target once the screen has held as many", func(t *testing.T) {
-		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			canvas := screen.Canvas(target)
-			for _, onto := range [4]engine.Target{screen.View(draw.Camera{}), screen.View(draw.Camera{Zoom: 2}), canvas, canvas.View(draw.Camera{})} {
-				onto.Draw(unit, at(0), draw.Style{})
-				onto.Fill(&box, at(0), draw.Style{})
-				onto.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
-			}
-			canvas.Clear(dark)
-		}))
-		g.step(1)
-
-		assert.Allocates(t, func() {
-			g.step(1)
-		}, 0)
-	})
-}
-
-func TestScreen_Canvas(t *testing.T) {
+func TestCanvas_Aim(t *testing.T) {
 	t.Run("records onto the target among the commands of the screen, in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Draw(unit, at(1), draw.Style{})
-			screen.Canvas(target).Draw(unit, at(2), draw.Style{Order: 1})
+			aim(screen, target).Draw(unit, at(2), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -360,7 +308,7 @@ func TestScreen_Canvas(t *testing.T) {
 	t.Run("draws into the target before the screen", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Draw(unit, at(1), draw.Style{})
-			screen.Canvas(target).Draw(unit, at(2), draw.Style{})
+			aim(screen, target).Draw(unit, at(2), draw.Style{})
 		}))
 
 		g.step(1)
@@ -377,37 +325,74 @@ func TestScreen_Canvas(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			errorstest.AssertPanicsWith(t, func() {
-				var screen engine.Screen
-				screen.Canvas(row.texture)
+				var canvas engine.Canvas
+				canvas.Aim(&engine.Screen{}, row.texture)
 			}, engine.ErrNotTarget, map[string]any{"texture": row.texture.ID})
 		})
 	}
+	t.Run("leaves a canvas kept past its frame panicking with ErrPastFrame", func(t *testing.T) {
+		var kept engine.Canvas
+		assertPastFrame(t, func(screen *engine.Screen) {
+			kept.Aim(screen, target)
+		}, func() {
+			kept.Draw(unit, at(0), draw.Style{})
+		})
+	})
+	t.Run("keeps the target of a canvas aimed twice in a frame in the order first aimed at", func(t *testing.T) {
+		var first, second engine.Canvas
+		other := draw.Texture{ID: 10, Size: geom.Sz(4, 4), Target: true}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			first.Aim(screen, target)
+			first.Draw(unit, at(1), draw.Style{})
+			second.Aim(screen, other)
+			second.Draw(unit, at(2), draw.Style{})
+			first.Aim(screen, target)
+			first.Draw(unit, at(3), draw.Style{})
+		}))
+
+		g.step(1)
+		targets := []draw.TextureID{}
+		for _, d := range g.Frame.Draws {
+			targets = append(targets, d.Target)
+		}
+		assert.Equal(t, targets, []draw.TextureID{target.ID, other.ID})
+	})
+	t.Run("records again once aimed again in a later frame", func(t *testing.T) {
+		var kept engine.Canvas
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			kept.Aim(screen, target)
+			kept.Draw(unit, at(0), draw.Style{})
+		}))
+
+		g.step(2)
+		assert.Equal(t, g.recording.Commands, []draw.Command{{Target: target.ID, Sprite: unit, Transform: drawnAt(0)}})
+	})
 }
 
 func TestCanvas_Size(t *testing.T) {
 	t.Run("is the size of its texture", func(t *testing.T) {
-		var screen engine.Screen
+		screen := &engine.Screen{}
 
-		assert.Equal(t, screen.Canvas(target).Size(), geom.Sz(16, 8))
+		assert.Equal(t, aim(screen, target).Size(), geom.Sz(16, 8))
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Size()
+			(&engine.Canvas{}).Size()
 		}, engine.ErrNoScreen)
 	})
 }
 
 func TestCanvas_Bounds(t *testing.T) {
-	var screen engine.Screen
+	screen := &engine.Screen{}
 
-	assert.Equal(t, screen.Canvas(target).Bounds(), geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(16.0, 8.0)))
+	assert.Equal(t, aim(screen, target).Bounds(), geom.Bx(geom.Pt(0.0, 0.0), geom.Pt(16.0, 8.0)))
 }
 
 func TestCanvas_Clear(t *testing.T) {
 	t.Run("records a clear of the target among those of the screen, in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Clear(dark)
-			screen.Canvas(target).Clear(faint)
+			aim(screen, target).Clear(faint)
 		}))
 
 		g.step(1)
@@ -415,7 +400,7 @@ func TestCanvas_Clear(t *testing.T) {
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Clear(dark)
+			(&engine.Canvas{}).Clear(dark)
 		}, engine.ErrNoScreen)
 	})
 }
@@ -423,7 +408,7 @@ func TestCanvas_Clear(t *testing.T) {
 func TestCanvas_Sprite(t *testing.T) {
 	t.Run("records in texels and draws onto them whatever the scale", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).Draw(unit, at(1), draw.Style{})
+			aim(screen, target).Draw(unit, at(1), draw.Style{})
 		}))
 		g.Input.Scale = 2
 
@@ -433,13 +418,13 @@ func TestCanvas_Sprite(t *testing.T) {
 	})
 	t.Run("panics for a sprite of its own texture", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
-			var screen engine.Screen
-			screen.Canvas(target).Draw(target.Sprite(), at(0), draw.Style{})
+			screen := &engine.Screen{}
+			aim(screen, target).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Draw(unit, at(0), draw.Style{})
+			(&engine.Canvas{}).Draw(unit, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -447,7 +432,7 @@ func TestCanvas_Sprite(t *testing.T) {
 func TestCanvas_Fill(t *testing.T) {
 	t.Run("records a fill of a copy of the path onto the target", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).Fill(&box, at(1), draw.Style{})
+			aim(screen, target).Fill(&box, at(1), draw.Style{})
 		}))
 
 		g.step(1)
@@ -456,7 +441,7 @@ func TestCanvas_Fill(t *testing.T) {
 	})
 	t.Run("records nothing of an empty path", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).Fill(&draw.Path{}, at(1), draw.Style{})
+			aim(screen, target).Fill(&draw.Path{}, at(1), draw.Style{})
 		}))
 
 		g.step(1)
@@ -464,7 +449,7 @@ func TestCanvas_Fill(t *testing.T) {
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Fill(&box, at(0), draw.Style{})
+			(&engine.Canvas{}).Fill(&box, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -473,7 +458,7 @@ func TestCanvas_Stroke(t *testing.T) {
 	t.Run("records a stroke of a copy of the path onto the target", func(t *testing.T) {
 		stroke := draw.Stroke{Width: 1}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).Stroke(&box, stroke, at(1), draw.Style{})
+			aim(screen, target).Stroke(&box, stroke, at(1), draw.Style{})
 		}))
 
 		g.step(1)
@@ -482,13 +467,13 @@ func TestCanvas_Stroke(t *testing.T) {
 	})
 	t.Run("panics for no join", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			var screen engine.Screen
-			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(255)}, at(0), draw.Style{})
+			screen := &engine.Screen{}
+			aim(screen, target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(255)}, at(0), draw.Style{})
 		}, engine.ErrUnknownJoin)
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
+			(&engine.Canvas{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -497,7 +482,7 @@ func TestCanvas_Annotate(t *testing.T) {
 	t.Run("annotations among the annotations of the screen, over the commands of the screen", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Draw(unit, at(1), draw.Style{})
-			canvas := screen.Canvas(target)
+			canvas := aim(screen, target)
 			canvas.Draw(unit, at(2), draw.Style{})
 			canvas.Annotate("both", 2)
 		}))
@@ -507,15 +492,95 @@ func TestCanvas_Annotate(t *testing.T) {
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.Annotate("none", 0)
+			(&engine.Canvas{}).Annotate("none", 0)
 		}, engine.ErrNoScreen)
 	})
 }
 
-func TestCanvas_View(t *testing.T) {
+func TestView_Look(t *testing.T) {
+	t.Run("maps the world onto the screen by the camera", func(t *testing.T) {
+		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			look(screen, camera).Draw(unit, at(3), draw.Style{Order: 1})
+		}))
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands, []draw.Command{
+			{Sprite: unit, Transform: camera.Matrix(g.Input.Screen).Multiply(at(3)).Cast[float32](), Style: draw.Style{Order: 1}},
+		})
+	})
+	t.Run("puts the world origin in the middle of the screen through the zero camera", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			look(screen, draw.Camera{}).Draw(unit, at(0), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](160, 90))
+	})
+	t.Run("keeps each view of a frame its own camera", func(t *testing.T) {
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			left, right := look(screen, draw.Camera{Center: geom.Pt(10.0, 0.0)}), look(screen, draw.Camera{Center: geom.Pt(-10.0, 0.0)})
+			left.Draw(unit, at(0), draw.Style{})
+			right.Draw(unit, at(0), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](150, 90))
+		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](170, 90))
+	})
+	t.Run("allocates nothing drawn through as a target once the screen has held as many", func(t *testing.T) {
+		var (
+			near, far, inside engine.View
+			canvas            engine.Canvas
+		)
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			near.Look(screen, draw.Camera{})
+			far.Look(screen, draw.Camera{Zoom: 2})
+			canvas.Aim(screen, target)
+			inside.LookInto(&canvas, draw.Camera{})
+			for _, onto := range [4]engine.Target{&near, &far, &canvas, &inside} {
+				onto.Draw(unit, at(0), draw.Style{})
+				onto.Fill(&box, at(0), draw.Style{})
+				onto.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
+			}
+			canvas.Clear(dark)
+		}))
+		g.step(1)
+
+		assert.Allocates(t, func() {
+			g.step(1)
+		}, 0)
+	})
+	t.Run("draws through the camera it looked through last", func(t *testing.T) {
+		var view engine.View
+		g := start(t, sceneFunc(func(screen *engine.Screen) {
+			view.Look(screen, draw.Camera{Center: geom.Pt(10.0, 0.0)})
+			view.Draw(unit, at(0), draw.Style{})
+			view.Look(screen, draw.Camera{Center: geom.Pt(-10.0, 0.0)})
+			view.Draw(unit, at(0), draw.Style{})
+		}))
+		g.Input.Screen = geom.Sz(320, 180)
+
+		g.step(1)
+		assert.Equal(t, g.recording.Commands[0].Transform, geom.TranslationMatrix[float32](150, 90))
+		assert.Equal(t, g.recording.Commands[1].Transform, geom.TranslationMatrix[float32](170, 90))
+	})
+	t.Run("leaves a view kept past its frame panicking with ErrPastFrame", func(t *testing.T) {
+		var kept engine.View
+		assertPastFrame(t, func(screen *engine.Screen) {
+			kept.Look(screen, draw.Camera{})
+		}, func() {
+			kept.Draw(unit, at(0), draw.Style{})
+		})
+	})
+}
+
+func TestView_LookInto(t *testing.T) {
 	t.Run("puts the world origin in the middle of the canvas through the zero camera", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.Canvas(target).View(draw.Camera{}).Draw(unit, at(0), draw.Style{})
+			lookInto(aim(screen, target), draw.Camera{}).Draw(unit, at(0), draw.Style{})
 		}))
 		g.Input.Screen = geom.Sz(320, 180)
 
@@ -524,21 +589,29 @@ func TestCanvas_View(t *testing.T) {
 	})
 	t.Run("panics for a sprite of the texture of the canvas", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
-			var screen engine.Screen
-			screen.Canvas(target).View(draw.Camera{}).Draw(target.Sprite(), at(0), draw.Style{})
+			screen := &engine.Screen{}
+			lookInto(aim(screen, target), draw.Camera{}).Draw(target.Sprite(), at(0), draw.Style{})
 		}, engine.ErrOwnTexture, map[string]any{"texture": target.ID})
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.Canvas{}.View(draw.Camera{})
+			new(engine.View).LookInto(&engine.Canvas{}, draw.Camera{})
 		}, engine.ErrNoScreen)
+	})
+	t.Run("panics with ErrPastFrame for a canvas kept past its frame", func(t *testing.T) {
+		var kept engine.Canvas
+		assertPastFrame(t, func(screen *engine.Screen) {
+			kept.Aim(screen, target)
+		}, func() {
+			new(engine.View).LookInto(&kept, draw.Camera{})
+		})
 	})
 }
 
 func TestView_Sprite(t *testing.T) {
 	t.Run("records among the sprites of the screen, in order", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			world := screen.View(draw.Camera{})
+			world := look(screen, draw.Camera{})
 			screen.Draw(unit, at(1), draw.Style{})
 			world.Draw(unit, at(2), draw.Style{})
 			screen.Draw(unit, at(3), draw.Style{})
@@ -551,7 +624,7 @@ func TestView_Sprite(t *testing.T) {
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.View{}.Draw(unit, at(0), draw.Style{})
+			(&engine.View{}).Draw(unit, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -560,7 +633,7 @@ func TestView_Fill(t *testing.T) {
 	t.Run("records among the commands of the screen, mapped by the camera", func(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(camera).Fill(&box, at(3), draw.Style{Order: 1})
+			look(screen, camera).Fill(&box, at(3), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -571,7 +644,7 @@ func TestView_Fill(t *testing.T) {
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.View{}.Fill(&box, at(0), draw.Style{})
+			(&engine.View{}).Fill(&box, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -581,7 +654,7 @@ func TestView_Stroke(t *testing.T) {
 		camera := draw.Camera{Center: geom.Pt(40.0, -10.0), Zoom: 2, Angle: 0.5}
 		stroke := draw.Stroke{Width: 1}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			screen.View(camera).Stroke(&box, stroke, at(3), draw.Style{Order: 1})
+			look(screen, camera).Stroke(&box, stroke, at(3), draw.Style{Order: 1})
 		}))
 
 		g.step(1)
@@ -592,7 +665,7 @@ func TestView_Stroke(t *testing.T) {
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.View{}.Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
+			(&engine.View{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{})
 		}, engine.ErrNoScreen)
 	})
 }
@@ -600,7 +673,7 @@ func TestView_Stroke(t *testing.T) {
 func TestView_Annotate(t *testing.T) {
 	t.Run("annotations among the annotations of the screen", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
-			view := screen.View(draw.Camera{})
+			view := look(screen, draw.Camera{})
 			view.Draw(unit, at(1), draw.Style{})
 			view.Annotate("one", 1)
 		}))
@@ -610,7 +683,7 @@ func TestView_Annotate(t *testing.T) {
 	})
 	t.Run("panics for the zero view", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
-			engine.View{}.Annotate("none", 0)
+			(&engine.View{}).Annotate("none", 0)
 		}, engine.ErrNoScreen)
 	})
 }
@@ -657,4 +730,46 @@ func TestDrawing_Annotations(t *testing.T) {
 
 	g.step(1)
 	assert.Equal(t, annotations, []draw.Annotation{{Text: "one", First: 0, Count: 1}})
+}
+
+// assertPastFrame asserts that use panics with ErrPastFrame in the frame after the one aim aims in.
+func assertPastFrame(t *testing.T, aim func(screen *engine.Screen), use func()) {
+	t.Helper()
+	drawn := 0
+	g := start(t, sceneFunc(func(screen *engine.Screen) {
+		drawn++
+		switch drawn {
+		case 1:
+			aim(screen)
+		case 2:
+			assert.PanicsWith(t, use, engine.ErrPastFrame)
+		}
+	}))
+
+	g.step(2)
+	assert.GreaterOrEqual(t, drawn, 2, "a frame after the one aimed in: ")
+}
+
+// aim returns a canvas aimed at the texture through the screen.
+func aim(screen *engine.Screen, texture draw.Texture) *engine.Canvas {
+	var canvas engine.Canvas
+	canvas.Aim(screen, texture)
+
+	return &canvas
+}
+
+// look returns a view of the screen through the camera.
+func look(screen *engine.Screen, camera draw.Camera) *engine.View {
+	var view engine.View
+	view.Look(screen, camera)
+
+	return &view
+}
+
+// lookInto returns a view of the canvas through the camera.
+func lookInto(canvas *engine.Canvas, camera draw.Camera) *engine.View {
+	var view engine.View
+	view.LookInto(canvas, camera)
+
+	return &view
 }

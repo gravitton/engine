@@ -10,9 +10,13 @@ var (
 	// the panic of Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset given no
 	// scene.
 	ErrNoScene = errors.Sentinel("engine: no scene")
-	// ErrNoScreen is the panic of the methods of a view or a canvas the screen did not make.
+	// ErrNoScreen is the panic of the methods of a view that never looked and of a canvas never
+	// aimed.
 	ErrNoScreen = errors.Sentinel("engine: no screen")
-	// ErrNotTarget is the panic of Screen.Canvas given a texture that is not a target.
+	// ErrPastFrame is the panic of the methods of a view that looked, and of a canvas aimed, in an
+	// earlier frame.
+	ErrPastFrame = errors.Sentinel("engine: view or canvas of a past frame")
+	// ErrNotTarget is the panic of Canvas.Aim given a texture that is not a target.
 	ErrNotTarget = errors.Sentinel("engine: texture not a target")
 	// ErrOwnTexture is the panic of Canvas.Draw, and of View.Draw of a canvas, given a sprite of
 	// the texture of the canvas.

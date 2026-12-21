@@ -26,7 +26,7 @@ var source = geom.Pt(-460.0, -35.0)
 // shape or a ball, the balls where they are drawn at the alpha, up to bounces times, ends it where
 // it reaches one after the last or else at the edge of the field, and draws it with the normal at
 // every reflection.
-func (s *scene) drawRay(world engine.View, alpha float64) {
+func (s *scene) drawRay(world *engine.View, alpha float64) {
 	ray := geom.RayThrough(source, s.cursor)
 	s.line = append(s.line[:0], source)
 	s.hits = s.hits[:0]

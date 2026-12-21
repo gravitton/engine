@@ -119,6 +119,7 @@ type scene struct {
 	history   int
 	kept      int
 	cursor    int
+	view      engine.View
 }
 
 // domino is a domino standing on the floor at x, the middle of its foot. It falls to the right
@@ -166,15 +167,15 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 		screen.Clear(background)
 	}
 
-	world := screen.View(draw.CameraFitting(screen.Size(), field))
-	s.fill(world, floor, orderFloor, empty)
-	s.drawBell(world)
+	s.view.Look(screen, draw.CameraFitting(screen.Size(), field))
+	s.fill(&s.view, floor, orderFloor, empty)
+	s.drawBell(&s.view)
 	for i := range s.set {
-		s.drawDomino(world, &s.dominoes[i], alpha)
+		s.drawDomino(&s.view, &s.dominoes[i], alpha)
 	}
-	s.drawClock(world)
-	s.drawSlots(world)
-	s.drawHistory(world)
+	s.drawClock(&s.view)
+	s.drawSlots(&s.view)
+	s.drawHistory(&s.view)
 }
 
 // rewind reads the history for its bar, steps through it while R or F is held, standing at the tick

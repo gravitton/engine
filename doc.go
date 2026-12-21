@@ -73,8 +73,9 @@
 // A scene draws by recording onto the [Screen]: clears, sprites and paths it fills and strokes,
 // placed on the screen by a transform or, through the [View] of a camera, in the world, and onto
 // the [Canvas] of a target, measured in its texels, which keeps what it was drawn into from frame
-// to frame and is drawn as a sprite of its texture. Everything drawn into the canvases of a frame
-// lands before what is drawn on the screen, each canvas in the order it was first drawn into.
+// to frame and is drawn as a sprite of its texture. A scene keeps its views and canvases, and aims
+// each anew in every frame it draws through it. Everything drawn into the canvases of a frame lands
+// before what is drawn on the screen, each canvas in the order it was first aimed at.
 // Nothing is drawn as it is recorded, and the screen keeps a copy of every path, so a scene reuses
 // its own at once. A curve of a path is flattened within a quarter of a pixel of the display,
 // however its transform stretches it, and its edges fade out over a pixel, so a shape is drawn
@@ -93,18 +94,18 @@
 // silent.
 //
 // Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset panic with [ErrNoScene] for a
-// nil scene, the methods of the zero View and Canvas with [ErrNoScreen], Screen.Stroke,
-// Canvas.Stroke and View.Stroke with [ErrUnknownJoin] and [ErrUnknownCap] for a stroke of no join
-// or no cap, the methods of Screen, Canvas and View that record a sprite or a path with
-// [ErrUnknownBlend] and [ErrUnknownFilter] for a style of no blend or no filter, Screen.Canvas with
-// [ErrNotTarget] for a texture that is not a target, Canvas.Draw and View.Draw of a canvas with
-// [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
-// [ErrEmptyTarget] for a size of no area, the methods of Textures that create, those of Assets that
-// load, the methods of Audio that load, Audio.IsHeard, Saves.Read and Watchers.Add with
-// [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of no format it loads,
-// Audio.Play with [ErrInDraw] asked from a draw or a frame watcher and with [ErrUnknownClip] for a
-// clip it did not load, and Audio.Play and Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond
-// the buses.
+// nil scene, the methods of a View that never looked and of a Canvas never aimed with
+// [ErrNoScreen], and of one of an earlier frame with [ErrPastFrame], Screen.Stroke, Canvas.Stroke
+// and View.Stroke with [ErrUnknownJoin] and [ErrUnknownCap] for a stroke of no join or no cap, the
+// methods of Screen, Canvas and View that record a sprite or a path with [ErrUnknownBlend] and
+// [ErrUnknownFilter] for a style of no blend or no filter, Canvas.Aim with [ErrNotTarget] for a
+// texture that is not a target, Canvas.Draw and View.Draw of a canvas with [ErrOwnTexture] for a
+// sprite of the texture of the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no
+// area, the methods of Textures that create, those of Assets that load, the methods of Audio that
+// load, Audio.IsHeard, Saves.Read and Watchers.Add with [ErrInTick] asked from a tick, Audio.Load
+// with [ErrNoFormat] for a buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a
+// draw or a frame watcher and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and
+// Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
 //
 // What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
 // the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to

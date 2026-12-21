@@ -49,6 +49,9 @@ type play struct {
 	outlines draw.Path
 	first    int
 
+	lightsCanvas, caveCanvas         engine.Canvas
+	lightsView, caveView, screenView engine.View
+
 	world  *ecs.World
 	status status
 

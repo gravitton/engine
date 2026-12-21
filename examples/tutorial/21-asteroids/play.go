@@ -69,6 +69,7 @@ type play struct {
 	path    draw.Path
 	flames  draw.Path
 	copies  []geom.Point[float64]
+	lens    engine.View
 }
 
 func newPlay(g *game) *play {

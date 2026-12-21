@@ -505,12 +505,13 @@ func (c counter) Tick(*engine.Context) {
 }
 
 func (c counter) Draw(screen *engine.Screen, _ float64) {
-	world := screen.View(draw.Camera{})
+	var world engine.View
+	world.Look(screen, draw.Camera{})
 	assert.Allocates(c.t, func() {
 		c.font.Draw(screen, "Hi", geom.TopLeft, identity, draw.Style{})
 	}, 0, "screen: ")
 	assert.Allocates(c.t, func() {
-		c.font.Draw(world, "Hi", geom.TopLeft, identity, draw.Style{})
+		c.font.Draw(&world, "Hi", geom.TopLeft, identity, draw.Style{})
 	}, 0, "view: ")
 }
 
@@ -524,7 +525,9 @@ func (v viewer) Tick(*engine.Context) {
 
 func (v viewer) Draw(screen *engine.Screen, _ float64) {
 	camera := draw.Camera{Center: geom.Pt(100.0, 50.0), Zoom: 2, Angle: 0.3}
-	v.font.Draw(screen.View(camera), v.text, geom.TopLeft, geom.TranslationMatrix[float64](80, 40), draw.Style{})
+	var world engine.View
+	world.Look(screen, camera)
+	v.font.Draw(&world, v.text, geom.TopLeft, geom.TranslationMatrix[float64](80, 40), draw.Style{})
 }
 
 type kerned struct {

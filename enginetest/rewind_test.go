@@ -6,8 +6,10 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
+	geom "github.com/gravitton/geometry"
 )
 
 func TestCheckRewind(t *testing.T) {
@@ -38,6 +40,14 @@ func TestCheckRewind(t *testing.T) {
 		})
 		assert.Empty(t, failing.messages)
 	})
+	t.Run("leaves out the screen, the views and the canvases a scene draws through", func(t *testing.T) {
+		failing := &failures{TB: t}
+
+		enginetest.CheckRewind(failing, engine.Config{}, setupRewinding(rewinding{draws: true}), func(g *enginetest.Game) {
+			g.Step(2)
+		})
+		assert.Empty(t, failing.messages)
+	})
 	t.Run("fails a game whose restore fails", func(t *testing.T) {
 		failing := &failures{TB: t}
 
@@ -50,15 +60,21 @@ func TestCheckRewind(t *testing.T) {
 
 // rewinding is a scene of a count it raises from its random source and by a press of Space and
 // snapshots; it raises a count it does not snapshot when it forgets, visits its count as another
-// type after its first tick when it shifts, and keeps the length of the history when it reads it.
+// type after its first tick when it shifts, keeps the length of the history when it reads it, and
+// keeps the screen, a view and a canvas it draws through when it draws.
 type rewinding struct {
 	count         int64
 	unsnapshotted int64
 	forgets       bool
 	shifts        bool
 	readsHistory  bool
+	draws         bool
 	ticks         int
 	kept          int
+	target        draw.Texture
+	screen        *engine.Screen
+	view          engine.View
+	canvas        engine.Canvas
 }
 
 func (r *rewinding) Snapshot(visit func(pointer any)) {
@@ -87,13 +103,25 @@ func (r *rewinding) Tick(context *engine.Context) {
 	}
 }
 
-func (r *rewinding) Draw(*engine.Screen, float64) {
+func (r *rewinding) Draw(screen *engine.Screen, _ float64) {
+	if !r.draws {
+		return
+	}
+
+	r.screen = screen
+	r.view.Look(screen, draw.Camera{})
+	r.canvas.Aim(screen, r.target)
+	r.view.Draw(draw.UnitSprite(), geom.IdentityMatrix[float64](), draw.Style{})
+	r.canvas.Draw(draw.UnitSprite(), geom.IdentityMatrix[float64](), draw.Style{})
 }
 
 // setupRewinding returns the setup of a new rewinding scene of the settings of the given one.
 func setupRewinding(settings rewinding) engine.Setup {
-	return func(engine.Services) (engine.Scene, error) {
+	return func(services engine.Services) (engine.Scene, error) {
 		r := settings
+		if r.draws {
+			r.target = services.Textures.CreateTarget(geom.SzU(4))
+		}
 
 		return &r, nil
 	}

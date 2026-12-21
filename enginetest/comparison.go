@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+
+	"github.com/gravitton/engine"
 )
 
 // comparison compares two values field by field, through what they point to, and keeps the pairs
@@ -14,8 +16,13 @@ type comparison struct {
 
 // difference returns the path to the first value in which a and b differ, the path of a extended
 // by a field, an index or a key, and whether they differ. Numbers differ by their bits, so a
-// negative zero differs from a zero and a NaN equals itself.
+// negative zero differs from a zero and a NaN equals itself. A screen, a view and a canvas differ
+// in nothing.
 func (c *comparison) difference(path string, a, b reflect.Value) (string, bool) {
+	if presentation[a.Type()] {
+		return path, false
+	}
+
 	switch a.Kind() {
 	case reflect.Bool:
 		return path, a.Bool() != b.Bool()
@@ -117,4 +124,12 @@ func (c *comparison) dynamic(path string, a, b reflect.Value) (string, bool) {
 	}
 
 	return c.difference(path, a.Elem(), b.Elem())
+}
+
+// presentation is the types a scene draws through, left out of a comparison: they hold the frame
+// they were aimed in, which the game that runs longer has gone past.
+var presentation = map[reflect.Type]bool{
+	reflect.TypeFor[engine.Screen](): true,
+	reflect.TypeFor[engine.View]():   true,
+	reflect.TypeFor[engine.Canvas](): true,
 }

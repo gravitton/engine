@@ -5,12 +5,13 @@ marks where it is clicked.
 
 New since [breakout](../13-breakout), which draws its playfield onto the screen through one scale
 matrix: the boxes are placed in a world larger than the screen, and `draw.Camera` maps the world
-onto the screen: every box is drawn onto `screen.View` of it, `WorldAt` takes the cursor back into
-the world, `Pan` moves the world by `mouse.Delta`, how far the cursor moved since the tick before, while the
-button was down then, so a drag runs from where the button went down to where it came up, and `ZoomAt`
-and `RotateAt` zoom and turn keeping the point under the cursor where it is; the zero camera is
-where it starts and where R puts it back. The camera changes in `Tick` and is drawn between its last two ticks with
-`Lerp`. A mark is a point of the world, so it stays on its box however the camera moves.
+onto the screen: every box is drawn through the `engine.View` the scene keeps, made to `Look`
+through the camera every frame, `WorldAt` takes the cursor back into the world, `Pan` moves the
+world by `mouse.Delta`, how far the cursor moved since the tick before, while the button was down
+then, so a drag runs from where the button went down to where it came up, and `ZoomAt` and
+`RotateAt` zoom and turn keeping the point under the cursor where it is; the zero camera is where it
+starts and where R puts it back. The camera changes in `Tick` and is drawn between its last two
+ticks with `Lerp`. A mark is a point of the world, so it stays on its box however the camera moves.
 
 ![Camera](https://gravitton.github.io/engine/tutorial/14-camera/screencast.gif)
 

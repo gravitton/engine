@@ -47,6 +47,7 @@ func setup(engine.Services) (engine.Scene, error) {
 type scene struct {
 	camera engine.Interpolated[draw.Camera]
 	marks  []geom.Point[float64]
+	view   engine.View
 }
 
 func (s *scene) Tick(context *engine.Context) {
@@ -70,7 +71,7 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(s.camera.At(alpha, draw.Camera.Lerp))
+	s.view.Look(screen, s.camera.At(alpha, draw.Camera.Lerp))
 
 	for row := -4; row <= 4; row++ {
 		for column := -4; column <= 4; column++ {
@@ -79,11 +80,11 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 				tint = blue
 			}
 			transform := geom.TranslationMatrix(float64(column*spacing), float64(row*spacing))
-			world.Draw(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Order: orderBox, Tint: tint})
+			s.view.Draw(draw.SolidSprite(geom.SzU(60)), transform, draw.Style{Order: orderBox, Tint: tint})
 		}
 	}
 
 	for _, mark := range s.marks {
-		world.Draw(draw.SolidSprite(geom.SzU(12)), geom.TranslationMatrix(mark.XY()), draw.Style{Order: orderMark})
+		s.view.Draw(draw.SolidSprite(geom.SzU(12)), geom.TranslationMatrix(mark.XY()), draw.Style{Order: orderMark})
 	}
 }

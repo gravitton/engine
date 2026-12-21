@@ -93,6 +93,7 @@ type scene struct {
 	bindings input.Bindings
 	player   engine.Interpolated[geom.Point[float64]]
 	drifters [drifters]drifter
+	view     engine.View
 }
 
 // drifter is a box drifting across the field, bouncing off its edges.
@@ -132,11 +133,11 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	world := screen.View(draw.CameraFitting(screen.Size(), field))
+	s.view.Look(screen, draw.CameraFitting(screen.Size(), field))
 	for i := range s.drifters {
-		s.box(world, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
+		s.box(&s.view, s.drifters[i].at.At(alpha, geom.Point[float64].Lerp), orderDrifter, blue)
 	}
-	s.box(world, s.player.At(alpha, geom.Point[float64].Lerp), orderPlayer, orange)
+	s.box(&s.view, s.player.At(alpha, geom.Point[float64].Lerp), orderPlayer, orange)
 }
 
 // scatter puts the drifters at random places of the field, each drifting a random way.

@@ -77,6 +77,7 @@ type scene struct {
 	seen     grid.Region
 	view     view
 	line     draw.Path
+	world    engine.View
 }
 
 // newScene returns the map with the scout setting out for the goal, on square cells of four
@@ -156,24 +157,24 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	layout := s.layouts[s.current]
 	g := layout.grid
 	camera := s.view.camera.At(alpha, draw.Camera.Lerp)
-	world := screen.View(camera)
+	s.world.Look(screen, camera)
 
 	for cell := range g.DrawOrder(camera.WorldView(screen.Size()).Bounds()) {
-		world.Draw(cell.Value().sprite(layout.sheet), s.tileMatrix(g, layout.sheet, cell.Center()), draw.Style{Order: orderTile, Tint: s.tint(cell.Index())})
+		s.world.Draw(cell.Value().sprite(layout.sheet), s.tileMatrix(g, layout.sheet, cell.Center()), draw.Style{Order: orderTile, Tint: s.tint(cell.Index())})
 	}
 
 	scout := s.walk.position(g, alpha)
-	s.drawPath(world, g, scout, alpha)
+	s.drawPath(&s.world, g, scout, alpha)
 
 	marker := draw.Sprite{Texture: s.marker, Region: geom.BoxFromSize(s.marker.Size)}
-	world.Draw(marker, s.markerMatrix(g, g.Cell(s.goal).Center()), draw.Style{Order: orderGoal, Tint: blue})
-	world.Draw(marker, s.markerMatrix(g, scout), draw.Style{Order: orderScout, Tint: orange})
+	s.world.Draw(marker, s.markerMatrix(g, g.Cell(s.goal).Center()), draw.Style{Order: orderGoal, Tint: blue})
+	s.world.Draw(marker, s.markerMatrix(g, scout), draw.Style{Order: orderScout, Tint: orange})
 	s.drawLegend(screen)
 }
 
 // drawPath draws the line of the path from the scout at the point through the centers of the cells
 // it has yet to reach, its corners rounded, and nothing once the scout stands on the goal.
-func (s *scene) drawPath(world engine.View, g *grid.Grid[terrain], scout geom.Point[float64], alpha float64) {
+func (s *scene) drawPath(world *engine.View, g *grid.Grid[terrain], scout geom.Point[float64], alpha float64) {
 	ahead := s.walk.ahead(alpha)
 	if len(ahead) == 0 {
 		return

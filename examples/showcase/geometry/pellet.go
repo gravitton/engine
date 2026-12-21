@@ -71,7 +71,7 @@ func (p *pellet) sweep(shapes field) (geom.Hit[float64], bool) {
 }
 
 // drawPellet draws a fired pellet where it is at the alpha, tinted once it has stopped.
-func (s *scene) drawPellet(world engine.View, alpha float64) {
+func (s *scene) drawPellet(world *engine.View, alpha float64) {
 	if !s.pellet.fired {
 		return
 	}

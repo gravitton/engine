@@ -135,7 +135,7 @@ func (s *scene) collideBalls(first, second int) {
 
 // drawBalls draws the balls where they are at the alpha, those that touched something lately
 // tinted, and the normal at every point of every contact, moved with its ball.
-func (s *scene) drawBalls(world engine.View, alpha float64) {
+func (s *scene) drawBalls(world *engine.View, alpha float64) {
 	for _, b := range s.balls {
 		tint := ballFill
 		if b.tinted > 0 {

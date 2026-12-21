@@ -55,6 +55,7 @@ type scene struct {
 	strokes []geom.Capsule[float64]
 	wipe    bool
 	path    draw.Path
+	canvas  engine.Canvas
 }
 
 type copied struct {
@@ -82,15 +83,15 @@ func (s *scene) Tick(context *engine.Context) {
 }
 
 func (s *scene) Draw(screen *engine.Screen, alpha float64) {
-	canvas := screen.Canvas(s.tile)
+	s.canvas.Aim(screen, s.tile)
 	if s.wipe {
-		canvas.Clear(clean)
+		s.canvas.Clear(clean)
 		s.wipe = false
 	}
 	for _, stroke := range s.strokes {
 		s.path.Reset()
 		s.path.Capsule(stroke)
-		canvas.Fill(&s.path, geom.IdentityMatrix[float64](), draw.Style{})
+		s.canvas.Fill(&s.path, geom.IdentityMatrix[float64](), draw.Style{})
 	}
 	s.strokes = s.strokes[:0]
 
