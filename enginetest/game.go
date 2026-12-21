@@ -105,6 +105,25 @@ func (g *Game) Step(frames int) {
 	g.run(frames)
 }
 
+// StepUntil runs frames one at a time until the condition holds, at most the limit of them, and
+// reports whether it holds. It runs no frame where the condition holds already, and reports false
+// where the limit runs out or the game ends first; the condition is asked before each frame and
+// once after the last, and once alone for a limit of none.
+func (g *Game) StepUntil(condition func() bool, limit int) bool {
+	g.t.Helper()
+	for range limit {
+		if condition() {
+			return true
+		}
+		if g.ended {
+			return false
+		}
+		g.Step(1)
+	}
+
+	return condition()
+}
+
 // run runs the given number of frames of the handler, failing the test on an error of a frame, as
 // Step does.
 func (g *Game) run(frames int) {
@@ -222,6 +241,17 @@ func (g *Game) Commands() []draw.Command {
 // order annotated, which the frames after it leave as it is.
 func (g *Game) Annotations() []draw.Annotation {
 	return slices.Clone(g.recording.Annotations)
+}
+
+// Texts returns the text of every annotation of the last frame, in the order annotated, whatever
+// font drew it, a fresh slice the frames after it leave as it is.
+func (g *Game) Texts() []string {
+	texts := make([]string, len(g.recording.Annotations))
+	for i, annotation := range g.recording.Annotations {
+		texts[i] = annotation.Text
+	}
+
+	return texts
 }
 
 // CommandsOfOrder returns a copy of the sprites and paths of the last frame whose style has the

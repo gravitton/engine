@@ -56,13 +56,13 @@ func TestPlay(t *testing.T) {
 		assert.Equal(t, lines[5], "gravity takes a number")
 	})
 	t.Run("shows the balls and the gravity on the overlay", func(t *testing.T) {
-		g, p := started(t)
+		g, _ := started(t)
 
 		g.Press(input.KeyF3)
 		g.Step(1)
-		lines := slices.Collect(p.font.Texts(g.Annotations(), g.Commands()))
-		assert.True(t, slices.Contains(lines, "balls 10"))
-		assert.True(t, slices.Contains(lines, "gravity 0.2"))
+		lines := g.Texts()
+		assert.Contains(t, lines, "balls 10")
+		assert.Contains(t, lines, "gravity 0.2")
 	})
 	t.Run("plays the last seconds again and again on F5", func(t *testing.T) {
 		g, p := started(t)
@@ -98,12 +98,12 @@ func TestPlay(t *testing.T) {
 	})
 	t.Run("writes a bug report on F8, saying where on the screen", func(t *testing.T) {
 		t.Chdir(t.TempDir())
-		g, p := started(t)
+		g, _ := started(t)
 
 		g.Press(input.KeyF8)
 		g.Step(1)
 		written := func() bool {
-			return slices.ContainsFunc(slices.Collect(p.font.Texts(g.Annotations(), g.Commands())), func(line string) bool {
+			return slices.ContainsFunc(g.Texts(), func(line string) bool {
 				return strings.HasPrefix(line, "bug report written to ")
 			})
 		}

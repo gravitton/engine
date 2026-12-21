@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -198,7 +197,7 @@ func TestPlay(t *testing.T) {
 
 		g.Press(input.KeyF3)
 		g.Step(1)
-		lines := slices.Collect(p.game.font.Texts(g.Annotations(), g.Commands()))
+		lines := g.Texts()
 		bodies := 1 + len(p.level().slimes) + len(p.level().coins)
 		assert.Contains(t, lines, "level 1")
 		assert.Contains(t, lines, "bodies "+strconv.Itoa(bodies))

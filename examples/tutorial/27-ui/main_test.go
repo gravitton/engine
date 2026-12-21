@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -16,34 +15,34 @@ func TestMenu(t *testing.T) {
 		g, opened := start(t)
 
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.play)
-		assertShows(t, g, opened, "Difficulty: Normal")
+		assertShows(t, g, "Difficulty: Normal")
 	})
 	t.Run("plays on Enter, and returns to the menu on Escape", func(t *testing.T) {
 		g, opened := start(t)
 
 		g.Press(input.KeyEnter)
-		assertShows(t, g, opened, "Playing on Normal: Escape returns to the menu.")
+		assertShows(t, g, "Playing on Normal: Escape returns to the menu.")
 		g.Press(input.KeyEscape)
-		assertShows(t, g, opened, "My Game")
+		assertShows(t, g, "My Game")
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.play)
 	})
 	t.Run("steps the difficulty by its button, from the hardest to the easiest", func(t *testing.T) {
 		g, opened := start(t)
 
 		click(t, g, opened, &opened.difficulty)
-		assertShows(t, g, opened, "Difficulty: Hard")
+		assertShows(t, g, "Difficulty: Hard")
 		click(t, g, opened, &opened.difficulty)
-		assertShows(t, g, opened, "Difficulty: Easy")
+		assertShows(t, g, "Difficulty: Easy")
 	})
 	t.Run("plays at the difficulty chosen, and keeps it on its return", func(t *testing.T) {
 		g, opened := start(t)
 
 		click(t, g, opened, &opened.difficulty)
 		click(t, g, opened, &opened.play)
-		assertShows(t, g, opened, "Playing on Hard: Escape returns to the menu.")
+		assertShows(t, g, "Playing on Hard: Escape returns to the menu.")
 		g.Press(input.KeyEscape)
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.play)
-		assertShows(t, g, opened, "Difficulty: Hard")
+		assertShows(t, g, "Difficulty: Hard")
 	})
 	t.Run("ends the game on quit", func(t *testing.T) {
 		g, opened := start(t)
@@ -57,12 +56,12 @@ func TestMenu(t *testing.T) {
 		g.PressGamepadButton(0, input.GamepadButtonDpadDown)
 		assert.Equal[ui.Widget](t, opened.root.Focused(), &opened.difficulty)
 		g.PressGamepadButton(0, input.GamepadButtonSouth)
-		assertShows(t, g, opened, "Difficulty: Hard")
+		assertShows(t, g, "Difficulty: Hard")
 		g.PressGamepadButton(0, input.GamepadButtonDpadUp)
 		g.PressGamepadButton(0, input.GamepadButtonSouth)
-		assertShows(t, g, opened, "Playing on Hard: Escape returns to the menu.")
+		assertShows(t, g, "Playing on Hard: Escape returns to the menu.")
 		g.PressGamepadButton(0, input.GamepadButtonEast)
-		assertShows(t, g, opened, "My Game")
+		assertShows(t, g, "My Game")
 	})
 	t.Run("allocates nothing to tick and draw the menu", func(t *testing.T) {
 		g, _ := start(t)
@@ -75,10 +74,9 @@ func TestMenu(t *testing.T) {
 }
 
 // assertShows asserts that the last frame of the game drew the text.
-func assertShows(t *testing.T, g *enginetest.Game, opened *menu, text string) {
+func assertShows(t *testing.T, g *enginetest.Game, text string) {
 	t.Helper()
-	texts := slices.Collect(opened.root.Theme.Label.Font.Texts(g.Annotations(), g.Commands()))
-	assert.Contains(t, texts, text, "the last frame draws the text: ")
+	assert.Contains(t, g.Texts(), text, "the last frame draws the text: ")
 }
 
 // click clicks the left mouse button on the middle of the widget of the menu.

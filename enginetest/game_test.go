@@ -138,6 +138,62 @@ func TestGame_Step(t *testing.T) {
 	})
 }
 
+func TestGame_StepUntil(t *testing.T) {
+	t.Run("runs frames until the condition holds, and reports it", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.True(t, g.StepUntil(func() bool {
+			return p.ticks == 3
+		}, 10))
+		assert.Equal(t, p.ticks, 3)
+	})
+	t.Run("runs no frame for a condition that holds already", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.True(t, g.StepUntil(func() bool {
+			return true
+		}, 10))
+		assert.Zero(t, p.ticks)
+	})
+	t.Run("asks the condition once more after the last frame", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.True(t, g.StepUntil(func() bool {
+			return p.ticks == 3
+		}, 3))
+	})
+	t.Run("asks the condition alone for a limit of none", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.False(t, g.StepUntil(func() bool {
+			return false
+		}, 0))
+		assert.Zero(t, p.ticks)
+	})
+	t.Run("reports false once the limit runs out", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.False(t, g.StepUntil(func() bool {
+			return false
+		}, 4))
+		assert.Equal(t, p.ticks, 4)
+	})
+	t.Run("reports false once the game ends first", func(t *testing.T) {
+		p := &probe{quits: true}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+
+		assert.False(t, g.StepUntil(func() bool {
+			return false
+		}, 10))
+		assert.Equal(t, p.ticks, 2)
+	})
+}
+
 func TestGame_Press(t *testing.T) {
 	t.Run("presses the key once and lets it go", func(t *testing.T) {
 		p := &probe{}
@@ -283,6 +339,22 @@ func TestGame_Annotations(t *testing.T) {
 		g.Annotations()[0].Count = 5
 
 		assert.Equal(t, annotations[0].Count, 2)
+	})
+}
+
+func TestGame_Texts(t *testing.T) {
+	g := enginetest.Start(t, engine.Config{}, setupOf(&probe{}))
+	g.Step(1)
+	texts := g.Texts()
+
+	t.Run("returns the text of every annotation of the last frame", func(t *testing.T) {
+		assert.Equal(t, texts, []string{"squares"})
+	})
+	t.Run("returns a fresh slice the frames after it leave as it is", func(t *testing.T) {
+		g.Step(1)
+		g.Texts()[0] = "changed"
+
+		assert.Equal(t, texts, []string{"squares"})
 	})
 }
 
