@@ -31,7 +31,7 @@ tiles a body stands on, runs into and falls between.
 | [assets](../25-assets)       | The caves, the sheet, the sounds, the tunes and the font from files, all but the font reloaded |
 | [ecs](../26-ecs)             | The hero, the slimes, the coins and the shots entities, moved by systems       |
 | [ui](../27-ui)               | The title, the pause and the settings, of the widgets of `ui` in a flat theme  |
-| [debug](../28-debug)         | The console asking for a cave or lives, the overlay of the bodies and pairs    |
+| [debug](../28-debug)         | The console beginning a cave or setting lives, the overlay of bodies and pairs |
 
 [keyboard](../04-keyboard), [mouse](../05-mouse), [random](../06-random),
 [collide](../11-collide) and [rewind](../17-rewind) have no part in it of their own: the keys and

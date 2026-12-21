@@ -23,15 +23,18 @@ var (
 )
 
 func TestConsole_Register(t *testing.T) {
-	t.Run("runs the command a line starts with, given the words after its name", func(t *testing.T) {
+	t.Run("runs the command a line starts with, given the context and the words after its name", func(t *testing.T) {
 		var console debug.Console
 		var given []string
-		console.Register("spawn", func(arguments []string) string {
-			given = arguments
+		var handed *engine.Context
+		console.Register("spawn", func(context *engine.Context, arguments []string) string {
+			handed, given = context, arguments
 			return "spawned"
 		})
+		context := &engine.Context{}
 
-		console.Run("spawn crate  3")
+		console.Run(context, "spawn crate  3")
+		assert.Same(t, handed, context)
 		assert.Equal(t, given, []string{"crate", "3"})
 		assert.Equal(t, console.Lines(), []string{"> spawn crate  3", "spawned"})
 	})
@@ -40,7 +43,7 @@ func TestConsole_Register(t *testing.T) {
 		console.Register("ping", answering("one"))
 		console.Register("ping", answering("two"))
 
-		console.Run("ping")
+		console.Run(nil, "ping")
 		assert.Equal(t, console.Lines(), []string{"> ping", "two"})
 	})
 }
@@ -49,7 +52,7 @@ func TestConsole_Run(t *testing.T) {
 	t.Run("answers a command it does not know so", func(t *testing.T) {
 		var console debug.Console
 
-		console.Run("fly")
+		console.Run(nil, "fly")
 		assert.Equal(t, console.Lines(), []string{"> fly", "unknown command: fly"})
 	})
 	t.Run("lists the commands it knows by help, in order", func(t *testing.T) {
@@ -57,7 +60,7 @@ func TestConsole_Run(t *testing.T) {
 		console.Register("zoom", answering(""))
 		console.Register("god", answering(""))
 
-		console.Run("help")
+		console.Run(nil, "help")
 		assert.Equal(t, console.Lines()[1], "commands: god, help, zoom")
 	})
 	t.Run("prints no line of an empty answer, and each line of one of several", func(t *testing.T) {
@@ -65,24 +68,24 @@ func TestConsole_Run(t *testing.T) {
 		console.Register("quiet", answering(""))
 		console.Register("both", answering("a\nb"))
 
-		console.Run("quiet")
-		console.Run("both")
+		console.Run(nil, "quiet")
+		console.Run(nil, "both")
 		assert.Equal(t, console.Lines(), []string{"> quiet", "> both", "a", "b"})
 	})
 	t.Run("runs nothing of a line of no word", func(t *testing.T) {
 		var console debug.Console
 
-		console.Run("   ")
+		console.Run(nil, "   ")
 		assert.Empty(t, console.Lines())
 	})
 	t.Run("keeps the newest lines", func(t *testing.T) {
 		var console debug.Console
-		console.Register("say", func(arguments []string) string {
+		console.Register("say", func(_ *engine.Context, arguments []string) string {
 			return strings.Join(arguments, " ")
 		})
 
 		for _, word := range []string{"a", "b", "c", "d", "e"} {
-			console.Run("say " + word)
+			console.Run(nil, "say "+word)
 		}
 		assert.Length(t, console.Lines(), 8)
 		assert.Equal(t, console.Lines()[7], "e")
@@ -120,6 +123,19 @@ func TestConsole_Tick(t *testing.T) {
 		g.Press(input.KeyEnter)
 		assert.Equal(t, console.Lines(), []string{"> hi", "hello"})
 		assert.True(t, slices.Contains(slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), "hello"))
+	})
+	t.Run("hands a command run by Enter the context of its tick", func(t *testing.T) {
+		g, console := start(t)
+		entered := false
+		console.Register("tick", func(context *engine.Context, _ []string) string {
+			entered = context.Input.Keys.Pressed.Contains(input.KeyEnter)
+			return ""
+		})
+
+		g.Press(input.KeyBackquote)
+		g.Type("tick")
+		g.Press(input.KeyEnter)
+		assert.True(t, entered, "the context of the tick Enter was pressed in: ")
 	})
 	t.Run("is toggled by a key of its own", func(t *testing.T) {
 		g, console := start(t)
@@ -160,7 +176,7 @@ func TestConsole_Snapshot(t *testing.T) {
 	t.Run("types and runs a line again in the ticks run again from the history, printing it once", func(t *testing.T) {
 		console := &debug.Console{}
 		counter := &counting{loop: &debug.Loop{}}
-		console.Register("add", func([]string) string {
+		console.Register("add", func(*engine.Context, []string) string {
 			counter.count += 100
 			return "added"
 		})
@@ -242,7 +258,7 @@ func (h *holding) Draw(*engine.Screen, float64) {
 
 // answering returns a command that answers the text.
 func answering(answer string) debug.Command {
-	return func([]string) string {
+	return func(*engine.Context, []string) string {
 		return answer
 	}
 }

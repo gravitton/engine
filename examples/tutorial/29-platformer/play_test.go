@@ -180,7 +180,7 @@ func TestPlay(t *testing.T) {
 		assert.True(t, shows(g, p.game, "Paused"))
 		assert.Equal(t, heroOf(p).at.X, x)
 	})
-	t.Run("begins the level the console asks for, and sets the lives", func(t *testing.T) {
+	t.Run("begins the level the console names, and sets the lives", func(t *testing.T) {
 		g, p := playing(t, 0)
 
 		typed(g, "level 3")

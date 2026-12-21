@@ -9,8 +9,9 @@ New: `debug`, tools a game pushes as scenes over its play, each keeping it ticki
 beneath, each on the key it takes by default. The `debug.Console` is a line typed into over the
 game, shown by the backquote, which a Czech Mac keyboard puts beside the left Shift, taking the
 keyboard while shown; the play registers its commands, `spawn`, `gravity` and `clear`, which run in
-the tick the line is entered in, so a replay runs them again, and the console snapshots its line, a
-`ui.TextField`, and its interface, so a tick run again from the history types and runs it again. The
+the tick the line is entered in, given its context, so `spawn` draws its balls from the random
+source at once and a replay runs them again, and the console snapshots its line, a `ui.TextField`,
+and its interface, so a tick run again from the history types and runs it again. The
 `debug.Overlay`, on F3, is a watcher of the frames too: it shows the mean and the 99th percentile of
 their time and the ticks, draws and vertices of the last, where the game stands in its history,
 which the loop runs round, and calls the play as its `Inspector`, which strokes the box and the

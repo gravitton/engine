@@ -38,7 +38,7 @@ func TestReplay(t *testing.T) {
 }
 
 // visit starts a game from the title and plays a little of every part of it: running, jumping and
-// firing through the first level, the console asking for the second, and a pause.
+// firing through the first level, the console beginning the second, and a pause.
 func visit(g *enginetest.Game) {
 	g.Press(input.KeyEnter)
 	g.Step(2)

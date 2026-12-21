@@ -13,9 +13,10 @@ import (
 // keptLines is how many lines the console keeps of what it answered, the newest.
 const keptLines = 8
 
-// Command is a command of the console: it is given the words typed after its name and returns what
-// it answers, a line or several, none for an empty answer.
-type Command func(arguments []string) string
+// Command is a command of the console: it is given the context of the tick its line runs in and the
+// words typed after its name, and returns what it answers, a line or several, none for an empty
+// answer.
+type Command func(context *engine.Context, arguments []string) string
 
 // Console is a line to type commands into over the game, and the last lines they answered: a scene
 // a game pushes above its play, keeping it drawn and ticking beneath, shown and hidden by its
@@ -55,13 +56,14 @@ func (c *Console) Register(name string, run Command) {
 	c.commands = slices.Insert(c.commands, at, command{name: name, run: run})
 }
 
-// Run runs the line as if it were typed: its first word names the command and the rest are its
-// arguments. The line and the answer join the lines the console shows; a command it does not know
-// answers so, and help lists those it does. A line of no word runs nothing.
+// Run runs the line as if it were typed, in the tick of the context: its first word names the
+// command and the rest are its arguments. The line and the answer join the lines the console shows;
+// a command it does not know answers so, and help lists those it does. A line of no word runs
+// nothing.
 //
 //engine:simulation
-func (c *Console) Run(line string) {
-	c.run(line, true)
+func (c *Console) Run(context *engine.Context, line string) {
+	c.run(context, line, true)
 }
 
 // Lines returns the lines the console shows, the oldest first, borrowed until it next prints.
@@ -109,7 +111,7 @@ func (c *Console) Tick(context *engine.Context) {
 	if keys.Pressed.ContainsAny(input.KeyEnter, input.KeyNumpadEnter) {
 		line := c.field.Text
 		c.field.Text = ""
-		c.run(line, !context.Timeline.IsRerun())
+		c.run(context, line, !context.Timeline.IsRerun())
 	}
 }
 
@@ -173,24 +175,24 @@ func (c *Console) fieldStyle() ui.TextFieldStyle {
 // run runs the line, printing it and what it answered where it prints.
 //
 //engine:simulation
-func (c *Console) run(line string, printed bool) {
+func (c *Console) run(context *engine.Context, line string, printed bool) {
 	words := strings.Fields(line)
 	if len(words) == 0 {
 		return
 	}
 
-	answer := c.answer(words)
+	answer := c.answer(context, words)
 	if printed {
 		c.print("> " + line)
 		c.print(answer)
 	}
 }
 
-// answer runs the command the words name and returns what it answered: the names of the commands
-// for help, and that it knows none of another name.
+// answer runs the command the words name in the tick of the context and returns what it answered:
+// the names of the commands for help, and that it knows none of another name.
 //
 //engine:simulation
-func (c *Console) answer(words []string) string {
+func (c *Console) answer(context *engine.Context, words []string) string {
 	if words[0] == "help" {
 		return "commands: " + c.names()
 	}
@@ -200,7 +202,7 @@ func (c *Console) answer(words []string) string {
 		return "unknown command: " + words[0]
 	}
 
-	return c.commands[at].run(words[1:])
+	return c.commands[at].run(context, words[1:])
 }
 
 // find returns where the command of the name is among those registered, or would be, and whether

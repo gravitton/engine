@@ -120,7 +120,6 @@ type play struct {
 	tools   *tools
 	balls   []ball
 	gravity float64
-	pending int64
 }
 
 // ball is a ball at its center, moving by its velocity a tick.
@@ -146,16 +145,10 @@ func (p *play) Enter(context *engine.Context) error {
 func (p *play) Snapshot(visit func(pointer any)) {
 	visit(&p.balls)
 	visit(&p.gravity)
-	visit(&p.pending)
 }
 
 //engine:simulation
-func (p *play) Tick(context *engine.Context) {
-	if p.pending > 0 {
-		p.spawnAt(context, int(p.pending))
-		p.pending = 0
-	}
-
+func (p *play) Tick(*engine.Context) {
 	for i := range p.balls {
 		p.balls[i].fall(p.gravity)
 	}
@@ -186,10 +179,11 @@ func (p *play) Inspect(screen *engine.Screen, report *debug.Report) {
 	report.Add("gravity", p.gravity)
 }
 
-// spawn asks for the number of balls the arguments give, ten for none, spawned by the next tick.
+// spawn spawns the number of balls the arguments give, ten for none, as many of them as the box
+// still holds, and answers how many it spawned.
 //
 //engine:simulation
-func (p *play) spawn(arguments []string) string {
+func (p *play) spawn(context *engine.Context, arguments []string) string {
 	count := spawned
 	if len(arguments) > 0 {
 		parsed, err := strconv.Atoi(arguments[0])
@@ -199,16 +193,14 @@ func (p *play) spawn(arguments []string) string {
 		count = parsed
 	}
 
-	p.pending += int64(count)
-
-	return "spawning " + strconv.Itoa(count)
+	return "spawned " + strconv.Itoa(p.spawnAt(context, count))
 }
 
 // setGravity sets the gravity to the number the arguments give, how much faster a ball falls each
 // tick.
 //
 //engine:simulation
-func (p *play) setGravity(arguments []string) string {
+func (p *play) setGravity(_ *engine.Context, arguments []string) string {
 	if len(arguments) != 1 {
 		return "gravity takes a number"
 	}
@@ -225,23 +217,26 @@ func (p *play) setGravity(arguments []string) string {
 // clear takes every ball out of the box.
 //
 //engine:simulation
-func (p *play) clear([]string) string {
+func (p *play) clear(*engine.Context, []string) string {
 	p.balls = p.balls[:0]
 
 	return "cleared"
 }
 
 // spawnAt puts the number of balls at random places of the box, moving at random, up to the most it
-// holds.
+// holds, and returns how many it put.
 //
 //engine:simulation
-func (p *play) spawnAt(context *engine.Context, count int) {
+func (p *play) spawnAt(context *engine.Context, count int) int {
 	inside := field.Inset(geom.PadU(float64(radius)))
-	for range min(count, most-len(p.balls)) {
+	count = min(count, most-len(p.balls))
+	for range count {
 		center := geom.Pt(context.Random.Range(inside.Min.X, inside.Max.X), context.Random.Range(inside.Min.Y, inside.Max.Y))
 		velocity := geom.Vec(context.Random.Range(-3, 3), context.Random.Range(-3, 0))
 		p.balls = append(p.balls, ball{center: center, velocity: velocity})
 	}
+
+	return count
 }
 
 // fall moves the ball by its velocity, quickened by the gravity, bouncing it off the walls of the

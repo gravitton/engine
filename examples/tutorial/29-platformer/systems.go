@@ -194,8 +194,8 @@ func (p *play) animate() {
 	l.player = l.player.Play(played).Tick()
 }
 
-// askLevel asks for the level of the number the arguments give, begun by the next tick.
-func (p *play) askLevel(arguments []string) string {
+// beginLevel begins the level of the number the arguments give.
+func (p *play) beginLevel(_ *engine.Context, arguments []string) string {
 	if len(arguments) != 1 {
 		return "level takes a number from 1 to " + strconv.Itoa(levelCount)
 	}
@@ -204,13 +204,13 @@ func (p *play) askLevel(arguments []string) string {
 		return "level takes a number from 1 to " + strconv.Itoa(levelCount)
 	}
 
-	p.status.pending = number
+	p.begin(number - 1)
 
 	return "level " + strconv.Itoa(number)
 }
 
 // setLives sets the lives of the hero to the number the arguments give.
-func (p *play) setLives(arguments []string) string {
+func (p *play) setLives(_ *engine.Context, arguments []string) string {
 	if len(arguments) != 1 {
 		return "lives takes a number of lives"
 	}

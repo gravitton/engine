@@ -35,6 +35,7 @@ func TestPlay(t *testing.T) {
 
 		typed(g, "spawn 5")
 		assert.Length(t, p.balls, spawned+5)
+		assert.Equal(t, p.tools.console.Lines()[1], "spawned 5")
 		typed(g, "gravity 0.5")
 		assert.Equal(t, p.gravity, 0.5)
 		typed(g, "clear")

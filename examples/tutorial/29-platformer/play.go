@@ -68,16 +68,15 @@ type play struct {
 }
 
 // status is where a run stands: the number of its level, from zero, the coins collected and the
-// lives left in it, the ticks its name is still shown for, the level the console asked for, one
-// more than its number so zero asks for none, the hero, and the point the camera looks at.
+// lives left in it, the ticks its name is still shown for, the hero, and the point the camera looks
+// at.
 type status struct {
-	number  int
-	coins   int
-	lives   int
-	banner  int
-	pending int
-	hero    ecs.Entity
-	camera  engine.Interpolated[geom.Point[float64]]
+	number int
+	coins  int
+	lives  int
+	banner int
+	hero   ecs.Entity
+	camera engine.Interpolated[geom.Point[float64]]
 }
 
 // newPlay returns the play of the game, which starts from its first level once it enters, its
@@ -111,7 +110,7 @@ func newPlay(g *game) *play {
 	p.bindings.BindGamepad(openPause, input.GamepadButtonStart)
 
 	g.tools.overlay.Add(p)
-	g.tools.console.Register("level", p.askLevel)
+	g.tools.console.Register("level", p.beginLevel)
 	g.tools.console.Register("lives", p.setLives)
 
 	return p
@@ -189,13 +188,9 @@ func (p *play) level() level {
 	return p.game.level(p.status.number)
 }
 
-// restart begins a level again where the run asks for it: the level the console asked for, and the
-// level a hero out of lives died in.
+// restart begins the level again once the hero is out of lives.
 func (p *play) restart() {
-	switch {
-	case p.status.pending > 0:
-		p.begin(p.status.pending - 1)
-	case p.status.lives == 0:
+	if p.status.lives == 0 {
 		p.begin(p.status.number)
 	}
 }
