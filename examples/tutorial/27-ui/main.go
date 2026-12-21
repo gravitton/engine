@@ -90,6 +90,7 @@ func newMenu(theme ui.Theme, name ui.LabelStyle) *menu {
 	m.root = ui.Root{Theme: theme, Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
 		Children: []ui.Widget{
 			&ui.Label{Text: "My Game", Style: &m.name},
+			ui.Gap(spacing),
 			&m.play,
 			&m.difficulty,
 			&m.quit,

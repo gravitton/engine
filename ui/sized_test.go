@@ -14,6 +14,13 @@ var (
 	_ ui.Container = (*ui.Sized)(nil)
 )
 
+func TestGap(t *testing.T) {
+	gap := ui.Gap(12)
+
+	assert.Equal(t, gap.Size, geom.SzU(12.0))
+	assert.Nil(t, gap.Child)
+}
+
 func TestSized_Measure(t *testing.T) {
 	cases := []struct {
 		name  string

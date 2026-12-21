@@ -15,7 +15,6 @@ type pause struct {
 	game     *game
 	root     ui.Root
 	bindings *input.Bindings
-	dim      ui.Panel
 	name     ui.Label
 	resume   ui.Button
 	settings ui.Button
@@ -29,12 +28,11 @@ func newPause(g *game) *pause {
 	p.settings = ui.Button{Text: "Settings", OnClick: p.openSettings}
 	p.leave = ui.Button{Text: "Title", OnClick: p.leaveGame}
 	p.name = ui.Label{Text: "Paused"}
-	p.dim = ui.Panel{Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
+	p.root = ui.Root{Child: &ui.Anchor{Child: &ui.Panel{Child: &ui.Column{
 		Children: []ui.Widget{&p.name, &p.resume, &p.settings, &p.leave},
 		Spacing:  spacing,
 		Align:    ui.AlignFill,
 	}}}}
-	p.root = ui.Root{Child: &p.dim}
 
 	return p
 }
@@ -68,7 +66,7 @@ func (p *pause) Tick(context *engine.Context) {
 	}
 
 	look := p.game.theme.Get(p.game.assets)
-	p.root.Theme, p.dim.Style, p.name.Style = look.Theme, &look.dim, &look.title
+	p.root.Theme, p.root.Backdrop, p.name.Style = look.Theme, look.dim, &look.title
 	p.root.Tick(context)
 }
 

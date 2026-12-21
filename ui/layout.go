@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"math"
 	"slices"
 
 	"github.com/gravitton/engine/draw"
@@ -17,6 +16,8 @@ type Layout struct {
 	lengths []float64
 	clip    geom.Box[float64]
 	clipped bool
+	centers []geom.Point[float64]
+	focuses []int
 }
 
 // Theme returns the theme of the root.
@@ -113,8 +114,8 @@ func (l *Layout) focusableAfter(widget Widget, backward bool) Widget {
 }
 
 // focusableToward returns the widget that takes the focus nearest the given one in the direction,
-// counting how far it lies off that way twice: the first that takes it for a widget not laid out,
-// and the given one where none lies that way.
+// as Toward finds it among the centers of those laid out, kept in the scratch of the layout: the
+// first that takes it for a widget not laid out, and the given one where none lies that way.
 //
 //engine:simulation
 func (l *Layout) focusableToward(widget Widget, direction geom.Vector[float64]) Widget {
@@ -123,26 +124,20 @@ func (l *Layout) focusableToward(widget Widget, direction geom.Vector[float64]) 
 		return l.focusableAfter(nil, false)
 	}
 
-	center := l.entries[from].bounds.Center()
-	nearest, cost := widget, math.Inf(1)
-
+	l.centers, l.focuses = l.centers[:0], l.focuses[:0]
 	for i, entry := range l.entries {
-		if i == from || !l.isFocusable(entry.widget) {
-			continue
-		}
-
-		offset := entry.bounds.Center().Subtract(center)
-		along := offset.Dot(direction)
-		if along <= 0 {
-			continue
-		}
-
-		if each := along + float64(2*math.Abs(offset.Cross(direction))); each < cost {
-			nearest, cost = entry.widget, each
+		if i != from && l.isFocusable(entry.widget) {
+			l.centers = append(l.centers, entry.bounds.Center())
+			l.focuses = append(l.focuses, i)
 		}
 	}
 
-	return nearest
+	nearest, ok := Toward(l.entries[from].bounds.Center(), l.centers, direction)
+	if !ok {
+		return widget
+	}
+
+	return l.entries[l.focuses[nearest]].widget
 }
 
 // isFocusable reports whether the widget takes the focus now: a handler that is focusable.

@@ -33,6 +33,10 @@ type Root struct {
 	Child Widget
 	// Order is the order of the style everything of the interface is drawn in.
 	Order int32
+	// Backdrop is the color drawn over the whole screen the tree is laid out over, under the tree
+	// at its order, so a modal dims what lies beneath it; the zero color, and a root of no child,
+	// draw nothing.
+	Backdrop draw.Color
 	// Unfocusable is whether the interface takes no focus: the keys move none and Focus gives none,
 	// so the root never claims the keyboard; for a HUD over a scene that keeps the keys.
 	Unfocusable bool
@@ -176,10 +180,14 @@ func (r *Root) Bounds(widget Widget) (geom.Box[float64], bool) {
 	return r.layout.entries[index].bounds, true
 }
 
-// Draw records the tree onto the target as the last tick laid it out, each widget after the one
-// that holds it, and the focus outline around the widget with the focus above them all.
+// Draw records the tree onto the target as the last tick laid it out, over the backdrop, each
+// widget after the one that holds it, and the focus outline around the widget with the focus above
+// them all.
 func (r *Root) Draw(target engine.Target) {
 	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order}
+	if r.Backdrop != (draw.Color{}) && len(r.layout.entries) > 0 {
+		engine.FillBox(target, r.layout.entries[0].bounds, draw.Style{Order: r.Order, Tint: r.Backdrop})
+	}
 
 	for _, entry := range r.layout.entries {
 		if entry.isHidden() {

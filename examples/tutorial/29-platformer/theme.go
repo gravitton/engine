@@ -13,8 +13,8 @@ type theme struct {
 	ui.Theme
 	// title is the style of the name of a menu.
 	title ui.LabelStyle
-	// dim is the style of the panel that dims the play beneath the pause.
-	dim ui.PanelStyle
+	// dim is the color that dims the play beneath the pause.
+	dim draw.Color
 }
 
 // newTheme returns dark rounded panels and controls with text in the font and the dimming of the
@@ -34,7 +34,7 @@ func newTheme(textures *engine.Textures, font text.Font) *theme {
 			Radius:     6,
 		}),
 		title: ui.LabelStyle{Font: font, Tint: ember},
-		dim:   ui.PanelStyle{Background: ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.NRGBA(0, 0, 0, 160)})},
+		dim:   draw.NRGBA(0, 0, 0, 160),
 	}
 }
 

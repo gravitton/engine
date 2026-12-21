@@ -536,6 +536,18 @@ func TestRoot_Tick(t *testing.T) {
 			g.Click(input.MouseButtonLeft, center)
 		}, 0)
 	})
+	t.Run("allocates nothing to move the focus by an arrow", func(t *testing.T) {
+		buttons := []ui.Widget{&ui.Button{Text: "A"}, &ui.Button{Text: "B"}}
+		g, root := start(t, row(buttons...))
+
+		root.Focus(buttons[0])
+		g.Press(input.KeyArrowRight)
+		g.Press(input.KeyArrowLeft)
+		assert.Allocates(t, func() {
+			g.Press(input.KeyArrowRight)
+			g.Press(input.KeyArrowLeft)
+		}, 0)
+	})
 }
 
 func TestRoot_Claim(t *testing.T) {
@@ -659,6 +671,31 @@ func TestRoot_Draw(t *testing.T) {
 		g.Step(1)
 		assert.Equal(t, order, []string{"outer", "inner"})
 		assert.Equal(t, inner.bounds, boundsOf(t, g, root, inner))
+	})
+	t.Run("draws the backdrop over the whole screen under the tree, at the order of the root", func(t *testing.T) {
+		g, root := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))
+		root.Backdrop, root.Order = draw.NRGBA(0, 0, 0, 128), 3
+
+		g.Step(1)
+		backdrop := g.Commands()[0]
+		assert.Equal(t, backdrop.Sprite, draw.UnitSprite())
+		assert.Equal(t, backdrop.Style, draw.Style{Order: 3, Tint: draw.NRGBA(0, 0, 0, 128)})
+		assert.Equal(t, backdrop.Transform, geom.BoxFromSize(g.Input.Screen.Float()).Matrix().Cast[float32]())
+	})
+	t.Run("draws no backdrop of a root of no child", func(t *testing.T) {
+		g, root := start(t, func(*engine.Textures) ui.Widget {
+			return nil
+		})
+		root.Backdrop = draw.NRGBA(0, 0, 0, 128)
+
+		g.Step(1)
+		assert.Empty(t, g.Commands())
+	})
+	t.Run("draws no backdrop of the zero color", func(t *testing.T) {
+		g, _ := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))
+
+		g.Step(1)
+		assert.Empty(t, g.Commands())
 	})
 	t.Run("draws a widget in the state the pointer leaves it in", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}

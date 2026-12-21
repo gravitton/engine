@@ -4,12 +4,20 @@ import geom "github.com/gravitton/geometry"
 
 // Sized is one child given the bounds of the sized, which is exactly its size on each axis where
 // that is positive, offering the child no more, and what the child asks for on an axis of zero: a
-// fixed space without a child, or the width a wrapped label breaks its lines at.
+// fixed space without a child, a strut that sets the width of a column or the height of a row it
+// sits in, or the width a wrapped label breaks its lines at.
 type Sized struct {
 	// Child is the widget sized.
 	Child Widget
 	// Size is the size of the sized on each axis where it is positive.
 	Size geom.Size[float64]
+}
+
+// Gap returns an empty sized of the size on both axes: a gap of that length along the row or the
+// column it sits in, which also makes the column that wide or the row that tall where its siblings
+// ask for less.
+func Gap(size float64) *Sized {
+	return &Sized{Size: geom.SzU(size)}
 }
 
 // Measure returns the size on each axis where it is positive, and the size the child asks for
