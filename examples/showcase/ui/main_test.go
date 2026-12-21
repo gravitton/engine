@@ -136,7 +136,7 @@ func TestShowcase(t *testing.T) {
 		openPage(t, g, f, 3)
 
 		g.Scroll(-2, boundsOf(t, f, &f.showcase.story).Center())
-		assert.Equal(t, f.showcase.story.Offset, 48.0)
+		assert.Equal(t, f.showcase.story.Offset, 2*f.showcase.theme.Scroll.Step)
 	})
 	t.Run("draws the icons of the sheet tinted by the palette, texel by texel", func(t *testing.T) {
 		g, f := start(t)

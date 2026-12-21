@@ -383,6 +383,24 @@ Enter, Space or the south button presses the one with it. A menu over a play goi
 a `Claimer` returning `Root.Claim`, the mouse over its widgets and the keys while one has the
 focus, so the play keeps the rest.
 
+A theme is derived from a font and a few colors, every style of it a flat box drawn once, which a
+game restyles where it likes:
+
+```go
+theme := ui.FlatTheme(services.Textures, ui.FlatThemeOptions{
+	Font:       text.BasicFont(services.Textures),
+	Text:       draw.RGB(230, 232, 240),
+	Disabled:   draw.RGB(110, 116, 136),
+	Background: draw.RGB(22, 26, 40),
+	Surface:    draw.RGB(52, 60, 84),
+	Field:      draw.RGB(18, 20, 32),
+	Border:     draw.RGB(72, 82, 112),
+	Accent:     draw.RGB(120, 150, 230),
+	Width:      1,
+	Radius:     6,
+})
+```
+
 ### Sound
 
 A clip is sound decoded into a buffer from a WAV file, or a QOA file a fifth of its size kept

@@ -36,4 +36,6 @@
 //
 // A tick and a draw allocate nothing once the root has grown to the tree, but for the text a text
 // field or a text area is edited into and what the callbacks of the game allocate.
+//
+// [FlatBox] and [FlatTheme] create textures, and panic with engine.ErrInTick asked from a tick.
 package ui

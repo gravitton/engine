@@ -6,8 +6,9 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Theme is how each kind of widget looks where it has no style of its own. The zero theme draws no
-// background and no text.
+// Theme is how each kind of widget looks where it has no style of its own, which FlatTheme derives
+// from a font and a few colors. The zero theme draws no background and no text, since it has no
+// font to draw with.
 type Theme struct {
 	// Label is the style of a label.
 	Label LabelStyle

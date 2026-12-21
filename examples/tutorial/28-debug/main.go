@@ -265,10 +265,15 @@ func (b *ball) fall(gravity float64) {
 
 // consoleTheme returns the look of the console: light text on a dark box.
 func consoleTheme(textures *engine.Textures, font text.Font) ui.Theme {
-	box := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: draw.RGB(12, 12, 22), Border: blue, Width: 1})
+	theme := ui.FlatTheme(textures, ui.FlatThemeOptions{
+		Font:       font,
+		Text:       draw.RGB(230, 230, 240),
+		Background: draw.RGB(12, 12, 22),
+		Border:     blue,
+		Accent:     blue,
+		Width:      1,
+	})
+	theme.Panel.Padding = geom.PadU(6.0)
 
-	return ui.Theme{
-		Label: ui.LabelStyle{Font: font, Tint: draw.RGB(230, 230, 240)},
-		Panel: ui.PanelStyle{Background: box, Padding: geom.PadU(6.0)},
-	}
+	return theme
 }

@@ -28,7 +28,7 @@ type FlatBoxOptions struct {
 // FlatBox returns a background of colors alone, as the options describe it, rasterized into a
 // texture of its own, its edges antialiased, as a nine-slice whose corners are the radius, or the
 // width where it is larger, or a chamfer with its border, so drawing it costs nine sprites rather
-// than a path.
+// than a path. It panics with engine.ErrInTick asked from a tick.
 func FlatBox(textures *engine.Textures, options FlatBoxOptions) NineSlice {
 	inset := max(options.Radius, options.Width, 1)
 	if options.Chamfer > 0 {
