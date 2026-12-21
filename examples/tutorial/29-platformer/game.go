@@ -45,7 +45,8 @@ const (
 // game is what every scene shares, loaded once: the fonts, the theme and the services they draw,
 // sound and load through; the textures the play draws into, the sprites, the levels, the sounds and
 // the tunes, and the tune playing; the debug tools; the scenes kept from one run to the next; and
-// the profile, which the title snapshots, since its ticks read it.
+// the profile, which the setup tracks as state the scenes share, since the ticks of the title and
+// the play read and change it.
 type game struct {
 	font     text.Font
 	theme    engine.Asset[*theme]
@@ -90,7 +91,7 @@ type sound struct {
 }
 
 // newGame returns the game of the services, its files loaded and its profile read from its saves, a
-// new one where they hold none it reads, which it logs.
+// new one where they hold none it reads, which it logs, and tracked as state the scenes share.
 func newGame(services engine.Services) (*game, error) {
 	g := &game{
 		font:     text.BasicFont(services.Textures),
@@ -106,6 +107,7 @@ func newGame(services engine.Services) (*game, error) {
 	if err := g.profile.load(services.Saves); err != nil {
 		slog.Warn("profile not loaded", "err", err)
 	}
+	services.Shared.Track(g)
 	g.applyVolume()
 
 	if err := g.load(services.Textures); err != nil {
@@ -117,6 +119,14 @@ func newGame(services engine.Services) (*game, error) {
 	g.settings = newSettings(g)
 
 	return g, nil
+}
+
+// Snapshot passes the profile, so a replay of a run started from another profile diverges at once
+// rather than pressing another button.
+//
+//engine:simulation
+func (g *game) Snapshot(visit func(pointer any)) {
+	visit(&g.profile)
 }
 
 // load loads the files of the game: the theme of the menus in their font, the sheet, the levels,

@@ -40,20 +40,20 @@
 //
 // The simulation of a game is its seed and its input. A run is recorded into the [Replay] of
 // Config.RecordTo: the seed and the length of the history, the input and the screen of every tick,
-// the hash of the state it left, the random source, the actions and every scene that is a
-// [Snapshotter], which passes its state to a visitor, and the files the values of the assets were
-// made of before it. Config.PlayFrom plays a run back on a game of its own from the seed and with
-// the history, each tick given the input it was recorded with and the game ended after the last; a
-// tick that leaves another state ends the frame with [ErrDiverged].
+// the hash of the state it left, the random source, the state its scenes share, the actions and
+// every scene that is a [Snapshotter], which passes its state to a visitor, and the files the
+// values of the assets were made of before it. Config.PlayFrom plays a run back on a game of its
+// own from the seed and with the history, each tick given the input it was recorded with and the
+// game ended after the last; a tick that leaves another state ends the frame with [ErrDiverged].
 //
 // A tick goes back in time through the [Timeline] of its [Context]. A [Capture] holds the state a
-// tick left, the scenes on the stack, what every Snapshotter passes its visitor and the last voice
-// played, and a restore puts it back after the tick that asks, the changes the tick queued on the
-// stack dropped, no scene told and every voice played since stopped; the actions follow the input
-// and are not restored. Config.Rewind keeps a history of the last ticks, a capture of each, which
-// Step moves along; a game keeps captures of its own besides. A run that rewinds replays as it ran.
-// A restore into scenes that visit other values than they captured ends the frame with
-// snapshot.ErrMismatch.
+// tick left, the scenes on the stack, what the state shared and every Snapshotter pass the visitor
+// and the last voice played, and a restore puts it back after the tick that asks, the changes the
+// tick queued on the stack dropped, no scene told and every voice played since stopped; the actions
+// follow the input and are not restored. Config.Rewind keeps a history of the last ticks, a capture
+// of each, which Step moves along; a game keeps captures of its own besides. A run that rewinds
+// replays as it ran. A restore into scenes that visit other values than they captured ends the
+// frame with snapshot.ErrMismatch.
 //
 // A tick changes the state of its scenes and asks the engine for everything else, since a tick may
 // run again: the stack and the timeline change after it, a sound is numbered in it, and a save it
@@ -102,10 +102,11 @@
 // texture that is not a target, Canvas.Draw and View.Draw of a canvas with [ErrOwnTexture] for a
 // sprite of the texture of the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no
 // area, the methods of Textures that create, those of Assets that load, the methods of Audio that
-// load, Audio.IsHeard, Saves.Read and Watchers.Add with [ErrInTick] asked from a tick, Audio.Load
-// with [ErrNoFormat] for a buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a
-// draw or a frame watcher and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and
-// Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
+// load, Audio.IsHeard, Saves.Read and Watchers.Add with [ErrInTick] asked from a tick, Shared.Track
+// with [ErrNotInSetup] asked once the setup has returned, Audio.Load with [ErrNoFormat] for a
+// buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a draw or a frame watcher
+// and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and Audio.SetBusVolume with
+// [ErrUnknownBus] for a bus beyond the buses.
 //
 // What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
 // the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to

@@ -66,6 +66,8 @@ var (
 	// Audio.IsHeard, Saves.Read and Watchers.Add asked from a tick, which a scene's Enter, Exit,
 	// Pause and Resume are part of.
 	ErrInTick = errors.Sentinel("engine: asked in a tick")
+	// ErrNotInSetup is the panic of Shared.Track asked once the setup has returned.
+	ErrNotInSetup = errors.Sentinel("engine: asked outside the setup")
 	// ErrInDraw is the panic of Audio.Play asked from a draw or a frame watcher.
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.

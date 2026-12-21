@@ -70,9 +70,10 @@ over either leave the tune playing. Each tune is a QOA file of some twenty secon
 of eight bars whose last notes ring on into its start.
 
 The caves cleared and the settings are a save of their own, read as the game starts and kept
-when a cave is cleared and when the settings are left, where `Config.Saves` places it. The title offers to continue from the first cave not cleared, and it snapshots
-the save it lists its buttons by, so a run played back from another save parts at once rather than
-pressing another button.
+when a cave is cleared and when the settings are left, where `Config.Saves` places it. The title
+offers to continue from the first cave not cleared, and the setup tracks the profile as state the
+scenes share, so a run played back from another save parts at once rather than pressing another
+button.
 
 ![Platformer](https://gravitton.github.io/engine/tutorial/29-platformer/screencast.gif)
 

@@ -44,11 +44,8 @@ func (t *title) after(result string) *title {
 	return t
 }
 
-// Snapshot passes the profile the title lists its buttons by and a run changes, and how the last
-// run ended, so a replay of a run started from another profile diverges at once rather than
-// pressing another button.
+// Snapshot passes how the last run ended, which the title lists its buttons by.
 func (t *title) Snapshot(visit func(pointer any)) {
-	visit(&t.game.profile)
 	visit(&t.result.Text)
 }
 

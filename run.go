@@ -94,6 +94,8 @@ type Services struct {
 	Watchers *Watchers
 	// Saves reads back the saves of the game.
 	Saves *Saves
+	// Shared tracks the state the scenes share, passed once beside theirs.
+	Shared *Shared
 	// Features are what the driver provides beyond the contract, so a game leaves out what it
 	// lacks, a volume where it plays no sound; never read by a tick, which plays the same on every
 	// driver.

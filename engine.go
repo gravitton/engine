@@ -45,6 +45,7 @@ type Engine struct {
 	audio    Audio
 	assets   Assets
 	saves    Saves
+	shared   Shared
 	plays    []audio.Play
 	phase    phase
 
@@ -95,6 +96,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.random.Seed(seed)
 	e.timeline.open(history, config.CheckHistory)
 
+	e.shared.open = true
 	scene, err := setup(Services{
 		Textures:    &e.textures,
 		Audio:       &e.audio,
@@ -103,8 +105,10 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 		Window:      &e.window,
 		Watchers:    &e.watchers,
 		Saves:       &e.saves,
+		Shared:      &e.shared,
 		Features:    features,
 	})
+	e.shared.open = false
 	if err != nil {
 		return nil, err
 	}
@@ -524,23 +528,25 @@ func (e *Engine) hash() uint64 {
 	return e.stream.Sum()
 }
 
-// visit hands the stream of the engine the state of the simulation: the random source, the actions
-// of every scene on the stack and every scene that is a Snapshotter, bottom first, each given the
-// visitor bound once, so a visit allocates nothing.
+// visit hands the stream of the engine the state of the simulation: the random source, the state
+// shared, the actions of every scene on the stack and every scene that is a Snapshotter, bottom
+// first, each given the visitor bound once, so a visit allocates nothing.
 //
 //engine:simulation
 func (e *Engine) visit() {
 	e.stream.Value(&e.random)
+	e.shared.visit(e.visitor)
 	e.scenes.visitActions(e.visitor)
 	e.scenes.visit(e.visitor)
 }
 
-// visitCaptured hands the stream of the engine the state a capture holds: the random source and
-// every scene on the stack that is a Snapshotter, bottom first.
+// visitCaptured hands the stream of the engine the state a capture holds: the random source, the
+// state shared and every scene on the stack that is a Snapshotter, bottom first.
 //
 //engine:simulation
 func (e *Engine) visitCaptured() {
 	e.stream.Value(&e.random)
+	e.shared.visit(e.visitor)
 	e.scenes.visit(e.visitor)
 }
 
