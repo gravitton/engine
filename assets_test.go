@@ -332,17 +332,17 @@ func TestAssets_EncodedClip(t *testing.T) {
 	})
 }
 
-func TestLoad(t *testing.T) {
+func TestAssets_Load(t *testing.T) {
 	t.Run("returns the handle of the value the decoder makes of the file", func(t *testing.T) {
 		g := loading(t, files(), false)
-		level, err := engine.Load(g.assets, "level.txt", lines)
+		level, err := g.assets.Load("level.txt", lines)
 
 		assert.NoError(t, err)
 		assert.Equal(t, level.Get(g.assets), []string{"#..", "..#"})
 	})
 	t.Run("gives the decoder the assets and the path to load what the file names", func(t *testing.T) {
 		g := loading(t, files(), false)
-		sprite, err := engine.Load(g.assets, "sprite.txt", spriteOf)
+		sprite, err := g.assets.Load("sprite.txt", spriteOf)
 		red, _ := g.assets.Texture("red.png")
 
 		assert.NoError(t, err)
@@ -350,8 +350,8 @@ func TestLoad(t *testing.T) {
 	})
 	t.Run("loads the file again into a value of its own every call", func(t *testing.T) {
 		g := loading(t, files(), false)
-		first, _ := engine.Load(g.assets, "level.txt", lines)
-		second, _ := engine.Load(g.assets, "level.txt", lines)
+		first, _ := g.assets.Load("level.txt", lines)
+		second, _ := g.assets.Load("level.txt", lines)
 
 		assert.NotEqual(t, first, second)
 		first.Get(g.assets)[0] = "changed"
@@ -360,7 +360,7 @@ func TestLoad(t *testing.T) {
 	t.Run("returns ErrLoad caused by the error of the decoder", func(t *testing.T) {
 		g := loading(t, files(), false)
 		failure := errors.New("level: no rows")
-		level, err := engine.Load(g.assets, "level.txt", func(*engine.Assets, string, []byte) (int, error) {
+		level, err := g.assets.Load("level.txt", func(*engine.Assets, string, []byte) (int, error) {
 			return 0, failure
 		})
 
@@ -371,7 +371,7 @@ func TestLoad(t *testing.T) {
 	})
 	t.Run("returns ErrLoad for a file that does not exist", func(t *testing.T) {
 		g := loading(t, files(), false)
-		_, err := engine.Load(g.assets, "castle.txt", lines)
+		_, err := g.assets.Load("castle.txt", lines)
 
 		assert.ErrorIs(t, err, engine.ErrLoad)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
@@ -379,7 +379,7 @@ func TestLoad(t *testing.T) {
 	t.Run("gives the value of a file changed while the game runs from the next tick", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		level, _ := engine.Load(g.assets, "level.txt", lines)
+		level, _ := g.assets.Load("level.txt", lines)
 		var seen [][]string
 		g.scene.script = script{2: func(*engine.Context) {
 			seen = append(seen, level.Get(g.assets))
@@ -395,7 +395,7 @@ func TestLoad(t *testing.T) {
 	t.Run("loads a file changed in a frame that runs no tick at the next that does", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		level, _ := engine.Load(g.assets, "level.txt", lines)
+		level, _ := g.assets.Load("level.txt", lines)
 
 		touch(files, "level.txt", []byte("###"))
 		g.Input.Elapsed = time.Second/2 - time.Second/240
@@ -410,11 +410,11 @@ func TestLoad(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
 		decoded := 0
-		_, _ = engine.Load(g.assets, "sprite.txt", func(*engine.Assets, string, []byte) (int, error) {
+		_, _ = g.assets.Load("sprite.txt", func(*engine.Assets, string, []byte) (int, error) {
 			decoded++
 			return decoded, nil
 		})
-		level, _ := engine.Load(g.assets, "level.txt", lines)
+		level, _ := g.assets.Load("level.txt", lines)
 
 		touch(files, "level.txt", []byte("###"))
 		g.Input.Elapsed = time.Second / 2
@@ -427,7 +427,7 @@ func TestLoad(t *testing.T) {
 		files := files()
 		replay := &engine.Replay{}
 		g := loadingWith(t, engine.Config{Files: files, HotReload: true, RecordTo: replay})
-		sprite, _ := engine.Load(g.assets, "sprite.txt", spriteOf)
+		sprite, _ := g.assets.Load("sprite.txt", spriteOf)
 		g.step(2)
 
 		touch(files, "red.png", pictureOf(2, 1, color.NRGBA{B: 255, A: 255}))
@@ -442,7 +442,7 @@ func TestLoad(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
 		decoded := 0
-		_, _ = engine.Load(g.assets, "sprite.txt", func(assets *engine.Assets, path string, data []byte) (draw.Texture, error) {
+		_, _ = g.assets.Load("sprite.txt", func(assets *engine.Assets, path string, data []byte) (draw.Texture, error) {
 			decoded++
 			return spriteOf(assets, path, data)
 		})
@@ -456,7 +456,7 @@ func TestLoad(t *testing.T) {
 	t.Run("keeps the value of a file that the decoder fails on again, and warns", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		level, _ := engine.Load(g.assets, "level.txt", lines)
+		level, _ := g.assets.Load("level.txt", lines)
 		logged := warnings(t)
 
 		touch(files, "level.txt", []byte{})
@@ -469,7 +469,7 @@ func TestLoad(t *testing.T) {
 	t.Run("lets go of the textures the value it replaces created", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		canvas, _ := engine.Load(g.assets, "level.txt", canvasOf(g.services.Textures))
+		canvas, _ := g.assets.Load("level.txt", canvasOf(g.services.Textures))
 		replaced := canvas.Get(g.assets)
 		g.step(1)
 
@@ -483,7 +483,7 @@ func TestLoad(t *testing.T) {
 	t.Run("lets go of the textures a decoder that fails again created, keeping the value", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		canvas, _ := engine.Load(g.assets, "level.txt", canvasOf(g.services.Textures))
+		canvas, _ := g.assets.Load("level.txt", canvasOf(g.services.Textures))
 		kept := canvas.Get(g.assets)
 		g.step(1)
 		warnings(t)
@@ -498,7 +498,7 @@ func TestLoad(t *testing.T) {
 	t.Run("keeps a picture its decoder loaded by path, which the value does not own", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		_, _ = engine.Load(g.assets, "sprite.txt", spriteOf)
+		_, _ = g.assets.Load("sprite.txt", spriteOf)
 		g.step(1)
 
 		touch(files, "sprite.txt", []byte("red.png"))
@@ -510,8 +510,8 @@ func TestLoad(t *testing.T) {
 	t.Run("keeps the textures of a value its decoder loaded, which are that value's own", func(t *testing.T) {
 		files := files()
 		g := loading(t, files, true)
-		outer, _ := engine.Load(g.assets, "sprite.txt", func(assets *engine.Assets, _ string, data []byte) (draw.Texture, error) {
-			if _, err := engine.Load(assets, "level.txt", canvasOf(g.services.Textures)); err != nil {
+		outer, _ := g.assets.Load("sprite.txt", func(assets *engine.Assets, _ string, data []byte) (draw.Texture, error) {
+			if _, err := assets.Load("level.txt", canvasOf(g.services.Textures)); err != nil {
 				return draw.Texture{}, err
 			}
 
@@ -530,7 +530,7 @@ func TestLoad(t *testing.T) {
 		files := files()
 		replay := &engine.Replay{}
 		g := loadingWith(t, engine.Config{Files: files, HotReload: true, RecordTo: replay})
-		_, _ = engine.Load(g.assets, "level.txt", lines)
+		_, _ = g.assets.Load("level.txt", lines)
 		g.step(2)
 
 		touch(files, "level.txt", []byte("###"))
@@ -545,7 +545,7 @@ func TestLoad(t *testing.T) {
 		files := files()
 		replay := &engine.Replay{}
 		g := loadingWith(t, engine.Config{Files: files, HotReload: true, RecordTo: replay})
-		_, _ = engine.Load(g.assets, "level.txt", lines)
+		_, _ = g.assets.Load("level.txt", lines)
 		g.step(2)
 		warnings(t)
 
@@ -557,7 +557,7 @@ func TestLoad(t *testing.T) {
 	})
 	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
 		assertRefusedInTick(t, func(services engine.Services) {
-			_, _ = engine.Load(services.Assets, "level.txt", lines)
+			_, _ = services.Assets.Load("level.txt", lines)
 		})
 	})
 }
@@ -571,7 +571,7 @@ func TestAsset_Get(t *testing.T) {
 	t.Run("panics for an asset the assets did not load", func(t *testing.T) {
 		g := loading(t, files(), false)
 		other := loading(t, files(), false)
-		level, _ := engine.Load(other.assets, "level.txt", lines)
+		level, _ := other.assets.Load("level.txt", lines)
 
 		errorstest.AssertPanicsWith(t, func() {
 			level.Get(g.assets)
@@ -580,8 +580,8 @@ func TestAsset_Get(t *testing.T) {
 	t.Run("panics for an asset of another value", func(t *testing.T) {
 		g := loading(t, files(), false)
 		other := loading(t, files(), false)
-		_, _ = engine.Load(g.assets, "level.txt", lines)
-		size, _ := engine.Load(other.assets, "level.txt", func(_ *engine.Assets, _ string, data []byte) (int, error) {
+		_, _ = g.assets.Load("level.txt", lines)
+		size, _ := other.assets.Load("level.txt", func(_ *engine.Assets, _ string, data []byte) (int, error) {
 			return len(data), nil
 		})
 

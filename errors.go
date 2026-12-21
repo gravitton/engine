@@ -49,11 +49,11 @@ var (
 	// ErrNotReplay is returned by Replay.UnmarshalBinary and Replay.ReadFile for bytes
 	// Replay.MarshalBinary did not write.
 	ErrNotReplay = errors.Sentinel("engine: not a replay")
-	// ErrLoad is returned by Assets.Texture, Assets.Clip, Assets.EncodedClip and Load for a file
-	// that cannot be read or decoded, with the path as a field and the error of the read or the
-	// decoder as its cause.
+	// ErrLoad is returned by Assets.Texture, Assets.Clip, Assets.EncodedClip and Assets.Load for a
+	// file that cannot be read or decoded, with the path as a field and the error of the read or
+	// the decoder as its cause.
 	ErrLoad = errors.Sentinel("engine: asset not loaded")
-	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Load,
+	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Assets.Load,
 	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded, Audio.IsHeard,
 	// Saves.Read and Watchers.Add asked from a tick, which a scene's Enter, Exit, Pause and Resume
 	// are part of.

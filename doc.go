@@ -99,7 +99,7 @@
 // [ErrNotTarget] for a texture that is not a target, Canvas.Draw and View.Draw of a canvas with
 // [ErrOwnTexture] for a sprite of the texture of the canvas, Textures.CreateTarget with
 // [ErrEmptyTarget] for a size of no area, the methods of Textures that create, those of Assets that
-// load, Load, the methods of Audio that load, Audio.IsHeard, Saves.Read and Watchers.Add with
+// load, the methods of Audio that load, Audio.IsHeard, Saves.Read and Watchers.Add with
 // [ErrInTick] asked from a tick, Audio.Load with [ErrNoFormat] for a buffer of no format it loads,
 // Audio.Play with [ErrInDraw] asked from a draw or a frame watcher and with [ErrUnknownClip] for a
 // clip it did not load, and Audio.Play and Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond

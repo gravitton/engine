@@ -418,7 +418,7 @@ and any other file through a decoder of the game's own into a value its handle g
 ```go
 crate, err := services.Assets.Texture("crate.png")
 knock, err := services.Assets.Clip("knock.wav")
-level, err := engine.Load(services.Assets, "level.txt", parseLevel)
+level, err := services.Assets.Load("level.txt", parseLevel)
 
 rows := p.level.Get(p.assets)
 ```

@@ -127,6 +127,28 @@ func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
 	return clip, nil
 }
 
+// Load returns the handle of the value the decoder makes of the file at the path, given the assets
+// to load what the file names and its path to name it from, and an error matching ErrLoad for a
+// file that cannot be read or that the decoder fails on, the decoder's error its cause. Every call
+// loads the file again into a value of its own.
+// It panics with ErrInTick asked from a tick.
+func (a *Assets) Load[T any](path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
+	if a.phase.isTicking() {
+		panic(ErrInTick)
+	}
+	loaded := value{path: path, decode: func(assets *Assets, path string, data []byte) (any, error) {
+		return decode(assets, path, data)
+	}}
+	if err := loaded.reload(a); err != nil {
+		return Asset[T]{}, err
+	}
+
+	a.values = append(a.values, loaded)
+	a.watch.Add(path)
+
+	return Asset[T]{index: uint32(len(a.values))}, nil
+}
+
 // look looks at the files, with hot reload on, once the elapsed time of the frames adds up to the
 // interval, and keeps those that changed since it last looked for the next reload.
 func (a *Assets) look(elapsed time.Duration) {
@@ -141,7 +163,7 @@ func (a *Assets) look(elapsed time.Duration) {
 	}
 }
 
-// reload loads again the files look kept, and reports whether a value of Load changed. The
+// reload loads again the files look kept, and reports whether a value of Assets.Load changed. The
 // pictures and sounds go first, so a value made again loads the textures they left.
 func (a *Assets) reload() bool {
 	if len(a.changed) == 0 {
@@ -271,30 +293,9 @@ func (a *Assets) warn(err error) {
 	}
 }
 
-// Load returns the handle of the value the decoder makes of the file at the path, given the assets
-// to load what the file names and its path to name it from, and an error matching ErrLoad for a
-// file that cannot be read or that the decoder fails on, the decoder's error its cause. Every call
-// loads the file again into a value of its own.
-// It panics with ErrInTick asked from a tick.
-func Load[T any](assets *Assets, path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
-	if assets.phase.isTicking() {
-		panic(ErrInTick)
-	}
-	loaded := value{path: path, decode: func(assets *Assets, path string, data []byte) (any, error) {
-		return decode(assets, path, data)
-	}}
-	if err := loaded.reload(assets); err != nil {
-		return Asset[T]{}, err
-	}
-
-	assets.values = append(assets.values, loaded)
-	assets.watch.Add(path)
-
-	return Asset[T]{index: uint32(len(assets.values))}, nil
-}
-
-// Asset is the handle of a value Load made of a file, plain data, kept in the state of a scene in
-// place of the value so the scene reads the value loaded last. The zero value is no asset.
+// Asset is the handle of a value Assets.Load made of a file, plain data, kept in the state of a
+// scene in place of the value so the scene reads the value loaded last. The zero value is no
+// asset.
 type Asset[T any] struct {
 	index uint32
 }
@@ -316,8 +317,8 @@ func (a Asset[T]) Get(assets *Assets) T {
 	panic(errors.Wrap(ErrUnknownAsset).WithField("asset", int(a.index)))
 }
 
-// value is a value Load made of a file, the decoder that makes it again, the pictures it loaded
-// and the textures it created, which are its own.
+// value is a value Assets.Load made of a file, the decoder that makes it again, the pictures it
+// loaded and the textures it created, which are its own.
 type value struct {
 	path     string
 	decode   func(assets *Assets, path string, data []byte) (any, error)

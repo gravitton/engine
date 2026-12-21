@@ -60,7 +60,7 @@ type Config struct {
 	// Files are the files the Assets load from. They may be nil for a game of no files.
 	Files fs.FS
 	// HotReload looks at the files loaded twice a second while the game runs, and loads again those
-	// that changed before the next tick. A value of Load loaded again ends the recording of
+	// that changed before the next tick. A value of Assets.Load loaded again ends the recording of
 	// RecordTo, which keeps the ticks before it, since what follows is no longer the game it
 	// recorded; a picture or a sound loaded again changes nothing a tick reads, and the recording
 	// goes on.

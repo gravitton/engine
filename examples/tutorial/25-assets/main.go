@@ -61,11 +61,11 @@ func files() fs.FS {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	walker, err := engine.Load(services.Assets, "walker.json", loadWalker)
+	walker, err := services.Assets.Load("walker.json", loadWalker)
 	if err != nil {
 		return nil, err
 	}
-	props, err := engine.Load(services.Assets, "props.json", loadProps)
+	props, err := services.Assets.Load("props.json", loadProps)
 	if err != nil {
 		return nil, err
 	}

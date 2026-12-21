@@ -123,7 +123,7 @@ func newGame(services engine.Services) (*game, error) {
 // the sounds and the tunes, kept encoded.
 func (g *game) load(textures *engine.Textures) error {
 	var err error
-	if g.theme, err = engine.Load(g.assets, "go-regular.ttf", themeOf(textures)); err != nil {
+	if g.theme, err = g.assets.Load("go-regular.ttf", themeOf(textures)); err != nil {
 		return err
 	}
 
@@ -134,7 +134,7 @@ func (g *game) load(textures *engine.Textures) error {
 	g.sprites = newSprites(sheet)
 
 	for i := range g.levels {
-		if g.levels[i], err = engine.Load(g.assets, "level-"+strconv.Itoa(i+1)+".txt", loadLevel); err != nil {
+		if g.levels[i], err = g.assets.Load("level-"+strconv.Itoa(i+1)+".txt", loadLevel); err != nil {
 			return err
 		}
 	}

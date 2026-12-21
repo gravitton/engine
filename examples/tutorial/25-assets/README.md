@@ -10,15 +10,15 @@ directory embedded in the program, or a directory on disk with `-files`. `servic
 them in the setup. `Texture` makes a texture of a PNG picture and `Clip` a clip of a WAV or QOA
 sound, each loaded once however often it is asked for.
 
-Any other file is the game's to read: `engine.Load` reads it through a decoder the game gives and
-returns an `engine.Asset`, a handle the scene keeps in place of the value and reads with `Get`. The
-walker is a sheet exported from Aseprite, a picture of its frames and a JSON file naming them, and
-the props a picture packed by a packer of sprites with its own JSON. `atlas.Parse` reads both: the
-region of every frame by its name, and the animations of Aseprite's tags, each frame for the time
-the editor gave it. The decoder loads the picture the JSON names through the same assets, and makes
-the strips of the walker into a table of animations, so the value of the handle is all the scene
-draws with. Each sprite is given its `Origin` at the middle of its bottom edge as it loads, so the
-scene draws it at a point of the ground and it stands there, whatever its height.
+Any other file is the game's to read: `services.Assets.Load` reads it through a decoder the game
+gives and returns an `engine.Asset`, a handle the scene keeps in place of the value and reads with
+`Get`. The walker is a sheet exported from Aseprite, a picture of its frames and a JSON file naming
+them, and the props a picture packed by a packer of sprites with its own JSON. `atlas.Parse` reads
+both: the region of every frame by its name, and the animations of Aseprite's tags, each frame for
+the time the editor gave it. The decoder loads the picture the JSON names through the same assets,
+and makes the strips of the walker into a table of animations, so the value of the handle is all the
+scene draws with. Each sprite is given its `Origin` at the middle of its bottom edge as it loads, so
+the scene draws it at a point of the ground and it stands there, whatever its height.
 
 `Config.HotReload`, which `-files` turns on, looks at the files twice a second while the game runs.
 A picture changed is uploaded into its texture, a sound into its clip, and a JSON file is decoded

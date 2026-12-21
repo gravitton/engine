@@ -41,7 +41,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	sheet, err := engine.Load(services.Assets, "kenney.json", loadSprites)
+	sheet, err := services.Assets.Load("kenney.json", loadSprites)
 	if err != nil {
 		return nil, err
 	}
