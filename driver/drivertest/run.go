@@ -7,9 +7,11 @@
 // created, tints, premultiplied blending, every blend, clips, the linear filter and the effect. It
 // compares the colors alone, the alpha of a screen being the driver's own, within a tolerance of
 // two in every channel. It needs a driver with Features.Capture and a screen of at least 64 by 64
-// pixels. Of a driver with Features.Audio, it checks too that the handler is mixed in whole sample
-// frames, while the cases run or within five seconds after them, which the suite waits for a
-// device slow to start. A driver that runs a frame after the handler quit fails.
+// pixels. Of a driver with Features.Audio that says in Input.Audio the sound is heard, it checks
+// too that the handler is mixed in whole sample frames, while the cases run or within five seconds
+// after them, which the suite waits for a device slow to start; of one that says it is silent,
+// that the handler is never mixed; and of a driver without the feature, that it never says the
+// sound is heard. A driver that runs a frame after the handler quit fails.
 //
 // A driver runs on the main goroutine, where tests do not, so a driver runs the suite from its
 // TestMain and reports from a test:
@@ -57,8 +59,13 @@ func Run(d driver.Driver) Outcome {
 	if err == nil && s.late > 0 {
 		err = errors.Newf("drivertest: the driver ran %d frames after the handler quit", s.late)
 	}
-	if s.audible {
+	switch {
+	case s.audible && s.heard:
 		s.results = append(s.results, s.audio())
+	case s.audible:
+		s.results = append(s.results, s.silent())
+	case s.heard:
+		s.results = append(s.results, s.unheard())
 	}
 
 	return Outcome{err: err, results: s.results}

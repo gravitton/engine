@@ -252,6 +252,14 @@ func TestDriver_Step(t *testing.T) {
 			assert.NoError(t, d.Step(frames, 1))
 		}, 0)
 	})
+	t.Run("says the sound of a mixer heard, and of any other handler silent", func(t *testing.T) {
+		d := headless.New()
+
+		assert.NoError(t, d.Step(&mixer{}, 1))
+		assert.True(t, d.Input.Audio)
+		assert.NoError(t, d.Step(painter(func(*driver.Frame) {}), 1))
+		assert.False(t, d.Input.Audio)
+	})
 	t.Run("mixes a mixer for as long as each frame lasted", func(t *testing.T) {
 		d := &headless.Driver{Input: driver.Input{Elapsed: 5 * time.Millisecond}}
 		m := &mixer{}

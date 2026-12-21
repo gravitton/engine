@@ -126,6 +126,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	e.screenshots.receive(input.Screenshot)
+	e.audio.hear(input.Audio)
 
 	if err := e.simulate(input); err != nil {
 		e.scenes.end(&e.context)

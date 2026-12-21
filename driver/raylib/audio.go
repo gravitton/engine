@@ -15,11 +15,11 @@ type speaker struct {
 }
 
 // play opens the audio device and starts a stream of the mixer, pulled on the audio thread of
-// raylib, and returns the function that stops it and closes the device. When no device opens it
-// plays nothing, and the function does nothing.
-func (s speaker) play(mixer driver.Mixer) func() {
+// raylib, and returns the function that stops it and closes the device, and true. When no device
+// opens it plays nothing, the function does nothing, and it returns false.
+func (s speaker) play(mixer driver.Mixer) (func(), bool) {
 	if !s.open() {
-		return func() {}
+		return func() {}, false
 	}
 
 	rl.SetAudioStreamBufferSizeDefault(audioBuffer)
@@ -31,7 +31,7 @@ func (s speaker) play(mixer driver.Mixer) func() {
 		rl.StopAudioStream(audio)
 		rl.UnloadAudioStream(audio)
 		rl.CloseAudioDevice()
-	}
+	}, true
 }
 
 // stream is the sound of a mixer as raylib asks for it.

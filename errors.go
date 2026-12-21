@@ -54,8 +54,9 @@ var (
 	// decoder as its cause.
 	ErrLoad = errors.Sentinel("engine: asset not loaded")
 	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Load,
-	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded, Saves.Read and
-	// Watchers.Add asked from a tick, which a scene's Enter, Exit, Pause and Resume are part of.
+	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded, Audio.IsHeard,
+	// Saves.Read and Watchers.Add asked from a tick, which a scene's Enter, Exit, Pause and Resume
+	// are part of.
 	ErrInTick = errors.Sentinel("engine: asked in a tick")
 	// ErrInDraw is the panic of Audio.Play asked from a draw or a frame watcher.
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")

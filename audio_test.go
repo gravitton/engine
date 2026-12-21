@@ -533,6 +533,28 @@ func TestAudio_SetBusVolume(t *testing.T) {
 	})
 }
 
+func TestAudio_IsHeard(t *testing.T) {
+	t.Run("is false before the first frame", func(t *testing.T) {
+		_, a := sounding(t)
+
+		assert.False(t, a.IsHeard())
+	})
+	t.Run("follows the audio of the input of the last frame", func(t *testing.T) {
+		e, a := sounding(t)
+		var frame driver.Frame
+
+		assert.NoError(t, e.Frame(&driver.Input{Audio: true}, &frame))
+		assert.True(t, a.IsHeard())
+		assert.NoError(t, e.Frame(&driver.Input{}, &frame))
+		assert.False(t, a.IsHeard())
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			services.Audio.IsHeard()
+		})
+	})
+}
+
 // assertRefusedInDraw asserts that the first frame of a game of the scene setup returns panics with
 // ErrInDraw.
 func assertRefusedInDraw(t *testing.T, setup func(services engine.Services) engine.Scene) {

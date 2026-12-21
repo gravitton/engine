@@ -30,7 +30,8 @@ type Handler interface {
 }
 
 // Mixer is a Handler that sounds. A driver with Features.Audio plays it while Run runs, pulling
-// it on a goroutine of its own, and stops before Run returns; any other driver never calls it.
+// it on a goroutine of its own, and stops before Run returns; where it finds no device to play it
+// on, it runs the handler silent and says so in Input.Audio. Any other driver never calls it.
 type Mixer interface {
 	Handler
 	// Mix fills every sample with the next sound of the handler, interleaved stereo, left then

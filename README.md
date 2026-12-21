@@ -406,7 +406,8 @@ knock. A playback names the bus it plays on, the zero bus unless it names anothe
 the effects; `SetVolume` turns the whole mix. Both change the clips playing and those played later.
 The engine mixes every clip playing into the stereo stream of the driver, which pulls it on a thread
 of its own; the audio is the one part of the engine safe for concurrent use. On a driver without
-audio the game plays silent.
+audio, or on a machine with no audio device, the game plays silent, and `IsHeard` says so, for a
+menu to show.
 
 ### Assets
 

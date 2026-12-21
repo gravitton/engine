@@ -9,7 +9,7 @@ import (
 
 func TestSpeaker_Play(t *testing.T) {
 	opened := false
-	stop := speaker{open: func() bool {
+	stop, heard := speaker{open: func() bool {
 		opened = true
 
 		return false
@@ -17,6 +17,7 @@ func TestSpeaker_Play(t *testing.T) {
 	stop()
 
 	assert.True(t, opened)
+	assert.False(t, heard)
 }
 
 func TestStream_Fill(t *testing.T) {

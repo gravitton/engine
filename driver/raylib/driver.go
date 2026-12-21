@@ -37,8 +37,8 @@ func (d *Driver) Features() driver.Features {
 
 // Run opens the window at the pixel density of the display, synced to it, and runs the handler
 // until it quits, playing a handler that is a driver.Mixer as long, silent on a machine with no
-// audio device. It returns ErrNoWindow when the window cannot be opened, and ErrNoShader when its
-// shader does not compile.
+// audio device, as its input says. It returns ErrNoWindow when the window cannot be opened, and
+// ErrNoShader when its shader does not compile.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	size := config.WindowSize()
 	rl.SetTraceLogLevel(rl.LogWarning)
@@ -56,7 +56,9 @@ func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	}
 	defer g.renderer.unload()
 	if mixer, ok := handler.(driver.Mixer); ok {
-		defer d.speaker.play(mixer)()
+		stop, heard := d.speaker.play(mixer)
+		defer stop()
+		g.input.Audio = heard
 	}
 
 	for {

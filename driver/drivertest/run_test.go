@@ -118,6 +118,24 @@ func TestRun(t *testing.T) {
 
 		assert.Empty(t, r.errors)
 	})
+	t.Run("passes a driver with audio that says its sound is silent and never mixes", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true, silent: true}))
+
+		assert.Empty(t, r.errors)
+	})
+	t.Run("fails a driver with audio that mixes a handler it says is silent", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, audio: true, silent: true, mix: 2}))
+
+		assert.Length(t, r.errors, 1)
+		assert.Contains(t, r.errors[0], "a driver with audio that says its sound is silent never mixes the handler: the handler was mixed")
+	})
+	t.Run("fails a driver without audio that says its sound is heard", func(t *testing.T) {
+		r := report(drivertest.Run(&faulty{capture: true, input: func(input *driver.Input) {
+			input.Audio = true
+		}}))
+
+		assert.Equal(t, r.errors, []string{"a driver without audio says its sound is silent: a frame said the sound is heard"})
+	})
 }
 
 func TestPending(t *testing.T) {
@@ -173,6 +191,7 @@ type faulted struct {
 }
 
 func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
+	input.Audio = f.faulty.audio && !f.faulty.silent
 	if f.faulty.input != nil {
 		f.faulty.input(input)
 	}
@@ -193,10 +212,11 @@ func (f *faulted) Frame(input *driver.Input, frame *driver.Frame) error {
 // fills it, mixes the handler in the number of samples after every frame but its quiet first ones
 // when given one, and stops after a number of frames when given one, runs a number of frames after
 // the handler quit, or fails with its error. Its audio is the feature it reports, whatever it
-// mixes.
+// mixes, and its sound heard where it has the feature and is not silent.
 type faulty struct {
 	capture bool
 	audio   bool
+	silent  bool
 	mix     int
 	quiet   int
 	input   func(input *driver.Input)

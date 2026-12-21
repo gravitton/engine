@@ -27,6 +27,7 @@ type suite struct {
 	results  []result
 	step     int
 	audible  bool
+	heard    bool
 	listened time.Duration
 	quit     bool
 	late     int
@@ -37,10 +38,12 @@ type suite struct {
 }
 
 // Frame checks the screenshot of the case whose frames are done, and runs the next frame of the
-// next case, asking for a screenshot on its last, until every case is checked, and then listens. A
-// frame run after it quit is counted late and quits again.
+// next case, asking for a screenshot on its last, until every case is checked, and then listens,
+// noting whether any frame said the sound is heard. A frame run after it quit is counted late and
+// quits again.
 func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
+	s.heard = s.heard || input.Audio
 	if s.quit {
 		s.late++
 
@@ -65,11 +68,11 @@ func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	return nil
 }
 
-// listen runs an empty frame while a driver with audio has not mixed the handler, for as long as
-// listening, and quits otherwise.
+// listen runs an empty frame while a driver with audio that says the sound is heard has not mixed
+// the handler, for as long as listening, and quits otherwise.
 func (s *suite) listen(input *driver.Input) error {
 	s.listened += input.Elapsed
-	if s.audible && s.mixes.Load() == 0 && s.listened < listening {
+	if s.audible && s.heard && s.mixes.Load() == 0 && s.listened < listening {
 		return nil
 	}
 
@@ -88,8 +91,8 @@ func (s *suite) Mix(samples []float32) {
 	clear(samples)
 }
 
-// audio returns the result of the audio of a driver that has it: mixed while the cases ran or while
-// the suite listened after them, every mix given whole sample frames.
+// audio returns the result of the audio of a driver that has it and says the sound is heard: mixed
+// while the cases ran or while the suite listened after them, every mix given whole sample frames.
 func (s *suite) audio() result {
 	var failures []string
 	if s.mixes.Load() == 0 {
@@ -100,4 +103,20 @@ func (s *suite) audio() result {
 	}
 
 	return result{name: "a driver with audio mixes the handler it runs", failures: failures}
+}
+
+// silent returns the result of the audio of a driver that has it and says the sound is silent:
+// never mixed.
+func (s *suite) silent() result {
+	var failures []string
+	if mixes := s.mixes.Load(); mixes > 0 {
+		failures = append(failures, fmt.Sprintf("the handler was mixed %d times", mixes))
+	}
+
+	return result{name: "a driver with audio that says its sound is silent never mixes the handler", failures: failures}
+}
+
+// unheard returns the result of a driver without audio that said its sound is heard.
+func (s *suite) unheard() result {
+	return result{name: "a driver without audio says its sound is silent", failures: []string{"a frame said the sound is heard"}}
 }

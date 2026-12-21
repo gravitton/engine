@@ -12,7 +12,8 @@ import (
 // it presented; a test changes and reads them between frames. The zero value is ready to use, its
 // frames taking no time on a screen of no pixels.
 type Driver struct {
-	// Input is given to every following frame, with the screenshot the driver fills in.
+	// Input is given to every following frame, with the screenshot the driver fills in, and its
+	// audio, heard for a handler that is a driver.Mixer.
 	Input driver.Input
 	// Frame is what the handler filled on the last frame.
 	Frame driver.Frame
@@ -70,6 +71,7 @@ func (d *Driver) Step(handler driver.Handler, frames int) error {
 // frame runs one frame of the handler, presents it, lets go of what it frees and mixes the sound
 // it lasted.
 func (d *Driver) frame(handler driver.Handler) error {
+	_, d.Input.Audio = handler.(driver.Mixer)
 	if err := handler.Frame(&d.Input, &d.Frame); err != nil {
 		return err
 	}

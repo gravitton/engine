@@ -2,6 +2,7 @@ package ebitengine
 
 import (
 	"io"
+	"log/slog"
 
 	"github.com/gravitton/engine/driver"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -33,16 +34,11 @@ func (d *Driver) Features() driver.Features {
 }
 
 // Run opens the window and runs the handler until it quits or Ebitengine fails, playing a handler
-// that is a driver.Mixer as long. It returns the audio error of Ebitengine when the mixer cannot
-// be played, on a machine with no audio device too.
+// that is a driver.Mixer as long, or running it silent where Ebitengine cannot play it, as on a
+// machine with no audio device, the error logged as a warning through slog.
 func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
-	if mixer, ok := handler.(driver.Mixer); ok {
-		player, err := d.speaker.play(mixer)
-		if err != nil {
-			return err
-		}
-		defer player.PauseAndStopReading()
-	}
+	g := newGame(handler)
+	defer d.play(g)()
 
 	ebiten.SetWindowTitle(config.Title)
 	if len(config.Icon) > 0 {
@@ -53,5 +49,24 @@ func (d *Driver) Run(config driver.Config, handler driver.Handler) error {
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetScreenClearedEveryFrame(false)
 
-	return ebiten.RunGame(newGame(handler))
+	return ebiten.RunGame(g)
+}
+
+// play plays the handler of the game where it is a driver.Mixer, its input saying whether it is
+// heard, and returns the function that stops it: one that does nothing where the handler is silent.
+func (d *Driver) play(g *game) func() {
+	mixer, ok := g.handler.(driver.Mixer)
+	if !ok {
+		return func() {}
+	}
+
+	player, err := d.speaker.play(mixer)
+	if err != nil {
+		slog.Warn("ebitengine: audio", "err", err)
+
+		return func() {}
+	}
+	g.input.Audio = true
+
+	return player.PauseAndStopReading
 }

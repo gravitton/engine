@@ -55,15 +55,6 @@ func TestStream_Read(t *testing.T) {
 	})
 }
 
-func TestDriver_Run(t *testing.T) {
-	failure := errors.New("no player")
-	d := &Driver{speaker: speaker{player: func(io.Reader) (*audio.Player, error) {
-		return nil, failure
-	}}}
-
-	assert.ErrorIs(t, d.Run(driver.Config{}, &mixer{}), failure)
-}
-
 // floats returns the little-endian float32 samples of the bytes.
 func floats(bytes []byte) []float32 {
 	samples := make([]float32, len(bytes)/4)

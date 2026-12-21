@@ -34,6 +34,11 @@ type Input struct {
 	// Text is the text typed since the previous display frame, in the order typed.
 	Text input.Text
 
+	// Audio is whether the sound of a handler that is a Mixer is heard: false on a driver without
+	// Features.Audio, and on one with it that found no device to play the sound on, which runs the
+	// handler silent.
+	Audio bool
+
 	// Close is set while the user asks to close the window. The driver forwards the request
 	// instead of acting on it: the window stays open until the handler returns ErrQuit.
 	Close bool

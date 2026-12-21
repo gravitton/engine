@@ -20,6 +20,7 @@ type Audio struct {
 	mixer mixer.Mixer
 	plays []audio.Play
 	last  audio.Voice
+	heard bool
 	phase *phase
 }
 
@@ -140,6 +141,28 @@ func (a *Audio) SetBusVolume(bus audio.Bus, volume float32) {
 	defer a.mutex.Unlock()
 
 	a.mixer.SetBusVolume(bus, volume)
+}
+
+// IsHeard reports whether the driver plays the sound, as the last display frame found it: false
+// before the first, on a driver without audio, and on one that found no device to play it on,
+// which runs the game silent. It panics with ErrInTick asked from a tick.
+func (a *Audio) IsHeard() bool {
+	if a.phase.isTicking() {
+		panic(ErrInTick)
+	}
+
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	return a.heard
+}
+
+// hear keeps whether the driver plays the sound.
+func (a *Audio) hear(heard bool) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.heard = heard
 }
 
 // lastVoice returns the voice of the clip asked to play last, the zero voice before any.
