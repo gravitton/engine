@@ -11,6 +11,7 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
+	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/errors/errorstest"
 )
 
@@ -86,6 +87,11 @@ func TestAudio_Load(t *testing.T) {
 			a.Load(audio.Buffer{Channels: 1, Samples: []float32{1}})
 		}, engine.ErrNoFormat, map[string]any{"channels": 1, "rate": 0})
 	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			services.Audio.Load(mono(0.5))
+		})
+	})
 }
 
 func TestAudio_LoadEncoded(t *testing.T) {
@@ -126,6 +132,11 @@ func TestAudio_LoadEncoded(t *testing.T) {
 
 		_, err := a.LoadEncoded(stereo[:len(stereo)-1])
 		assert.ErrorIs(t, err, audio.ErrTruncatedQOA)
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _ = services.Audio.LoadEncoded(stereo)
+		})
 	})
 }
 
@@ -306,6 +317,25 @@ func TestAudio_Play(t *testing.T) {
 			a.Play(clip, audio.Playback{})
 		}
 		group.Wait()
+	})
+	t.Run("panics with ErrInDraw asked from a draw", func(t *testing.T) {
+		assertRefusedInDraw(t, func(services engine.Services) engine.Scene {
+			clip := services.Audio.Load(mono(0.5))
+
+			return sceneFunc(func(*engine.Screen) {
+				services.Audio.Play(clip, audio.Playback{})
+			})
+		})
+	})
+	t.Run("panics with ErrInDraw asked from a frame watcher", func(t *testing.T) {
+		assertRefusedInDraw(t, func(services engine.Services) engine.Scene {
+			clip := services.Audio.Load(mono(0.5))
+			services.Watchers.Add(watcherFunc(func(engine.Drawing) {
+				services.Audio.Play(clip, audio.Playback{})
+			}))
+
+			return &scripted{}
+		})
 	})
 }
 
@@ -501,6 +531,22 @@ func TestAudio_SetBusVolume(t *testing.T) {
 		}
 		group.Wait()
 	})
+}
+
+// assertRefusedInDraw asserts that the first frame of a game of the scene setup returns panics with
+// ErrInDraw.
+func assertRefusedInDraw(t *testing.T, setup func(services engine.Services) engine.Scene) {
+	t.Helper()
+	e, err := engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+		return setup(services), nil
+	}, driver.Features{})
+	assert.NoError(t, err)
+	d := headless.New()
+	d.Input.Elapsed = tick
+
+	assert.PanicsWith(t, func() {
+		_ = d.Step(e, 1)
+	}, engine.ErrInDraw)
 }
 
 // sounding returns an engine and the audio of its services.

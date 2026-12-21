@@ -17,7 +17,7 @@ import (
 // outside the ticks, in the setup, through the Services. A Saves made elsewhere keeps nothing.
 type Saves struct {
 	store   storage.Store
-	ticking *bool
+	phase   *phase
 	asked   []write
 	written chan struct{}
 }
@@ -33,7 +33,9 @@ func (s *Saves) Write(name string, save *save.Encoder) {
 // Config.Saves places none, the error of reading it, or one matching save.ErrNotSave for what is
 // not a save. It panics with ErrInTick asked from a tick.
 func (s *Saves) Read(name string) (*save.Decoder, error) {
-	s.refuseInTick()
+	if s.phase.isTicking() {
+		panic(ErrInTick)
+	}
 	s.wait()
 
 	return s.store.Read(name)
@@ -71,13 +73,6 @@ func (s *Saves) flush(unseen bool) {
 func (s *Saves) wait() {
 	if s.written != nil {
 		<-s.written
-	}
-}
-
-// refuseInTick panics with ErrInTick while the engine runs a tick.
-func (s *Saves) refuseInTick() {
-	if s.ticking != nil && *s.ticking {
-		panic(ErrInTick)
 	}
 }
 

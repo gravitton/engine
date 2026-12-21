@@ -18,13 +18,13 @@ type FrameWatcher interface {
 // and the game watch the frames side by side.
 type Watchers struct {
 	watchers []FrameWatcher
-	ticking  *bool
+	phase    *phase
 }
 
 // Add adds the watcher, called after those added before it, from the next frame on. It panics with
 // ErrInTick asked from a tick, since a tick run again would add it again.
 func (w *Watchers) Add(watcher FrameWatcher) {
-	if w.ticking != nil && *w.ticking {
+	if w.phase.isTicking() {
 		panic(ErrInTick)
 	}
 

@@ -44,7 +44,6 @@ type Engine struct {
 	resume   bool
 	diverged bool
 	checked  bool
-	unseen   bool
 	player   journal.Player
 	stream   snapshot.Stream
 
@@ -53,7 +52,7 @@ type Engine struct {
 	assets   Assets
 	saves    Saves
 	plays    []audio.Play
-	ticking  bool
+	phase    phase
 
 	screen      Screen
 	screenshots Screenshots
@@ -82,7 +81,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 		watch:     watch.Every(reloadInterval, config.Files),
 		textures:  &e.textures,
 		audio:     &e.audio,
-		ticking:   &e.ticking,
+		phase:     &e.phase,
 
 		loadedTextures: map[string]draw.Texture{},
 		loadedClips:    map[string]audio.Clip{},
@@ -90,11 +89,11 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	}
 	e.context.Scenes = &e.scenes
 	e.context.Timeline = &e.timeline
-	e.saves = Saves{store: storage.At(config.Saves), ticking: &e.ticking}
+	e.saves = Saves{store: storage.At(config.Saves), phase: &e.phase}
 	e.context.Saves = &e.saves
-	e.textures.ticking = &e.ticking
-	e.audio.unseen = &e.unseen
-	e.watchers.ticking = &e.ticking
+	e.textures.phase = &e.phase
+	e.audio.phase = &e.phase
+	e.watchers.phase = &e.phase
 	e.context.Random = &e.random
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
@@ -209,7 +208,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 		e.playFrom = nil
 	}
 
-	e.ticking = true
+	e.phase.ticking = true
 	defer e.endTick()
 
 	tick, recorded := e.read(screen)
@@ -221,7 +220,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	if err := e.settle(tick); err != nil {
 		return err
 	}
-	e.saves.flush(e.unseen)
+	e.saves.flush(e.phase.unseen)
 
 	if err := e.follow(tick, recorded); err != nil {
 		return err
@@ -237,7 +236,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 //
 //engine:simulation
 func (e *Engine) endTick() {
-	e.ticking = false
+	e.phase.ticking = false
 }
 
 // fastForward runs every tick the replay of the config has left to play, unseen, where it fast
@@ -249,7 +248,7 @@ func (e *Engine) fastForward(screen geom.Size[int]) error {
 		return nil
 	}
 
-	e.unseen = true
+	e.phase.unseen = true
 	defer e.endUnseen()
 
 	for e.playFrom != nil && !e.player.IsDone() {
@@ -265,7 +264,7 @@ func (e *Engine) fastForward(screen geom.Size[int]) error {
 //
 //engine:simulation
 func (e *Engine) endUnseen() {
-	e.unseen = false
+	e.phase.unseen = false
 }
 
 // isReplayDone reports whether the replay of the config has played its last tick.
@@ -430,8 +429,8 @@ func (e *Engine) rerunFrom(from, to int, checked bool) error {
 		return err
 	}
 
-	screen, state, actions, unseen := e.context.Screen, e.context.Input, e.context.Actions, e.unseen
-	e.unseen, e.timeline.rerun = true, true
+	screen, state, actions, unseen := e.context.Screen, e.context.Input, e.context.Actions, e.phase.unseen
+	e.phase.unseen, e.timeline.rerun = true, true
 	e.context.Actions = e.timeline.moments.At(from).actions
 	for index := from + 1; index <= to; index++ {
 		moment := e.timeline.moments.At(index)
@@ -442,7 +441,7 @@ func (e *Engine) rerunFrom(from, to int, checked bool) error {
 			return errors.Wrap(ErrRerunDiverged).WithField("tick", index-e.timeline.oldest)
 		}
 	}
-	e.context.Screen, e.context.Input, e.context.Actions, e.unseen = screen, state, actions, unseen
+	e.context.Screen, e.context.Input, e.context.Actions, e.phase.unseen = screen, state, actions, unseen
 	e.timeline.rerun = false
 
 	return nil
@@ -595,6 +594,7 @@ func (e *Engine) isEnded() bool {
 // on the screen of the input between the last two ticks, and gives the watchers what they drew, the
 // clips the ticks played and the statistics of the frame.
 func (e *Engine) present(input *driver.Input, frame *driver.Frame) {
+	e.phase.drawing = true
 	e.screen.reset(e.points(input), e.scale(input))
 	e.scenes.draw(&e.screen, e.clock.Alpha())
 
@@ -605,6 +605,7 @@ func (e *Engine) present(input *driver.Input, frame *driver.Frame) {
 
 	e.statistics.Draws, e.statistics.Vertices = len(frame.Draws), len(frame.Vertices)
 	e.watchers.watch(e.screen.drawing, e.plays, e.statistics)
+	e.phase.drawing = false
 }
 
 // scale returns how many pixels of the screen of the input a point spans, one where the driver

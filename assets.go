@@ -34,7 +34,7 @@ type Assets struct {
 	watch     watch.Watch
 	textures  *Textures
 	audio     *Audio
-	ticking   *bool
+	phase     *phase
 
 	loadedTextures map[string]draw.Texture
 	loadedClips    map[string]audio.Clip
@@ -49,7 +49,9 @@ type Assets struct {
 // file that cannot be read or is no PNG picture.
 // It panics with ErrInTick asked from a tick.
 func (a *Assets) Texture(path string) (draw.Texture, error) {
-	a.refuseInTick()
+	if a.phase.isTicking() {
+		panic(ErrInTick)
+	}
 	a.use(path)
 	if texture, ok := a.loadedTextures[path]; ok {
 		return texture, nil
@@ -78,7 +80,9 @@ func (a *Assets) Texture(path string) (draw.Texture, error) {
 // file that cannot be read or decoded.
 // It panics with ErrInTick asked from a tick.
 func (a *Assets) Clip(path string) (audio.Clip, error) {
-	a.refuseInTick()
+	if a.phase.isTicking() {
+		panic(ErrInTick)
+	}
 	if clip, ok := a.loadedClips[path]; ok {
 		return clip, nil
 	}
@@ -101,7 +105,9 @@ func (a *Assets) Clip(path string) (audio.Clip, error) {
 // returns for the path.
 // It panics with ErrInTick asked from a tick.
 func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
-	a.refuseInTick()
+	if a.phase.isTicking() {
+		panic(ErrInTick)
+	}
 	if clip, ok := a.encodedClips[path]; ok {
 		return clip, nil
 	}
@@ -253,13 +259,6 @@ func (a *Assets) use(path string) {
 	}
 }
 
-// refuseInTick panics with ErrInTick while the engine runs a tick.
-func (a *Assets) refuseInTick() {
-	if a.ticking != nil && *a.ticking {
-		panic(ErrInTick)
-	}
-}
-
 // fail returns ErrLoad of the path, caused by the error.
 func (a *Assets) fail(path string, err error) error {
 	return errors.Wrap(ErrLoad).WithField("path", path).WithCause(err)
@@ -278,7 +277,9 @@ func (a *Assets) warn(err error) {
 // loads the file again into a value of its own.
 // It panics with ErrInTick asked from a tick.
 func Load[T any](assets *Assets, path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
-	assets.refuseInTick()
+	if assets.phase.isTicking() {
+		panic(ErrInTick)
+	}
 	loaded := value{path: path, decode: func(assets *Assets, path string, data []byte) (any, error) {
 		return decode(assets, path, data)
 	}}
