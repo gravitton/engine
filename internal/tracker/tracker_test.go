@@ -1,6 +1,7 @@
 package tracker_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -161,10 +162,70 @@ func TestTracker_Sample(t *testing.T) {
 		report := pad(0)
 		report.Gamepads[0].Axes[input.GamepadAxisLeftX] = -0.5
 		tracking.Sample(report, 1)
-		report.Gamepads[0].Axes[input.GamepadAxisLeftX] = 0.75
+		report.Gamepads[0].Axes[input.GamepadAxisLeftX] = 1
 		tracking.Sample(report, 1)
 
-		assert.Equal(t, tracking.State().Gamepads[0].Axes[input.GamepadAxisLeftX], 0.75)
+		assert.Equal(t, tracking.State().Gamepads[0].Axes[input.GamepadAxisLeftX], 1.0)
+	})
+	t.Run("centers a stick within its dead zone, whatever its direction", func(t *testing.T) {
+		assert.Equal(t, sticks(0.08, 0.08), [2]float64{0, 0})
+		assert.Equal(t, sticks(0, -0.125), [2]float64{0, 0})
+	})
+	t.Run("rescales a stick between its zones along its direction", func(t *testing.T) {
+		assert.Equal(t, sticks(0.525, 0), [2]float64{0.5, 0})
+		assert.Equal(t, sticks(0, -0.525), [2]float64{0, -0.5})
+	})
+	t.Run("pushes a stick all the way past its full zone", func(t *testing.T) {
+		assert.Equal(t, sticks(1, 0), [2]float64{1, 0})
+		assert.Equal(t, sticks(0, -0.95), [2]float64{0, -1})
+	})
+	t.Run("holds an axis past its range, an infinite one too, to its end", func(t *testing.T) {
+		assert.Equal(t, sticks(0, -2), [2]float64{0, -1})
+		assert.Equal(t, sticks(math.Inf(1), 0), [2]float64{1, 0})
+	})
+	t.Run("keeps a stick pushed all the way within a length of one", func(t *testing.T) {
+		for _, stick := range [][2]float64{{1, 1}, {0.6, 0.8}, {-0.8, 0.6}, {1, -0.3}} {
+			sampled := sticks(stick[0], stick[1])
+
+			assert.LessOrEqual(t, math.Sqrt(sampled[0]*sampled[0]+sampled[1]*sampled[1]), 1.0)
+		}
+	})
+	t.Run("reads a stick and its mirror alike", func(t *testing.T) {
+		for _, stick := range [][2]float64{{0.3, 0.1}, {0.9, -0.2}, {0.05, 0.7}, {0.13, 0}} {
+			x, y := sticks(stick[0], stick[1]), sticks(-stick[0], -stick[1])
+
+			assert.Equal(t, [2]float64{-x[0], -x[1]}, y)
+		}
+	})
+	t.Run("reads a stick of NaN on either axis as centered", func(t *testing.T) {
+		assert.Equal(t, sticks(math.NaN(), 0.5), [2]float64{0, 0})
+		assert.Equal(t, sticks(0.5, math.NaN()), [2]float64{0, 0})
+	})
+	t.Run("reads an axis stepped to zero as positive zero", func(t *testing.T) {
+		assert.False(t, math.Signbit(sticks(-0.001, 0.9)[0]))
+	})
+	t.Run("lets a trigger go within its dead zone and pulls it in past its full zone", func(t *testing.T) {
+		assert.Equal(t, triggers(0.1), 0.0)
+		assert.Equal(t, triggers(0.525), 0.5)
+		assert.Equal(t, triggers(0.95), 1.0)
+		assert.Equal(t, triggers(math.Inf(1)), 1.0)
+		assert.Equal(t, triggers(-1), 0.0)
+		assert.Equal(t, triggers(math.NaN()), 0.0)
+	})
+	t.Run("reads the right stick and trigger as the left", func(t *testing.T) {
+		sampled := sample(axes{0.6, 0.3, 0.6, 0.3, 0.7, 0.7})
+
+		assert.Equal(t, sampled[input.GamepadAxisRightX:input.GamepadAxisRightY+1], sampled[input.GamepadAxisLeftX:input.GamepadAxisLeftY+1])
+		assert.Equal(t, sampled[input.GamepadAxisRightTrigger], sampled[input.GamepadAxisLeftTrigger])
+	})
+	t.Run("steps every axis toward zero by 1/128", func(t *testing.T) {
+		assert.Equal(t, triggers(0.135), 1.0/128)
+		assert.Equal(t, sticks(0.135, 0), [2]float64{1.0 / 128, 0})
+		assert.Equal(t, sticks(-0.135, 0), [2]float64{-1.0 / 128, 0})
+	})
+	t.Run("steps a stick the same on every architecture", func(t *testing.T) {
+		assert.Equal(t, sticks(0.7, 0.5), [2]float64{95.0 / 128, 68.0 / 128})
+		assert.Equal(t, sticks(0.6, 0.8), [2]float64{76.0 / 128, 102.0 / 128})
 	})
 	t.Run("adds the text of every frame up to the tick", func(t *testing.T) {
 		var tracking tracker.Tracker
@@ -223,4 +284,34 @@ func pad(place int, buttons ...input.GamepadButton) *driver.Input {
 	report.Gamepads[place] = driver.Gamepad{Connected: true, Buttons: input.SetOf(buttons...)}
 
 	return &report
+}
+
+// axes are the axes of a gamepad, by input.GamepadAxis.
+type axes = [input.GamepadAxisMax + 1]float64
+
+// sticks returns the left stick of a tick after a frame of it at the axes.
+func sticks(x, y float64) [2]float64 {
+	var raw axes
+	raw[input.GamepadAxisLeftX], raw[input.GamepadAxisLeftY] = x, y
+	sampled := sample(raw)
+
+	return [2]float64{sampled[input.GamepadAxisLeftX], sampled[input.GamepadAxisLeftY]}
+}
+
+// triggers returns the left trigger of a tick after a frame of it at the pull.
+func triggers(pull float64) float64 {
+	var raw axes
+	raw[input.GamepadAxisLeftTrigger] = pull
+
+	return sample(raw)[input.GamepadAxisLeftTrigger]
+}
+
+// sample returns the axes of a tick after a frame of a gamepad at the axes.
+func sample(raw axes) axes {
+	var tracking tracker.Tracker
+	report := pad(0)
+	report.Gamepads[0].Axes = raw
+	tracking.Sample(report, 1)
+
+	return tracking.State().Gamepads[0].Axes
 }

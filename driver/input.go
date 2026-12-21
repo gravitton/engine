@@ -54,8 +54,9 @@ type Gamepad struct {
 	Connected bool
 	// Buttons are the buttons held.
 	Buttons input.Set[input.GamepadButton]
-	// Axes are where the sticks and the triggers are, by input.GamepadAxis: a stick from minus one
-	// to one, positive right and down, and a trigger from nothing to one.
+	// Axes are where the sticks and the triggers are, by input.GamepadAxis, as the device reports
+	// them: a stick from minus one to one, positive right and down, and a trigger from nothing to
+	// one.
 	Axes [input.GamepadAxisMax + 1]float64
 }
 
