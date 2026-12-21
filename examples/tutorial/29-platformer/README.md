@@ -30,7 +30,7 @@ tiles a body stands on, runs into and falls between.
 | [animation](../24-animation) | The hero standing, running and jumping, the slimes crawling, the coins turning |
 | [assets](../25-assets)       | The caves, the sheet, the sounds, the tunes and the font from files, all but the font reloaded |
 | [ecs](../26-ecs)             | The hero, the slimes, the coins and the shots entities, moved by systems       |
-| [ui](../27-ui)               | The title, the pause and the settings, by the mouse, the keys or a gamepad     |
+| [ui](../27-ui)               | The title, the pause and the settings, of the widgets of `ui` in a flat theme  |
 | [debug](../28-debug)         | The console asking for a cave or lives, the overlay of the bodies and pairs    |
 
 [keyboard](../04-keyboard), [mouse](../05-mouse), [random](../06-random),
