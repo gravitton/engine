@@ -23,15 +23,17 @@ type Saves struct {
 }
 
 // Write asks for the save to be kept under the name after the tick, in place of the one kept
-// there. The encoder is the engine's from then on, and nothing more is written to it.
+// there, and logs a name no save is kept under, of ErrInvalidSaveName, as a write that fails. The
+// encoder is the engine's from then on, and nothing more is written to it.
 func (s *Saves) Write(name string, save *save.Encoder) {
 	s.asked = append(s.asked, write{name: name, save: save})
 }
 
 // Read returns the decoder of the save kept under the name, once every write asked before has
-// landed, or an error with the name as a field: one matching fs.ErrNotExist where none is kept or
-// Config.Saves places none, the error of reading it, or one matching save.ErrNotSave for what is
-// not a save. It panics with ErrInTick asked from a tick.
+// landed, or an error with the name as a field: one matching ErrInvalidSaveName for a name no save
+// is kept under, fs.ErrNotExist where none is kept or Config.Saves places none, the error of
+// reading it, or one matching save.ErrNotSave for what is not a save. It panics with ErrInTick
+// asked from a tick.
 func (s *Saves) Read(name string) (*save.Decoder, error) {
 	if s.phase.isTicking() {
 		panic(ErrInTick)

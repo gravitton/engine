@@ -44,6 +44,15 @@ func TestSaves_Write(t *testing.T) {
 		g.quits(1)
 		assert.Contains(t, logged.String(), "engine: save not written")
 	})
+	t.Run("logs a write of a name no save is kept under as a warning, writing nothing", func(t *testing.T) {
+		logged := warnings(t)
+		g, saves := startSaving(t, engine.Config{Saves: t.TempDir()}, &scripted{script: script{1: writing("../slot", 3)}})
+
+		g.step(1)
+		_, err := saves.Read("slot")
+		assert.Contains(t, logged.String(), "engine: invalid save name")
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+	})
 	t.Run("logs a write of a config that places no saves as a warning", func(t *testing.T) {
 		logged := warnings(t)
 		g := startWith(t, engine.Config{}, &scripted{script: script{1: writing("slot", 1)}})
@@ -56,6 +65,12 @@ func TestSaves_Write(t *testing.T) {
 }
 
 func TestSaves_Read(t *testing.T) {
+	t.Run("fails with ErrInvalidSaveName for a name no save is kept under", func(t *testing.T) {
+		_, err := savesOf(t, engine.Config{Saves: t.TempDir()}).Read("../slot")
+
+		assert.ErrorIs(t, err, engine.ErrInvalidSaveName)
+		errorstest.AssertFields(t, err, map[string]any{"name": "../slot"})
+	})
 	t.Run("reads back the save kept under the name", func(t *testing.T) {
 		directory := t.TempDir()
 		assert.NoError(t, encoded(5).WriteFile(filepath.Join(directory, "slot.save")))

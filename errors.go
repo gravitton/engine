@@ -1,6 +1,9 @@
 package engine
 
-import "github.com/gravitton/errors"
+import (
+	"github.com/gravitton/engine/internal/storage"
+	"github.com/gravitton/errors"
+)
 
 var (
 	// ErrNoScene is returned by New and Run when the setup returns no scene and no error, and is
@@ -62,4 +65,9 @@ var (
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.
 	ErrUnknownAsset = errors.Sentinel("engine: asset not loaded by the assets")
+	// ErrInvalidSaveName is returned by Saves.Read, and logged for a write Saves.Write asked, for a
+	// name no save is kept under, with the name as a field: a save is named by one to sixty-four
+	// lower-case letters, digits, hyphens and underscores, other than a device name Windows
+	// reserves, the same on every platform.
+	ErrInvalidSaveName = storage.ErrInvalidName
 )

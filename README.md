@@ -542,7 +542,9 @@ err := e.WriteFile(path)
 ```
 
 A game keeps its saves by name where `Config.Saves` places them: a directory under the user's
-configuration directory on a desktop, and keys of the local storage of the page in a browser.
+configuration directory on a desktop, and keys of the local storage of the page in a browser. A
+name is lower-case letters, digits, hyphens and underscores, the same file or key on every
+platform, and any other is refused with `engine.ErrInvalidSaveName`.
 
 ```go
 config := engine.Config{Title: "Boxes", Saves: "studio/boxes"}

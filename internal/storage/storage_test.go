@@ -2,6 +2,8 @@ package storage_test
 
 import (
 	"io/fs"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -61,6 +63,30 @@ func TestStore_Write(t *testing.T) {
 		assert.ErrorIs(t, err, storage.ErrNoStorage)
 		errorstest.AssertFields(t, err, map[string]any{"name": "slot"})
 	})
+	t.Run("keeps a save of every letter, digit, hyphen and underscore a name may hold", func(t *testing.T) {
+		s := storage.At(place(t))
+		name := "abcdefghijklmnopqrstuvwxyz-0123456789_"
+
+		assert.NoError(t, s.Write(name, encoded(3)))
+		assert.Equal(t, number(t, s, name), uint64(3))
+	})
+	for _, name := range invalidNames {
+		t.Run("fails with ErrInvalidName to write or read "+strconv.Quote(name), func(t *testing.T) {
+			s := storage.At(place(t))
+
+			err := s.Write(name, encoded(1))
+			assert.ErrorIs(t, err, storage.ErrInvalidName)
+			errorstest.AssertFields(t, err, map[string]any{"name": name})
+			_, err = s.Read(name)
+			assert.ErrorIs(t, err, storage.ErrInvalidName)
+		})
+	}
+	t.Run("keeps a save of a name of the most bytes, and of one that only begins as a device", func(t *testing.T) {
+		s := storage.At(place(t))
+		for _, name := range []string{strings.Repeat("a", 64), "console", "com10", "com0"} {
+			assert.NoError(t, s.Write(name, encoded(4)))
+		}
+	})
 	testWrite(t)
 }
 
@@ -81,4 +107,12 @@ func encoded(number uint64) *save.Encoder {
 	e.Uint(number)
 
 	return e
+}
+
+// invalidNames are names no save is kept under: none, of an upper-case letter, a separator, a dot, a
+// colon, a question mark, a space or a letter past ASCII, a device name Windows reserves, and one
+// byte too long.
+var invalidNames = []string{
+	"", "Slot", "../slot", "a/b", "a.b", "slot:1", "slot?", "slot 1", "slót",
+	"con", "nul", "com1", "lpt9", strings.Repeat("a", 65),
 }
