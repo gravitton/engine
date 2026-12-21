@@ -64,6 +64,7 @@ type copied struct {
 	tint  draw.Color
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	s.turned.Set(s.turned.Current() + spin)
 
@@ -105,6 +106,7 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	}
 }
 
+//engine:simulation
 func (s *scene) texel(point geom.Point[float64]) geom.Point[float64] {
 	return point.Transform(panel.Scale(zoom, zoom).Inverse()).Add(tile.Float().Vector().Multiply(0.5))
 }

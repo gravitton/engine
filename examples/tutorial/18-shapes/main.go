@@ -69,6 +69,7 @@ type scene struct {
 	path   draw.Path
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	screen, keys, mouse := context.Screen, context.Input.Keys, context.Input.Mouse
 	camera := s.camera.Current()

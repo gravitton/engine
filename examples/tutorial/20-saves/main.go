@@ -78,6 +78,7 @@ type box struct {
 	color  uint64
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	keys, mouse := context.Input.Keys.Pressed, context.Input.Mouse
 
@@ -102,6 +103,8 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 
 // delete deletes the box at the point, the one placed last where several overlap, which is drawn
 // on top, and does nothing where there is none.
+//
+//engine:simulation
 func (s *scene) delete(point geom.Point[float64]) {
 	for i, b := range slices.Backward(s.boxes) {
 		if b.area().Contains(point) {
@@ -113,6 +116,8 @@ func (s *scene) delete(point geom.Point[float64]) {
 
 // store asks for the boxes to be kept after the tick, and returns what it asked. A write that fails
 // is logged by the engine.
+//
+//engine:simulation
 func (s *scene) store(saves *engine.Saves) string {
 	e := save.NewEncoder(version)
 	e.Uint(uint64(len(s.boxes)))
@@ -182,6 +187,8 @@ func readBoxes(d *save.Decoder) ([]box, error) {
 }
 
 // area returns the part of the screen the box covers.
+//
+//engine:simulation
 func (b box) area() geom.Box[float64] {
 	return geom.BoxFromCenter(b.center, geom.SzU[float64](side))
 }

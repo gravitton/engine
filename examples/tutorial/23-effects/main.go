@@ -75,6 +75,7 @@ type mode struct {
 	lights [3]draw.Color
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	keys := context.Input.Keys
 	if keys.Pressed.Contains(input.KeyB) {

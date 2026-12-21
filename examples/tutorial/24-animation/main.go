@@ -66,6 +66,7 @@ type scene struct {
 	left   bool
 }
 
+//engine:simulation
 func (s *scene) Tick(context *engine.Context) {
 	keys := context.Input.Keys
 	step := keys.Held.Sign(input.KeyArrowLeft, input.KeyArrowRight)
@@ -80,7 +81,7 @@ func (s *scene) Tick(context *engine.Context) {
 		s.player = s.player.Play(s.walk)
 		s.left = step < 0
 		half := float64(context.Screen.Width) / 2
-		x = geom.Clamp(x+step*speed, -half, half)
+		x = geom.Clamp(x+float64(step*speed), -half, half)
 	default:
 		s.player = s.player.Play(s.idle)
 	}
