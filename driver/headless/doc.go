@@ -6,8 +6,8 @@
 // for as long as the frame lasted, into Driver.Samples.
 //
 // The screen of a frame is drawn only when it asks for a screenshot, on a screen of the size of
-// Input.Screen, and what a target was drawn with only once a screenshot reads it, so a test that
-// reads no pixels draws none. Both are drawn in software: each pixel within the clip covered at its
-// center, the texture sampled by the filter, and the colors changed by the effect and blended in
-// floating point and rounded to bytes once.
+// Input.Screen, and what a target was drawn with only once a screenshot or a draw from the target
+// reads it, so a test that reads no pixels draws none but the targets drawn from. Both are drawn in
+// software: each pixel within the clip covered at its center, the texture sampled by the filter,
+// and the colors changed by the effect and blended in floating point and rounded to bytes once.
 package headless

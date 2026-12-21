@@ -203,12 +203,45 @@ func TestDriver_Step(t *testing.T) {
 		}), 1))
 		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255})
 	})
+	t.Run("keeps what two targets drawn from each other were painted with past the vertices they keep", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})
+			quad(frame, 1, 0, 0, green)
+		}), 1))
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			quad(frame, 2, 1, 0, white)
+			quad(frame, 1, 2, 0, white)
+		}), 1<<14))
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			quad(frame, 0, 1, 0, white)
+			frame.Capture = true
+		}), 1))
+		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 255, 0, 255})
+	})
 	t.Run("allocates nothing for a target cleared and drawn every frame once it has room", func(t *testing.T) {
 		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
 		frames := painter(func(frame *driver.Frame) {
 			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: red}, driver.Clear{Target: 2})
 			quad(frame, 2, 1, 0, white)
 			quad(frame, 0, 2, 0, white)
+		})
+		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
+			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})
+		}), 1))
+		assert.NoError(t, d.Step(frames, 2))
+
+		assert.Allocates(t, func() {
+			assert.NoError(t, d.Step(frames, 1))
+		}, 0)
+	})
+	t.Run("allocates nothing for two targets cleared and drawn from each other every frame once they have room", func(t *testing.T) {
+		d := &headless.Driver{Input: driver.Input{Screen: geom.Sz(1, 1)}}
+		frames := painter(func(frame *driver.Frame) {
+			frame.Clears = append(frame.Clears, driver.Clear{Target: 1, Color: red}, driver.Clear{Target: 2})
+			quad(frame, 2, 1, 0, white)
+			quad(frame, 1, 2, 0, white)
 		})
 		assert.NoError(t, d.Step(painter(func(frame *driver.Frame) {
 			frame.Creates = append(frame.Creates, driver.Create{Texture: 1, Size: geom.Sz(1, 1), Target: true}, driver.Create{Texture: 2, Size: geom.Sz(1, 1), Target: true})

@@ -11,8 +11,9 @@ import (
 
 // renderer keeps the textures of the engine and draws a frame in software, the screen only when
 // the frame asks for a screenshot. What a frame draws into a target is kept as a painting and
-// painted only once a capture reads the target, so a target cleared before anything reads it costs
-// nothing but the copy of its vertices, and a frame that asks for no screenshot draws nothing.
+// painted only once a capture or a draw from the target reads it, so a target cleared before
+// anything reads it costs nothing but the copy of its vertices. A draw from a target copies its
+// pixels into the painting drawn into, so no painting reads another.
 type renderer struct {
 	textures map[draw.TextureID]texture
 	spare    []*painting
@@ -86,7 +87,7 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], screenshot *
 		indices := frame.Indices[run.Indices.First : run.Indices.First+run.Indices.Count]
 		if run.Target == 0 {
 			if drawn {
-				r.pass(captured, r.texture(from.source()), run, vertices, indices)
+				r.pass(captured, r.current(from), run, vertices, indices)
 			}
 			continue
 		}
@@ -97,8 +98,7 @@ func (r *renderer) draw(frame *driver.Frame, screen geom.Size[int], screenshot *
 	}
 }
 
-// release lets go of the textures the frame frees, but for the zero texture, a painting kept while
-// one that drew from it is.
+// release lets go of the textures the frame frees, but for the zero texture.
 func (r *renderer) release(frame *driver.Frame) {
 	for _, texture := range frame.Frees {
 		if texture != 0 {
@@ -125,34 +125,33 @@ func (r *renderer) screen(frame *driver.Frame, screen geom.Size[int], screenshot
 	return surface{size: screen, pixels: pixels}, true
 }
 
-// keep adds the draw from the texture to the painting of the target, counting it among the readers
-// of the painting it reads but its own, and paints the target into a painting of its own once the
-// painting holds as many vertices as a bound, so a target never cleared keeps no more than that.
+// keep adds the draw from the texture to the painting of the target, a target read as a copy of
+// its pixels now, and paints the target into a painting of its own once the painting holds as many
+// vertices as a bound, so a target never cleared keeps no more than that.
 func (r *renderer) keep(id draw.TextureID, into, from texture, run driver.Draw, vertices []driver.Vertex, indices []uint16) {
 	p := into.painting
-	s := from.source()
-	if s.painting != nil && s.painting != p {
-		s.painting.readers++
+	read := r.current(from)
+	if from.isTarget() {
+		read.pixels = p.copyPixels(read.pixels)
 	}
-	p.add(s, run, vertices, indices)
+	p.add(read, run, vertices, indices)
 	if len(p.vertices) < paintingBound {
 		return
 	}
 
-	pixels := r.resolve(p, len(p.passes))
-	base := slices.Clone(pixels)
+	base := slices.Clone(r.resolve(p))
 	r.forget(id)
 	r.textures[id] = texture{size: into.size, painting: r.paint(into.size, base, [4]float64{})}
 }
 
-// texture returns the texture the source gives: the texture itself, or the pixels of the
-// painting it reads at the passes it reads.
-func (r *renderer) texture(s source) texture {
-	if s.painting == nil {
-		return s.from
+// current returns the texture as a draw reads it now: the texture itself, or a target with the
+// pixels of its painting.
+func (r *renderer) current(t texture) texture {
+	if !t.isTarget() {
+		return t
 	}
 
-	return texture{size: s.painting.size, pixels: r.resolve(s.painting, s.passes)}
+	return texture{size: t.size, pixels: r.resolve(t.painting)}
 }
 
 // pass draws the triangles of the indices of the vertices from the texture into the surface by the
@@ -164,39 +163,23 @@ func (r *renderer) pass(into surface, from texture, run driver.Draw, vertices []
 	}
 }
 
-// resolve returns the pixels of the painting with the first of its passes drawn, carrying on from
-// those it drew before where it can. A painting asked for while it is being painted, as a target
-// drawn into itself or a pair drawn into each other, is painted again into pixels of its own.
-func (r *renderer) resolve(p *painting, passes int) []byte {
-	if p.busy {
-		pixels := make([]byte, 4*p.size.Area())
-		p.start(pixels)
-		r.replay(p, pixels, 0, passes)
-
-		return pixels
-	}
-
-	if p.applied < 0 || p.applied > passes {
+// resolve returns the pixels of the painting with its passes drawn, carrying on from those it drew
+// before.
+func (r *renderer) resolve(p *painting) []byte {
+	if p.applied < 0 {
 		p.pixels = slices.Grow(p.pixels[:0], 4*p.size.Area())[:4*p.size.Area()]
 		p.start(p.pixels)
 		p.applied = 0
 	}
-	p.busy = true
-	r.replay(p, p.pixels, p.applied, passes)
-	p.busy = false
-	p.applied = passes
-
-	return p.pixels
-}
-
-// replay draws the passes of the painting from the first to the last given into the pixels.
-func (r *renderer) replay(p *painting, pixels []byte, first, last int) {
-	into := surface{size: p.size, pixels: pixels}
-	for _, kept := range p.passes[first:last] {
+	into := surface{size: p.size, pixels: p.pixels}
+	for _, kept := range p.passes[p.applied:] {
 		vertices := p.vertices[kept.run.Vertices.First : kept.run.Vertices.First+kept.run.Vertices.Count]
 		indices := p.indices[kept.run.Indices.First : kept.run.Indices.First+kept.run.Indices.Count]
-		r.pass(into, r.texture(kept.source), kept.run, vertices, indices)
+		r.pass(into, kept.from, kept.run, vertices, indices)
 	}
+	p.applied = len(p.passes)
+
+	return p.pixels
 }
 
 // paint returns a painting of the size starting from the pixels, or from the color where there are
@@ -209,35 +192,17 @@ func (r *renderer) paint(size geom.Size[int], base []byte, color [4]float64) *pa
 	}
 	p := r.spare[last]
 	r.spare = r.spare[:last]
-	p.size, p.base, p.color, p.applied, p.live = size, base, color, -1, true
+	p.size, p.base, p.color, p.applied = size, base, color, -1
 
 	return p
 }
 
-// forget lets go of the painting of the texture, if it has one: it is no longer drawn into, and it
-// is reused once no painting that drew from it is kept.
+// forget lets go of the painting of the texture, if it has one, to be reused.
 func (r *renderer) forget(id draw.TextureID) {
 	if t := r.textures[id]; t.isTarget() {
-		t.painting.live = false
-		r.recycle(t.painting)
+		t.painting.reset()
+		r.spare = append(r.spare, t.painting)
 	}
-}
-
-// recycle keeps the painting for reuse once it is neither drawn into nor read, and lets go of those
-// it drew from in turn.
-func (r *renderer) recycle(p *painting) {
-	if p.live || p.readers > 0 {
-		return
-	}
-
-	for _, kept := range p.passes {
-		if source := kept.painting; source != nil && source != p {
-			source.readers--
-			r.recycle(source)
-		}
-	}
-	p.reset()
-	r.spare = append(r.spare, p)
 }
 
 // texture is the size and the premultiplied pixels of a texture, or the painting of a target,
@@ -256,16 +221,6 @@ func (t texture) isTarget() bool {
 // isEmpty reports whether the texture holds no texel.
 func (t texture) isEmpty() bool {
 	return !t.size.IsPositive()
-}
-
-// source returns what a draw from the texture reads now: the texture itself, or the painting of a
-// target at the passes it holds.
-func (t texture) source() source {
-	if t.painting == nil {
-		return source{from: t}
-	}
-
-	return source{painting: t.painting, passes: len(t.painting.passes)}
 }
 
 // sample returns the color of the texture at the point by the filter, the texels at its edge
