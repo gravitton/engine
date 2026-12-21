@@ -95,8 +95,8 @@ func TestScene(t *testing.T) {
 			save   []byte
 			status string
 		}{
-			{"a version newer than the game", encoded(save.NewEncoder(version + 1)), "Not loaded: version 3 is not one this game reads"},
-			{"a version before the first", encoded(save.NewEncoder(0)), "Not loaded: version 0 is not one this game reads"},
+			{"a version newer than the game", encoded(save.NewEncoder(version + 1)), "Not loaded: a version newer than this game reads"},
+			{"a version before the first", encoded(save.NewEncoder(0)), "Not loaded: version 0 is not one this game wrote"},
 			{"bytes that are not a save", []byte("boxes"), "Not loaded: save: not a save"},
 			{"more boxes than the board holds", encoded(tooMany), "Not loaded: saves: more boxes than the board holds"},
 			{"a color the game does not know", encoded(unknownColor), "Not loaded: saves: a color the game does not know"},

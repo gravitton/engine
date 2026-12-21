@@ -112,6 +112,68 @@ func TestSaves_Read(t *testing.T) {
 	})
 }
 
+func TestSaves_ReadVersion(t *testing.T) {
+	written := func(t *testing.T, version uint32) *engine.Saves {
+		directory := t.TempDir()
+		e := save.NewEncoder(version)
+		e.Uint(5)
+		assert.NoError(t, e.WriteFile(filepath.Join(directory, "slot.save")))
+
+		return savesOf(t, engine.Config{Saves: directory})
+	}
+	for _, row := range []struct {
+		name    string
+		version uint32
+		found   engine.SaveStatus
+	}{
+		{"finds a save of the current version", 2, engine.SaveCurrent},
+		{"finds an older save to migrate from", 1, engine.SaveOlder},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			d, found, err := written(t, row.version).ReadVersion("slot", 2)
+
+			assert.NoError(t, err)
+			assert.Equal(t, found, row.found)
+			assert.Equal(t, d.Uint(), uint64(5))
+		})
+	}
+	t.Run("finds a newer save, and gives no decoder of it", func(t *testing.T) {
+		d, found, err := written(t, 3).ReadVersion("slot", 2)
+
+		assert.NoError(t, err)
+		assert.Equal(t, found, engine.SaveNewer)
+		assert.Nil(t, d)
+	})
+	t.Run("finds none where none is kept", func(t *testing.T) {
+		d, found, err := savesOf(t, engine.Config{Saves: t.TempDir()}).ReadVersion("slot", 2)
+
+		assert.NoError(t, err)
+		assert.Equal(t, found, engine.SaveNone)
+		assert.Nil(t, d)
+	})
+	t.Run("finds a name no save is kept under unreadable, with the error", func(t *testing.T) {
+		d, found, err := savesOf(t, engine.Config{Saves: t.TempDir()}).ReadVersion("../slot", 2)
+
+		assert.ErrorIs(t, err, engine.ErrInvalidSaveName)
+		assert.Equal(t, found, engine.SaveUnreadable)
+		assert.Nil(t, d)
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			_, _, _ = services.Saves.ReadVersion("slot", 1)
+		})
+	})
+	t.Run("finds a save it cannot read, with the error of reading it", func(t *testing.T) {
+		directory := t.TempDir()
+		assert.NoError(t, os.WriteFile(filepath.Join(directory, "slot.save"), []byte("not a save"), 0o644))
+
+		d, found, err := savesOf(t, engine.Config{Saves: directory}).ReadVersion("slot", 2)
+		assert.ErrorIs(t, err, save.ErrNotSave)
+		assert.Equal(t, found, engine.SaveUnreadable)
+		assert.Nil(t, d)
+	})
+}
+
 // writing returns the action that asks for a save of the number to be kept under the name.
 func writing(name string, number uint64) func(*engine.Context) {
 	return func(context *engine.Context) {

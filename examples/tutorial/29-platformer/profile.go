@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io/fs"
 	"math"
 
 	"github.com/gravitton/engine"
@@ -41,15 +40,17 @@ func newProfile() profile {
 // load reads the profile kept, leaving it as it is where none is kept, and returns an error for a
 // save that holds no profile this game reads.
 func (p *profile) load(saves *engine.Saves) error {
-	d, err := saves.Read(profileName)
-	if errors.Is(err, fs.ErrNotExist) {
+	d, status, err := saves.ReadVersion(profileName, profileVersion)
+	switch status {
+	case engine.SaveNone:
 		return nil
-	}
-	if err != nil {
+	case engine.SaveUnreadable:
 		return err
-	}
-	if d.Version() != profileVersion {
-		return errors.New("platformer: a profile of another version").WithField("version", d.Version())
+	case engine.SaveNewer:
+		return errors.New("platformer: a profile of a newer version")
+	case engine.SaveOlder:
+		return errors.New("platformer: a profile of an older version").WithField("version", d.Version())
+	case engine.SaveCurrent:
 	}
 
 	cleared, music, effects, sound := d.Uint(), d.Float(), d.Float(), d.Bool()

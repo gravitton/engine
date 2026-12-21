@@ -1,11 +1,13 @@
 package engine
 
 import (
+	"io/fs"
 	"log/slog"
 	"slices"
 
 	"github.com/gravitton/engine/internal/storage"
 	"github.com/gravitton/engine/save"
+	"github.com/gravitton/errors"
 )
 
 // Saves keeps the saves of the game by name, where Config.Saves places them: files of a directory
@@ -41,6 +43,26 @@ func (s *Saves) Read(name string) (*save.Decoder, error) {
 	s.wait()
 
 	return s.store.Read(name)
+}
+
+// ReadVersion returns the decoder of the save kept under the name and its status by the version the
+// game writes: none kept, a save it could not read or a name no save is kept under, with the error
+// of Read, one newer than the current version, which it gives no decoder of, one older to migrate
+// from, or one of the current version. It panics with ErrInTick asked from a tick.
+func (s *Saves) ReadVersion(name string, current uint32) (*save.Decoder, SaveStatus, error) {
+	d, err := s.Read(name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, SaveNone, nil
+	case err != nil:
+		return nil, SaveUnreadable, err
+	case d.Version() > current:
+		return nil, SaveNewer, nil
+	case d.Version() < current:
+		return d, SaveOlder, nil
+	default:
+		return d, SaveCurrent, nil
+	}
 }
 
 // flush writes what the ticks asked since the last flush on a goroutine of its own, once every

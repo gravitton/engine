@@ -1,6 +1,8 @@
 package save_test
 
 import (
+	"encoding/binary"
+	"hash/crc32"
 	"io/fs"
 	"maps"
 	"math"
@@ -36,6 +38,7 @@ func TestNewDecoder(t *testing.T) {
 			{"no bytes", nil, "no header", 0},
 			{"another header", changed(saveOf(1), 3), "no header", 0},
 			{"a header cut short", saveOf(1)[:12], "no header", 0},
+			{"sections longer than the save", changedSections(saveOf(1), 0xffffffff), "no sections", 13},
 			{"another checksum", changed(saveOf(1), 5), "another checksum", 5},
 			{"another version", changed(saveOf(1), 9), "another checksum", 5},
 			{"a field changed", changed(saveOf(1, 1), 13), "another checksum", 5},
@@ -74,6 +77,8 @@ func FuzzNewDecoder(f *testing.F) {
 	f.Add(saveOf(1, 0xff, 0xff), []byte{4, 4})
 	f.Add([]byte("GRVS"), []byte{})
 	f.Add([]byte("GRVS\x02"), []byte{})
+	sections, _ := sectioned().AppendBinary(nil)
+	f.Add(sections, []byte{0, 6, 5, 6, 2})
 	f.Fuzz(func(t *testing.T, data, reads []byte) {
 		d, err := save.NewDecoder(data)
 		if err != nil {
@@ -129,6 +134,103 @@ func TestDecoder_Len(t *testing.T) {
 
 		d.Bool()
 		assert.Zero(t, d.Len())
+	})
+}
+
+func TestDecoder_Section(t *testing.T) {
+	t.Run("reads the fields of each section by its name, skipping one not asked for", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+
+		assert.True(t, d.Bool())
+		assert.Equal(t, d.Section("score").Uint(), uint64(7))
+		assert.NoError(t, d.Err())
+	})
+	t.Run("reads zero past the fields of a section, failing nothing", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+		d.Bool()
+		player := d.Section("player")
+
+		assert.Equal(t, player.Text(), "ada")
+		assert.Zero(t, player.Uint())
+		assert.False(t, player.Bool())
+		assert.Zero(t, player.Float())
+		assert.Equal(t, player.Text(), "")
+		assert.NoError(t, player.Err())
+		assert.NoError(t, d.Err())
+	})
+	t.Run("reads no field of a section the save does not hold, leaving the others to read", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+		d.Bool()
+
+		assert.Zero(t, d.Section("missing").Uint())
+		assert.Equal(t, d.Section("player").Text(), "ada")
+		assert.Equal(t, d.Section("score").Uint(), uint64(7))
+		assert.NoError(t, d.Err())
+	})
+	t.Run("leaves fields of a section a reader did not read", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+		d.Bool()
+		d.Section("player")
+
+		assert.NoError(t, d.Err())
+	})
+	t.Run("reads each section of one name in turn", func(t *testing.T) {
+		e := save.NewEncoder(1)
+		for _, score := range []uint64{1, 2} {
+			e.Section("score")
+			e.Uint(score)
+		}
+		d := decoderOf(t, e)
+
+		assert.Equal(t, d.Section("score").Uint(), uint64(1))
+		assert.Equal(t, d.Section("score").Uint(), uint64(2))
+		assert.Zero(t, d.Section("score").Uint())
+	})
+	t.Run("reads a section of no field as zero", func(t *testing.T) {
+		e := save.NewEncoder(1)
+		e.Section("empty")
+		section := decoderOf(t, e).Section("empty")
+
+		assert.Zero(t, section.Len())
+		assert.Zero(t, section.Uint())
+		assert.NoError(t, section.Err())
+	})
+	t.Run("measures what is left of a section", func(t *testing.T) {
+		section := decoderOf(t, sectioned()).Section("player")
+
+		assert.Equal(t, section.Len(), 4)
+	})
+	t.Run("holds no section within a section", func(t *testing.T) {
+		section := decoderOf(t, sectioned()).Section("player")
+
+		assert.Zero(t, section.Section("score").Uint())
+	})
+	t.Run("reads no section once the decoder has failed", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+		d.Float()
+		d.Float()
+
+		assert.Equal(t, d.Section("player").Text(), "")
+	})
+	t.Run("fails the save for a section whose name is cut short", func(t *testing.T) {
+		d, _ := save.NewDecoder(sectionedSaveOf(1, nil, 5, 'a'))
+		d.Section("a")
+
+		assertFailed(t, d, "section cut short", 13)
+	})
+	t.Run("fails the save for a section cut short", func(t *testing.T) {
+		d, _ := save.NewDecoder(sectionedSaveOf(1, nil, 1, 'a', 9, 0, 0, 0, 1))
+		d.Section("a")
+
+		assertFailed(t, d, "section cut short", 13)
+	})
+	t.Run("fails the save for a field of a section of a value its kind does not take", func(t *testing.T) {
+		d, _ := save.NewDecoder(sectionedSaveOf(1, nil, 1, 'a', 1, 0, 0, 0, 2))
+		section := d.Section("a")
+
+		assert.False(t, section.Bool())
+		assertFailed(t, section, "a boolean of another value", 19)
+		assertFailed(t, d, "a boolean of another value", 19)
 	})
 }
 
@@ -296,6 +398,17 @@ func TestDecoder_Err(t *testing.T) {
 		assert.Equal(t, err.Error(), "save: not a save")
 		errorstest.AssertFields(t, err, map[string]any{"reason": "fields left over", "offset": 14, "size": 2})
 	})
+	t.Run("skips the sections no reader asked for", func(t *testing.T) {
+		d := decoderOf(t, sectioned())
+		d.Bool()
+
+		assert.NoError(t, d.Err())
+	})
+	t.Run("fails for fields left over that would read as sections", func(t *testing.T) {
+		d, _ := save.NewDecoder(saveOf(1, 0, 0, 0, 0, 0))
+
+		errorstest.AssertFields(t, d.Err(), map[string]any{"reason": "fields left over", "offset": 13, "size": 5})
+	})
 	t.Run("keeps the first failure, every read after it zero", func(t *testing.T) {
 		d, _ := save.NewDecoder(saveOf(1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0))
 
@@ -319,6 +432,28 @@ func assertFailed(t *testing.T, d *save.Decoder, reason string, offset int) {
 	errorstest.AssertFields(t, err, map[string]any{"reason": reason, "offset": offset})
 }
 
+// changedSections returns the save of the bytes with the length of its sections set to the one
+// given, its checksum computed again.
+func changedSections(data []byte, length uint32) []byte {
+	binary.LittleEndian.PutUint32(data[len(data)-4:], length)
+	binary.LittleEndian.PutUint32(data[5:], crc32.ChecksumIEEE(data[9:]))
+
+	return data
+}
+
+// sectioned returns an encoder of a save of a boolean, then a section of the player, its name, and
+// one of the score.
+func sectioned() *save.Encoder {
+	e := save.NewEncoder(1)
+	e.Bool(true)
+	e.Section("player")
+	e.Text("ada")
+	e.Section("score")
+	e.Uint(7)
+
+	return e
+}
+
 // decoderOf returns the decoder of the save of the encoder.
 func decoderOf(t *testing.T, e *save.Encoder) *save.Decoder {
 	t.Helper()
@@ -330,9 +465,10 @@ func decoderOf(t *testing.T, e *save.Encoder) *save.Decoder {
 	return d
 }
 
-// readOf reads a field of the kind the byte picks, and returns its value.
+// readOf reads a field of the kind the byte picks, or a section and its first field, and returns
+// the value, of a section only where the decoder failed.
 func readOf(d *save.Decoder, kind byte) any {
-	switch kind % 6 {
+	switch kind % 7 {
 	case 0:
 		return d.Bool()
 	case 1:
@@ -343,8 +479,16 @@ func readOf(d *save.Decoder, kind byte) any {
 		return d.Uint64()
 	case 4:
 		return d.Float()
-	default:
+	case 5:
 		return d.Text()
+	default:
+		section := d.Section("player")
+		text := section.Text()
+		if d.Err() != nil {
+			return text
+		}
+
+		return ""
 	}
 }
 

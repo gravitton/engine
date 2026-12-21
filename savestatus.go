@@ -1,0 +1,35 @@
+package engine
+
+// SaveStatus is what Saves.ReadVersion found kept under a name.
+type SaveStatus uint8
+
+const (
+	// SaveNone is no save kept under the name.
+	SaveNone SaveStatus = iota
+	// SaveUnreadable is a save that could not be read, or bytes that are no save.
+	SaveUnreadable
+	// SaveNewer is a save of a version after the one the game writes, which it does not read.
+	SaveNewer
+	// SaveOlder is a save of a version before the one the game writes, which it migrates from.
+	SaveOlder
+	// SaveCurrent is a save of the version the game writes.
+	SaveCurrent
+)
+
+// String returns the name of the status.
+func (f SaveStatus) String() string {
+	switch f {
+	case SaveNone:
+		return "none"
+	case SaveUnreadable:
+		return "unreadable"
+	case SaveNewer:
+		return "newer"
+	case SaveOlder:
+		return "older"
+	case SaveCurrent:
+		return "current"
+	default:
+		return "unknown"
+	}
+}

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io/fs"
 	"math"
 
 	"github.com/gravitton/engine"
@@ -19,15 +18,17 @@ const (
 // loadBest reads the best score kept, leaving it zero where none is kept, and returns an error for
 // a save that holds no best score this game reads.
 func (g *game) loadBest(saves *engine.Saves) error {
-	d, err := saves.Read(bestName)
-	if errors.Is(err, fs.ErrNotExist) {
+	d, status, err := saves.ReadVersion(bestName, bestVersion)
+	switch status {
+	case engine.SaveNone:
 		return nil
-	}
-	if err != nil {
+	case engine.SaveUnreadable:
 		return err
-	}
-	if d.Version() != bestVersion {
-		return errors.New("asteroids: a best score of another version").WithField("version", d.Version())
+	case engine.SaveNewer:
+		return errors.New("asteroids: a best score of a newer version")
+	case engine.SaveOlder:
+		return errors.New("asteroids: a best score of an older version").WithField("version", d.Version())
+	case engine.SaveCurrent:
 	}
 
 	best := d.Uint()

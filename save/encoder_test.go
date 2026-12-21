@@ -2,6 +2,7 @@ package save_test
 
 import (
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
 	"os"
 	"path/filepath"
@@ -10,6 +11,36 @@ import (
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/save"
 )
+
+func TestEncoder_Section(t *testing.T) {
+	t.Run("writes each section as its name, the length of its fields and its fields, after the save's", func(t *testing.T) {
+		e := save.NewEncoder(1)
+		e.Bool(true)
+		e.Section("a")
+		e.Bool(true)
+		e.Section("b")
+		e.Uint(5)
+
+		data, _ := e.AppendBinary(nil)
+		assert.Equal(t, string(data), string(sectionedSaveOf(1, []byte{1}, 1, 'a', 1, 0, 0, 0, 1, 1, 'b', 1, 0, 0, 0, 5)))
+	})
+	t.Run("writes a section of no field", func(t *testing.T) {
+		e := save.NewEncoder(1)
+		e.Section("a")
+
+		data, _ := e.AppendBinary(nil)
+		assert.Equal(t, string(data), string(sectionedSaveOf(1, nil, 1, 'a', 0, 0, 0, 0)))
+	})
+	t.Run("measures the last section again as it grows after a save is appended", func(t *testing.T) {
+		e := save.NewEncoder(1)
+		e.Section("a")
+		_, _ = e.AppendBinary(nil)
+		e.Bool(true)
+
+		data, _ := e.AppendBinary(nil)
+		assert.Equal(t, string(data), string(sectionedSaveOf(1, nil, 1, 'a', 1, 0, 0, 0, 1)))
+	})
+}
 
 func TestEncoder_AppendBinary(t *testing.T) {
 	t.Run("opens with the header, the checksum of the rest and the version", func(t *testing.T) {
@@ -90,8 +121,15 @@ func assertFile(t *testing.T, path string, e *save.Encoder) {
 
 // saveOf returns the bytes of a save of the version holding the bytes of fields.
 func saveOf(version uint32, fields ...byte) []byte {
+	return sectionedSaveOf(version, fields)
+}
+
+// sectionedSaveOf returns the bytes of a save of the version, the fields and the sections given.
+func sectionedSaveOf(version uint32, fields []byte, sections ...byte) []byte {
 	rest := binary.LittleEndian.AppendUint32(nil, version)
 	rest = append(rest, fields...)
+	rest = append(rest, sections...)
+	rest = binary.LittleEndian.AppendUint32(rest, uint32(len(sections)))
 
 	data := binary.LittleEndian.AppendUint32([]byte("GRVS\x01"), crc32.ChecksumIEEE(rest))
 
@@ -109,4 +147,19 @@ func encoded() *save.Encoder {
 	e.Text("slot")
 
 	return e
+}
+
+func ExampleEncoder_Section() {
+	e := save.NewEncoder(1)
+	e.Uint(3)
+	e.Section("player")
+	e.Text("ada")
+	data, _ := e.AppendBinary(nil)
+
+	d, _ := save.NewDecoder(data)
+	level := d.Uint()
+	player := d.Section("player")
+	name, lives := player.Text(), player.Uint()
+	fmt.Println(level, name, lives, d.Err())
+	// Output: 3 ada 0 <nil>
 }

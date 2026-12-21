@@ -8,7 +8,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
 	"slices"
@@ -134,15 +133,19 @@ func (s *scene) store(saves *engine.Saves) string {
 
 // load reads the boxes kept back, leaving the board empty where it fails, and returns what it did.
 func (s *scene) load(saves *engine.Saves) string {
-	d, err := saves.Read(saveName)
-	if errors.Is(err, fs.ErrNotExist) {
+	d, status, err := saves.ReadVersion(saveName, version)
+	switch status {
+	case engine.SaveNone:
 		return "Nothing saved yet"
-	}
-	if err != nil {
+	case engine.SaveUnreadable:
 		return "Not loaded: " + err.Error()
-	}
-	if d.Version() == 0 || d.Version() > version {
-		return fmt.Sprintf("Not loaded: version %d is not one this game reads", d.Version())
+	case engine.SaveNewer:
+		return "Not loaded: a version newer than this game reads"
+	case engine.SaveOlder:
+		if d.Version() == 0 {
+			return "Not loaded: version 0 is not one this game wrote"
+		}
+	case engine.SaveCurrent:
 	}
 
 	boxes, err := readBoxes(d)
