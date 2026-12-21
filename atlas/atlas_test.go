@@ -3,6 +3,7 @@ package atlas_test
 import (
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -169,11 +170,29 @@ func TestAtlas_Sprite(t *testing.T) {
 func TestAtlas_Strip(t *testing.T) {
 	walker := parse(t, "walker.json")
 
-	t.Run("shows each frame for its duration in whole ticks, at least one", func(t *testing.T) {
+	t.Run("ends each frame at its time from the start of the tag, a tick after the one before at least", func(t *testing.T) {
 		strip, ok := walker.Strip(texture, "forward")
 
 		assert.True(t, ok)
-		assert.Equal(t, ticks(strip), []int{6, 8, 1, 30})
+		assert.Equal(t, ticks(strip), []int{6, 8, 1, 29})
+	})
+	t.Run("keeps a tag within a tick of the time of its frames", func(t *testing.T) {
+		frames := make([]string, 8)
+		for i := range frames {
+			frames[i] = frame(i%4, 80)
+		}
+		parsed, err := atlas.Parse(document(`[`+strings.Join(frames, ", ")+`]`, `"frameTags": [{"name": "walk", "from": 0, "to": 7}]`))
+		assert.NoError(t, err)
+
+		strip, _ := parsed.Strip(texture, "walk")
+		assert.Equal(t, ticks(strip), []int{5, 5, 4, 5, 5, 5, 5, 4})
+	})
+	t.Run("shows a frame shorter than a tick for one tick, the tag running past its time", func(t *testing.T) {
+		parsed, err := atlas.Parse(document(`[`+frame(0, 1)+`, `+frame(1, 1)+`, `+frame(2, 1)+`]`, `"frameTags": [{"name": "flicker", "from": 0, "to": 2}]`))
+		assert.NoError(t, err)
+
+		strip, _ := parsed.Strip(texture, "flicker")
+		assert.Equal(t, ticks(strip), []int{1, 1, 1})
 	})
 	t.Run("draws the frames from the texture", func(t *testing.T) {
 		strip, _ := walker.Strip(texture, "forward")

@@ -24,10 +24,12 @@ type Atlas struct {
 // Parse returns the atlas of the JSON, and an error for data that is no atlas or breaks the format.
 // A frame is named by its key or its file name, a trimmed frame keeps the center of the picture it
 // was trimmed from at its origin, a slice is the region of its first key, in the frame that key
-// starts at, and a frame of a tag is shown for its duration rounded to whole ticks,
-// at least one. A tag is played forward, in reverse or back and forth, the frame it turns at shown
-// once; with no repeat, or a repeat of zero, it loops, and otherwise it plays the given number of
-// times and stays on its last frame, a turn of one played back and forth counting as one.
+// starts at, and a frame of a tag ends at its time from the start of the tag rounded to a whole
+// tick, at least a tick after the frame before, so a tag lasts its time within a tick, but for
+// frames shorter than a tick, each of which lasts one. A tag is played forward, in reverse or back
+// and forth, the frame it turns at shown once; with no repeat, or a repeat of zero, it loops, and
+// otherwise it plays the given number of times and stays on its last frame, a turn of one played
+// back and forth counting as one.
 func Parse(data []byte) (Atlas, error) {
 	var file atlasFile
 	if err := json.Unmarshal(data, &file); err != nil {
@@ -172,12 +174,16 @@ func (f *atlasFile) tag(strips map[string]animation.Strip, tag tagFile, sprites 
 	}
 
 	frames := make([]animation.Frame, len(order))
+	elapsed, ended := 0, 0
 	for i, index := range order {
 		frame := f.Frames[index]
 		if frame.Duration < 1 {
 			return errors.Wrap(ErrInvalidAtlas).WithField("reason", "frame of no duration").WithField("name", tag.Name).WithField("frame", index)
 		}
-		frames[i] = animation.Frame{Sprite: sprites[index], Ticks: max(1, (frame.Duration*engine.TickRate+500)/1000)}
+		elapsed += frame.Duration
+		ticks := max(1, (elapsed*engine.TickRate+500)/1000-ended)
+		ended += ticks
+		frames[i] = animation.Frame{Sprite: sprites[index], Ticks: ticks}
 	}
 	strips[tag.Name] = animation.Strip{Frames: frames, Loop: loop}
 
