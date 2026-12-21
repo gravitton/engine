@@ -329,7 +329,19 @@ func TestEngine_Frame(t *testing.T) {
 		g.Input.Keys = input.SetOf(input.KeySpace, input.KeyEscape)
 
 		g.step(1)
-		assert.Equal(t, below.actions[1].Held, input.SetOf(jump, back))
+		assert.Equal(t, top.actions[0].Held, input.SetOf(back))
+		assert.Equal(t, below.actions[1].Held, input.SetOf(jump))
+	})
+	t.Run("gives each scene its own actions, numbered as it numbers them", func(t *testing.T) {
+		top := &scripted{bindings: bindingsOf(jump, input.KeyEscape)}
+		below := &scripted{bindings: bindingsOf(jump, input.KeySpace), script: script{1: push(top, engine.KeepBelowTicking)}}
+		g := start(t, below)
+		g.step(1)
+		g.Input.Keys = input.SetOf(input.KeyEscape)
+
+		g.step(1)
+		assert.Equal(t, top.actions[0].Held, input.SetOf(jump))
+		assert.True(t, below.actions[1].Held.IsEmpty())
 	})
 	t.Run("gives the scenes ticking below the input without the devices a scene above claims", func(t *testing.T) {
 		top := &claiming{scripted: &scripted{}, devices: input.SetOf(input.DeviceMouse)}
@@ -386,7 +398,7 @@ func TestEngine_Frame(t *testing.T) {
 
 		g.step(2)
 		assert.Equal(t, below.actions[0].Pressed, input.SetOf(pause))
-		assert.Equal(t, top.actions[0].Buttons, input.Buttons[input.Action]{Held: input.SetOf(back), Released: input.SetOf(pause)})
+		assert.Equal(t, top.actions[0].Buttons, input.Buttons[input.Action]{Held: input.SetOf(back)})
 	})
 	t.Run("gives the recorder what the scenes drew", func(t *testing.T) {
 		b := &scripted{order: 2}

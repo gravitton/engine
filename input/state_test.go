@@ -51,6 +51,42 @@ func TestState_Without(t *testing.T) {
 	})
 }
 
+func TestState_Below(t *testing.T) {
+	held := input.State{Keys: input.Buttons[input.Key]{Held: input.SetOf(input.KeySpace, input.KeyA)}}
+	var jump input.Bindings
+	jump.BindKeys(1, input.KeySpace)
+
+	t.Run("hides the sources the bindings bind", func(t *testing.T) {
+		assert.Equal(t, held.Below(&jump).Keys.Held, input.SetOf(input.KeyA))
+	})
+	t.Run("hides the devices a claim takes", func(t *testing.T) {
+		assert.Equal(t, held.Below(&input.Claim{Devices: input.SetOf(input.DeviceKeyboard)}).Keys, input.Buttons[input.Key]{})
+	})
+	t.Run("hides nothing for nil bindings or no level", func(t *testing.T) {
+		var none *input.Bindings
+
+		assert.Equal(t, held.Below(none, nil), held)
+		assert.Equal(t, held.Below(), held)
+	})
+	for _, row := range []struct {
+		name string
+		keys []input.Key
+	}{
+		{"leaves the levels after what Next leaves them: a key the level above binds", []input.Key{input.KeySpace}},
+		{"leaves the levels after what Next leaves them: a key it does not", []input.Key{input.KeyA}},
+		{"leaves the levels after what Next leaves them: both", []input.Key{input.KeySpace, input.KeyA}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			var walk input.Bindings
+			walk.BindKeys(2, row.keys...)
+
+			together := input.Actions{}.Next(held, &jump, &walk).Held.Contains(2)
+			apart := input.Actions{}.Next(held.Below(&jump), &walk).Held.Contains(2)
+			assert.Equal(t, apart, together)
+		})
+	}
+}
+
 func TestButtons_HeldBefore(t *testing.T) {
 	cases := []struct {
 		name    string

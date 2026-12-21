@@ -15,7 +15,7 @@ import (
 type Scenes struct {
 	entries  []sceneEntry
 	commands []sceneCommand
-	levels   []input.Level
+	before   []sceneEntry
 }
 
 // Push queues the scene to go on top of the stack, pausing the top scene before it enters. It
@@ -68,37 +68,39 @@ func (s *Scenes) Reset(scene Scene) {
 	s.commands = append(s.commands, sceneCommand{operation: sceneReset, scene: scene})
 }
 
-// actions returns the actions of the tick after previous, read from the state through the bindings
-// and the claims of the scenes that tick, the top scene's first, and gives each of them the state
-// the claims of the scenes above it leave.
-func (s *Scenes) actions(previous input.Actions, state input.State) input.Actions {
-	s.levels = s.levels[:0]
-	left := state
+// read gives every scene that ticks, the top scene's first, the state of the tick without the
+// devices the scenes above it claim, and the actions of the tick after its own, read through its
+// own bindings from the state the scenes above it leave, without every source they bind or claim.
+// A scene that does not tick reads none.
+func (s *Scenes) read(state input.State) {
 	lowest := s.lowest(KeepBelowTicking)
+	for i := range lowest {
+		s.entries[i].actions = input.Actions{}
+	}
+
+	left, unbound := state, state
 	for i := len(s.entries) - 1; i >= lowest; i-- {
 		entry := &s.entries[i]
 		entry.input = left
-		s.levels = append(s.levels, entry.bindings)
+		entry.actions = entry.actions.Next(unbound, entry.bindings)
+		unbound = unbound.Below(entry.bindings)
 		if entry.claimer != nil {
 			entry.claim.Devices = entry.claimer.Claim(left)
-			left = left.Without(entry.claim.Devices)
-			s.levels = append(s.levels, &entry.claim)
+			left, unbound = left.Without(entry.claim.Devices), unbound.Without(entry.claim.Devices)
 		}
 	}
-
-	return previous.Next(state, s.levels...)
 }
 
 // tick ticks the top scene and the scenes it keeps ticking below it, bottom first, each given the
-// state of input the claims of the scenes above it leave.
+// state of input the claims of the scenes above it leave and its own actions.
 func (s *Scenes) tick(context *Context) {
-	state := context.Input
+	state, actions := context.Input, context.Actions
 	for i := s.lowest(KeepBelowTicking); i < len(s.entries); i++ {
-		context.Input = s.entries[i].input
+		context.Input, context.Actions = s.entries[i].input, s.entries[i].actions
 		s.entries[i].scene.Tick(context)
 		s.entries[i].frozen = false
 	}
-	context.Input = state
+	context.Input, context.Actions = state, actions
 }
 
 // apply runs the queued commands in order, those the scenes queue as they are told of them
@@ -234,12 +236,47 @@ func (s *Scenes) end(context *Context) {
 
 // restore puts the entries on the stack in place of its scenes and drops what is queued, no scene
 // told; each is drawn at its last tick until it ticks again, its state at the tick before being
-// that of another history.
-func (s *Scenes) restore(entries []sceneEntry) {
+// that of another history. Where it keeps the actions, each scene of the bindings of one on the
+// stack before reads on from the actions it read last, since the actions follow the input, which no
+// restore takes back; any other reads on from none.
+func (s *Scenes) restore(entries []sceneEntry, keep bool) {
+	if keep {
+		s.holdActions()
+	}
 	clear(s.entries)
 	s.entries = append(s.entries[:0], entries...)
+	if keep {
+		s.putActions()
+	}
 	s.freeze()
 	s.drop()
+}
+
+// holdActions keeps the entries of the stack, for putActions to give their actions back.
+func (s *Scenes) holdActions() {
+	s.before = append(s.before[:0], s.entries...)
+}
+
+// putActions gives each scene of the bindings of one the stack held the actions it read last, since
+// the actions follow the input, which no restore takes back, and any other none.
+func (s *Scenes) putActions() {
+	for i := range s.entries {
+		s.entries[i].actions = s.actionsBefore(s.entries[i].bindings)
+	}
+	clear(s.before)
+	s.before = s.before[:0]
+}
+
+// actionsBefore returns the actions the scene of the bindings read last on the stack before a
+// restore, none where none of its bindings was on it.
+func (s *Scenes) actionsBefore(bindings *input.Bindings) input.Actions {
+	for _, entry := range s.before {
+		if bindings != nil && entry.bindings == bindings {
+			return entry.actions
+		}
+	}
+
+	return input.Actions{}
 }
 
 // freeze draws every scene on the stack at its state until it ticks again.
@@ -260,6 +297,13 @@ func (s *Scenes) thaw() {
 func (s *Scenes) drop() {
 	clear(s.commands)
 	s.commands = s.commands[:0]
+}
+
+// visitActions passes visit the actions of every scene on the stack, bottom first.
+func (s *Scenes) visitActions(visit func(pointer any)) {
+	for i := range s.entries {
+		visit(&s.entries[i].actions)
+	}
 }
 
 // visit passes visit every scene on the stack that is a Snapshotter, bottom first.
@@ -321,8 +365,8 @@ const (
 
 // sceneEntry is a scene on the stack, with the flags it was pushed with, its bindings if it is a
 // Binder, itself as each of the interfaces it is told or asked through and as a Snapshotter, nil
-// where it is not one, what it claimed and the state of input left it at the tick, and whether it
-// was drawn at its last tick and has not ticked since.
+// where it is not one, what it claimed, the state of input left it at the tick and the actions it
+// read, and whether it was drawn at its last tick and has not ticked since.
 type sceneEntry struct {
 	scene       Scene
 	flags       SceneFlags
@@ -330,6 +374,7 @@ type sceneEntry struct {
 	claimer     Claimer
 	claim       input.Claim
 	input       input.State
+	actions     input.Actions
 	exiter      Exiter
 	pauser      Pauser
 	resumer     Resumer

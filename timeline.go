@@ -5,7 +5,6 @@ package engine
 import (
 	"github.com/gravitton/container"
 	"github.com/gravitton/engine/audio"
-	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/internal/journal"
 	"github.com/gravitton/engine/snapshot"
 )
@@ -170,12 +169,12 @@ func (t *Timeline) isLive() bool {
 	return t.capacity > 0 && !t.stepped
 }
 
-// keep keeps a live tick after the cursor, given its input, the actions it read and the hash of the
-// state it left, dropping the ticks ahead of the cursor first and the oldest once the history is
-// full, and returns the capture to fill with the state it left where it is a checkpoint: the first
-// kept, one after a restore, whose state no tick before it gives, and one every checkpointInterval
-// ticks; nil otherwise.
-func (t *Timeline) keep(tick journal.Tick, actions input.Actions, hash uint64, restored bool) *Capture {
+// keep keeps a live tick after the cursor, given its input and the hash of the state it left,
+// dropping the ticks ahead of the cursor first and the oldest once the history is full, and returns
+// the capture to fill with the state it left where it is a checkpoint: the first kept, one after a
+// restore, whose state no tick before it gives, and one every checkpointInterval ticks; nil
+// otherwise.
+func (t *Timeline) keep(tick journal.Tick, hash uint64, restored bool) *Capture {
 	for t.moments.Len() > t.cursor+1 {
 		dropped, _ := t.moments.PopBack()
 		t.drop(dropped)
@@ -185,7 +184,7 @@ func (t *Timeline) keep(tick journal.Tick, actions input.Actions, hash uint64, r
 	if restored || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
 		checkpoint = t.captureOf()
 	}
-	t.moments.PushBack(moment{tick: tick, actions: actions, hash: hash, checkpoint: checkpoint})
+	t.moments.PushBack(moment{tick: tick, hash: hash, checkpoint: checkpoint})
 	t.cursor = t.moments.Len() - 1
 
 	t.oldest = max(t.moments.Len()-t.capacity, 0)
@@ -234,12 +233,11 @@ func (t *Timeline) settle() {
 	t.restored, t.stepped = nil, false
 }
 
-// moment is a tick the history keeps: the input it was given, the actions it read, the hash of the
-// state it left where the history is checked, and the capture of that state where it is a
-// checkpoint.
+// moment is a tick the history keeps: the input it was given, the hash of the state it left where
+// the history is checked, and the capture of that state, the actions of its scenes among it, where
+// it is a checkpoint.
 type moment struct {
 	tick       journal.Tick
-	actions    input.Actions
 	hash       uint64
 	checkpoint *Capture
 }
@@ -253,11 +251,11 @@ type asks struct {
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was
 // pushed with, the random source, what every scene that is a Snapshotter passes its visitor, and
-// the last voice Audio numbered. The actions are left out: they follow the input, which no restore
-// takes back. It is held by the same process alone, since it holds the scenes themselves and the
-// memory of their values; a scene popped since stays alive in it. A game keeps captures of its own,
-// filled and restored through the Timeline, and reuses each, which allocates nothing once it has
-// room. The zero value is empty.
+// the last voice Audio numbered, with the actions each scene read, which a Restore leaves each
+// scene as it read them last: they follow the input, which no restore takes back. It is held by the
+// same process alone, since it holds the scenes themselves and the memory of their values; a scene
+// popped since stays alive in it. A game keeps captures of its own, filled and restored through the
+// Timeline, and reuses each, which allocates nothing once it has room. The zero value is empty.
 type Capture struct {
 	entries []sceneEntry
 	values  snapshot.Capture

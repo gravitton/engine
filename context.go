@@ -23,8 +23,8 @@ type Context struct {
 	// Input is the state of input of the tick, device by device, without the devices the scenes
 	// ticking above the scene claimed.
 	Input input.State
-	// Actions are the actions of the tick, read from its input through the bindings of the scenes
-	// that tick.
+	// Actions are the actions of the scene at the tick, read from its input through its own
+	// bindings, without what the scenes ticking above it bind or claim.
 	Actions input.Actions
 	// Random is the random source of the simulation, seeded by Config.Seed.
 	Random *random.Rand

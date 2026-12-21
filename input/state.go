@@ -42,6 +42,20 @@ func (s State) Without(devices Set[Device]) State {
 	return s
 }
 
+// Below returns the state the levels leave the levels after them, the top one first: without every
+// source they bind or claim, held or not, as Actions.Next hides it, a nil level or Bindings taking
+// nothing.
+func (s State) Below(levels ...Level) State {
+	var r reading
+	for _, level := range levels {
+		if level != nil {
+			r, s = level.read(r, s)
+		}
+	}
+
+	return s
+}
+
 // Mouse is the state of the mouse at a tick.
 type Mouse struct {
 	// Buttons are the mouse buttons held, pressed and released, embedded so that their sets read

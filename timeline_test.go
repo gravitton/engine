@@ -206,6 +206,19 @@ func TestTimeline_Restore(t *testing.T) {
 		assert.False(t, s.actions[3].Pressed.Contains(jump))
 		assert.True(t, s.actions[3].Held.Contains(jump))
 	})
+	t.Run("keeps the actions of the tick, so a key let go before it is not released again", func(t *testing.T) {
+		var c engine.Capture
+		s := countedOf(script{2: capturing(&c), 4: restoring(&c)})
+		s.bindings = bindingsOf(jump, input.KeySpace)
+		g := start(t, s)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(2)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(3)
+
+		assert.True(t, s.actions[2].Released.Contains(jump))
+		assert.False(t, s.actions[4].Released.Contains(jump))
+	})
 	t.Run("restores nothing of an empty capture, applying the changes of the stack", func(t *testing.T) {
 		var events []string
 		s := countedOf(script{2: both(restoring(&engine.Capture{}), push(toldOf("b", &events), engine.KeepNone))})
@@ -291,6 +304,18 @@ func TestTimeline_Step(t *testing.T) {
 			g.step(1)
 			assert.Equal(t, s.count, count)
 		}
+	})
+	t.Run("keeps the actions of the tick, so a key let go before it is not released again", func(t *testing.T) {
+		s := countedOf(script{5: stepping(-3)})
+		s.bindings = bindingsOf(jump, input.KeySpace)
+		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(3)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(3)
+
+		assert.True(t, s.actions[3].Released.Contains(jump))
+		assert.False(t, s.actions[len(s.actions)-1].Released.Contains(jump))
 	})
 	t.Run("moves forward along the ticks gone back from, up to the newest", func(t *testing.T) {
 		s := countedOf(nil)
