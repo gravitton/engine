@@ -10,7 +10,7 @@
 // features of the driver among them, which a tick never reads, and [Run] hands the engine to a
 // driver, which owns the window and calls it; only package main picks the driver. The game ends
 // when the user asks to close the window or its last scene is popped. A scene keeps a value it
-// draws between its ticks in a clock.Interpolated, set once a tick and drawn at the alpha of the
+// draws between its ticks in a [clock.Interpolated], set once a tick and drawn at the alpha of the
 // frame.
 //
 // A scene is told of the changes of the stack that concern it through the interfaces it may

@@ -10,8 +10,8 @@ import (
 
 // Toward returns the index of the point ahead of from in the direction, a unit vector, whose
 // distance along the direction plus twice its distance across it is least, the first where several
-// tie, and -1 and false where no point lies ahead.
-func Toward(from geom.Point[float64], points []geom.Point[float64], direction geom.Vector[float64]) (int, bool) {
+// tie, and -1 where no point lies ahead.
+func Toward(from geom.Point[float64], points []geom.Point[float64], direction geom.Vector[float64]) int {
 	nearest, cost := -1, math.Inf(1)
 	for i, point := range points {
 		offset := point.Subtract(from)
@@ -25,5 +25,5 @@ func Toward(from geom.Point[float64], points []geom.Point[float64], direction ge
 		}
 	}
 
-	return nearest, nearest >= 0
+	return nearest
 }

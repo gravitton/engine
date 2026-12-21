@@ -5,9 +5,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"

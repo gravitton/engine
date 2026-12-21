@@ -3,9 +3,8 @@ package ui
 import (
 	"reflect"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
@@ -276,9 +275,9 @@ func (r *Root) bind() {
 	r.owner, r.walking, r.shaping = r, r.walk, r.shaper.Visit
 }
 
-// walk passes the visit of the walk the widget where it is a Snapshotter, then every widget it
-// holds, mixing the type of the widget and the bounds of what it holds into the shape of the tree
-// as it measures it.
+// walk passes the widget to the visit of the walk where it is a Snapshotter, then walks every
+// widget it holds, mixing the type of the widget and the bounds of what it holds into the shape of
+// the tree as it measures it.
 //
 //engine:simulation
 func (r *Root) walk(widget Widget) {

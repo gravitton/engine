@@ -1,20 +1,28 @@
 package clock
 
-import "time"
+import (
+	"time"
+
+	"github.com/gravitton/errors"
+)
 
 // Clock accumulates elapsed time and spends it in ticks of one duration; what is left over is the
 // fraction of a tick drawing interpolates by. It holds at most a number of ticks, so a long hitch
-// runs a bounded number of catch-up ticks and drops the time beyond them. It reads no wall time:
-// the loop feeds it the time of each display frame, and a tick may feed it durations made of ticks,
-// which it adds with no error. It is made by AtRate; the zero value is not ready to use.
+// runs a bounded number of catch-up ticks and drops the time beyond them. It reads no wall time,
+// only the durations it is given, and a duration of whole ticks it spends in whole ticks. It is
+// made by AtRate; the zero value is not ready to use.
 type Clock struct {
 	tick        time.Duration
 	limit       time.Duration
 	accumulated time.Duration
 }
 
-// AtRate returns a clock of tickRate ticks per second that holds at most maxTicksPerFrame ticks.
+// AtRate returns a clock of tickRate ticks per second that holds at most maxTicksPerFrame ticks. It
+// panics with ErrInvalidRate for a rate below one.
 func AtRate(tickRate, maxTicksPerFrame int) Clock {
+	if tickRate < 1 {
+		panic(errors.Wrap(ErrInvalidRate).WithField("rate", tickRate))
+	}
 	tick := time.Second / time.Duration(tickRate)
 
 	return Clock{tick: tick, limit: tick * time.Duration(maxTicksPerFrame)}

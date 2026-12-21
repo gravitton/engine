@@ -5,10 +5,9 @@ package main
 import (
 	"fmt"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/random"

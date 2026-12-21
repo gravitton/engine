@@ -11,7 +11,6 @@ import (
 	"slices"
 
 	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"

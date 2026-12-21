@@ -109,6 +109,21 @@ func TestEncoder_WriteFile(t *testing.T) {
 	})
 }
 
+func ExampleEncoder_Section() {
+	e := save.NewEncoder(1)
+	e.Uint(3)
+	e.Section("player")
+	e.Text("ada")
+	data, _ := e.AppendBinary(nil)
+
+	d, _ := save.NewDecoder(data)
+	level := d.Uint()
+	player := d.Section("player")
+	name, lives := player.Text(), player.Uint()
+	fmt.Println(level, name, lives, d.Err())
+	// Output: 3 ada 0 <nil>
+}
+
 // assertFile checks that the file of the path holds the save of the encoder.
 func assertFile(t *testing.T, path string, e *save.Encoder) {
 	t.Helper()
@@ -147,19 +162,4 @@ func encoded() *save.Encoder {
 	e.Text("slot")
 
 	return e
-}
-
-func ExampleEncoder_Section() {
-	e := save.NewEncoder(1)
-	e.Uint(3)
-	e.Section("player")
-	e.Text("ada")
-	data, _ := e.AppendBinary(nil)
-
-	d, _ := save.NewDecoder(data)
-	level := d.Uint()
-	player := d.Section("player")
-	name, lives := player.Text(), player.Uint()
-	fmt.Println(level, name, lives, d.Err())
-	// Output: 3 ada 0 <nil>
 }

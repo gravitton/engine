@@ -14,9 +14,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
@@ -319,11 +318,11 @@ func (s *scene) drawBell(target engine.Target) {
 // drawClock draws the time played in the top left corner, and that the row stands in its history
 // while it does.
 func (s *scene) drawClock(target engine.Target) {
-	clock := fmt.Sprintf("%.2f s", float64(s.played)/clock.TickRate)
+	played := fmt.Sprintf("%.2f s", float64(s.played)/clock.TickRate)
 	if s.rewinding {
-		clock += "   in the history, click to go on"
+		played += "   in the history, click to go on"
 	}
-	s.font.Draw(target, clock, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: muted})
+	s.font.Draw(target, played, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: muted})
 }
 
 // drawSlots draws a marker of each slot in the top right corner, lit where it keeps a moment.

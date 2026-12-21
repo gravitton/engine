@@ -26,8 +26,8 @@ func TypefaceFromBytes(data []byte) (Typeface, error) {
 	return Typeface{font: parsed}, nil
 }
 
-// LoadTypeface is a decoder of a typeface as Assets.Load takes it: it returns the typeface of the
-// data of the file as TypefaceFromBytes does.
+// LoadTypeface returns the typeface of the data of the file as TypefaceFromBytes does, in the form
+// of a decoder Assets.Load takes.
 func LoadTypeface(_ *engine.Assets, _ string, data []byte) (Typeface, error) {
 	return TypefaceFromBytes(data)
 }

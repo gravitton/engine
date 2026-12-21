@@ -87,6 +87,13 @@ type tracked struct {
 	visits *[]string
 }
 
+func (s *tracked) Snapshot(visit func(pointer any)) {
+	if s.visits != nil {
+		*s.visits = append(*s.visits, s.name)
+	}
+	visit(&s.count)
+}
+
 // trackedScene is a scene that passes the tracked value it is.
 type trackedScene struct {
 	scripted
@@ -95,11 +102,4 @@ type trackedScene struct {
 
 func (s *trackedScene) Snapshot(visit func(pointer any)) {
 	s.tracked.Snapshot(visit)
-}
-
-func (s *tracked) Snapshot(visit func(pointer any)) {
-	if s.visits != nil {
-		*s.visits = append(*s.visits, s.name)
-	}
-	visit(&s.count)
 }

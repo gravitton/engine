@@ -7,5 +7,7 @@
 // display frame is past the last one: zero draws the tick before and one the last tick. The
 // easings are polynomials, the same bits on every architecture, so a tick may use them.
 //
-// Every value is plain data, so a scene passes it to its snapshot whole.
+// Every value is plain data, which a snapshot passes whole.
+//
+// AtRate panics with [ErrInvalidRate] for a rate below one.
 package clock

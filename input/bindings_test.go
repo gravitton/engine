@@ -272,6 +272,12 @@ func TestBindings_BindStick(t *testing.T) {
 
 		assert.Equal(t, input.Actions{}.Next(pushed(input.Buttons[input.Push]{Held: input.SetOf(right)}), &menu, &play).Held, input.SetOf(confirm))
 	})
+	t.Run("panics with ErrUnknownStick for a stick that is none of the sticks, of any direction", func(t *testing.T) {
+		var bindings input.Bindings
+		errorstest.AssertPanicsWith(t, func() {
+			bindings.BindStick(jump, input.Stick(2), geom.DirectionNone)
+		}, input.ErrUnknownStick, map[string]any{"stick": 2})
+	})
 }
 
 // modifiedBindings returns the bindings of one key alone, with Shift and with Shift and Control.

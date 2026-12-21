@@ -17,8 +17,8 @@ const (
 )
 
 // String returns the name of the status.
-func (f SaveStatus) String() string {
-	switch f {
+func (s SaveStatus) String() string {
+	switch s {
 	case SaveNone:
 		return "none"
 	case SaveUnreadable:

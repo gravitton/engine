@@ -149,6 +149,17 @@ func (t *Tracker) isGamepadUsed(report *driver.Input) bool {
 	return false
 }
 
+// pressedAt returns where the cursor was when a button went down in the frame of the cursor: where
+// the frame before had it, since the frame sees the press together with the moves after it, or the
+// cursor itself in the first frame.
+func (t *Tracker) pressedAt(cursor geom.Point[float64]) geom.Point[float64] {
+	if t.sampled {
+		return t.state.Mouse.Cursor
+	}
+
+	return cursor
+}
+
 // travel adds the move of the cursor in the frame to how far each button held in it has traveled:
 // a button that went down in it starts from that move, since the frame sees a press together with
 // the moves after it, and one held before adds it, released in the frame or not.
@@ -166,17 +177,6 @@ func (t *Tracker) travel(held input.Set[input.MouseButton], cursor geom.Point[fl
 			t.state.Mouse.Travel[button] += moved
 		}
 	}
-}
-
-// pressedAt returns where the cursor was when a button went down in the frame of the cursor: where
-// the frame before had it, since the frame sees the press together with the moves after it, or the
-// cursor itself in the first frame.
-func (t *Tracker) pressedAt(cursor geom.Point[float64]) geom.Point[float64] {
-	if t.sampled {
-		return t.state.Mouse.Cursor
-	}
-
-	return cursor
 }
 
 // axes returns the axes as the state holds them: each stick through its dead zone, each trigger

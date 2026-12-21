@@ -6,7 +6,6 @@ import (
 	"math"
 
 	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine/random"
 	geom "github.com/gravitton/geometry"
 )

@@ -597,15 +597,22 @@ context.Saves.Write("boxes", e)
 ```
 
 The setup reads a save back through the `Saves` of its services, never a tick, which a replay
-would run again with whatever is kept by then. The decoder reads the fields in the same order, its
-`Version` telling which fields the save holds, so a game reads every version it ever wrote and
-refuses the others. A field read past the end returns zero, so the game reads every field and
-checks `Err` once:
+would run again with whatever is kept by then. `ReadVersion` says what is kept under a name by
+the version the game writes: none, a save it could not read, one newer, which it gives no decoder
+of, one older or one current. The decoder reads the fields in the same order, its `Version`
+telling which fields the save holds, so a game reads every version it ever wrote. A field read
+past the end returns zero, so the game reads every field and checks `Err` once:
 
 ```go
-d, err := services.Saves.Read("boxes")
-if err != nil {
+d, status, err := services.Saves.ReadVersion("boxes", 2)
+switch status {
+case engine.SaveNone:
+	return nil
+case engine.SaveUnreadable:
 	return err
+case engine.SaveNewer:
+	return errors.New("boxes: a save of a newer version")
+case engine.SaveOlder, engine.SaveCurrent:
 }
 boxes := make([]box, d.Uint())
 for i := range boxes {
@@ -615,6 +622,18 @@ for i := range boxes {
 	}
 }
 return d.Err()
+```
+
+A part of the game that may come and go writes its fields in a section of its own, after the
+others: `Encoder.Section` starts it under a name, and `Decoder.Section` finds it, skipping those
+before it, a section the save does not hold reading zero, so a game adds or drops one without a
+new version:
+
+```go
+e.Section("settings")
+e.Bool(p.sound)
+
+sound := d.Section("settings").Bool()
 ```
 
 ### Determinism
@@ -709,7 +728,7 @@ Each arrow points from a group of packages to one it builds on:
 flowchart TD
     layers["<b>Layers</b><br/>scene, text, atlas, ui, debug, enginetest"]
     engine["<b>Engine</b><br/>the root and its internals"]
-    simulation["<b>Simulation</b><br/>snapshot, random, save, animation"]
+    simulation["<b>Simulation</b><br/>snapshot, random, save, animation, clock"]
     driver["<b>Driver</b><br/>the contract"]
     drivers["<b>Drivers</b><br/>headless, ebitengine, raylib"]
     io["<b>I/O</b><br/>draw, input, audio"]

@@ -119,16 +119,6 @@ func TestRand_Range(t *testing.T) {
 	})
 }
 
-// drawn returns the first numbers the generator draws.
-func drawn(r random.Rand) [4]int {
-	var numbers [4]int
-	for i := range numbers {
-		numbers[i] = r.IntN(1 << 30)
-	}
-
-	return numbers
-}
-
 func TestRand_UnitVector(t *testing.T) {
 	t.Run("returns the same bits on every architecture", func(t *testing.T) {
 		s := seeded(7)
@@ -220,6 +210,16 @@ func ExampleRand_Weighted() {
 	r.Seed(7)
 	fmt.Println(r.Weighted([]int{0, 5, 0}))
 	// Output: 1
+}
+
+// drawn returns the first numbers the generator draws.
+func drawn(r random.Rand) [4]int {
+	var numbers [4]int
+	for i := range numbers {
+		numbers[i] = r.IntN(1 << 30)
+	}
+
+	return numbers
 }
 
 // seeded returns the generator of the seed.

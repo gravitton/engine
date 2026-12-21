@@ -7,9 +7,8 @@ import (
 	"math"
 	"os"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	geom "github.com/gravitton/geometry"

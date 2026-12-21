@@ -132,8 +132,8 @@ func (l *Layout) focusableToward(widget Widget, direction geom.Vector[float64]) 
 		}
 	}
 
-	nearest, ok := Toward(l.entries[from].bounds.Center(), l.centers, direction)
-	if !ok {
+	nearest := Toward(l.entries[from].bounds.Center(), l.centers, direction)
+	if nearest < 0 {
 		return widget
 	}
 

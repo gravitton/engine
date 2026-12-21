@@ -64,11 +64,12 @@ func (b *Bindings) BindGamepad(action Action, buttons ...GamepadButton) {
 // there. DirectionNone binds nothing. It panics with ErrUnknownStick for a stick that is none of
 // the sticks.
 func (b *Bindings) BindStick(action Action, stick Stick, direction geom.Direction) {
-	if direction.IsNone() {
+	push := PushOf(stick, direction)
+	if push == 0 {
 		return
 	}
 
-	b.pushes.bind(action, modifierNone, []Push{PushOf(stick, direction)})
+	b.pushes.bind(action, modifierNone, []Push{push})
 }
 
 // read adds to the reading the actions the bindings make of the state, and returns the state the

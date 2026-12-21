@@ -25,8 +25,7 @@ type Target interface {
 }
 
 // FillBox records onto the target the box filled with the style, drawn as the unit sprite stretched
-// over it, so its tint colors it and its order, clip and blend apply as to any sprite. It is a
-// function beside Target, which every target records through alike.
+// over it, so its tint colors it and its order, clip and blend apply as to any sprite.
 func FillBox(target Target, box geom.Box[float64], style draw.Style) {
 	target.Draw(draw.UnitSprite(), box.Matrix(), style)
 }

@@ -1,6 +1,7 @@
 package input_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -43,9 +44,16 @@ func TestPushOf(t *testing.T) {
 }
 
 func TestPush_Stick(t *testing.T) {
-	assert.Equal(t, input.PushOf(input.StickRight, geom.DirectionUp).Stick(), input.StickRight)
-	assert.Equal(t, input.PushOf(input.StickLeft, geom.DirectionUpRight).Stick(), input.StickLeft)
-	assert.Equal(t, input.Push(0).Stick(), input.StickLeft)
+	t.Run("gives back the stick and the direction of every push", func(t *testing.T) {
+		for push := input.Push(1); push <= input.PushMax; push++ {
+			assert.Equal(t, input.PushOf(push.Stick(), push.Direction()), push)
+		}
+	})
+	t.Run("is the stick of the push", func(t *testing.T) {
+		assert.Equal(t, input.PushOf(input.StickRight, geom.DirectionUp).Stick(), input.StickRight)
+		assert.Equal(t, input.PushOf(input.StickLeft, geom.DirectionUpRight).Stick(), input.StickLeft)
+		assert.Equal(t, input.Push(0).Stick(), input.StickLeft)
+	})
 }
 
 func TestPush_Direction(t *testing.T) {
@@ -56,4 +64,10 @@ func TestPush_Direction(t *testing.T) {
 func TestPush_String(t *testing.T) {
 	assert.Equal(t, input.PushOf(input.StickLeft, geom.DirectionDown).String(), "left Down")
 	assert.Equal(t, input.Push(0).String(), "none")
+}
+
+func ExamplePushOf() {
+	push := input.PushOf(input.StickLeft, geom.DirectionUp)
+	fmt.Println(push, push.Stick(), push.Direction())
+	// Output: left Up left Up
 }

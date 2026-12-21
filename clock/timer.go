@@ -18,8 +18,8 @@ func (t *Timer) Start(ticks int) {
 	}
 }
 
-// Tick counts a tick of the timer and reports whether the timer ended on it, true once a start of
-// a tick or more. A timer not started or done counts nothing.
+// Tick counts a tick of the timer and reports whether the timer ended on it, which happens once for
+// each start of one tick or more. A timer not started or done counts nothing.
 func (t *Timer) Tick() bool {
 	if t.length == 0 || t.elapsed > t.length {
 		return false
@@ -50,8 +50,8 @@ func (t Timer) Progress(alpha float64) float64 {
 	return min(max((float64(t.elapsed-1)+alpha)/float64(t.length), 0), 1)
 }
 
-// Remaining returns how far the timer has still to go at alpha, one less its progress, so one for a
-// timer not started.
+// Remaining returns how far the timer has still to go at alpha, one minus its progress, so one for
+// a timer not started.
 func (t Timer) Remaining(alpha float64) float64 {
 	return 1 - t.Progress(alpha)
 }

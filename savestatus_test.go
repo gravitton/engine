@@ -9,8 +9,8 @@ import (
 
 func TestSaveStatus_String(t *testing.T) {
 	for _, row := range []struct {
-		found engine.SaveStatus
-		name  string
+		status engine.SaveStatus
+		name   string
 	}{
 		{engine.SaveNone, "none"},
 		{engine.SaveUnreadable, "unreadable"},
@@ -20,7 +20,7 @@ func TestSaveStatus_String(t *testing.T) {
 		{engine.SaveStatus(255), "unknown"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			assert.Equal(t, row.found.String(), row.name)
+			assert.Equal(t, row.status.String(), row.name)
 		})
 	}
 }

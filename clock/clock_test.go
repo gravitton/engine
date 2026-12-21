@@ -6,13 +6,21 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/clock"
+	"github.com/gravitton/errors/errorstest"
 )
 
 func TestAtRate(t *testing.T) {
-	c := clock.AtRate(50, 4)
-	c.Advance(time.Second)
+	t.Run("holds at most the ticks of a frame", func(t *testing.T) {
+		c := clock.AtRate(50, 4)
+		c.Advance(time.Second)
 
-	assert.Equal(t, steps(&c), 4)
+		assert.Equal(t, steps(&c), 4)
+	})
+	t.Run("panics with ErrInvalidRate for a rate below one", func(t *testing.T) {
+		errorstest.AssertPanicsWith(t, func() {
+			clock.AtRate(0, 4)
+		}, clock.ErrInvalidRate, map[string]any{"rate": 0})
+	})
 }
 
 func TestClock_Alpha(t *testing.T) {

@@ -25,7 +25,8 @@ const padding = 1
 
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
 // far each advances the pen and how far the pairs of them are kerned, in points, and the pixels of
-// the display a point of it spans, and the typeface and the size it was baked from where it was.
+// the display a point of it spans; a font baked from a typeface also keeps that typeface and its
+// size.
 // Its zero value draws and measures nothing.
 type Font struct {
 	glyphs   map[rune]glyph

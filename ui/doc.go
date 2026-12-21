@@ -32,8 +32,8 @@
 // value of a [Slider], whether a [Checkbox] is checked, the text of a [Label], the text and the
 // caret of a [TextField] and a [TextArea], and how far a [Scroll] is scrolled. The root gives a
 // restore back to the tree laid out as when captured, and leaves a tree of another shape, of
-// other widgets or holding others, as it is. The text of a label is state too, so a label of what a
-// tick does not decide is a widget of the game that passes no snapshot.
+// other widgets or holding others, as it is. The text of a label is state too, restored with the
+// rest.
 //
 // Positions and sizes are in points of the screen, and the bounds of every widget are in the
 // coordinates of the screen, never of the widget holding it.

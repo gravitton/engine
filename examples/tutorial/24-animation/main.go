@@ -9,10 +9,9 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/gravitton/engine/clock"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/animation"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
