@@ -13,8 +13,6 @@ import (
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
 	"github.com/gravitton/engine/ui"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 //go:embed assets/go-regular.ttf
@@ -49,21 +47,13 @@ func main() {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	parsed, err := opentype.Parse(goRegular)
+	typeface, err := text.TypefaceFromBytes(goRegular)
 	if err != nil {
 		return nil, err
 	}
-	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{
-		Size:    fontSize,
-		DPI:     72,
-		Hinting: font.HintingFull,
-	})
-	if err != nil {
-		return nil, err
-	}
-	typeface := text.FontFromFace(face, services.Textures, text.ASCII)
+	regular := typeface.Font(fontSize, 1, text.ASCII, services.Textures)
 	theme := ui.FlatTheme(services.Textures, ui.FlatThemeOptions{
-		Font:       typeface,
+		Font:       regular,
 		Text:       draw.RGB(230, 232, 240),
 		Disabled:   draw.RGB(110, 116, 136),
 		Background: draw.RGB(36, 40, 60),
@@ -75,7 +65,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 		Radius:     6,
 	})
 
-	return newMenu(theme, ui.LabelStyle{Font: typeface, Tint: accent}), nil
+	return newMenu(theme, ui.LabelStyle{Font: regular, Tint: accent}), nil
 }
 
 // menu is the first screen: the name of the game in its own style, and the buttons to play, to step

@@ -12,8 +12,6 @@ import (
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 //go:embed assets/go-regular.ttf
@@ -32,11 +30,7 @@ func main() {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	parsed, err := opentype.Parse(goRegular)
-	if err != nil {
-		return nil, err
-	}
-	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fontSize, DPI: 72, Hinting: font.HintingFull})
+	parsed, err := text.TypefaceFromBytes(goRegular)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +41,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 	}
 	loaded := sheet.Get(services.Assets)
 
-	typeface := text.FontFromFace(face, services.Textures, text.ASCII)
+	typeface := parsed.Font(fontSize, 1, text.ASCII, services.Textures)
 	themes := make([]*theme, len(palettes))
 	for i, palette := range palettes {
 		themes[i] = newTheme(services.Textures, typeface, palette, loaded)

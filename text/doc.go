@@ -1,6 +1,7 @@
-// Package text draws text with the [Font] of a face from golang.org/x/image/font: its glyphs baked
-// once into a texture of their own, laid out here and drawn as sprites onto an [engine.Target], so
-// text batches like any sprite and measures the same on every driver.
+// Package text draws text with a [Font], baked at one size from a [Typeface], a TrueType or
+// OpenType file parsed once, or from a face of golang.org/x/image/font: its glyphs baked once into
+// a texture of their own, laid out here and drawn as sprites onto an [engine.Target], so text
+// batches like any sprite and measures the same on every driver.
 //
 // A font is baked with the runes it will draw; a rune it was not baked with draws nothing and
 // advances nothing. Text is laid out one unit per texel, a newline starting a line one line height

@@ -25,14 +25,17 @@ const padding = 1
 
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
 // far each advances the pen and how far the pairs of them are kerned, in points, and the pixels of
-// the display a point of it spans. Its zero value draws and measures nothing.
+// the display a point of it spans, and the typeface and the size it was baked from where it was.
+// Its zero value draws and measures nothing.
 type Font struct {
-	glyphs  map[rune]glyph
-	kerns   map[pair]float64
-	texture draw.TextureID
-	scale   float64
-	ascent  float64
-	height  float64
+	glyphs   map[rune]glyph
+	kerns    map[pair]float64
+	texture  draw.TextureID
+	scale    float64
+	ascent   float64
+	height   float64
+	typeface Typeface
+	size     float64
 }
 
 // FontFromFace returns the face baked with the runes, in a texture created through the textures, a
@@ -84,6 +87,18 @@ func FontFromScaledFace(face font.Face, scale float64, textures *engine.Textures
 // with the printable ASCII runes.
 func BasicFont(textures *engine.Textures) Font {
 	return FontFromFace(basicfont.Face7x13, textures, ASCII)
+}
+
+// Typeface returns the typeface the font was baked from, and the zero typeface for a font of a
+// face.
+func (f Font) Typeface() Typeface {
+	return f.typeface
+}
+
+// Size returns the size in points the font was baked at from its typeface, and zero for a font of a
+// face.
+func (f Font) Size() float64 {
+	return f.size
 }
 
 // LineHeight returns the distance between the baselines of two lines.

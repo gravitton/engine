@@ -308,17 +308,17 @@ as `ZoomAt` the cursor. `Lerp` draws the camera between two ticks.
 
 ### Text
 
-Text is drawn with a font of [`golang.org/x/image/font`][link-x-image], a TrueType or OpenType face
-of one size baked in the setup with the runes it will draw, or with the basic font, a fixed face of
-the printable ASCII runes that needs no file. Its glyphs are drawn as sprites, onto the screen or
-through a camera into the world, the point of the text's box an anchor names on the origin of the
-transform: a corner, the middle of an edge, or the center for `geom.DirectionNone`, as
-`geom.Box.Anchor` names them, so a score sits at a margin and a title on the middle of the screen:
+Text is drawn with a font baked in the setup with the runes it will draw from a `text.Typeface`, a
+TrueType or OpenType file parsed once through [`golang.org/x/image/font`][link-x-image] and baked at
+each size it is drawn at, or with the basic font, a fixed face of the printable ASCII runes that
+needs no file. Its glyphs are drawn as sprites, onto the screen or through a camera into the world,
+the point of the text's box an anchor names on the origin of the transform: a corner, the middle of
+an edge, or the center for `geom.DirectionNone`, as `geom.Box.Anchor` names them, so a score sits at
+a margin and a title on the middle of the screen:
 
 ```go
-parsed, err := opentype.Parse(ttf)
-face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 18, DPI: 72})
-font := text.FontFromFace(face, services.Textures, text.ASCII)
+typeface, err := text.TypefaceFromBytes(ttf)
+font := typeface.Font(18, 1, text.ASCII, services.Textures)
 
 font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TopLeft, geom.TranslationMatrix[float64](12, 12), draw.Style{Order: 1})
 font.Draw(screen, "Paused", geom.DirectionNone, geom.TranslationMatrix(screen.Bounds().Center().XY()), draw.Style{Order: 1})

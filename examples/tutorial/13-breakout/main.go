@@ -17,8 +17,6 @@ import (
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 //go:embed assets/sprites.png
@@ -115,11 +113,7 @@ func load(services engine.Services) (*game, error) {
 	}
 	sheet := services.Textures.CreateFromImage(picture)
 
-	parsed, err := opentype.Parse(goRegular)
-	if err != nil {
-		return nil, err
-	}
-	heading, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: headingSize, DPI: 72, Hinting: font.HintingFull})
+	typeface, err := text.TypefaceFromBytes(goRegular)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +122,7 @@ func load(services engine.Services) (*game, error) {
 		brick:   draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(0, 0), geom.Sz(20, 8))},
 		paddle:  draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(0, 8), geom.Sz(40, 6))},
 		ball:    draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(44, 0), geom.Sz(6, 6))},
-		heading: text.FontFromFace(heading, services.Textures, headingRunes),
+		heading: typeface.Font(headingSize, 1, headingRunes, services.Textures),
 		font:    text.BasicFont(services.Textures),
 		audio:   services.Audio,
 	}

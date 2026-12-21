@@ -120,6 +120,14 @@ func TestBasicFont(t *testing.T) {
 	})
 }
 
+func TestFont_Typeface(t *testing.T) {
+	assert.Equal(t, text.BasicFont(textures(t)).Typeface(), text.Typeface{})
+}
+
+func TestFont_Size(t *testing.T) {
+	assert.Zero(t, text.BasicFont(textures(t)).Size())
+}
+
 func TestFont_LineHeight(t *testing.T) {
 	t.Run("is the distance between two baselines", func(t *testing.T) {
 		assert.Equal(t, text.BasicFont(textures(t)).LineHeight(), float64(13))

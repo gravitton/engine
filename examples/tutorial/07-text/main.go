@@ -15,8 +15,6 @@ import (
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 //go:embed assets/go-regular.ttf
@@ -48,25 +46,19 @@ func main() {
 }
 
 func setup(services engine.Services) (engine.Scene, error) {
-	parsed, err := opentype.Parse(goRegular)
+	typeface, err := text.TypefaceFromBytes(goRegular)
 	if err != nil {
 		return nil, err
 	}
 
-	s := &scene{parsed: parsed, textures: services.Textures, basic: text.BasicFont(services.Textures)}
-	if err := s.bake(1); err != nil {
-		return nil, err
-	}
+	s := &scene{typeface: typeface, textures: services.Textures, basic: text.BasicFont(services.Textures)}
+	s.bake(1)
 
 	return s, nil
 }
 
-func face(parsed *opentype.Font, size, scale float64) (font.Face, error) {
-	return opentype.NewFace(parsed, &opentype.FaceOptions{Size: size, DPI: float64(72 * scale), Hinting: font.HintingFull})
-}
-
 type scene struct {
-	parsed   *opentype.Font
+	typeface text.Typeface
 	textures *engine.Textures
 	scale    float64
 	title    text.Font
@@ -83,7 +75,7 @@ func (s *scene) Tick(context *engine.Context) {
 
 func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	if screen.Scale() != s.scale {
-		_ = s.bake(screen.Scale())
+		s.bake(screen.Scale())
 	}
 	screen.Clear(background)
 
@@ -95,23 +87,11 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 }
 
 // bake bakes the heading and the body at the scale of the display, a texel a pixel, so they stay
-// sharp on a display of any density; the fonts are kept as they were where a face of that size
-// cannot be made.
-func (s *scene) bake(scale float64) error {
-	title, err := face(s.parsed, titleSize, scale)
-	if err != nil {
-		return err
-	}
-	body, err := face(s.parsed, bodySize, scale)
-	if err != nil {
-		return err
-	}
-
-	s.title = text.FontFromScaledFace(title, scale, s.textures, alphabet)
-	s.body = text.FontFromScaledFace(body, scale, s.textures, alphabet)
+// sharp on a display of any density.
+func (s *scene) bake(scale float64) {
+	s.title = s.typeface.Font(titleSize, scale, alphabet, s.textures)
+	s.body = s.typeface.Font(bodySize, scale, alphabet, s.textures)
 	s.scale = scale
-
-	return nil
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {

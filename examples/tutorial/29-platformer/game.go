@@ -14,8 +14,6 @@ import (
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 const (
@@ -280,16 +278,12 @@ func strip(sheet draw.Sheet, row, ticks int, anchor geom.Direction, columns ...i
 // the size of their font.
 func themeOf(textures *engine.Textures) func(*engine.Assets, string, []byte) (*theme, error) {
 	return func(_ *engine.Assets, _ string, data []byte) (*theme, error) {
-		parsed, err := opentype.Parse(data)
-		if err != nil {
-			return nil, err
-		}
-		face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fontSize, DPI: 72, Hinting: font.HintingFull})
+		typeface, err := text.TypefaceFromBytes(data)
 		if err != nil {
 			return nil, err
 		}
 
-		return newTheme(textures, text.FontFromFace(face, textures, text.ASCII)), nil
+		return newTheme(textures, typeface.Font(fontSize, 1, text.ASCII, textures)), nil
 	}
 }
 

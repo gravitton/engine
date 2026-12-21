@@ -14,8 +14,6 @@ import (
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 //go:embed assets/sprites.png
@@ -68,11 +66,7 @@ func load(services engine.Services) (*scene, error) {
 	}
 	sheet := draw.Sheet{Texture: services.Textures.CreateFromImage(picture), Cell: geom.SzU(spriteSide)}
 
-	parsed, err := opentype.Parse(goRegular)
-	if err != nil {
-		return nil, err
-	}
-	heading, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: headingSize, DPI: 72, Hinting: font.HintingFull})
+	typeface, err := text.TypefaceFromBytes(goRegular)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +77,7 @@ func load(services engine.Services) (*scene, error) {
 			head:  sheet.Sprite(1, 0),
 			apple: sheet.Sprite(2, 0),
 		},
-		heading: text.FontFromFace(heading, services.Textures, headingRunes),
+		heading: typeface.Font(headingSize, 1, headingRunes, services.Textures),
 		font:    text.BasicFont(services.Textures),
 	}, nil
 }
