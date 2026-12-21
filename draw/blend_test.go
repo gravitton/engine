@@ -28,7 +28,7 @@ func TestBlend_IsValid(t *testing.T) {
 	t.Run("out of range", func(t *testing.T) {
 		values := draw.Blends()
 
-		assert.False(t, draw.Blend(-1).IsValid())
+		assert.False(t, draw.Blend(255).IsValid())
 		assert.False(t, (values[len(values)-1] + 1).IsValid())
 	})
 }
@@ -45,7 +45,7 @@ func TestBlend_String(t *testing.T) {
 		}
 	})
 	t.Run("out of range", func(t *testing.T) {
-		assert.Equal(t, draw.Blend(-1).String(), "Blend(-1)")
+		assert.Equal(t, draw.Blend(255).String(), "Blend(255)")
 		assert.Equal(t, draw.Blend(99).String(), "Blend(99)")
 	})
 }

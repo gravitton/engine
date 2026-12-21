@@ -50,14 +50,14 @@ type Renderer struct {
 // target the commands follow their layer, then their order, then the order given, and run in as few
 // draws as they fit: a draw ends where the target, the texture or anything of the style but the
 // order and the tint changes, or its vertices are full. A fill or a stroke reads its path and its
-// stroke from the shapes, at the place it holds, and draws with the zero texture. A fill triangulates every contour on its
-// own, so contours that overlap blend twice and one that crosses itself is filled in part, and a
-// stroke overlaps itself on the inner side of a corner. The edges of a fill and the outside of a
-// stroke fade out over a pixel of the target, half inside them and half outside, measured by the
-// most the transform stretches a length, and a contour or a stroke thinner than a pixel is spread
-// over a pixel, as faint as it is thinner. A transform that collapses the path draws nothing of it.
-// A contour too large for one draw goes on into the next, each copying the vertices its triangles
-// use.
+// stroke from the shapes, at the place it holds, and draws with the zero texture. A fill
+// triangulates every contour on its own, so contours that overlap blend twice and one that crosses
+// itself is filled in part, and a stroke overlaps itself on the inner side of a corner. The edges
+// of a fill and the outside of a stroke fade out over a pixel of the target, half inside them and
+// half outside, measured by the most the transform stretches a length, and a contour or a stroke
+// thinner than a pixel is spread over a pixel, as faint as it is thinner. A transform that
+// collapses the path draws nothing of it. A contour too large for one draw goes on into the next,
+// each copying the vertices its triangles use.
 func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, shapes []draw.Shape, targets []draw.Texture, scale float64, frame *driver.Frame) {
 	r.scale, r.pixels = scale, geom.ScaleMatrix(float32(scale), float32(scale))
 	r.shapes, r.targets = shapes, targets

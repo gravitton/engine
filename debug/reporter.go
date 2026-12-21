@@ -37,8 +37,8 @@ type Reporter struct {
 	Screenshots *engine.Screenshots
 	// Console says where the report was written, or why it was not; nil says nothing.
 	Console *Console
-	// Font is the font the reporter says the same on the screen in, for a few seconds; the zero font
-	// says nothing there.
+	// Font is the font the reporter says the same on the screen in, for a few seconds; the zero
+	// font says nothing there.
 	Font text.Font
 	// Tint is the color of what the reporter says on the screen.
 	Tint draw.Color

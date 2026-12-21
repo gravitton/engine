@@ -3,7 +3,7 @@ package draw
 import "strconv"
 
 // Cap is how a stroke ends at either end of an open contour.
-type Cap int
+type Cap uint8
 
 const (
 	// CapButt ends the stroke square at the end of its path.
@@ -23,7 +23,7 @@ func Caps() [capCount]Cap {
 
 // IsValid reports whether the cap is one of the constants.
 func (c Cap) IsValid() bool {
-	return c >= 0 && c < capCount
+	return c < capCount
 }
 
 // String returns the name of the cap without its Cap prefix, such as "Butt", and the type with

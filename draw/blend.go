@@ -4,7 +4,7 @@ import "strconv"
 
 // Blend is how what a sprite or a path draws, the source, combines with the target beneath it, the
 // destination, every channel of their premultiplied colors alpha included.
-type Blend int
+type Blend uint8
 
 const (
 	// BlendOver draws the colors over the target, hiding it as much as they are opaque: the source
@@ -28,7 +28,7 @@ func Blends() [blendCount]Blend {
 
 // IsValid reports whether the blend is one of the constants.
 func (b Blend) IsValid() bool {
-	return b >= 0 && b < blendCount
+	return b < blendCount
 }
 
 // String returns the name of the blend without its Blend prefix, such as "Over", and the type with

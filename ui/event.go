@@ -9,8 +9,8 @@ import (
 )
 
 // Event is what the pointer, the keys or the text typed did to a handler in a tick, handed to its
-// target and then to each handler holding it, until one stops it, but for an enter, a leave, a focus
-// or a blur, handed to its target alone.
+// target and then to each handler holding it, until one stops it, but for an enter, a leave, a
+// focus or a blur, handed to its target alone.
 type Event struct {
 	// Kind is what happened to the target.
 	Kind EventKind

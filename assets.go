@@ -23,13 +23,13 @@ const reloadInterval = time.Second / 2
 // sound into a clip, decoded or kept encoded, and any other file into a value through a decoder the
 // game gives, each named by its path in Config.Files. With Config.HotReload, a file that changes
 // while the game runs is loaded again between two ticks, and what was loaded from it shows the
-// change from the next tick: a texture keeps its name and takes the new pixels, a clip takes the new
-// sound for every play after, and the handle of a value gives the new value. A value made again lets
-// go of the textures its decoder created, so a scene keeps the handle and never the value. A picture
-// of another size becomes a texture of its own, which every value whose decoder loaded it is made
-// again with; a texture the game holds keeps the picture it had. A file that fails to load again
-// keeps what it had and is logged as a warning through slog. A game loads in its setup or between
-// two ticks, never in one.
+// change from the next tick: a texture keeps its name and takes the new pixels, a clip takes the
+// new sound for every play after, and the handle of a value gives the new value. A value made again
+// lets go of the textures its decoder created, so a scene keeps the handle and never the value. A
+// picture of another size becomes a texture of its own, which every value whose decoder loaded it
+// is made again with; a texture the game holds keeps the picture it had. A file that fails to load
+// again keeps what it had and is logged as a warning through slog. A game loads in its setup or
+// between two ticks, never in one.
 type Assets struct {
 	files     fs.FS
 	hotReload bool

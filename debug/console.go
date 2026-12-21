@@ -74,6 +74,7 @@ func (c *Console) IsShown() bool {
 	return c.shown
 }
 
+// Snapshot passes whether the console is shown, and the state of its widgets.
 func (c *Console) Snapshot(visit func(pointer any)) {
 	visit(&c.shown)
 	c.root.Snapshot(visit)

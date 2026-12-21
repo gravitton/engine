@@ -18,7 +18,8 @@ type Context struct {
 	Timeline *Timeline
 	// Saves writes the files the tick asks for, after it.
 	Saves *Saves
-	// Screen is the size of the screen in points, the space of the cursor and of what the scenes draw.
+	// Screen is the size of the screen in points, the space of the cursor and of what the scenes
+	// draw.
 	Screen geom.Size[int]
 	// Input is the state of input of the tick, device by device, without the devices the scenes
 	// ticking above the scene claimed.

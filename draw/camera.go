@@ -18,8 +18,8 @@ type Camera struct {
 	// other way on the screen.
 	Angle float64
 	// PixelPerfect rounds the translation of the mapping to whole points, so whole units land on
-	// whole points at a whole zoom, unturned, and on whole pixels where a point is a whole number of
-	// them. A method that changes the camera about a point or a view of the screen then holds it
+	// whole points at a whole zoom, unturned, and on whole pixels where a point is a whole number
+	// of them. A method that changes the camera about a point or a view of the screen then holds it
 	// to half a point.
 	PixelPerfect bool
 }
@@ -33,7 +33,7 @@ func CameraFitting(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 		zoom = 1
 	}
 
-	return Camera{bounds.Center(), zoom, 0, false}
+	return Camera{Center: bounds.Center(), Zoom: zoom}
 }
 
 // CameraFittingWhole returns the camera of CameraFitting at the largest whole zoom that shows the
@@ -42,12 +42,21 @@ func CameraFitting(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 func CameraFittingWhole(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 	fitting := CameraFitting(screen, bounds)
 
-	return Camera{fitting.Center, max(1, math.Floor(fitting.Zoom)), 0, true}
+	return Camera{
+		Center:       fitting.Center,
+		Zoom:         max(1, math.Floor(fitting.Zoom)),
+		PixelPerfect: true,
+	}
 }
 
 // Translate returns the camera with its center moved by the vector.
 func (c Camera) Translate(vector geom.Vector[float64]) Camera {
-	return Camera{c.Center.Add(vector), c.Zoom, c.Angle, c.PixelPerfect}
+	return Camera{
+		Center:       c.Center.Add(vector),
+		Zoom:         c.Zoom,
+		Angle:        c.Angle,
+		PixelPerfect: c.PixelPerfect,
+	}
 }
 
 // Pan returns the camera with the world moved on the screen by the offset in points.
@@ -57,7 +66,12 @@ func (c Camera) Pan(offset geom.Vector[float64]) Camera {
 
 // MoveTo returns the camera with its center at the point.
 func (c Camera) MoveTo(point geom.Point[float64]) Camera {
-	return Camera{point, c.Zoom, c.Angle, c.PixelPerfect}
+	return Camera{
+		Center:       point,
+		Zoom:         c.Zoom,
+		Angle:        c.Angle,
+		PixelPerfect: c.PixelPerfect,
+	}
 }
 
 // MoveAt returns the camera with its center at the point of the world under the point of a screen
@@ -76,7 +90,12 @@ func (c Camera) Clamp(screen geom.Size[int], bounds geom.Box[float64]) Camera {
 
 // Rotate returns the camera turned by the angle in radians about its center.
 func (c Camera) Rotate(angle float64) Camera {
-	return Camera{c.Center, c.Zoom, geom.NormalizeAngle(c.Angle + angle), c.PixelPerfect}
+	return Camera{
+		Center:       c.Center,
+		Zoom:         c.Zoom,
+		Angle:        geom.NormalizeAngle(c.Angle + angle),
+		PixelPerfect: c.PixelPerfect,
+	}
 }
 
 // RotateAround returns the camera turned by the angle in radians about the pivot, which keeps its
@@ -98,7 +117,12 @@ func (c Camera) ZoomAround(pivot geom.Point[float64], factor float64) Camera {
 		return c
 	}
 
-	return Camera{pivot.Add(c.Center.Subtract(pivot).Divide(factor)), c.zoom() * factor, c.Angle, c.PixelPerfect}
+	return Camera{
+		Center:       pivot.Add(c.Center.Subtract(pivot).Divide(factor)),
+		Zoom:         c.zoom() * factor,
+		Angle:        c.Angle,
+		PixelPerfect: c.PixelPerfect,
+	}
 }
 
 // ZoomAt returns the camera zoomed by the factor about the point of a screen of the size, which
@@ -110,14 +134,19 @@ func (c Camera) ZoomAt(screen geom.Size[int], point geom.Point[float64], factor 
 // unrounded returns the camera with PixelPerfect off, whose mapping the methods taking a screen
 // keep to, since a move changes how the translation rounds.
 func (c Camera) unrounded() Camera {
-	return Camera{c.Center, c.Zoom, c.Angle, false}
+	return Camera{Center: c.Center, Zoom: c.Zoom, Angle: c.Angle}
 }
 
 // Lerp returns the camera the fraction t of the way to the given one: its center and zoom along a
 // straight line, the zero zoom taken as one unless both are zero, its angle the shorter way
 // round, and PixelPerfect of this camera.
 func (c Camera) Lerp(camera Camera, t float64) Camera {
-	return Camera{c.Center.Lerp(camera.Center, t), c.lerpZoom(camera, t), geom.NormalizeAngle(geom.LerpAngle(c.Angle, camera.Angle, t)), c.PixelPerfect}
+	return Camera{
+		Center:       c.Center.Lerp(camera.Center, t),
+		Zoom:         c.lerpZoom(camera, t),
+		Angle:        geom.NormalizeAngle(geom.LerpAngle(c.Angle, camera.Angle, t)),
+		PixelPerfect: c.PixelPerfect,
+	}
 }
 
 // lerpZoom returns the zoom of Lerp, kept zero between two zero zooms so a camera lerped to itself

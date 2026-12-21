@@ -85,9 +85,9 @@ type Gamepad struct {
 	// gamepad's own.
 	Buttons[GamepadButton]
 	// Axes are where the sticks and the triggers are, by GamepadAxis, each within its range and in
-	// steps of 1/128 toward zero: a stick centered within 0.125 of its center and of length one past
-	// 0.925, its length rescaled between along its direction, and a trigger let go and pulled in
-	// alike.
+	// steps of 1/128 toward zero: a stick centered within 0.125 of its center and of length one
+	// past 0.925, its length rescaled between along its direction, and a trigger let go and pulled
+	// in alike.
 	Axes [GamepadAxisMax + 1]float64
 }
 

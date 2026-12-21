@@ -28,7 +28,7 @@ func TestJoin_IsValid(t *testing.T) {
 	t.Run("out of range", func(t *testing.T) {
 		values := draw.Joins()
 
-		assert.False(t, draw.Join(-1).IsValid())
+		assert.False(t, draw.Join(255).IsValid())
 		assert.False(t, (values[len(values)-1] + 1).IsValid())
 	})
 }
@@ -45,7 +45,7 @@ func TestJoin_String(t *testing.T) {
 		}
 	})
 	t.Run("out of range", func(t *testing.T) {
-		assert.Equal(t, draw.Join(-1).String(), "Join(-1)")
+		assert.Equal(t, draw.Join(255).String(), "Join(255)")
 		assert.Equal(t, draw.Join(99).String(), "Join(99)")
 	})
 }

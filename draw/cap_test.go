@@ -28,7 +28,7 @@ func TestCap_IsValid(t *testing.T) {
 	t.Run("out of range", func(t *testing.T) {
 		values := draw.Caps()
 
-		assert.False(t, draw.Cap(-1).IsValid())
+		assert.False(t, draw.Cap(255).IsValid())
 		assert.False(t, (values[len(values)-1] + 1).IsValid())
 	})
 }
@@ -45,7 +45,7 @@ func TestCap_String(t *testing.T) {
 		}
 	})
 	t.Run("out of range", func(t *testing.T) {
-		assert.Equal(t, draw.Cap(-1).String(), "Cap(-1)")
+		assert.Equal(t, draw.Cap(255).String(), "Cap(255)")
 		assert.Equal(t, draw.Cap(99).String(), "Cap(99)")
 	})
 }

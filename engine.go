@@ -95,7 +95,16 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.random.Seed(seed)
 	e.timeline.open(history, config.CheckHistory)
 
-	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Watchers: &e.watchers, Saves: &e.saves, Features: features})
+	scene, err := setup(Services{
+		Textures:    &e.textures,
+		Audio:       &e.audio,
+		Assets:      &e.assets,
+		Screenshots: &e.screenshots,
+		Window:      &e.window,
+		Watchers:    &e.watchers,
+		Saves:       &e.saves,
+		Features:    features,
+	})
 	if err != nil {
 		return nil, err
 	}

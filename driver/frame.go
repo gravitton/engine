@@ -72,8 +72,8 @@ type Upload struct {
 
 // Clear is the fill of the whole of a target with one color, unblended.
 type Clear struct {
-	// Target is the texture filled, the screen for the zero ID; a clear of a texture never created as
-	// a target is skipped.
+	// Target is the texture filled, the screen for the zero ID; a clear of a texture never created
+	// as a target is skipped.
 	Target draw.TextureID
 	// Color is the premultiplied color of every pixel.
 	Color color.RGBA

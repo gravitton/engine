@@ -93,8 +93,8 @@ func (s *stream) next(frames int) []float32 {
 	return s.samples[:2*count]
 }
 
-// decode decodes the file on until the window holds the sample frame second, keeping the frames from
-// first on, and reports whether it does.
+// decode decodes the file on until the window holds the sample frame second, keeping the frames
+// from first on, and reports whether it does.
 func (s *stream) decode(first, second int) bool {
 	for second >= s.base+s.count {
 		end := s.base + s.count

@@ -3,7 +3,7 @@ package draw
 import "strconv"
 
 // Join is how a stroke turns a corner of its path, on the outer side of the turn.
-type Join int
+type Join uint8
 
 const (
 	// JoinMiter extends the two sides until they meet in a point, or bevels the corner where that
@@ -24,7 +24,7 @@ func Joins() [joinCount]Join {
 
 // IsValid reports whether the join is one of the constants.
 func (j Join) IsValid() bool {
-	return j >= 0 && j < joinCount
+	return j < joinCount
 }
 
 // String returns the name of the join without its Join prefix, such as "Miter", and the type with

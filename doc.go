@@ -86,9 +86,11 @@
 // blended between them, within a box of the target, and its colors desaturated.
 //
 // A game sounds through the [Audio] of its [Services]: it loads decoded sound as clips, or a QOA
-// file kept encoded and decoded as it plays, in its setup or later, and plays them, each from its start on a bus of its playback, mixed into the
-// stereo stream of a driver with audio as the driver pulls it, each bus at a volume of its own. A play is numbered as it is asked, in the tick, so the voice a
-// scene keeps to stop it is the same in every run. On a driver without audio a game plays silent.
+// file kept encoded and decoded as it plays, in its setup or later, and plays them, each from its
+// start on a bus of its playback, mixed into the stereo stream of a driver with audio as the driver
+// pulls it, each bus at a volume of its own. A play is numbered as it is asked, in the tick, so the
+// voice a scene keeps to stop it is the same in every run. On a driver without audio a game plays
+// silent.
 //
 // Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset panic with [ErrNoScene] for a
 // nil scene, the methods of the zero View and Canvas with [ErrNoScreen], Screen.Stroke,

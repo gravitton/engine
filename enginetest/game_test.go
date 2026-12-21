@@ -486,8 +486,8 @@ func (c *chime) Tick(*engine.Context) {
 func (c *chime) Draw(*engine.Screen, float64) {
 }
 
-// probe is a scene that annotations the input of its ticks, draws one clear and a sprite of each of two
-// orders, and quits on its second tick when asked to.
+// probe is a scene that annotations the input of its ticks, draws one clear and a sprite of each of
+// two orders, and quits on its second tick when asked to.
 type probe struct {
 	quits     bool
 	ticks     int

@@ -7,7 +7,8 @@ import (
 
 var (
 	// ErrNoScene is returned by New and Run when the setup returns no scene and no error, and is
-	// the panic of Scenes.Push, Scenes.Replace and Scenes.Reset given no scene.
+	// the panic of Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset given no
+	// scene.
 	ErrNoScene = errors.Sentinel("engine: no scene")
 	// ErrNoScreen is the panic of the methods of a view or a canvas the screen did not make.
 	ErrNoScreen = errors.Sentinel("engine: no screen")
@@ -24,8 +25,8 @@ var (
 	// ErrUnknownCap is the panic of Screen.Stroke, Canvas.Stroke and View.Stroke given a stroke
 	// whose cap is none of the caps.
 	ErrUnknownCap = errors.Sentinel("engine: unknown cap")
-	// ErrUnknownBlend is the panic of the methods of Screen, Canvas and View that record a sprite or
-	// a path, given a style whose blend is none of the blends.
+	// ErrUnknownBlend is the panic of the methods of Screen, Canvas and View that record a sprite
+	// or a path, given a style whose blend is none of the blends.
 	ErrUnknownBlend = errors.Sentinel("engine: unknown blend")
 	// ErrUnknownFilter is the panic of the methods of Screen, Canvas and View that record a sprite
 	// or a path, given a style whose filter is none of the filters.
@@ -57,9 +58,9 @@ var (
 	// the decoder as its cause.
 	ErrLoad = errors.Sentinel("engine: asset not loaded")
 	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Assets.Load,
-	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded, Audio.IsHeard,
-	// Saves.Read and Watchers.Add asked from a tick, which a scene's Enter, Exit, Pause and Resume
-	// are part of.
+	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded,
+	// Audio.IsHeard, Saves.Read and Watchers.Add asked from a tick, which a scene's Enter, Exit,
+	// Pause and Resume are part of.
 	ErrInTick = errors.Sentinel("engine: asked in a tick")
 	// ErrInDraw is the panic of Audio.Play asked from a draw or a frame watcher.
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")

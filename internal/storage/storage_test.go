@@ -109,8 +109,8 @@ func encoded(number uint64) *save.Encoder {
 	return e
 }
 
-// invalidNames are names no save is kept under: none, of an upper-case letter, a separator, a dot, a
-// colon, a question mark, a space or a letter past ASCII, a device name Windows reserves, and one
+// invalidNames are names no save is kept under: none, of an upper-case letter, a separator, a dot,
+// a colon, a question mark, a space or a letter past ASCII, a device name Windows reserves, and one
 // byte too long.
 var invalidNames = []string{
 	"", "Slot", "../slot", "a/b", "a.b", "slot:1", "slot?", "slot 1", "slót",

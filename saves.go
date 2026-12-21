@@ -22,11 +22,11 @@ type Saves struct {
 	written chan struct{}
 }
 
-// Write asks for the save to be kept under the name after the tick, in place of the one kept
-// there, and logs a name no save is kept under, of ErrInvalidSaveName, as a write that fails. The
-// encoder is the engine's from then on, and nothing more is written to it.
-func (s *Saves) Write(name string, save *save.Encoder) {
-	s.asked = append(s.asked, write{name: name, save: save})
+// Write asks for the save of the encoder to be kept under the name after the tick, in place of the
+// one kept there, and logs a name no save is kept under, of ErrInvalidSaveName, as a write that
+// fails. The encoder is the engine's from then on, and nothing more is written to it.
+func (s *Saves) Write(name string, encoder *save.Encoder) {
+	s.asked = append(s.asked, write{name: name, encoder: encoder})
 }
 
 // Read returns the decoder of the save kept under the name, once every write asked before has
@@ -80,13 +80,13 @@ func (s *Saves) wait() {
 
 // write is a save asked to be kept under the name.
 type write struct {
-	name string
-	save *save.Encoder
+	name    string
+	encoder *save.Encoder
 }
 
 // land keeps the save in the store, and logs the error of a write that fails as a warning.
 func (w write) land(store storage.Store) {
-	if err := store.Write(w.name, w.save); err != nil {
+	if err := store.Write(w.name, w.encoder); err != nil {
 		slog.Warn("engine: save not written", "name", w.name, "err", err)
 	}
 }

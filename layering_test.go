@@ -116,7 +116,7 @@ var (
 		"scene":             "layers",
 		"text":              "layers",
 		"atlas":             "layers",
-		"enginetest":        "layers",
+		"enginetest":        "harness",
 		"ui":                "layers",
 		"debug":             "layers",
 	}
@@ -127,6 +127,7 @@ var (
 		"drivers":    {"driver", "io"},
 		"internal":   {"io", "simulation", "driver"},
 		"engine":     {"io", "simulation", "driver", "internal"},
-		"layers":     {"engine", "io", "simulation", "driver", "drivers", "layers"},
+		"layers":     {"engine", "io", "simulation", "driver", "layers"},
+		"harness":    {"engine", "io", "simulation", "driver", "drivers", "layers"},
 	}
 )

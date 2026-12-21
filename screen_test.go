@@ -160,8 +160,8 @@ func TestScreen_Sprite(t *testing.T) {
 	})
 	t.Run("panics for no blend", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
-			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Blend: draw.Blend(-1)})
-		}, engine.ErrUnknownBlend, map[string]any{"blend": -1})
+			(&engine.Screen{}).Draw(unit, at(0), draw.Style{Blend: draw.Blend(255)})
+		}, engine.ErrUnknownBlend, map[string]any{"blend": 255})
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
@@ -232,8 +232,8 @@ func TestScreen_Stroke(t *testing.T) {
 	})
 	t.Run("panics for no join", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
-			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(-1)}, at(0), draw.Style{})
-		}, engine.ErrUnknownJoin, map[string]any{"join": -1})
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(255)}, at(0), draw.Style{})
+		}, engine.ErrUnknownJoin, map[string]any{"join": 255})
 	})
 	t.Run("panics for no cap", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
@@ -242,8 +242,8 @@ func TestScreen_Stroke(t *testing.T) {
 	})
 	t.Run("panics for no filter", func(t *testing.T) {
 		errorstest.AssertPanicsWith(t, func() {
-			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.Filter(-1)})
-		}, engine.ErrUnknownFilter, map[string]any{"filter": -1})
+			(&engine.Screen{}).Stroke(&box, draw.Stroke{Width: 1}, at(0), draw.Style{Filter: draw.Filter(255)})
+		}, engine.ErrUnknownFilter, map[string]any{"filter": 255})
 	})
 	t.Run("is drawn into the frame", func(t *testing.T) {
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
@@ -483,7 +483,7 @@ func TestCanvas_Stroke(t *testing.T) {
 	t.Run("panics for no join", func(t *testing.T) {
 		assert.PanicsWith(t, func() {
 			var screen engine.Screen
-			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(-1)}, at(0), draw.Style{})
+			screen.Canvas(target).Stroke(&box, draw.Stroke{Width: 1, Join: draw.Join(255)}, at(0), draw.Style{})
 		}, engine.ErrUnknownJoin)
 	})
 	t.Run("panics for the zero canvas", func(t *testing.T) {

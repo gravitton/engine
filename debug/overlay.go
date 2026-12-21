@@ -29,6 +29,8 @@ const (
 // shown, it draws its boxes and contacts onto the screen, through the camera of the play, and adds
 // lines to the report.
 type Inspector interface {
+	// Inspect draws onto the screen what the game shows of itself, and adds its lines to the
+	// report.
 	Inspect(screen *engine.Screen, report *Report)
 }
 

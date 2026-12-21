@@ -28,7 +28,7 @@ func TestFilter_IsValid(t *testing.T) {
 	t.Run("out of range", func(t *testing.T) {
 		values := draw.Filters()
 
-		assert.False(t, draw.Filter(-1).IsValid())
+		assert.False(t, draw.Filter(255).IsValid())
 		assert.False(t, (values[len(values)-1] + 1).IsValid())
 	})
 }
@@ -44,7 +44,7 @@ func TestFilter_String(t *testing.T) {
 		}
 	})
 	t.Run("out of range", func(t *testing.T) {
-		assert.Equal(t, draw.Filter(-1).String(), "Filter(-1)")
+		assert.Equal(t, draw.Filter(255).String(), "Filter(255)")
 		assert.Equal(t, draw.Filter(99).String(), "Filter(99)")
 	})
 }
