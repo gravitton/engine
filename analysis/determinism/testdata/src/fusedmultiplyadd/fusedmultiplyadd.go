@@ -18,6 +18,14 @@ func tick(position, velocity, dt float64, length meters, small float32, count in
 	length = length*length + 1    // want "product added without being rounded.*write meters\\(a\\*b\\)"
 	small = small*small - 1       // want "product added without being rounded.*write float32\\(a\\*b\\)"
 	sum += float64(velocity*dt) + float64(dt*dt)
+	sum = -(velocity * dt) + position // want "product added without being rounded"
+	sum = position - -(dt * dt)       // want "product added without being rounded"
+	sum += -float64(velocity * dt)
+	negated := -(velocity * dt)
+	sum += negated            // want "negated holds a product not rounded"
+	sum += -negated           // want "negated holds a product not rounded"
+	sum = -(-(dt * dt)) + sum // want "product added without being rounded"
+	sum = -dt*dt + sum        // want "product added without being rounded"
 	whole := count*2 + 1
 	sum += fixed + 2*3.0
 

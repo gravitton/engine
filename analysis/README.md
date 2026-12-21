@@ -11,14 +11,16 @@ one build, seed and input give another state on another run or machine
 - **Marked code alone** – a directive marks a function or a whole file, so a scene's `Draw` sits
   beside its `Tick` unchecked, and a directive that marks nothing is reported rather than ignored.
 - **Map order** – a range over a map, or over the iterators of `maps.All`, `maps.Keys` and
-  `maps.Values`, whose order differs from run to run.
+  `maps.Values`, or one of those iterators taken by anything but `slices.Sorted` and
+  `slices.SortedFunc`, whose order differs from run to run.
 - **Wall clock** – reading or waiting on the time, which no replay reproduces.
 - **Global random source** – `math/rand` and `math/rand/v2`, whose state no snapshot holds.
 - **Transcendentals** – every function of `math` whose last bit may differ between architectures,
   all but those exact everywhere.
 - **Goroutines** – a `go` statement, whose goroutines interleave differently from run to run.
-- **Fused multiply-adds** – a floating-point product added without being rounded, in one expression
-  or through a variable it was assigned to, which some architectures fuse into one multiply-add.
+- **Fused multiply-adds** – a floating-point product added without being rounded, in one
+  expression, negated or not, or through a variable it was assigned to, which some architectures
+  fuse into one multiply-add.
 
 The rules behind them are in the [package documentation][link-go-dev-reference-determinism].
 

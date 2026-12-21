@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"slices"
 	"time"
 )
 
@@ -19,6 +20,7 @@ func Draw(positions map[string]float64, alpha float64) float64 {
 		held := position * alpha
 		sum += held
 	}
+	sum += -(sum * alpha) + float64(len(slices.Collect(maps.Keys(positions))))
 	_ = time.Now()
 	_ = os.Getenv("HOME")
 	_ = rand.Intn(6)

@@ -92,16 +92,29 @@ func (s *sums) report(operand ast.Expr) {
 
 		return
 	}
-	if identifier, ok := ast.Unparen(operand).(*ast.Ident); ok && s.held[s.pass.TypesInfo.ObjectOf(identifier)] {
+	if identifier, ok := s.unnegated(operand).(*ast.Ident); ok && s.held[s.pass.TypesInfo.ObjectOf(identifier)] {
 		s.pass.Reportf(operand.Pos(), "%s holds a product not rounded, added in simulation: it may fuse into a multiply-add on some architectures; round the product where it is assigned", identifier.Name)
 	}
 }
 
-// isProduct reports whether the expression is a multiplication of floats, not a constant.
+// isProduct reports whether the expression is a multiplication of floats, not a constant, bare, in
+// parentheses or negated, as often as it is, which arm64 fuses alike.
 func (s *sums) isProduct(expression ast.Expr) bool {
-	product, ok := ast.Unparen(expression).(*ast.BinaryExpr)
+	product, ok := s.unnegated(expression).(*ast.BinaryExpr)
 
 	return ok && product.Op == token.MUL && s.isFloat(product) && s.pass.TypesInfo.Types[product].Value == nil
+}
+
+// unnegated returns the expression within every parenthesis and unary minus around it.
+func (s *sums) unnegated(expression ast.Expr) ast.Expr {
+	for {
+		expression = ast.Unparen(expression)
+		negated, ok := expression.(*ast.UnaryExpr)
+		if !ok || negated.Op != token.SUB {
+			return expression
+		}
+		expression = negated.X
+	}
 }
 
 // isFloat reports whether the expression is of a floating-point type.
