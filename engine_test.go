@@ -575,7 +575,7 @@ func startWith(t *testing.T, config engine.Config, scene engine.Scene) *game {
 	e, err := engine.New(config, setup(scene), driver.Features{})
 	assert.NoError(t, err)
 
-	return &game{Driver: headless.New(), t: t, engine: e}
+	return &game{Driver: screened(), t: t, engine: e}
 }
 
 // startWatched returns the game that starts with the scene, its frames a tick long and watched by
@@ -585,7 +585,16 @@ func startWatched(t *testing.T, watcher engine.FrameWatcher, scene engine.Scene)
 	e, err := engine.New(engine.Config{}, watching(watcher, scene), driver.Features{})
 	assert.NoError(t, err)
 
-	return &game{Driver: headless.New(), t: t, engine: e}
+	return &game{Driver: screened(), t: t, engine: e}
+}
+
+// screened returns a headless driver of a screen of a few pixels, so what a frame draws on it
+// reaches the frame.
+func screened() *headless.Driver {
+	d := headless.New()
+	d.Input.Screen = geom.Sz(64, 64)
+
+	return d
 }
 
 func setup(scene engine.Scene) engine.Setup {

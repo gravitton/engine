@@ -9,11 +9,12 @@ import (
 )
 
 // canvas fills the frame of a case, naming the textures it creates after those of the cases
-// before it.
+// before it, and keeping the targets it created.
 type canvas struct {
-	frame  *driver.Frame
-	screen geom.Size[int]
-	next   *draw.TextureID
+	frame   *driver.Frame
+	screen  geom.Size[int]
+	next    *draw.TextureID
+	targets *[]draw.Texture
 }
 
 // create asks for a texture of the size and returns its ID.
@@ -28,6 +29,7 @@ func (c *canvas) create(size geom.Size[int]) draw.TextureID {
 func (c *canvas) createTarget(size geom.Size[int]) draw.TextureID {
 	*c.next++
 	c.frame.Creates = append(c.frame.Creates, driver.Create{Texture: *c.next, Size: size, Target: true})
+	*c.targets = append(*c.targets, draw.Texture{ID: *c.next, Size: size, Target: true})
 
 	return *c.next
 }
@@ -64,7 +66,7 @@ func (c *canvas) clearTarget(target draw.TextureID, fill color.RGBA) {
 // quad is a box of a target, the screen where it is zero, drawn from a box of a texture in one
 // color, or fading from it on the left to transparent on the right, as two triangles, after a
 // number of vertices its draw spans and none of its indices name, sampled, changed, blended and
-// clipped as given.
+// clipped as given, the whole target for the zero clip.
 type quad struct {
 	target  draw.TextureID
 	box     geom.Box[float32]
@@ -77,11 +79,17 @@ type quad struct {
 	filter  draw.Filter
 	effect  draw.Effect
 	blend   draw.Blend
-	clip    geom.Box[int]
+	clip    draw.Clip
 }
 
-// quad draws the quad, its triangles clockwise on screen, or counter-clockwise when reversed.
+// quad draws the quad, its triangles clockwise on screen, or counter-clockwise when reversed, and
+// nothing where its clip leaves none of its target.
 func (c *canvas) quad(q quad) {
+	clip, drawn := c.clip(q)
+	if !drawn {
+		return
+	}
+
 	first := uint32(len(c.frame.Vertices))
 	c.frame.Vertices = append(c.frame.Vertices, make([]driver.Vertex, q.after)...)
 	corners := [4][2]geom.Point[float32]{
@@ -111,9 +119,29 @@ func (c *canvas) quad(q quad) {
 		Filter:   q.filter,
 		Effect:   q.effect,
 		Blend:    q.blend,
-		Clip:     q.clip,
+		Clip:     clip,
 		Vertices: driver.Span{First: first, Count: uint32(q.after) + 4},
 		Indices:  driver.Span{First: uint32(len(c.frame.Indices)), Count: 6},
 	})
 	c.frame.Indices = append(c.frame.Indices, indices[:]...)
+}
+
+// clip returns the box of the clip of the quad cut to its target, the whole target for the zero
+// clip, as the contract promises a driver, and false where it leaves no pixel of the target.
+func (c *canvas) clip(q quad) (geom.Box[int], bool) {
+	box, _ := q.clip.ClipBox(geom.BoxFromSize(c.size(q.target))).Box()
+
+	return box, box.Size().IsPositive()
+}
+
+// size returns the size of the target, the screen's for the zero ID and for a texture the cases did
+// not create as a target.
+func (c *canvas) size(target draw.TextureID) geom.Size[int] {
+	for _, texture := range *c.targets {
+		if texture.ID == target {
+			return texture.Size
+		}
+	}
+
+	return c.screen
 }

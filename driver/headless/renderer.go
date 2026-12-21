@@ -157,7 +157,7 @@ func (r *renderer) current(t texture) texture {
 // pass draws the triangles of the indices of the vertices from the texture into the surface by the
 // sampling, effect, blend and clip of the run.
 func (r *renderer) pass(into surface, from texture, run driver.Draw, vertices []driver.Vertex, indices []uint16) {
-	p := pass{into: into, from: from, run: run, within: into.clip(run.Clip)}
+	p := pass{into: into, from: from, run: run, within: run.Clip}
 	for i := 0; i+2 < len(indices); i += 3 {
 		p.triangle([3]driver.Vertex{vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]})
 	}
@@ -278,18 +278,6 @@ func (s surface) fill(color [4]float64) {
 	}
 }
 
-// clip returns the box of the pixels of the surface within the clip, all of them for the zero
-// clip, and one of no area for a clip of none or past the surface.
-func (s surface) clip(clip geom.Box[int]) geom.Box[int] {
-	if clip.IsZero() {
-		return geom.BoxFromSize(s.size)
-	}
-
-	within, _ := clip.ClipBox(geom.BoxFromSize(s.size))
-
-	return within
-}
-
 // set writes the color into the pixel at the offset, rounded to bytes.
 func (s surface) set(offset int, color [4]float64) {
 	for i, channel := range color {
@@ -298,7 +286,7 @@ func (s surface) set(offset int, color [4]float64) {
 }
 
 // pass is one draw into a surface: its texture, its sampling, effect and blend, and the box of
-// pixels its clip leaves of the surface.
+// pixels of its clip.
 type pass struct {
 	into   surface
 	from   texture

@@ -1,9 +1,5 @@
 package draw
 
-import (
-	geom "github.com/gravitton/geometry"
-)
-
 // Style is how a sprite or a path draws. Its zero value draws untinted and unchanged over the whole
 // target, at order 0, a sprite taking the texel each of its points lies in.
 type Style struct {
@@ -18,8 +14,6 @@ type Style struct {
 	Effect Effect
 	// Blend combines what is drawn with the target beneath it.
 	Blend Blend
-	// Clip is the box of the target drawn within, in its points, or the texels of a canvas, whatever
-	// the transform or the camera; the zero box is the whole target, and a box of no area draws
-	// nothing.
-	Clip geom.Box[int]
+	// Clip is the part of the target drawn within, the whole target for the zero clip.
+	Clip Clip
 }

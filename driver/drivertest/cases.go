@@ -407,38 +407,25 @@ func cases() []testCase {
 			},
 		},
 		{
-			name: "a draw is limited to its clip, the part of it past the target cut off",
+			name: "a draw is limited to its clip",
 			frames: []func(c *canvas){func(c *canvas) {
-				c.quad(quad{box: box(0, 0, 64, 16), color: red, clip: geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16))})
-				c.quad(quad{box: box(0, 32, 64, 48), color: green, clip: geom.Bx(geom.Pt(-16, 24), geom.Pt(8, 40))})
+				c.quad(quad{box: box(0, 0, 64, 16), color: red, clip: draw.ClipTo(geom.Bx(geom.Pt(16, 0), geom.Pt(32, 16)))})
+				c.quad(quad{box: box(0, 32, 64, 48), color: green, clip: draw.ClipTo(geom.Bx(geom.Pt(0, 36), geom.Pt(8, 40)))})
 			}},
 			check: func(p *pixels) {
 				p.expect("before the clip", 8, 8, black)
 				p.expect("within the clip", 24, 8, red)
 				p.expect("after the clip", 40, 8, black)
-				p.expect("within a clip reaching past the screen", 4, 36, green)
-				p.expect("beside a clip reaching past the screen", 12, 36, black)
-				p.expect("below a clip reaching past the screen", 4, 44, black)
-			},
-		},
-		{
-			name: "a clip of no area draws nothing",
-			frames: []func(c *canvas){func(c *canvas) {
-				c.clear(blue)
-				c.quad(quad{box: box(0, 0, 32, 16), color: red, clip: geom.Box[int]{Min: geom.Pt(16, 0), Max: geom.Pt(16, 16)}})
-				c.quad(quad{box: box(32, 0, 64, 16), color: red, clip: geom.Box[int]{Min: geom.Pt(56, 16), Max: geom.Pt(40, 0)}})
-			}},
-			check: func(p *pixels) {
-				p.expect("a clip of no width", 15, 8, blue)
-				p.expect("a clip of no width, after it", 16, 8, blue)
-				p.expect("a clip of its corners swapped", 48, 8, blue)
+				p.expect("within a clip at the edge of the screen", 4, 38, green)
+				p.expect("beside a clip at the edge of the screen", 12, 38, black)
+				p.expect("above a clip at the edge of the screen", 4, 34, black)
 			},
 		},
 		{
 			name: "a clip of a draw into a target is in the pixels of the target, from its top-left",
 			frames: []func(c *canvas){func(c *canvas) {
 				target := c.createTarget(geom.Sz(4, 4))
-				c.quad(quad{target: target, box: box(0, 0, 4, 4), color: red, clip: geom.Bx(geom.Pt(0, 0), geom.Pt(2, 1))})
+				c.quad(quad{target: target, box: box(0, 0, 4, 4), color: red, clip: draw.ClipTo(geom.Bx(geom.Pt(0, 0), geom.Pt(2, 1)))})
 				c.quad(quad{texture: target, box: box(0, 0, 32, 32), texels: box(0, 0, 4, 4), color: white})
 			}},
 			check: func(p *pixels) {

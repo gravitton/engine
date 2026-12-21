@@ -148,11 +148,7 @@ func (r *renderer) draw(screen *ebiten.Image, frame *driver.Frame) {
 			continue
 		}
 
-		into, drawn = r.clip(into, run.Clip)
-		if !drawn {
-			continue
-		}
-
+		into = r.clip(into, run.Clip)
 		r.vertices = r.appendVertices(r.vertices[:0], frame.Vertices[run.Vertices.First:run.Vertices.First+run.Vertices.Count], run.Texture == 0)
 		r.drawTriangles(into, frame.Indices[run.Indices.First:run.Indices.First+run.Indices.Count], texture, run)
 	}
@@ -181,19 +177,9 @@ func (r *renderer) drawTriangles(into *ebiten.Image, indices []uint16, texture *
 	into.DrawTriangles(r.vertices, indices, texture, &r.options)
 }
 
-// clip returns the part of the image within the clip, the whole image for the zero clip, and false
-// where the clip leaves none of it.
-func (r *renderer) clip(into *ebiten.Image, clip geom.Box[int]) (*ebiten.Image, bool) {
-	if clip.IsZero() {
-		return into, true
-	}
-
-	within := image.Rectangle{Min: image.Pt(clip.Min.XY()), Max: image.Pt(clip.Max.XY())}.Intersect(into.Bounds())
-	if within.Empty() {
-		return nil, false
-	}
-
-	return into.SubImage(within).(*ebiten.Image), true
+// clip returns the part of the image within the clip.
+func (r *renderer) clip(into *ebiten.Image, clip geom.Box[int]) *ebiten.Image {
+	return into.SubImage(image.Rectangle{Min: image.Pt(clip.Min.XY()), Max: image.Pt(clip.Max.XY())}).(*ebiten.Image)
 }
 
 // blend returns the blend as Ebitengine takes it, and its zero blend, the source over the

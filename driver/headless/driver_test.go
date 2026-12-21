@@ -110,7 +110,7 @@ func TestDriver_Step(t *testing.T) {
 				driver.Vertex{Position: geom.Pt[float32](1, 1), Color: color.RGBA{A: 255}},
 			)
 			frame.Indices = append(frame.Indices, 0, 1, 1)
-			frame.Draws = append(frame.Draws, driver.Draw{Vertices: driver.Span{Count: 2}, Indices: driver.Span{Count: 3}})
+			frame.Draws = append(frame.Draws, driver.Draw{Clip: geom.BoxFromSize(geom.Sz(1, 1)), Vertices: driver.Span{Count: 2}, Indices: driver.Span{Count: 3}})
 			frame.Capture = true
 		}), 1))
 		assert.Equal(t, d.Input.Screenshot.Pixels, []byte{0, 0, 0, 0})
@@ -303,7 +303,7 @@ func sum(numbers []int) int {
 }
 
 // quad draws the whole of the texture into the whole of the target, or the column of the screen
-// for the zero target, one pixel wide, in the color.
+// for the zero target, one pixel wide, in the color, clipped to the pixel it covers.
 func quad(frame *driver.Frame, target, texture draw.TextureID, column float32, tint color.RGBA) {
 	first := uint32(len(frame.Vertices))
 	for _, corner := range [4]geom.Point[float32]{geom.Pt[float32](0, 0), geom.Pt[float32](1, 0), geom.Pt[float32](1, 1), geom.Pt[float32](0, 1)} {
@@ -311,7 +311,8 @@ func quad(frame *driver.Frame, target, texture draw.TextureID, column float32, t
 	}
 	indices := uint32(len(frame.Indices))
 	frame.Indices = append(frame.Indices, 0, 1, 2, 0, 2, 3)
-	frame.Draws = append(frame.Draws, driver.Draw{Target: target, Texture: texture, Vertices: driver.Span{First: first, Count: 4}, Indices: driver.Span{First: indices, Count: 6}})
+	clip := geom.Bx(geom.Pt(int(column), 0), geom.Pt(int(column)+1, 1))
+	frame.Draws = append(frame.Draws, driver.Draw{Target: target, Texture: texture, Clip: clip, Vertices: driver.Span{First: first, Count: 4}, Indices: driver.Span{First: indices, Count: 6}})
 }
 
 // painter is a handler that fills every frame, reset, with its function.

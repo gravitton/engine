@@ -6,6 +6,7 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
@@ -88,7 +89,7 @@ func TestScroll_Arrange(t *testing.T) {
 		clip := boundsOf(t, g, root, scroll).Int()
 		assert.NotEmpty(t, g.Commands())
 		for _, command := range g.Commands() {
-			assert.Equal(t, command.Style.Clip, clip)
+			assert.Equal(t, command.Style.Clip, draw.ClipTo(clip))
 		}
 	})
 	t.Run("draws nothing of a scroll within another it lies beyond", func(t *testing.T) {

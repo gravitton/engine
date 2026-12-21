@@ -112,6 +112,6 @@ func (s *scene) Draw(screen *engine.Screen, alpha float64) {
 	for i, light := range m.lights {
 		at := center.Add(geom.VectorFromAngle(turned+float64(i)*2*math.Pi/3, orbit))
 		transform := geom.TranslationMatrix(at.XY()).Scale(scale, scale)
-		screen.Draw(s.glow.Sprite(), transform, draw.Style{Tint: light, Filter: filter, Effect: effect, Blend: m.blend, Clip: clip})
+		screen.Draw(s.glow.Sprite(), transform, draw.Style{Tint: light, Filter: filter, Effect: effect, Blend: m.blend, Clip: draw.ClipTo(clip)})
 	}
 }

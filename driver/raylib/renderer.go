@@ -241,9 +241,10 @@ func (r *renderer) drawTriangles(frame *driver.Frame, screen geom.Size[int]) {
 		bound = run.Target
 
 		texture, created := r.texture(run.Texture)
-		if !created || !r.clip(run.Clip, run.Target, screen) {
+		if !created {
 			continue
 		}
+		r.clip(run.Clip, run.Target, screen)
 
 		r.blend(run.Blend)
 		r.uniform[0] = float32(run.Effect.Desaturation)
@@ -281,30 +282,16 @@ func (r *renderer) blend(blend draw.Blend) {
 }
 
 // clip limits the draws that follow to the pixels of the target within the clip, the screen of the
-// size for the zero ID, its whole for the zero clip, and reports false where the clip leaves none
-// of it. The rows of the screen's framebuffer count from its bottom, and a target's from its top,
-// since it is drawn into upside down.
-func (r *renderer) clip(clip geom.Box[int], target draw.TextureID, screen geom.Size[int]) bool {
-	if clip.IsZero() {
-		rl.DisableScissorTest()
-
-		return true
-	}
-
+// size for the zero ID. The rows of the screen's framebuffer count from its bottom, and a target's
+// from its top, since it is drawn into upside down.
+func (r *renderer) clip(clip geom.Box[int], target draw.TextureID, screen geom.Size[int]) {
 	size, _ := r.extent(target, screen)
-	within, ok := clip.ClipBox(geom.BoxFromSize(size))
-	if !ok || !within.Size().IsPositive() {
-		return false
-	}
-
-	row := size.Height - within.Max.Y
+	row := size.Height - clip.Max.Y
 	if target != 0 {
-		row = within.Min.Y
+		row = clip.Min.Y
 	}
 	rl.EnableScissorTest()
-	rl.Scissor(int32(within.Min.X), int32(row), int32(within.Width()), int32(within.Height()))
-
-	return true
+	rl.Scissor(int32(clip.Min.X), int32(row), int32(clip.Width()), int32(clip.Height()))
 }
 
 // into draws into the target, the screen of the size for the zero ID, through the shader, and

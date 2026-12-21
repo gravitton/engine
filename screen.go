@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"slices"
 
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
@@ -31,6 +32,7 @@ type Screen struct {
 	scale       float64
 	layer       uint32
 	projections []projection
+	targets     []draw.Texture
 	paths       render.Paths
 }
 
@@ -105,6 +107,10 @@ func (s *Screen) Annotate(text string, count int) {
 func (s *Screen) Canvas(texture draw.Texture) Canvas {
 	if !texture.Target {
 		panic(errors.Wrap(ErrNotTarget).WithField("texture", texture.ID))
+	}
+
+	if !slices.Contains(s.targets, texture) {
+		s.targets = append(s.targets, texture)
 	}
 
 	return Canvas{projection: s.project(texture, geom.IdentityMatrix[float64]())}
@@ -193,8 +199,8 @@ func (s *Screen) project(target draw.Texture, matrix geom.Matrix[float64]) *proj
 }
 
 // reset empties the screen, keeping its capacity, for a screen of the size in points, each the
-// scale of pixels wide.
-func (s *Screen) reset(size geom.Size[int], scale float64) {
+// scale of pixels wide, and of the pixels given.
+func (s *Screen) reset(size, pixels geom.Size[int], scale float64) {
 	s.drawing.clears = s.drawing.clears[:0]
 	s.drawing.commands = s.drawing.commands[:0]
 	s.drawing.shapes = s.drawing.shapes[:0]
@@ -202,6 +208,7 @@ func (s *Screen) reset(size geom.Size[int], scale float64) {
 	s.size, s.scale = size, scale
 	s.layer = 0
 	s.projections = s.projections[:0]
+	s.targets = append(s.targets[:0], draw.Texture{Size: pixels})
 	s.paths.Reset()
 }
 
@@ -213,7 +220,7 @@ func (s *Screen) raise() {
 
 // flush moves what the screen recorded into the frame through the renderer.
 func (s *Screen) flush(renderer *render.Renderer, frame *driver.Frame) {
-	renderer.Flush(s.drawing.clears, s.drawing.commands, s.drawing.shapes, s.scale, frame)
+	renderer.Flush(s.drawing.clears, s.drawing.commands, s.drawing.shapes, s.targets, s.scale, frame)
 }
 
 // Canvas is a target texture recorded onto through the screen in one frame: drawn into in its

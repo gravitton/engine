@@ -252,7 +252,8 @@ for cell := range level.All() {
 The style also says how a sprite or a path lands on what is beneath it: its filter reads the
 texels of a sprite drawn larger than its texture by the nearest or blended between them; its effect
 changes its colors as they land; its blend draws it over, adds it, as light, or multiplies, as a
-shadow; and its clip is a box of the target, in points, it is drawn within, whatever its transform:
+shadow; and its clip is a box of the target, in points, it is drawn within, whatever its transform,
+the whole target where it has none:
 
 ```go
 screen.Draw(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 10), draw.Style{
@@ -260,7 +261,7 @@ screen.Draw(glow.Sprite(), geom.TranslationMatrix[float64](200, 100).Scale(10, 1
 	Filter: draw.FilterLinear,
 	Effect: draw.Effect{Desaturation: 0.5},
 	Blend:  draw.BlendAdd,
-	Clip:   geom.Bx(geom.Pt(100, 50), geom.Pt(300, 150)),
+	Clip:   draw.ClipTo(geom.Bx(geom.Pt(100, 50), geom.Pt(300, 150))),
 })
 ```
 

@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/gravitton/engine/draw"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -219,13 +220,13 @@ func (e entry) shows(point geom.Point[float64]) bool {
 	return !e.clipped || e.clip.Contains(point)
 }
 
-// clipOf returns the clip of the entry in whole points, the zero box for none.
-func (e entry) clipOf() geom.Box[int] {
+// clipOf returns the clip of the entry in whole points, the whole target for none.
+func (e entry) clipOf() draw.Clip {
 	if !e.clipped {
-		return geom.Box[int]{}
+		return draw.Clip{}
 	}
 
-	return e.clip.Int()
+	return draw.ClipTo(e.clip.Int())
 }
 
 // isHidden reports whether the entry is clipped to no area at all.

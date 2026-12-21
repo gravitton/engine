@@ -13,7 +13,7 @@ type Painter struct {
 	target engine.Target
 	theme  *Theme
 	order  int32
-	clip   geom.Box[int]
+	clip   draw.Clip
 }
 
 // Theme returns the theme of the root.
@@ -35,21 +35,7 @@ func (p *Painter) Style(tint draw.Color) draw.Style {
 // the widget drawn is in, which hides all where they share nothing.
 func (p *Painter) StyleWithin(tint draw.Color, bounds geom.Box[float64]) draw.Style {
 	style := p.Style(tint)
-	inside := bounds.Int()
-	if p.clip.IsZero() {
-		style.Clip = inside
-
-		return style
-	}
-
-	common, ok := p.clip.ClipBox(inside)
-	if !ok {
-		style.Clip = geom.BoxFromMin(inside.Min.AddXY(1, 1), geom.Size[int]{})
-
-		return style
-	}
-
-	style.Clip = common
+	style.Clip = p.clip.ClipBox(bounds.Int())
 
 	return style
 }

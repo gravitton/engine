@@ -595,7 +595,7 @@ func (e *Engine) isEnded() bool {
 // clips the ticks played and the statistics of the frame.
 func (e *Engine) present(input *driver.Input, frame *driver.Frame) {
 	e.phase.drawing = true
-	e.screen.reset(e.points(input), e.scale(input))
+	e.screen.reset(e.points(input), input.Screen, e.scale(input))
 	e.scenes.draw(&e.screen, e.clock.Alpha())
 
 	e.plays = e.audio.played(e.plays)

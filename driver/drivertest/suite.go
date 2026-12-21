@@ -31,6 +31,7 @@ type suite struct {
 	quit     bool
 	late     int
 	next     draw.TextureID
+	targets  []draw.Texture
 	mixes    atomic.Int64
 	uneven   atomic.Int64
 }
@@ -57,7 +58,7 @@ func (s *suite) Frame(input *driver.Input, frame *driver.Frame) error {
 	}
 
 	frames := s.cases[index].frames
-	frames[s.step](&canvas{frame: frame, screen: input.Screen, next: &s.next})
+	frames[s.step](&canvas{frame: frame, screen: input.Screen, next: &s.next, targets: &s.targets})
 	s.step++
 	frame.Capture = s.step == len(frames)
 

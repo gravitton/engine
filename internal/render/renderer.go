@@ -33,13 +33,17 @@ type Renderer struct {
 	scale     float64
 	pixels    geom.Matrix[float32]
 	shapes    []draw.Shape
+	targets   []draw.Texture
 }
 
 // Flush appends the clears, premultiplied, and the triangles of the commands to the frame, keeping
 // what it holds. The commands map onto their targets: the screen of points, each scale pixels of
-// the frame wide, or a target in its texels. The clip of a command is mapped alike, onto the pixels
-// of the screen whose centers lie in it, and a command whose clip holds no pixel draws nothing; its
-// desaturation is clamped to one and below to zero, NaN read as zero.
+// the frame wide, or a target in its texels, each of the size the targets give, the screen in its
+// pixels for the zero ID. The clip of a command is mapped alike, onto the pixels of the screen
+// whose centers lie in it, and cut to its target, the whole target for the zero clip, so every draw
+// is clipped to a box of pixels within its target; a command whose clip holds no pixel, or whose
+// target the targets do not give, draws nothing. Its desaturation is clamped to one and below to
+// zero, NaN read as zero.
 //
 // The clears keep the order given. The commands into targets come first, those of a target
 // together, the targets in the order their first command was given, and the screen's last; within a
@@ -54,9 +58,9 @@ type Renderer struct {
 // over a pixel, as faint as it is thinner. A transform that collapses the path draws nothing of it.
 // A contour too large for one draw goes on into the next, each copying the vertices its triangles
 // use.
-func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, shapes []draw.Shape, scale float64, frame *driver.Frame) {
+func (r *Renderer) Flush(clears []draw.Clear, commands []draw.Command, shapes []draw.Shape, targets []draw.Texture, scale float64, frame *driver.Frame) {
 	r.scale, r.pixels = scale, geom.ScaleMatrix(float32(scale), float32(scale))
-	r.shapes = shapes
+	r.shapes, r.targets = shapes, targets
 	for _, c := range clears {
 		frame.Clears = append(frame.Clears, driver.Clear{Target: c.Target, Color: r.premultiplied(c.Color)})
 	}
@@ -127,20 +131,33 @@ func (r *Renderer) runFor(command *draw.Command) (driver.Draw, bool) {
 	return run, drawn
 }
 
-// clip returns the clip of the command in the pixels of its target: as it is in the texels of a
-// target, and the pixels whose centers lie in it on the screen, and false where it holds none. The
-// zero clip, the whole target, is kept.
+// clip returns the clip of the command in the pixels of its target, cut to the target: as it is
+// in the texels of a target, and the pixels whose centers lie in it on the screen, the whole target
+// for the zero clip, and false where it holds none.
 func (r *Renderer) clip(command *draw.Command) (geom.Box[int], bool) {
-	clip := command.Style.Clip
-	if clip.IsZero() {
-		return clip, true
+	target := geom.BoxFromSize(r.size(command.Target))
+	clip, bounded := command.Style.Clip.Box()
+	if !bounded {
+		return target, target.Size().IsPositive()
 	}
 
 	if command.Target == 0 {
 		clip = geom.Box[int]{Min: r.pixel(clip.Min), Max: r.pixel(clip.Max)}
 	}
+	within, shared := clip.ClipBox(target)
 
-	return clip, clip.Size().IsPositive()
+	return within, shared && within.Size().IsPositive()
+}
+
+// size returns the size of the target the targets give, none for one they do not.
+func (r *Renderer) size(target draw.TextureID) geom.Size[int] {
+	for _, texture := range r.targets {
+		if texture.ID == target {
+			return texture.Size
+		}
+	}
+
+	return geom.Size[int]{}
 }
 
 // pixel returns the first pixel of the screen, on each axis, whose center lies at or past the

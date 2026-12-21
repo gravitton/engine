@@ -38,7 +38,7 @@ func TestTextField_Draw(t *testing.T) {
 		inner := boundsOf(t, g, root, field).Inset(geom.PadU(4.0)).Int()
 		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Annotations(), g.Commands())), []string{"Hi"})
 		assert.Contains(t, tints(g.Commands()), normalText)
-		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, inner)
+		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, draw.ClipTo(inner))
 	})
 	t.Run("draws the caret while it has the focus alone", func(t *testing.T) {
 		field := &ui.TextField{Text: "Hi", Width: 100}
@@ -82,7 +82,7 @@ func TestTextField_Draw(t *testing.T) {
 		g, root := start(t, centered(scroll))
 
 		g.Step(1)
-		clip := g.Commands()[len(g.Commands())-1].Style.Clip
+		clip, _ := g.Commands()[len(g.Commands())-1].Style.Clip.Box()
 		assert.Equal(t, clip.Max.Y, boundsOf(t, g, root, scroll).Int().Max.Y)
 	})
 	t.Run("draws nothing of its text where it lies beyond the scroll it is in", func(t *testing.T) {
@@ -91,8 +91,8 @@ func TestTextField_Draw(t *testing.T) {
 		g, _ := start(t, centered(scroll))
 
 		g.Step(1)
-		last := g.Commands()[len(g.Commands())-1]
-		assert.Equal(t, last.Style.Clip.Width(), 0)
+		clip, _ := g.Commands()[len(g.Commands())-1].Style.Clip.Box()
+		assert.Equal(t, clip.Width(), 0)
 	})
 }
 

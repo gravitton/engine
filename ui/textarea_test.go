@@ -38,7 +38,7 @@ func TestTextArea_Draw(t *testing.T) {
 		inner := boundsOf(t, g, root, area).Inset(geom.PadU(4.0)).Int()
 		assert.Equal(t, slices.Collect(root.Theme.TextField.Font.Texts(g.Annotations(), g.Commands())), []string{"one", "two", "three"})
 		assert.Contains(t, tints(g.Commands()), normalText)
-		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, inner)
+		assert.Equal(t, g.Commands()[len(g.Commands())-1].Style.Clip, draw.ClipTo(inner))
 	})
 	t.Run("draws the caret while it has the focus alone", func(t *testing.T) {
 		area := &ui.TextArea{Text: "Hi", Size: geom.Sz(100.0, 40)}

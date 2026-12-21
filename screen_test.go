@@ -145,7 +145,7 @@ func TestScreen_Sprite(t *testing.T) {
 		assert.Equal(t, g.Frame.Vertices[2].Position, geom.Pt[float32](11, 2))
 	})
 	t.Run("is drawn by its style, its clip in the pixels of the scale", func(t *testing.T) {
-		style := draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))}
+		style := draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: draw.ClipTo(geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4)))}
 		g := start(t, sceneFunc(func(screen *engine.Screen) {
 			screen.Draw(unit, at(10), style)
 		}))

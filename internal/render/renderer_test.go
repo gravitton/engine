@@ -17,7 +17,7 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("appends to what the frame holds", func(t *testing.T) {
 		var renderer render.Renderer
 		frame := driver.Frame{Clears: []driver.Clear{{Color: darkPremultiplied}}}
-		renderer.Flush([]draw.Clear{{Color: faint}}, nil, nil, 1, &frame)
+		renderer.Flush([]draw.Clear{{Color: faint}}, nil, nil, textures, 1, &frame)
 
 		assert.Equal(t, frame.Clears, []driver.Clear{{Color: darkPremultiplied}, {Color: faintPremultiplied}})
 	})
@@ -132,13 +132,13 @@ func TestRenderer_Flush(t *testing.T) {
 	t.Run("runs the sprites in one draw of two triangles each", func(t *testing.T) {
 		frame := flushed(nil, sprite(draw.Command{Sprite: unit, Transform: at(0)}), sprite(draw.Command{Sprite: unit, Transform: at(1)}))
 
-		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
+		assert.Equal(t, frame.Draws, []driver.Draw{{Clip: screen, Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
 		assert.Equal(t, frame.Indices, []uint16{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7})
 	})
 	t.Run("runs the sprites of one texture in one draw of it", func(t *testing.T) {
 		frame := flushed(nil, sprite(draw.Command{Sprite: sheet.Sprite(), Transform: at(0)}), sprite(draw.Command{Sprite: sheet.Sprite(), Transform: at(1)}))
 
-		assert.Equal(t, frame.Draws, []driver.Draw{{Texture: 1, Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
+		assert.Equal(t, frame.Draws, []driver.Draw{{Texture: 1, Clip: screen, Vertices: driver.Span{Count: 8}, Indices: driver.Span{Count: 12}}})
 	})
 	t.Run("starts a draw where the texture changes, keeping the order", func(t *testing.T) {
 		frame := flushed(nil,
@@ -148,9 +148,9 @@ func TestRenderer_Flush(t *testing.T) {
 		)
 
 		assert.Equal(t, frame.Draws, []driver.Draw{
-			{Texture: 1, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
-			{Texture: 2, Vertices: driver.Span{First: 4, Count: 4}, Indices: driver.Span{First: 6, Count: 6}},
-			{Texture: 1, Vertices: driver.Span{First: 8, Count: 4}, Indices: driver.Span{First: 12, Count: 6}},
+			{Texture: 1, Clip: screen, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
+			{Texture: 2, Clip: screen, Vertices: driver.Span{First: 4, Count: 4}, Indices: driver.Span{First: 6, Count: 6}},
+			{Texture: 1, Clip: screen, Vertices: driver.Span{First: 8, Count: 4}, Indices: driver.Span{First: 12, Count: 6}},
 		})
 	})
 	t.Run("starts a draw where the vertices of one are full", func(t *testing.T) {
@@ -161,8 +161,8 @@ func TestRenderer_Flush(t *testing.T) {
 		frame := flushed(nil, commands...)
 
 		assert.Equal(t, frame.Draws, []driver.Draw{
-			{Vertices: driver.Span{Count: 1 << 16}, Indices: driver.Span{Count: 6 << 14}},
-			{Vertices: driver.Span{First: 1 << 16, Count: 4}, Indices: driver.Span{First: 6 << 14, Count: 6}},
+			{Clip: screen, Vertices: driver.Span{Count: 1 << 16}, Indices: driver.Span{Count: 6 << 14}},
+			{Clip: screen, Vertices: driver.Span{First: 1 << 16, Count: 4}, Indices: driver.Span{First: 6 << 14, Count: 6}},
 		})
 		assert.Equal(t, frame.Indices[len(frame.Indices)-6:], []uint16{0, 1, 2, 0, 2, 3})
 	})
@@ -175,6 +175,7 @@ func TestRenderer_Flush(t *testing.T) {
 			Filter:   draw.FilterLinear,
 			Effect:   draw.Effect{Desaturation: 0.25},
 			Blend:    draw.BlendMultiply,
+			Clip:     screen,
 			Vertices: driver.Span{Count: 4},
 			Indices:  driver.Span{Count: 6},
 		}})
@@ -193,7 +194,7 @@ func TestRenderer_Flush(t *testing.T) {
 			sprite(draw.Command{Sprite: unit, Transform: at(2), Style: draw.Style{Order: 1, Blend: draw.BlendAdd}}),
 			filled(square, draw.Command{Transform: at(3), Style: draw.Style{Order: 1, Blend: draw.BlendAdd}}),
 			sprite(draw.Command{Sprite: unit, Transform: at(4), Style: draw.Style{Order: 1, Filter: draw.FilterLinear}}),
-			sprite(draw.Command{Sprite: unit, Transform: at(5), Style: draw.Style{Order: 1, Clip: geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8))}}),
+			sprite(draw.Command{Sprite: unit, Transform: at(5), Style: draw.Style{Order: 1, Clip: draw.ClipTo(geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8)))}}),
 			sprite(draw.Command{Sprite: unit, Transform: at(6), Style: draw.Style{Order: 1, Effect: draw.Effect{Desaturation: 1}}}),
 		)
 
@@ -201,27 +202,41 @@ func TestRenderer_Flush(t *testing.T) {
 	})
 	t.Run("keeps the clip of a target in its texels, whatever the scale", func(t *testing.T) {
 		clip := geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))
-		frame := flushedAt(1.5, nil, sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: clip}}))
+		frame := flushedAt(1.5, nil, sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(clip)}}))
 
 		assert.Equal(t, frame.Draws[0].Clip, clip)
 	})
 	t.Run("maps the clip of the screen onto the pixels whose centers lie in it", func(t *testing.T) {
-		clip := geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4))
+		clip := draw.ClipTo(geom.Bx(geom.Pt(1, 2), geom.Pt(3, 4)))
 
 		assert.Equal(t, flushedAt(2, nil, sprite(draw.Command{Sprite: unit, Style: draw.Style{Clip: clip}})).Draws[0].Clip, geom.Bx(geom.Pt(2, 4), geom.Pt(6, 8)))
 		assert.Equal(t, flushedAt(1.5, nil, sprite(draw.Command{Sprite: unit, Style: draw.Style{Clip: clip}})).Draws[0].Clip, geom.Bx(geom.Pt(1, 3), geom.Pt(4, 6)))
 	})
-	t.Run("keeps the zero clip, the whole target", func(t *testing.T) {
-		assert.Equal(t, flushedAt(1.5, nil, sprite(draw.Command{Sprite: unit})).Draws[0].Clip, geom.Box[int]{})
+	t.Run("clips the zero clip to the whole target, the screen in its pixels", func(t *testing.T) {
+		frame := flushedAt(1.5, nil, sprite(draw.Command{Sprite: unit}), sprite(draw.Command{Target: 7, Sprite: unit}))
+
+		assert.Equal(t, clips(frame), []geom.Box[int]{geom.BoxFromSize(geom.Sz(16, 16)), screen})
 	})
-	t.Run("draws nothing of a command whose clip holds no pixel", func(t *testing.T) {
+	t.Run("cuts a clip reaching past its target to the target", func(t *testing.T) {
+		frame := flushed(nil,
+			sprite(draw.Command{Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(geom.Bx(geom.Pt(-4, -4), geom.Pt(100, 8)))}}),
+			sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(geom.Bx(geom.Pt(8, 8), geom.Pt(32, 32)))}}),
+		)
+
+		assert.Equal(t, clips(frame), []geom.Box[int]{geom.Bx(geom.Pt(8, 8), geom.Pt(16, 16)), geom.Bx(geom.Pt(0, 0), geom.Pt(64, 8))})
+	})
+	t.Run("draws nothing of a command whose clip holds no pixel of its target", func(t *testing.T) {
 		frame := flushedAt(0.25, nil,
-			sprite(draw.Command{Sprite: unit, Style: draw.Style{Clip: geom.Bx(geom.Pt(4, 4), geom.Pt(5, 5))}}),
-			filled(square, draw.Command{Style: draw.Style{Clip: geom.Box[int]{Min: geom.Pt(4, 0), Max: geom.Pt(4, 8)}}}),
-			sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: geom.Box[int]{Min: geom.Pt(8, 8), Max: geom.Pt(0, 0)}}}),
+			sprite(draw.Command{Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(geom.Bx(geom.Pt(4, 4), geom.Pt(5, 5)))}}),
+			filled(square, draw.Command{Style: draw.Style{Clip: draw.ClipTo(geom.Box[int]{Min: geom.Pt(4, 0), Max: geom.Pt(4, 8)})}}),
+			sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(geom.Box[int]{Min: geom.Pt(8, 8), Max: geom.Pt(0, 0)})}}),
+			sprite(draw.Command{Target: 7, Sprite: unit, Style: draw.Style{Clip: draw.ClipTo(geom.Bx(geom.Pt(20, 0), geom.Pt(24, 4)))}}),
 		)
 
 		assert.Equal(t, frame, driver.Frame{})
+	})
+	t.Run("draws nothing into a target the targets do not give", func(t *testing.T) {
+		assert.Equal(t, flushed(nil, sprite(draw.Command{Target: 9, Sprite: unit})), driver.Frame{})
 	})
 	t.Run("fills a convex contour as a fan from its first point, pulled in half a pixel", func(t *testing.T) {
 		frame := flushed(nil, filled(square, draw.Command{Transform: at(10)}))
@@ -310,7 +325,7 @@ func TestRenderer_Flush(t *testing.T) {
 			path.PointXY(10, 4)
 		}), draw.Command{Transform: at(0)}))
 
-		assert.Equal(t, frame.Draws, []driver.Draw{{Vertices: driver.Span{Count: 2 * 7}, Indices: driver.Span{Count: 9 + 6*7}}})
+		assert.Equal(t, frame.Draws, []driver.Draw{{Clip: screen, Vertices: driver.Span{Count: 2 * 7}, Indices: driver.Span{Count: 9 + 6*7}}})
 		assert.EqualDelta(t, coverage(frame), 12, 1)
 	})
 	t.Run("fills nothing of a contour enclosing no area", func(t *testing.T) {
@@ -332,8 +347,8 @@ func TestRenderer_Flush(t *testing.T) {
 		frame := flushed(nil, sprite(draw.Command{Sprite: sheet.Sprite(), Transform: at(0)}), filled(square, draw.Command{Transform: at(0), Style: draw.Style{Order: 1}}))
 
 		assert.Equal(t, frame.Draws, []driver.Draw{
-			{Texture: 1, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
-			{Vertices: driver.Span{First: 4, Count: 8}, Indices: driver.Span{First: 6, Count: 30}},
+			{Texture: 1, Clip: screen, Vertices: driver.Span{Count: 4}, Indices: driver.Span{Count: 6}},
+			{Clip: screen, Vertices: driver.Span{First: 4, Count: 8}, Indices: driver.Span{First: 6, Count: 30}},
 		})
 	})
 	t.Run("strokes an edge with a band of the width centred on it, its butt ends faded too", func(t *testing.T) {
@@ -500,7 +515,7 @@ func TestRenderer_Flush(t *testing.T) {
 		commands, shapes := recorded(
 			sprite(draw.Command{Sprite: unit, Transform: at(0), Style: draw.Style{Order: 1}}),
 			sprite(draw.Command{Sprite: unit, Transform: at(1)}),
-			sprite(draw.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8))}}),
+			sprite(draw.Command{Sprite: unit, Transform: at(1), Style: draw.Style{Filter: draw.FilterLinear, Effect: draw.Effect{Desaturation: 1}, Blend: draw.BlendAdd, Clip: draw.ClipTo(geom.Bx(geom.Pt(0, 0), geom.Pt(8, 8)))}}),
 			sprite(draw.Command{Target: 7, Sprite: unit, Transform: at(1)}),
 			filled(square, draw.Command{Target: 3, Transform: at(1)}),
 			filled(square, draw.Command{Transform: at(2)}),
@@ -512,7 +527,7 @@ func TestRenderer_Flush(t *testing.T) {
 		)
 		flush := func() {
 			frame.Reset()
-			renderer.Flush(clears, commands, shapes, 1, &frame)
+			renderer.Flush(clears, commands, shapes, textures, 1, &frame)
 		}
 		flush()
 
@@ -611,7 +626,7 @@ func benchmarkFlush(b *testing.B, drawing []drawn) {
 	var frame driver.Frame
 	for b.Loop() {
 		frame.Reset()
-		renderer.Flush(nil, commands, shapes, 1, &frame)
+		renderer.Flush(nil, commands, shapes, textures, 1, &frame)
 	}
 }
 
@@ -626,13 +641,23 @@ func flushedAt(scale float64, clears []draw.Clear, drawing ...drawn) driver.Fram
 	var renderer render.Renderer
 	var frame driver.Frame
 	commands, shapes := recorded(drawing...)
-	renderer.Flush(clears, commands, shapes, scale, &frame)
+	renderer.Flush(clears, commands, shapes, textures, scale, &frame)
 
 	return frame
 }
 
 func at(x float32) geom.Matrix[float32] {
 	return geom.TranslationMatrix[float32](x, 0)
+}
+
+// clips returns the clip of every draw of the frame.
+func clips(frame driver.Frame) []geom.Box[int] {
+	var result []geom.Box[int]
+	for _, run := range frame.Draws {
+		result = append(result, run.Clip)
+	}
+
+	return result
 }
 
 // firsts returns the first vertex of every draw of the frame.
@@ -739,6 +764,8 @@ var (
 	rounded = pathOf(func(path *draw.Path) {
 		path.Capsule(geom.Cap(geom.Pt(0.0, 0.0), geom.Pt(40.0, 0.0), 10))
 	})
-	sheet = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
-	other = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
+	textures = []draw.Texture{{Size: geom.Sz(64, 48)}, {ID: 3, Size: geom.Sz(32, 32), Target: true}, {ID: 7, Size: geom.Sz(16, 16), Target: true}}
+	screen   = geom.BoxFromSize(geom.Sz(64, 48))
+	sheet    = draw.Texture{ID: 1, Size: geom.Sz(16, 16)}
+	other    = draw.Texture{ID: 2, Size: geom.Sz(8, 8)}
 )

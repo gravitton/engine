@@ -108,8 +108,7 @@ type Draw struct {
 	// Blend is how the colors drawn combine with the pixels of the target, one of the blends.
 	Blend draw.Blend
 	// Clip is the box of pixels of the target the draw is limited to, Min inclusive and Max
-	// exclusive, the whole target for the zero box; the part of it past the target is cut off, and
-	// a clip of no area draws nothing.
+	// exclusive, of some area and within the target.
 	Clip geom.Box[int]
 	// Vertices is the run of Frame.Vertices the triangles index, at most 65 536 of them.
 	Vertices Span
