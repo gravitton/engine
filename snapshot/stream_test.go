@@ -448,6 +448,38 @@ func TestStream_Visit(t *testing.T) {
 		assert.Equal(t, restoredValue, value)
 		assert.Equal(t, restoredValues, values)
 	})
+	t.Run("hashes a string as Text does", func(t *testing.T) {
+		text := "hello"
+		var visited, typed snapshot.Stream
+		visited.Visit(&text)
+		typed.Text(&text)
+
+		assert.Equal(t, visited.Sum(), typed.Sum())
+	})
+	t.Run("restores a string Text captured", func(t *testing.T) {
+		text := "hello"
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Text(&text)
+		restoredText := "other"
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&restoredText)
+		assert.NoError(t, restored.Err())
+		assert.Equal(t, restoredText, text)
+	})
+	t.Run("fails a restore into a string of a type of its own from one Text captured", func(t *testing.T) {
+		text := "hello"
+		var capture snapshot.Capture
+		captured := snapshot.CaptureTo(&capture)
+		captured.Text(&text)
+
+		type name string
+		restoredName := name("other")
+		restored := snapshot.RestoreFrom(&capture)
+		restored.Visit(&restoredName)
+		assert.ErrorIs(t, restored.Err(), snapshot.ErrMismatch)
+		assert.Equal(t, restoredName, name("other"))
+	})
 	t.Run("restores within the capacity, in the memory the slice has", func(t *testing.T) {
 		capture := captureOfSlice([]int32{1, 2})
 

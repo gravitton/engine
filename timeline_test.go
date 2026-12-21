@@ -618,8 +618,8 @@ type counted struct {
 	count int64
 }
 
-func (s *counted) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.count)
+func (s *counted) Snapshot(visit func(pointer any)) {
+	visit(&s.count)
 }
 
 func (s *counted) Tick(context *engine.Context) {
@@ -653,8 +653,8 @@ type hiding struct {
 	step  int64
 }
 
-func (s *hiding) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.count)
+func (s *hiding) Snapshot(visit func(pointer any)) {
+	visit(&s.count)
 }
 
 func (s *hiding) Tick(context *engine.Context) {
@@ -671,14 +671,14 @@ type shifty struct {
 	shiftsAt int
 }
 
-func (s *shifty) Snapshot(stream *snapshot.Stream) {
+func (s *shifty) Snapshot(visit func(pointer any)) {
 	if s.ticks >= s.shiftsAt {
 		shifted := int32(s.count)
-		stream.Value(&shifted)
+		visit(&shifted)
 		return
 	}
 
-	stream.Value(&s.count)
+	visit(&s.count)
 }
 
 // undrawn returns the events but those of a draw.

@@ -6,7 +6,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/scene"
-	"github.com/gravitton/engine/snapshot"
 )
 
 const (
@@ -22,8 +21,8 @@ type title struct {
 	ticks  int
 }
 
-func (t *title) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&t.ticks)
+func (t *title) Snapshot(visit func(pointer any)) {
+	visit(&t.ticks)
 }
 
 func (t *title) Tick(context *engine.Context) {

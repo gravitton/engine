@@ -11,7 +11,6 @@ import (
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/random"
 	"github.com/gravitton/engine/scene"
-	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/spatial"
 )
@@ -102,18 +101,18 @@ func (p *play) Bindings() *input.Bindings {
 	return &p.bindings
 }
 
-func (p *play) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&p.ship)
-	stream.Slice(&p.rocks)
-	stream.Slice(&p.shots)
-	stream.Slice(&p.crystals)
-	stream.Value(&p.score)
-	stream.Value(&p.lives)
-	stream.Value(&p.wave)
-	stream.Value(&p.collected)
-	stream.Value(&p.calm)
-	stream.Value(&p.ticks)
-	stream.Value(&p.rumble)
+func (p *play) Snapshot(visit func(pointer any)) {
+	visit(&p.ship)
+	visit(&p.rocks)
+	visit(&p.shots)
+	visit(&p.crystals)
+	visit(&p.score)
+	visit(&p.lives)
+	visit(&p.wave)
+	visit(&p.collected)
+	visit(&p.calm)
+	visit(&p.ticks)
+	visit(&p.rumble)
 }
 
 func (p *play) Enter(context *engine.Context) error {

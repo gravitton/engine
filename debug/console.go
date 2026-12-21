@@ -7,7 +7,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/ui"
 )
 
@@ -75,10 +74,10 @@ func (c *Console) IsShown() bool {
 	return c.shown
 }
 
-func (c *Console) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&c.shown)
-	c.root.Snapshot(stream)
-	c.field.Snapshot(stream)
+func (c *Console) Snapshot(visit func(pointer any)) {
+	visit(&c.shown)
+	c.root.Snapshot(visit)
+	c.field.Snapshot(visit)
 }
 
 // Tick shows or hides the console where its toggle is pressed, which types nothing into it, and

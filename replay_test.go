@@ -16,7 +16,6 @@ import (
 	"github.com/gravitton/engine/driver/headless"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/save"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/errors/errorstest"
 	geom "github.com/gravitton/geometry"
 )
@@ -394,8 +393,8 @@ func (s *taped) Bindings() *input.Bindings {
 	return &s.bindings
 }
 
-func (s *taped) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.count)
+func (s *taped) Snapshot(visit func(pointer any)) {
+	visit(&s.count)
 }
 
 func (s *taped) Tick(context *engine.Context) {

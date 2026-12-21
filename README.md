@@ -482,12 +482,13 @@ A run is its seed and its input. `Config.RecordTo` records a run: the input and 
 tick, and the hash of the state it left. `Config.PlayFrom` plays one back on a game of its own, from
 its seed, each tick given the input it was recorded with, and a tick that leaves another state
 ends the game with `engine.ErrDiverged`, the tick as a field. A scene that is a `Snapshotter`
-passes its state to the hash, value by value, plain data alone:
+passes its state to the hash, value by value, plain data, slices and strings of it, through the
+visitor its `Snapshot` is given, as the snapshot of an `ecs` world or a `container` takes:
 
 ```go
-func (p *Play) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&p.ship)
-	stream.Value(&p.rocks)
+func (p *Play) Snapshot(visit func(pointer any)) {
+	visit(&p.ship)
+	visit(&p.rocks)
 }
 ```
 
@@ -515,7 +516,7 @@ if actions.Pressed.Contains(load) {
 }
 ```
 
-A capture holds the scenes on the stack and what each `Snapshotter` passes its stream, and a
+A capture holds the scenes on the stack and what each `Snapshotter` passes its visitor, and a
 restore puts them back after the tick that asks, the changes of the tick dropped and every sound
 played since stopped. A run that
 rewinds replays as it ran, and in a test `enginetest.CheckRewind` restores a capture, runs the

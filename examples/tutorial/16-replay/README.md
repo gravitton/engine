@@ -10,10 +10,9 @@ engine records the input and the screen of every tick, and with `Config.PlayFrom
 recording back from its seed, each tick given the input it was recorded with whatever the keys held,
 and ends the game after the last.
 
-The scene is a `Snapshotter`: `Snapshot` passes its state to a `snapshot.Stream` value by value,
-the player and the array of drifters, plain data with no pointer,
-slice or string in it. The engine hashes it after every tick with its own state, the random source
-among it, and a tick played back that leaves another state than it left when recorded ends the
+The scene is a `Snapshotter`: `Snapshot` passes its state to the visitor it is given value by
+value, the player and the array of drifters, plain data with no pointer, slice or string in it.
+The engine hashes it after every tick with its own state, the random source among it, and a tick played back that leaves another state than it left when recorded ends the
 game with `engine.ErrDiverged`. `Replay.WriteFile` writes the recording to a file the same on
 every architecture, and `Replay.ReadFile` reads it back. The test plays a run back with
 `enginetest.CheckReplay`, which also fails for a value of the scene that ends otherwise without

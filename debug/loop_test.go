@@ -9,7 +9,6 @@ import (
 	"github.com/gravitton/engine/debug"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 )
 
 var _ engine.Scene = (*debug.Loop)(nil)
@@ -109,8 +108,8 @@ func (c *counting) Enter(context *engine.Context) error {
 	return nil
 }
 
-func (c *counting) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&c.count)
+func (c *counting) Snapshot(visit func(pointer any)) {
+	visit(&c.count)
 }
 
 func (c *counting) Tick(*engine.Context) {

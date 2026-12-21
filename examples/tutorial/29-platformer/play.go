@@ -7,7 +7,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 	"github.com/gravitton/spatial"
 )
@@ -126,9 +125,9 @@ func (p *play) Bindings() *input.Bindings {
 	return &p.bindings
 }
 
-func (p *play) Snapshot(stream *snapshot.Stream) {
-	p.world.Snapshot(stream.Visit)
-	stream.Value(&p.status)
+func (p *play) Snapshot(visit func(pointer any)) {
+	p.world.Snapshot(visit)
+	visit(&p.status)
 }
 
 // Enter starts the level the play was set to start from with the tune of the caves, and pushes the

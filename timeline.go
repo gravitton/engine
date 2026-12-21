@@ -176,8 +176,8 @@ type moment struct {
 }
 
 // Capture is the state a tick left: the scenes on the stack, in order with the flags each was
-// pushed with, the random source, what every scene that is a Snapshotter passes its stream, and the
-// last voice Audio numbered. The actions are left out: they follow the input, which no restore
+// pushed with, the random source, what every scene that is a Snapshotter passes its visitor, and
+// the last voice Audio numbered. The actions are left out: they follow the input, which no restore
 // takes back. It is held by the same process alone, since it holds the scenes themselves and the
 // memory of their values; a scene popped since stays alive in it. A game keeps captures of its own,
 // filled and restored through the Timeline, and reuses each, which allocates nothing once it has

@@ -2,7 +2,6 @@ package engine
 
 import (
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 )
 
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
@@ -72,8 +71,8 @@ type Binder interface {
 // or played back, so a tick played back that leaves another state than it left when recorded is
 // caught at once, kept in a capture, and written back as a capture is restored.
 type Snapshotter interface {
-	// Snapshot passes the stream every value of the scene a tick may change, in the same order
-	// every time, and the stream reads or writes each: a value it leaves out is neither checked,
-	// captured nor restored.
-	Snapshot(stream *snapshot.Stream)
+	// Snapshot passes visit a pointer to every value of the scene a tick may change, in the same
+	// order every time, and the engine reads or writes each: a value it leaves out is neither
+	// checked, captured nor restored.
+	Snapshot(visit func(pointer any))
 }

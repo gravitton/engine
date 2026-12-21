@@ -42,13 +42,13 @@
 // The simulation of a game is its seed and its input. A run is recorded into the [Replay] of
 // Config.RecordTo: the seed and the length of the history, the input and the screen of every tick,
 // and the hash of the state it left, the random source, the actions and every scene that is a
-// [Snapshotter], which passes its state to a stream. Config.PlayFrom plays a run back on a game of
+// [Snapshotter], which passes its state to a visitor. Config.PlayFrom plays a run back on a game of
 // its own from the seed and with the history, each tick given the input it was recorded with and
 // the game ended after the last; a tick that leaves another state ends the frame with
 // [ErrDiverged].
 //
 // A tick goes back in time through the [Timeline] of its [Context]. A [Capture] holds the state a
-// tick left, the scenes on the stack, what every Snapshotter passes its stream and the last voice
+// tick left, the scenes on the stack, what every Snapshotter passes its visitor and the last voice
 // played, and a restore puts it back after the tick that asks, the changes the tick queued on the
 // stack dropped, no scene told and every voice played since stopped; the actions follow the input
 // and are not restored. Config.Rewind keeps a history of the last ticks, a capture of each, which

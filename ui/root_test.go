@@ -745,9 +745,9 @@ func TestRoot_Snapshot(t *testing.T) {
 
 		assert.Allocates(t, func() {
 			captured := snapshot.CaptureTo(capture)
-			root.Snapshot(&captured)
+			root.Snapshot(captured.Visit)
 			restored := snapshot.RestoreFrom(capture)
-			root.Snapshot(&restored)
+			root.Snapshot(restored.Visit)
 		}, 0)
 	})
 }
@@ -756,7 +756,7 @@ func TestRoot_Snapshot(t *testing.T) {
 func restore(t *testing.T, capture *snapshot.Capture, value engine.Snapshotter) {
 	t.Helper()
 	stream := snapshot.RestoreFrom(capture)
-	value.Snapshot(&stream)
+	value.Snapshot(stream.Visit)
 	assert.NoError(t, stream.Err())
 }
 
@@ -790,9 +790,9 @@ type rewound struct {
 	field *ui.TextField
 }
 
-func (r *rewound) Snapshot(stream *snapshot.Stream) {
-	r.root.Snapshot(stream)
-	r.field.Snapshot(stream)
+func (r *rewound) Snapshot(visit func(pointer any)) {
+	r.root.Snapshot(visit)
+	r.field.Snapshot(visit)
 }
 
 func (r *rewound) Tick(context *engine.Context) {
@@ -965,7 +965,7 @@ func boundsOf(t *testing.T, g *enginetest.Game, root *ui.Root, widget ui.Widget)
 func captureOf(value engine.Snapshotter) *snapshot.Capture {
 	capture := &snapshot.Capture{}
 	stream := snapshot.CaptureTo(capture)
-	value.Snapshot(&stream)
+	value.Snapshot(stream.Visit)
 
 	return capture
 }

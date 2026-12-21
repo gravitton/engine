@@ -8,7 +8,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 )
 
 func TestCheckRewind(t *testing.T) {
@@ -62,14 +61,14 @@ type rewinding struct {
 	kept          int
 }
 
-func (r *rewinding) Snapshot(stream *snapshot.Stream) {
+func (r *rewinding) Snapshot(visit func(pointer any)) {
 	if r.shifts && r.ticks > 1 {
 		shifted := int32(r.count)
-		stream.Value(&shifted)
+		visit(&shifted)
 		return
 	}
 
-	stream.Value(&r.count)
+	visit(&r.count)
 }
 
 func (r *rewinding) Tick(context *engine.Context) {

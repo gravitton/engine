@@ -4,7 +4,6 @@ package engine
 
 import (
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 )
 
 // Scenes is the stack of scenes of a game. Its changes are queued and applied after the tick that
@@ -263,11 +262,11 @@ func (s *Scenes) drop() {
 	s.commands = s.commands[:0]
 }
 
-// visit passes the stream every scene on the stack that is a Snapshotter, bottom first.
-func (s *Scenes) visit(stream *snapshot.Stream) {
+// visit passes visit every scene on the stack that is a Snapshotter, bottom first.
+func (s *Scenes) visit(visit func(pointer any)) {
 	for _, entry := range s.entries {
 		if entry.snapshotter != nil {
-			entry.snapshotter.Snapshot(stream)
+			entry.snapshotter.Snapshot(visit)
 		}
 	}
 }

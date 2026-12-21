@@ -76,7 +76,7 @@ func TestFade_Snapshot(t *testing.T) {
 		var sums []uint64
 		for range 3 {
 			var stream snapshot.Stream
-			fade.Snapshot(&stream)
+			fade.Snapshot(stream.Visit)
 			sums = append(sums, stream.Sum())
 			fade.Tick(context)
 		}

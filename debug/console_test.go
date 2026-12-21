@@ -12,7 +12,6 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
@@ -230,8 +229,8 @@ func (h *holding) Enter(context *engine.Context) error {
 	return nil
 }
 
-func (h *holding) Snapshot(stream *snapshot.Stream) {
-	h.counter.Snapshot(stream)
+func (h *holding) Snapshot(visit func(pointer any)) {
+	h.counter.Snapshot(visit)
 }
 
 func (h *holding) Tick(context *engine.Context) {

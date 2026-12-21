@@ -15,7 +15,6 @@ import (
 	"github.com/gravitton/engine/debug"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	"github.com/gravitton/engine/ui"
 	geom "github.com/gravitton/geometry"
@@ -144,10 +143,10 @@ func (p *play) Enter(context *engine.Context) error {
 	return nil
 }
 
-func (p *play) Snapshot(stream *snapshot.Stream) {
-	stream.Slice(&p.balls)
-	stream.Value(&p.gravity)
-	stream.Value(&p.pending)
+func (p *play) Snapshot(visit func(pointer any)) {
+	visit(&p.balls)
+	visit(&p.gravity)
+	visit(&p.pending)
 }
 
 //engine:simulation

@@ -16,7 +16,6 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/save"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
@@ -460,8 +459,8 @@ type tape struct {
 	drifts bool
 }
 
-func (s *tape) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.count)
+func (s *tape) Snapshot(visit func(pointer any)) {
+	visit(&s.count)
 }
 
 func (s *tape) Tick(*engine.Context) {

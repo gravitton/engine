@@ -46,6 +46,7 @@ type Engine struct {
 	checked  bool
 	player   journal.Player
 	stream   snapshot.Stream
+	visitor  func(pointer any)
 
 	textures Textures
 	audio    Audio
@@ -95,6 +96,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.audio.phase = &e.phase
 	e.watchers.phase = &e.phase
 	e.context.Random = &e.random
+	e.visitor = e.stream.Visit
 	e.openReplays(config.Seed, int(max(config.Rewind, 0)/(time.Second/TickRate)))
 
 	scene, err := setup(Services{Textures: &e.textures, Audio: &e.audio, Assets: &e.assets, Screenshots: &e.screenshots, Window: &e.window, Watchers: &e.watchers, Saves: &e.saves, Features: features})
@@ -481,7 +483,7 @@ func (e *Engine) capture(capture *Capture) {
 	capture.voice = e.audio.lastVoice()
 
 	e.stream = snapshot.CaptureTo(&capture.values)
-	e.visitCaptured(&e.stream)
+	e.visitCaptured()
 }
 
 // restore puts the stack and the values of the capture back, numbers the next voice after its last,
@@ -494,7 +496,7 @@ func (e *Engine) restore(capture *Capture, stop bool) error {
 	e.audio.rewind(capture.voice, stop)
 
 	e.stream = snapshot.RestoreFrom(&capture.values)
-	e.visitCaptured(&e.stream)
+	e.visitCaptured()
 
 	return e.stream.Err()
 }
@@ -510,7 +512,7 @@ func (e *Engine) followLayout() error {
 	}
 
 	e.stream = snapshot.HashLayout()
-	e.visit(&e.stream)
+	e.visit()
 	layout := e.stream.Sum()
 	if e.recordTo != nil {
 		e.recordTo.journal.SetLayout(layout)
@@ -560,28 +562,29 @@ func (e *Engine) follow(tick journal.Tick, recorded uint64) error {
 //engine:simulation
 func (e *Engine) hash() uint64 {
 	e.stream = snapshot.Stream{}
-	e.visit(&e.stream)
+	e.visit()
 
 	return e.stream.Sum()
 }
 
-// visit passes the stream the state of the simulation: the random source, the actions and every
-// scene on the stack that is a Snapshotter, bottom first.
+// visit hands the stream of the engine the state of the simulation: the random source, the actions
+// and every scene on the stack that is a Snapshotter, bottom first, each given the visitor bound
+// once, so a visit allocates nothing.
 //
 //engine:simulation
-func (e *Engine) visit(stream *snapshot.Stream) {
-	stream.Value(&e.random)
-	stream.Value(&e.context.Actions)
-	e.scenes.visit(stream)
+func (e *Engine) visit() {
+	e.stream.Value(&e.random)
+	e.stream.Value(&e.context.Actions)
+	e.scenes.visit(e.visitor)
 }
 
-// visitCaptured passes the stream the state a capture holds: the random source and every scene on
-// the stack that is a Snapshotter, bottom first.
+// visitCaptured hands the stream of the engine the state a capture holds: the random source and
+// every scene on the stack that is a Snapshotter, bottom first.
 //
 //engine:simulation
-func (e *Engine) visitCaptured(stream *snapshot.Stream) {
-	stream.Value(&e.random)
-	e.scenes.visit(stream)
+func (e *Engine) visitCaptured() {
+	e.stream.Value(&e.random)
+	e.scenes.visit(e.visitor)
 }
 
 // isEnded reports whether the game has ended: its first scene entered and its stack empty since.

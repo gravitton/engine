@@ -14,7 +14,6 @@ import (
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/random"
-	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -107,9 +106,9 @@ func (s *scene) Bindings() *input.Bindings {
 }
 
 //engine:simulation
-func (s *scene) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.player)
-	stream.Value(&s.drifters)
+func (s *scene) Snapshot(visit func(pointer any)) {
+	visit(&s.player)
+	visit(&s.drifters)
 }
 
 //engine:simulation

@@ -10,7 +10,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 )
 
 func TestCheckReplay(t *testing.T) {
@@ -201,8 +200,8 @@ type restless struct {
 	hold  held
 }
 
-func (r *restless) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&r.count)
+func (r *restless) Snapshot(visit func(pointer any)) {
+	visit(&r.count)
 }
 
 func (r *restless) Tick(context *engine.Context) {

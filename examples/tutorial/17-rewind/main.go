@@ -18,7 +18,6 @@ import (
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/examples/internal/window"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 )
@@ -137,11 +136,11 @@ func (s *scene) Bindings() *input.Bindings {
 }
 
 //engine:simulation
-func (s *scene) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&s.played)
-	stream.Value(&s.set)
-	stream.Value(&s.dominoes)
-	stream.Value(&s.rung)
+func (s *scene) Snapshot(visit func(pointer any)) {
+	visit(&s.played)
+	visit(&s.set)
+	visit(&s.dominoes)
+	visit(&s.rung)
 }
 
 //engine:simulation

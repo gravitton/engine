@@ -3,7 +3,6 @@ package scene
 import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
-	"github.com/gravitton/engine/snapshot"
 )
 
 // Fade is a transition through a color, pushed with engine.KeepBelowDrawn above the scene it
@@ -55,12 +54,12 @@ func (f *Fade) Draw(screen *engine.Screen, alpha float64) {
 	screen.Draw(draw.UnitSprite(), screen.Bounds().Matrix(), draw.Style{Tint: tint})
 }
 
-// Snapshot passes the stream the progress of the fade.
+// Snapshot passes visit the progress of the fade.
 //
 //engine:simulation
-func (f *Fade) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&f.tick)
-	stream.Value(&f.fadingIn)
+func (f *Fade) Snapshot(visit func(pointer any)) {
+	visit(&f.tick)
+	visit(&f.fadingIn)
 }
 
 // cover returns how much of the color covers the screen alpha of a tick past the last tick, from

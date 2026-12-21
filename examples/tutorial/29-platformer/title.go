@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/snapshot"
 	"github.com/gravitton/engine/ui"
 )
 
@@ -48,9 +47,9 @@ func (t *title) after(result string) *title {
 // Snapshot passes the profile the title lists its buttons by and a run changes, and how the last
 // run ended, so a replay of a run started from another profile diverges at once rather than
 // pressing another button.
-func (t *title) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&t.game.profile)
-	stream.Text(&t.result.Text)
+func (t *title) Snapshot(visit func(pointer any)) {
+	visit(&t.game.profile)
+	visit(&t.result.Text)
 }
 
 // Enter lists the buttons the profile allows, gives the focus to the first and plays the tune of

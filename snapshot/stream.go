@@ -89,28 +89,14 @@ func (s *Stream) Slice[E any](slice *[]E) {
 // Text visits a string of the state: its length and its bytes. A restore leaves a string equal
 // to the one captured as it is, and sets one that differs anew, in new memory.
 func (s *Stream) Text(text *string) {
-	length, ok := s.length(reflect.TypeFor[string](), len(*text))
-	if !ok {
-		return
-	}
-
-	switch s.mode {
-	case modeHash:
-		s.hash = s.hash.bytes(unsafe.Slice(unsafe.StringData(*text), length))
-	case modeCapture:
-		s.capture.data = append(s.capture.data, *text...)
-	case modeRestore:
-		restored := s.capture.data[s.offset : s.offset+length]
-		s.offset += length
-		if string(restored) != *text {
-			*text = string(restored)
-		}
-	}
+	s.text(reflect.TypeFor[string](), text)
 }
 
-// Visit visits the value the pointer points to, a slice as Slice does and any other as Value
-// does, so a value visited by one is restored by the other. It panics with ErrNotPointer for
-// anything but a pointer, and with ErrNotPlain for a value that is not plain data.
+// Visit visits the value the pointer points to, a slice as Slice does, a string as Text does and
+// any other as Value does, so a value visited by one is restored by the other; a string of a type
+// of its own is visited as of that type, which a value Text captured does not restore into. It
+// panics with ErrNotPointer for anything but a pointer, and with ErrNotPlain for a value that is
+// not plain data.
 func (s *Stream) Visit(pointer any) {
 	value := reflect.ValueOf(pointer)
 	if value.Kind() != reflect.Pointer {
@@ -118,21 +104,14 @@ func (s *Stream) Visit(pointer any) {
 	}
 
 	target := value.Elem()
-	if target.Kind() != reflect.Slice {
+	switch target.Kind() {
+	case reflect.Slice:
+		s.slice(target)
+	case reflect.String:
+		s.text(target.Type(), (*string)(value.UnsafePointer()))
+	default:
 		s.value(target.Type(), value.UnsafePointer())
-		return
 	}
-
-	layout := layoutOf(target.Type().Elem())
-	length, ok := s.length(target.Type(), target.Len())
-	if !ok {
-		return
-	}
-
-	target.SetLen(0)
-	target.Grow(length)
-	target.SetLen(length)
-	s.elements(layout, target.UnsafePointer(), length)
 }
 
 // Sum returns the hash of the values a hashing stream visited, or of their layout for a stream of
@@ -150,6 +129,43 @@ func (s *Stream) Err() error {
 	}
 
 	return nil
+}
+
+// slice visits the slice the value is: its length and its elements, a restore setting the length
+// as Slice does.
+func (s *Stream) slice(target reflect.Value) {
+	layout := layoutOf(target.Type().Elem())
+	length, ok := s.length(target.Type(), target.Len())
+	if !ok {
+		return
+	}
+
+	target.SetLen(0)
+	target.Grow(length)
+	target.SetLen(length)
+	s.elements(layout, target.UnsafePointer(), length)
+}
+
+// text visits a string of the type: its length and its bytes, a restore setting it as Text
+// does.
+func (s *Stream) text(t reflect.Type, text *string) {
+	length, ok := s.length(t, len(*text))
+	if !ok {
+		return
+	}
+
+	switch s.mode {
+	case modeHash:
+		s.hash = s.hash.bytes(unsafe.Slice(unsafe.StringData(*text), length))
+	case modeCapture:
+		s.capture.data = append(s.capture.data, *text...)
+	case modeRestore:
+		restored := s.capture.data[s.offset : s.offset+length]
+		s.offset += length
+		if string(restored) != *text {
+			*text = string(restored)
+		}
+	}
 }
 
 // begin starts the visit of a value of the type: a stream of the layout hashes its layout and

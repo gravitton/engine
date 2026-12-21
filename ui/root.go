@@ -4,7 +4,6 @@ import (
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -41,6 +40,7 @@ type Root struct {
 	focused Widget
 	told    Widget
 	held    heldKey
+	visited places
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
@@ -180,20 +180,20 @@ func (r *Root) Draw(target engine.Target) {
 	}
 }
 
-// Snapshot passes the stream the key held and how long it has been, and the widgets hovered,
+// Snapshot passes visit the key held and how long it has been, and the widgets hovered,
 // pressed, focused and told they have the focus, each as where the last tick laid it out, so a
 // restore gives them back to the widgets laid out in those places, and none to a widget the last
-// tick did not lay out. The widgets keep their own state, which their scene passes the stream.
+// tick did not lay out. The widgets keep their own state, which their scene passes visit.
 //
 //engine:simulation
-func (r *Root) Snapshot(stream *snapshot.Stream) {
-	stream.Value(&r.held)
+func (r *Root) Snapshot(visit func(pointer any)) {
+	visit(&r.held)
 
 	kept := r.placed()
-	visited := kept
-	stream.Value(&visited)
-	if visited != kept {
-		r.place(visited)
+	r.visited = kept
+	visit(&r.visited)
+	if r.visited != kept {
+		r.place(r.visited)
 	}
 }
 
