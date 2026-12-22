@@ -77,7 +77,7 @@ func load(services engine.Services) (*scene, error) {
 			head:  sheet.Sprite(1, 0),
 			apple: sheet.Sprite(2, 0),
 		},
-		heading: typeface.Font(headingSize, 1, headingRunes, services.Textures),
+		heading: typeface.Font(headingSize, 1, services.Textures, headingRunes),
 		font:    text.BasicFont(services.Textures),
 	}, nil
 }

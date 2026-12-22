@@ -122,7 +122,7 @@ func load(services engine.Services) (*game, error) {
 		brick:   draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(0, 0), geom.Sz(20, 8))},
 		paddle:  draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(0, 8), geom.Sz(40, 6))},
 		ball:    draw.Sprite{Texture: sheet, Region: geom.BoxFromMin(geom.Pt(44, 0), geom.Sz(6, 6))},
-		heading: typeface.Font(headingSize, 1, headingRunes, services.Textures),
+		heading: typeface.Font(headingSize, 1, services.Textures, headingRunes),
 		font:    text.BasicFont(services.Textures),
 		audio:   services.Audio,
 	}

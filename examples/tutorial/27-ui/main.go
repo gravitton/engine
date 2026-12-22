@@ -51,7 +51,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	regular := typeface.Font(fontSize, 1, text.ASCII, services.Textures)
+	regular := typeface.Font(fontSize, 1, services.Textures, text.ASCII)
 	theme := ui.FlatTheme(services.Textures, ui.FlatThemeOptions{
 		Font:       regular,
 		Text:       draw.RGB(230, 232, 240),

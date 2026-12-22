@@ -41,7 +41,7 @@ func setup(services engine.Services) (engine.Scene, error) {
 	}
 	loaded := sheet.Get(services.Assets)
 
-	typeface := parsed.Font(fontSize, 1, text.ASCII, services.Textures)
+	typeface := parsed.Font(fontSize, 1, services.Textures, text.ASCII)
 	themes := make([]*theme, len(palettes))
 	for i, palette := range palettes {
 		themes[i] = newTheme(services.Textures, typeface, palette, loaded)

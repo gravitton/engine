@@ -283,7 +283,7 @@ func themeOf(textures *engine.Textures) func(*engine.Assets, string, []byte) (*t
 			return nil, err
 		}
 
-		return newTheme(textures, typeface.Font(fontSize, 1, text.ASCII, textures)), nil
+		return newTheme(textures, typeface.Font(fontSize, 1, textures, text.ASCII)), nil
 	}
 }
 

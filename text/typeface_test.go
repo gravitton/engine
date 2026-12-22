@@ -21,7 +21,7 @@ func TestTypefaceFromBytes(t *testing.T) {
 		typeface, err := text.TypefaceFromBytes(goregular.TTF)
 
 		assert.NoError(t, err)
-		assert.NotZero(t, typeface.Font(12, 1, "A", textures(t)).LineHeight())
+		assert.NotZero(t, typeface.Font(12, 1, textures(t), "A").LineHeight())
 	})
 	t.Run("fails with ErrInvalidTypeface for data that is no font, its cause attached", func(t *testing.T) {
 		_, err := text.TypefaceFromBytes([]byte("not a font"))
@@ -40,7 +40,7 @@ func TestLoadTypeface(t *testing.T) {
 		typeface, err := text.LoadTypeface(nil, "go.ttf", goregular.TTF)
 
 		assert.NoError(t, err)
-		assert.Equal(t, typeface.Font(12, 1, "A", textures(t)).Size(), 12.0)
+		assert.Equal(t, typeface.Font(12, 1, textures(t), "A").Size(), 12.0)
 	})
 	t.Run("fails with ErrInvalidTypeface for data that is no font", func(t *testing.T) {
 		_, err := text.LoadTypeface(nil, "go.ttf", []byte("not a font"))
@@ -56,34 +56,34 @@ func TestTypeface_Font(t *testing.T) {
 
 	t.Run("bakes the face of the size, as FontFromFace bakes it", func(t *testing.T) {
 		face, _ := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 20, DPI: 72, Hinting: font.HintingFull})
-		baked, reference := typeface.Font(20, 1, text.ASCII, shared), text.FontFromFace(face, shared, text.ASCII)
+		baked, reference := typeface.Font(20, 1, shared, text.ASCII), text.FontFromFace(face, shared, text.ASCII)
 
 		assert.Equal(t, baked.LineHeight(), reference.LineHeight())
 		assert.Equal(t, baked.Measure("Hello"), reference.Measure("Hello"))
 	})
 	t.Run("bakes at the pixels of the scale, measuring in points", func(t *testing.T) {
 		face, _ := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 20, DPI: 144, Hinting: font.HintingFull})
-		baked, reference := typeface.Font(20, 2, text.ASCII, shared), text.FontFromScaledFace(face, 2, shared, text.ASCII)
+		baked, reference := typeface.Font(20, 2, shared, text.ASCII), text.FontFromScaledFace(face, 2, shared, text.ASCII)
 
 		assert.Equal(t, baked.LineHeight(), reference.LineHeight())
 	})
 	t.Run("bakes a texel a point for a scale that is not positive", func(t *testing.T) {
 		for _, scale := range []float64{0, -2, math.NaN()} {
-			assert.Equal(t, typeface.Font(20, scale, "A", shared).LineHeight(), typeface.Font(20, 1, "A", shared).LineHeight())
+			assert.Equal(t, typeface.Font(20, scale, shared, "A").LineHeight(), typeface.Font(20, 1, shared, "A").LineHeight())
 		}
 	})
 	t.Run("keeps the typeface and the size", func(t *testing.T) {
-		baked := typeface.Font(16, 1, "A", shared)
+		baked := typeface.Font(16, 1, shared, "A")
 
 		assert.Equal(t, baked.Typeface(), typeface)
 		assert.Equal(t, baked.Size(), 16.0)
 	})
 	t.Run("bakes a font that draws nothing of the zero typeface", func(t *testing.T) {
-		assert.Equal(t, text.Typeface{}.Font(16, 1, "A", shared), text.Font{})
+		assert.Equal(t, text.Typeface{}.Font(16, 1, shared, "A"), text.Font{})
 	})
 	t.Run("bakes a font that draws nothing at a size not positive and finite", func(t *testing.T) {
 		for _, size := range []float64{0, -12, math.NaN(), math.Inf(1)} {
-			assert.Equal(t, typeface.Font(size, 1, "A", shared), text.Font{})
+			assert.Equal(t, typeface.Font(size, 1, shared, "A"), text.Font{})
 		}
 	})
 }
@@ -91,7 +91,7 @@ func TestTypeface_Font(t *testing.T) {
 func ExampleTypeface_Font() {
 	typeface, _ := text.TypefaceFromBytes(goregular.TTF)
 	engine.New(engine.Config{}, func(services engine.Services) (engine.Scene, error) {
-		font := typeface.Font(20, 1, text.ASCII, services.Textures)
+		font := typeface.Font(20, 1, services.Textures, text.ASCII)
 		fmt.Println(font.Size(), font.Measure("Hi").Height > 0)
 
 		return nil, nil

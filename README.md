@@ -318,7 +318,7 @@ a margin and a title on the middle of the screen:
 
 ```go
 typeface, err := text.TypefaceFromBytes(ttf)
-font := typeface.Font(18, 1, text.ASCII, services.Textures)
+font := typeface.Font(18, 1, services.Textures, text.ASCII)
 
 font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TopLeft, geom.TranslationMatrix[float64](12, 12), draw.Style{Order: 1})
 font.Draw(screen, "Paused", geom.DirectionNone, geom.TranslationMatrix(screen.Bounds().Center().XY()), draw.Style{Order: 1})

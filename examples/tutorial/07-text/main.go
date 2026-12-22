@@ -89,8 +89,8 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 // bake bakes the heading and the body at the scale of the display, a texel a pixel, so they stay
 // sharp on a display of any density.
 func (s *scene) bake(scale float64) {
-	s.title = s.typeface.Font(titleSize, scale, alphabet, s.textures)
-	s.body = s.typeface.Font(bodySize, scale, alphabet, s.textures)
+	s.title = s.typeface.Font(titleSize, scale, s.textures, alphabet)
+	s.body = s.typeface.Font(bodySize, scale, s.textures, alphabet)
 	s.scale = scale
 }
 

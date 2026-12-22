@@ -36,7 +36,7 @@ func LoadTypeface(_ *engine.Assets, _ string, data []byte) (Typeface, error) {
 // and baked with the runes as FontFromScaledFace bakes a face, keeping the typeface and the size.
 // A scale that is not positive bakes a texel a point; a size that is not positive and finite, and
 // the zero typeface, give the zero font.
-func (t Typeface) Font(size, scale float64, runes string, textures *engine.Textures) Font {
+func (t Typeface) Font(size, scale float64, textures *engine.Textures, runes string) Font {
 	if t.font == nil || size <= 0 || math.IsNaN(size) || math.IsInf(size, 1) {
 		return Font{}
 	}
