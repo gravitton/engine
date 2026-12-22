@@ -27,7 +27,7 @@ func TestSetup(t *testing.T) {
 		bare.Files, bare.Saves = nil, t.TempDir()
 
 		_, err := engine.New(bare, setup, driver.Features{})
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 	})
 }
 

@@ -51,16 +51,16 @@ func TestAssets_Texture(t *testing.T) {
 		path  string
 		cause error
 	}{
-		{"returns ErrLoad for a file that does not exist", files(), "blue.png", fs.ErrNotExist},
-		{"returns ErrLoad for a file that is no picture", files(), "knock.wav", png.FormatError("not a PNG file")},
-		{"returns ErrLoad for a game of no files", nil, "red.png", fs.ErrNotExist},
+		{"returns ErrAssetNotLoaded for a file that does not exist", files(), "blue.png", fs.ErrNotExist},
+		{"returns ErrAssetNotLoaded for a file that is no picture", files(), "knock.wav", png.FormatError("not a PNG file")},
+		{"returns ErrAssetNotLoaded for a game of no files", nil, "red.png", fs.ErrNotExist},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			g := loading(t, test.files, false)
 			texture, err := g.assets.Texture(test.path)
 
 			assert.Equal(t, texture, draw.Texture{})
-			assert.ErrorIs(t, err, engine.ErrLoad)
+			assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 			assert.ErrorIs(t, err, test.cause)
 			errorstest.AssertFields(t, err, map[string]any{"path": test.path})
 		})
@@ -182,20 +182,20 @@ func TestAssets_Clip(t *testing.T) {
 
 		assert.Equal(t, second, first)
 	})
-	t.Run("returns ErrLoad for a file that is no sound", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded for a file that is no sound", func(t *testing.T) {
 		g := loading(t, files(), false)
 		clip, err := g.assets.Clip("red.png")
 
 		assert.Equal(t, clip, audio.Clip(0))
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, audio.ErrNotWAV)
 		errorstest.AssertFields(t, err, map[string]any{"path": "red.png"})
 	})
-	t.Run("returns ErrLoad for a file that does not exist", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded for a file that does not exist", func(t *testing.T) {
 		g := loading(t, files(), false)
 		_, err := g.assets.Clip("bell.wav")
 
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	t.Run("plays a sound changed while the game runs from the next play on", func(t *testing.T) {
@@ -265,20 +265,20 @@ func TestAssets_EncodedClip(t *testing.T) {
 
 		assert.Equal(t, second, first)
 	})
-	t.Run("returns ErrLoad for a file that is no QOA file", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded for a file that is no QOA file", func(t *testing.T) {
 		g := loading(t, tune(), false)
 		clip, err := g.assets.EncodedClip("knock.wav")
 
 		assert.Equal(t, clip, audio.Clip(0))
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, audio.ErrNotQOA)
 		errorstest.AssertFields(t, err, map[string]any{"path": "knock.wav"})
 	})
-	t.Run("returns ErrLoad for a file that does not exist", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded for a file that does not exist", func(t *testing.T) {
 		g := loading(t, tune(), false)
 		_, err := g.assets.EncodedClip("bell.qoa")
 
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	t.Run("plays a file changed while the game runs from the next play on", func(t *testing.T) {
@@ -357,7 +357,7 @@ func TestAssets_Load(t *testing.T) {
 		first.Get(g.assets)[0] = "changed"
 		assert.Equal(t, second.Get(g.assets), []string{"#..", "..#"})
 	})
-	t.Run("returns ErrLoad caused by the error of the decoder", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded caused by the error of the decoder", func(t *testing.T) {
 		g := loading(t, files(), false)
 		failure := errors.New("level: no rows")
 		level, err := g.assets.Load("level.txt", func(*engine.Assets, string, []byte) (int, error) {
@@ -365,15 +365,15 @@ func TestAssets_Load(t *testing.T) {
 		})
 
 		assert.Equal(t, level, engine.Asset[int]{})
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, failure)
 		errorstest.AssertFields(t, err, map[string]any{"path": "level.txt"})
 	})
-	t.Run("returns ErrLoad for a file that does not exist", func(t *testing.T) {
+	t.Run("returns ErrAssetNotLoaded for a file that does not exist", func(t *testing.T) {
 		g := loading(t, files(), false)
 		_, err := g.assets.Load("castle.txt", lines)
 
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 		assert.ErrorIs(t, err, fs.ErrNotExist)
 	})
 	t.Run("gives the value of a file changed while the game runs from the next tick", func(t *testing.T) {

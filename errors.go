@@ -40,7 +40,7 @@ var (
 	ErrNoFormat = errors.Sentinel("engine: buffer of no format")
 	// ErrUnknownClip is the panic of Audio.Play given a clip it did not load, with the clip as a
 	// field.
-	ErrUnknownClip = errors.Sentinel("engine: clip not loaded")
+	ErrUnknownClip = errors.Sentinel("engine: unknown clip")
 	// ErrUnknownBus is the panic of Audio.Play and Audio.SetBusVolume given a bus of
 	// audio.MaxBuses or more, with the bus as a field.
 	ErrUnknownBus = errors.Sentinel("engine: unknown bus")
@@ -57,10 +57,10 @@ var (
 	// ErrNotReplay is returned by Replay.UnmarshalBinary and Replay.ReadFile for bytes
 	// Replay.MarshalBinary did not write.
 	ErrNotReplay = errors.Sentinel("engine: not a replay")
-	// ErrLoad is returned by Assets.Texture, Assets.Clip, Assets.EncodedClip and Assets.Load for a
-	// file that cannot be read or decoded, with the path as a field and the error of the read or
-	// the decoder as its cause.
-	ErrLoad = errors.Sentinel("engine: asset not loaded")
+	// ErrAssetNotLoaded is returned by Assets.Texture, Assets.Clip, Assets.EncodedClip and
+	// Assets.Load for a file that cannot be read or decoded, with the path as a field and the error
+	// of the read or the decoder as its cause.
+	ErrAssetNotLoaded = errors.Sentinel("engine: asset not loaded")
 	// ErrInTick is the panic of Assets.Texture, Assets.Clip, Assets.EncodedClip, Assets.Load,
 	// Textures.CreateFromImage, Textures.CreateTarget, Audio.Load, Audio.LoadEncoded,
 	// Audio.IsHeard, Saves.Read, Saves.ReadVersion and Watchers.Add asked from a tick, which a
@@ -71,7 +71,7 @@ var (
 	// ErrInDraw is the panic of Audio.Play asked from a draw or a frame watcher.
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.
-	ErrUnknownAsset = errors.Sentinel("engine: asset not loaded by the assets")
+	ErrUnknownAsset = errors.Sentinel("engine: unknown asset")
 	// ErrInvalidSaveName is returned by Saves.Read, and logged for a write Saves.Write asked, for a
 	// name no save is kept under, with the name as a field: a save is named by one to sixty-four
 	// lower-case letters, digits, hyphens and underscores, other than a device name Windows

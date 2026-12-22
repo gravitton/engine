@@ -49,9 +49,9 @@ type Assets struct {
 }
 
 // Texture returns the texture of the PNG picture at the path, created by the textures of the
-// services the first time it is asked for and the same after, and an error matching ErrLoad for a
-// file that cannot be read or is no PNG picture.
-// It panics with ErrInTick asked from a tick.
+// services the first time it is asked for and the same after, and an error matching
+// ErrAssetNotLoaded for a file that cannot be read or is no PNG picture. It panics with ErrInTick
+// asked from a tick.
 func (a *Assets) Texture(path string) (draw.Texture, error) {
 	if a.phase.isTicking() {
 		panic(ErrInTick)
@@ -80,9 +80,9 @@ func (a *Assets) Texture(path string) (draw.Texture, error) {
 }
 
 // Clip returns the clip of the sound at the path, a WAV or a QOA file, loaded by the audio of the
-// services the first time it is asked for and the same after, and an error matching ErrLoad for a
-// file that cannot be read or decoded.
-// It panics with ErrInTick asked from a tick.
+// services the first time it is asked for and the same after, and an error matching
+// ErrAssetNotLoaded for a file that cannot be read or decoded. It panics with ErrInTick asked from
+// a tick.
 func (a *Assets) Clip(path string) (audio.Clip, error) {
 	if a.phase.isTicking() {
 		panic(ErrInTick)
@@ -105,9 +105,8 @@ func (a *Assets) Clip(path string) (audio.Clip, error) {
 
 // EncodedClip returns the clip of the QOA file at the path, kept encoded by the audio of the
 // services as Audio.LoadEncoded keeps it the first time it is asked for and the same after, and an
-// error matching ErrLoad for a file that cannot be read or decoded. It is another clip than Clip
-// returns for the path.
-// It panics with ErrInTick asked from a tick.
+// error matching ErrAssetNotLoaded for a file that cannot be read or decoded. It is another clip
+// than Clip returns for the path. It panics with ErrInTick asked from a tick.
 func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
 	if a.phase.isTicking() {
 		panic(ErrInTick)
@@ -132,10 +131,9 @@ func (a *Assets) EncodedClip(path string) (audio.Clip, error) {
 }
 
 // Load returns the handle of the value the decoder makes of the file at the path, given the assets
-// to load what the file names and its path to name it from, and an error matching ErrLoad for a
-// file that cannot be read or that the decoder fails on, the decoder's error its cause. Every call
-// loads the file again into a value of its own.
-// It panics with ErrInTick asked from a tick.
+// to load what the file names and its path to name it from, and an error matching ErrAssetNotLoaded
+// for a file that cannot be read or that the decoder fails on, the decoder's error its cause. Every
+// call loads the file again into a value of its own. It panics with ErrInTick asked from a tick.
 func (a *Assets) Load[T any](path string, decode func(assets *Assets, path string, data []byte) (T, error)) (Asset[T], error) {
 	if a.phase.isTicking() {
 		panic(ErrInTick)
@@ -358,9 +356,9 @@ func (a *Assets) use(path string) {
 	}
 }
 
-// fail returns ErrLoad of the path, caused by the error.
+// fail returns ErrAssetNotLoaded of the path, caused by the error.
 func (a *Assets) fail(path string, err error) error {
-	return errors.Wrap(ErrLoad).WithField("path", path).WithCause(err)
+	return errors.Wrap(ErrAssetNotLoaded).WithField("path", path).WithCause(err)
 }
 
 // warn logs the error of a reload, if any, as a warning.
@@ -406,8 +404,8 @@ type value struct {
 }
 
 // reload makes the value again of the file, letting go of the textures the value it replaces
-// created, and returns ErrLoad of a file that cannot be read or that the decoder fails on, keeping
-// the value it had and letting go of what the failed decoder created.
+// created, and returns ErrAssetNotLoaded of a file that cannot be read or that the decoder fails
+// on, keeping the value it had and letting go of what the failed decoder created.
 func (v *value) reload(assets *Assets) error {
 	data, err := assets.read(v.path)
 	if err != nil {

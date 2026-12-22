@@ -8,5 +8,5 @@ var (
 	// ErrShortFrame is the panic of Animations.Add given a strip with a frame of less than a tick.
 	ErrShortFrame = errors.Sentinel("animation: frame of less than a tick")
 	// ErrUnknownAnimation is the panic of an animation the table does not hold.
-	ErrUnknownAnimation = errors.Sentinel("animation: animation the table does not hold")
+	ErrUnknownAnimation = errors.Sentinel("animation: unknown animation")
 )

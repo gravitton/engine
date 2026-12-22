@@ -119,7 +119,7 @@ func TestScene(t *testing.T) {
 	t.Run("fails to start without its files", func(t *testing.T) {
 		_, err := engine.New(engine.Config{}, setup, driver.Features{})
 
-		assert.ErrorIs(t, err, engine.ErrLoad)
+		assert.ErrorIs(t, err, engine.ErrAssetNotLoaded)
 	})
 }
 
