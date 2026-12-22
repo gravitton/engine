@@ -6,5 +6,9 @@ github.com/gravitton/errors v1.6.0 h1:FLDlA+yXitWyFFalvArkG6iPwCPoqU5rP0M1c8uJHC
 github.com/gravitton/errors v1.6.0/go.mod h1:jDwJkBGcKwsrhKZoffCFcCXDygPY589yPejW84KPr18=
 github.com/gravitton/geometry v1.27.0 h1:pmATkt21R68DsWW/PiQYhyzsHPZ6ciwkHfMFxZZcd4A=
 github.com/gravitton/geometry v1.27.0/go.mod h1:nCPh9NECpqmw2Pj92cng3Zf6txnWBl+b9Hl6PA1ov04=
-golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=
-golang.org/x/image v0.48.0/go.mod h1:mmtg64iqJKGqEgy+r13dfybl85tmxUd2lMnmaiSdWYY=
+golang.org/x/image v0.49.0 h1:Qtqdy1fMtVp/Lg1555q6Xv/m6KmImY62ehi5b+qsbxI=
+golang.org/x/image v0.49.0/go.mod h1:Z/n6QWDp5NMaE+pq/cGnoSYXTDNMrrvXbw32qa2azgM=
+golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
+golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+golang.org/x/text v0.45.0 h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs=
+golang.org/x/text v0.45.0/go.mod h1:HyjXI45nxFL2/k49Jgo8aVuS9htpab6JRFtRaNntmaU=

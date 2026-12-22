@@ -7,5 +7,10 @@ require (
 	github.com/gravitton/container v1.2.0
 	github.com/gravitton/errors v1.6.0
 	github.com/gravitton/geometry v1.27.0
-	golang.org/x/image v0.48.0
+	golang.org/x/image v0.49.0
+)
+
+require (
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
