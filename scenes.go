@@ -236,18 +236,11 @@ func (s *Scenes) end(context *Context) {
 
 // restore puts the entries on the stack in place of its scenes and drops what is queued, no scene
 // told; each is drawn at its last tick until it ticks again, its state at the tick before being
-// that of another history. Where it keeps the actions, each scene of the bindings of one on the
-// stack before reads on from the actions it read last, since the actions follow the input, which no
-// restore takes back; any other reads on from none.
-func (s *Scenes) restore(entries []sceneEntry, keep bool) {
-	if keep {
-		s.holdActions()
-	}
+// that of another history. Each reads on from the actions of its entry, unless holdActions before
+// it and putActions after give it those it read last.
+func (s *Scenes) restore(entries []sceneEntry) {
 	clear(s.entries)
 	s.entries = append(s.entries[:0], entries...)
-	if keep {
-		s.putActions()
-	}
 	s.freeze()
 	s.drop()
 }

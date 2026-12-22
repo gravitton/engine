@@ -178,13 +178,20 @@ func (a *Audio) lastVoice() audio.Voice {
 
 // rewind stops every voice after the given one and numbers the next clip asked to play after it,
 // so a restore of a capture takes back the sounds started since and gives their numbers again.
-func (a *Audio) rewind(last audio.Voice, stop bool) {
+func (a *Audio) rewind(last audio.Voice) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 
-	if stop {
-		a.mixer.StopAfter(last)
-	}
+	a.mixer.StopAfter(last)
+	a.last = last
+}
+
+// renumber numbers the next clip asked to play after the given voice, every voice playing still, so
+// the ticks a check runs again number their sounds as they did live.
+func (a *Audio) renumber(last audio.Voice) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
 	a.last = last
 }
 

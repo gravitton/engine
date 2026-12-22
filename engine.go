@@ -319,9 +319,12 @@ func (e *Engine) settle(tick journal.Tick) error {
 		}
 	}
 	if restored != nil {
-		if err := e.restore(restored, true, true); err != nil {
+		e.scenes.holdActions()
+		e.audio.rewind(restored.voice)
+		if err := e.restore(restored); err != nil {
 			return err
 		}
+		e.scenes.putActions()
 	}
 	if stepped {
 		if err := e.rewind(); err != nil {
@@ -380,10 +383,15 @@ func (e *Engine) check(restored bool) error {
 		last--
 	}
 
-	if err := e.rerunFrom(e.timeline.checkpointAt(at-1), last, true); err != nil {
+	from := e.timeline.checkpointAt(at - 1)
+	e.audio.renumber(e.timeline.momentAt(from).checkpoint.voice)
+	if err := e.rerunFrom(from, last, true); err != nil {
 		return err
 	}
-	err := e.restore(e.timeline.momentAt(at).checkpoint, false, false)
+
+	taken := e.timeline.momentAt(at).checkpoint
+	e.audio.renumber(taken.voice)
+	err := e.restore(taken)
 	e.scenes.thaw()
 
 	return err
@@ -396,8 +404,10 @@ func (e *Engine) check(restored bool) error {
 //engine:simulation
 func (e *Engine) rewind() error {
 	at := e.timeline.at()
+	from := e.timeline.checkpointAt(at)
 	e.scenes.holdActions()
-	if err := e.rerunFrom(e.timeline.checkpointAt(at), at, false); err != nil {
+	e.audio.rewind(e.timeline.momentAt(from).checkpoint.voice)
+	if err := e.rerunFrom(from, at, false); err != nil {
 		return err
 	}
 	e.scenes.putActions()
@@ -409,12 +419,12 @@ func (e *Engine) rewind() error {
 // rerunFrom restores the checkpoint of the moment at from and runs the ticks of the moments after
 // it again, up to the one at to, unseen, on the input they were given from the actions of the
 // checkpoint, keeping the screen and the input of the tick that asked, and filling the captures
-// those ticks ask for with the state each leaves. Checked, it stops every voice playing none, and
-// fails with ErrRerunDiverged for a tick that leaves another state than it left live.
+// those ticks ask for with the state each leaves. The voices are the caller's to put back. Checked,
+// it fails with ErrRerunDiverged for a tick that leaves another state than it left live.
 //
 //engine:simulation
 func (e *Engine) rerunFrom(from, to int, checked bool) error {
-	if err := e.restore(e.timeline.momentAt(from).checkpoint, !checked, false); err != nil {
+	if err := e.restore(e.timeline.momentAt(from).checkpoint); err != nil {
 		return err
 	}
 
@@ -471,15 +481,13 @@ func (e *Engine) capture(capture *Capture) {
 	e.visitCaptured()
 }
 
-// restore puts the stack and the values of the capture back, numbers the next voice after its last,
-// stopping every voice numbered since where it stops them, keeping each scene's actions where it
-// keeps them, and returns snapshot.ErrMismatch where the scenes visit other values than they
-// captured.
+// restore puts the stack and the values of the capture back, and returns snapshot.ErrMismatch where
+// the scenes visit other values than they captured. The voices and the actions the scenes read last
+// are the caller's to put back.
 //
 //engine:simulation
-func (e *Engine) restore(capture *Capture, stop, keep bool) error {
-	e.scenes.restore(capture.entries, keep)
-	e.audio.rewind(capture.voice, stop)
+func (e *Engine) restore(capture *Capture) error {
+	e.scenes.restore(capture.entries)
 
 	e.stream = snapshot.RestoreFrom(&capture.values)
 	e.visitCaptured()
