@@ -8,24 +8,48 @@ import (
 	"github.com/gravitton/engine/clock"
 )
 
+func TestAfter(t *testing.T) {
+	t.Run("ends once after the ticks", func(t *testing.T) {
+		timer := clock.After(3)
+
+		assert.True(t, timer.Running)
+		assert.Equal(t, ended(&timer, 5), []bool{false, false, true, false, false})
+	})
+	t.Run("is done at once for no ticks, or fewer", func(t *testing.T) {
+		for _, ticks := range []int{0, -2} {
+			timer := clock.After(ticks)
+
+			assert.True(t, timer.IsDone())
+			assert.False(t, timer.Tick())
+		}
+	})
+	t.Run("starts again at the same length", func(t *testing.T) {
+		timer := clock.After(2)
+		ended(&timer, 3)
+		timer.Start()
+
+		assert.Equal(t, timer, clock.After(2))
+	})
+}
+
 func TestTimer_Start(t *testing.T) {
 	t.Run("starts the timer running", func(t *testing.T) {
-		var timer clock.Timer
-		timer.Start(3)
+		timer := clock.Timer{Length: 3}
+		timer.Start()
 
-		assert.True(t, timer.IsRunning())
+		assert.True(t, timer.Running)
 		assert.False(t, timer.IsDone())
 	})
 	t.Run("starts a timer done again", func(t *testing.T) {
 		timer := ticked(1, 1)
-		timer.Start(2)
+		timer.Start()
 
-		assert.True(t, timer.IsRunning())
+		assert.True(t, timer.Running)
 	})
 	t.Run("ends a timer of no ticks, or fewer, at once", func(t *testing.T) {
 		for _, ticks := range []int{0, -2} {
-			var timer clock.Timer
-			timer.Start(ticks)
+			timer := clock.Timer{Length: ticks}
+			timer.Start()
 
 			assert.True(t, timer.IsDone())
 			assert.False(t, timer.Tick())
@@ -34,30 +58,67 @@ func TestTimer_Start(t *testing.T) {
 	})
 }
 
+func TestTimer_Stop(t *testing.T) {
+	for _, times := range []int{0, 2, 3, 5} {
+		timer := ticked(3, times)
+		timer.Stop()
+
+		assert.Equal(t, timer, clock.Timer{Length: 3})
+	}
+}
+
 func TestTimer_Tick(t *testing.T) {
+	t.Run("counts a timer made running", func(t *testing.T) {
+		timer := clock.Timer{Length: 2, Running: true}
+
+		assert.Equal(t, ended(&timer, 3), []bool{false, true, false})
+	})
+	t.Run("ends a timer made shorter than it has run", func(t *testing.T) {
+		timer := ticked(5, 3)
+		timer.Length = 2
+
+		assert.Equal(t, ended(&timer, 2), []bool{true, false})
+		assert.True(t, timer.IsDone())
+	})
 	t.Run("reports the tick the timer ends on, and none after", func(t *testing.T) {
-		var timer clock.Timer
-		timer.Start(3)
+		timer := clock.Timer{Length: 3}
+		timer.Start()
 
 		assert.Equal(t, ended(&timer, 5), []bool{false, false, true, false, false})
 	})
 	t.Run("counts nothing of a timer not started", func(t *testing.T) {
-		var timer clock.Timer
+		timer := clock.Timer{Length: 3}
 
 		assert.False(t, timer.Tick())
-		assert.False(t, timer.IsRunning())
+		assert.False(t, timer.Running)
 		assert.False(t, timer.IsDone())
 	})
 }
 
-func TestTimer_IsRunning(t *testing.T) {
-	assert.True(t, ticked(3, 2).IsRunning())
-	assert.False(t, ticked(3, 3).IsRunning())
-}
-
 func TestTimer_IsDone(t *testing.T) {
-	assert.False(t, ticked(3, 2).IsDone())
-	assert.True(t, ticked(3, 3).IsDone())
+	t.Run("is true from the tick the timer ends on", func(t *testing.T) {
+		assert.False(t, ticked(3, 2).IsDone())
+		assert.True(t, ticked(3, 3).IsDone())
+	})
+	t.Run("stays true for a timer made longer once done", func(t *testing.T) {
+		timer := ticked(3, 5)
+		timer.Length = 10
+
+		assert.True(t, timer.IsDone())
+		assert.Equal(t, timer.Progress(1), 1.0)
+		assert.False(t, timer.Tick())
+		assert.True(t, timer.IsDone())
+		assert.Equal(t, timer.Progress(0), 1.0)
+	})
+	t.Run("is true for a timer ended by clearing Running", func(t *testing.T) {
+		timer := ticked(4, 2)
+		timer.Running = false
+
+		assert.True(t, timer.IsDone())
+		assert.Equal(t, timer.Progress(1), 1.0)
+		assert.False(t, timer.Tick())
+		assert.Equal(t, timer.Progress(0), 1.0)
+	})
 }
 
 func TestTimer_Progress(t *testing.T) {
@@ -67,7 +128,7 @@ func TestTimer_Progress(t *testing.T) {
 		alpha    float64
 		progress float64
 	}{
-		{"is zero for a timer not started", clock.Timer{}, 1, 0},
+		{"is zero for a timer not started", clock.Timer{Length: 4}, 1, 0},
 		{"is zero as it starts", ticked(4, 0), 1, 0},
 		{"is the ticks counted, of the length, at the last tick", ticked(4, 2), 1, 0.5},
 		{"is between the tick before and the last at alpha", ticked(4, 2), 0.5, 0.375},
@@ -79,8 +140,8 @@ func TestTimer_Progress(t *testing.T) {
 		})
 	}
 	t.Run("never falls as the ticks and alpha go on", func(t *testing.T) {
-		var timer clock.Timer
-		timer.Start(5)
+		timer := clock.Timer{Length: 5}
+		timer.Start()
 		last := 0.0
 		for range 8 {
 			timer.Tick()
@@ -100,8 +161,7 @@ func TestTimer_Remaining(t *testing.T) {
 }
 
 func ExampleTimer() {
-	var flash clock.Timer
-	flash.Start(4)
+	flash := clock.After(4)
 	for !flash.Tick() {
 		fmt.Printf("%.2f ", flash.Progress(1))
 	}
@@ -121,8 +181,7 @@ func ended(timer *clock.Timer, ticks int) []bool {
 
 // ticked returns a timer started at the length and ticked the times.
 func ticked(length, times int) clock.Timer {
-	var timer clock.Timer
-	timer.Start(length)
+	timer := clock.After(length)
 	for range times {
 		timer.Tick()
 	}

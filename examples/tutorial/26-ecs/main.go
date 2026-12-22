@@ -71,14 +71,15 @@ func main() {
 func setup(services engine.Services) (engine.Scene, error) {
 	w := ecs.NewWorld()
 	s := &scene{
-		font:    text.BasicFont(services.Textures),
-		world:   w,
-		rockets: ecs.NewMapper3[body, motion, fuse](w),
-		sparks:  ecs.NewMapper4[body, motion, spark, heavy](w),
-		moving:  ecs.NewQuery2[body, motion](w),
-		falling: ecs.NewQuery1[motion](w).With[heavy](),
-		burning: ecs.NewQuery2[body, fuse](w),
-		glowing: ecs.NewQuery2[body, spark](w),
+		font:      text.BasicFont(services.Textures),
+		world:     w,
+		launching: clock.Every(interval),
+		rockets:   ecs.NewMapper3[body, motion, fuse](w),
+		sparks:    ecs.NewMapper4[body, motion, spark, heavy](w),
+		moving:    ecs.NewQuery2[body, motion](w),
+		falling:   ecs.NewQuery1[motion](w).With[heavy](),
+		burning:   ecs.NewQuery2[body, fuse](w),
+		glowing:   ecs.NewQuery2[body, spark](w),
 	}
 	s.bindings.BindKeys(launchVolley, input.KeySpace)
 
@@ -94,7 +95,7 @@ type scene struct {
 	rocket    draw.Path
 	glows     [len(hues)]draw.Path
 	world     *ecs.World
-	launching int
+	launching clock.Ticker
 	rockets   *ecs.Mapper3[body, motion, fuse]
 	sparks    *ecs.Mapper4[body, motion, spark, heavy]
 	moving    *ecs.Query2[body, motion]
@@ -126,8 +127,7 @@ func (s *scene) Tick(context *engine.Context) {
 	if context.Actions.Pressed.Contains(launchVolley) {
 		s.launch(context.Random, volley)
 	}
-	if s.launching++; s.launching == interval {
-		s.launching = 0
+	if s.launching.Tick() {
 		s.launch(context.Random, 1)
 	}
 

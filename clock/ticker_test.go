@@ -24,9 +24,26 @@ func TestEvery(t *testing.T) {
 }
 
 func TestTicker_Tick(t *testing.T) {
-	var ticker clock.Ticker
+	t.Run("fires every tick for the zero value", func(t *testing.T) {
+		var ticker clock.Ticker
 
-	assert.Equal(t, fired(&ticker, 2), []bool{true, true})
+		assert.Equal(t, fired(&ticker, 2), []bool{true, true})
+	})
+	t.Run("counts a whole interval changed as it fires", func(t *testing.T) {
+		ticker := clock.Every(2)
+		fired(&ticker, 2)
+		ticker.Interval = 3
+
+		assert.Equal(t, fired(&ticker, 3), []bool{false, false, true})
+	})
+	t.Run("fires at once for an interval shorter than it has counted", func(t *testing.T) {
+		ticker := clock.Every(5)
+		fired(&ticker, 3)
+		ticker.Interval = 2
+
+		assert.Equal(t, ticker.Progress(1), 1.0)
+		assert.Equal(t, fired(&ticker, 3), []bool{true, false, true})
+	})
 }
 
 func TestTicker_Progress(t *testing.T) {

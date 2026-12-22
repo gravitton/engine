@@ -1,7 +1,6 @@
 package main
 
 import (
-	"math"
 	"strconv"
 
 	"github.com/gravitton/engine"
@@ -135,7 +134,7 @@ func (p *play) drawBodies(world *engine.View, alpha float64) {
 	}
 
 	b, l, h := p.player.Get(p.status.hero)
-	if int(math.Round(h.safe.Remaining(1)*safeTicks))/blinkTicks%2 == 1 {
+	if h.safe.Running && (h.safe.Length-h.safe.Elapsed)/blinkTicks%2 == 1 {
 		return
 	}
 	world.Draw(sprites.animations.Sprite(l.player), p.standing(b, alpha), draw.Style{Order: orderHero})
@@ -155,7 +154,7 @@ func (p *play) drawStatus(canvas *engine.Canvas) {
 	status := "LEVEL " + number + "   COINS " + strconv.Itoa(p.status.coins) + "   LIVES " + strconv.Itoa(p.status.lives)
 	font.Draw(canvas, status, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
-	if !p.status.banner.IsRunning() {
+	if !p.status.banner.Running {
 		return
 	}
 	middle := geom.TranslationMatrix(view.Center().XY()).Scale(bannerScale, bannerScale)

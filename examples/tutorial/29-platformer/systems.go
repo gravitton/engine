@@ -41,10 +41,11 @@ func (p *play) control(context *engine.Context) {
 
 	h.coyote.Tick()
 	if b.grounded {
-		h.coyote.Start(coyoteTicks)
+		h.coyote.Start()
 	}
-	if h.coyote.IsRunning() && actions.PressedWithin(jump, jumpBuffer) {
-		b.velocity.Y, h.coyote = -jumpSpeed, clock.Timer{}
+	if h.coyote.Running && actions.PressedWithin(jump, jumpBuffer) {
+		b.velocity.Y = -jumpSpeed
+		h.coyote.Stop()
 		p.game.sound(p.game.sounds.jump)
 	}
 	if b.velocity.Y < -jumpCut && !actions.Held.Contains(jump) {
@@ -53,14 +54,12 @@ func (p *play) control(context *engine.Context) {
 
 	h.safe.Tick()
 	h.cooldown.Tick()
-	if !h.cooldown.IsRunning() && actions.Held.Contains(fire) {
-		h.cooldown.Start(fireTicks)
+	if !h.cooldown.Running && actions.Held.Contains(fire) {
+		h.cooldown.Start()
 		muzzle := b.box().Center().Add(geom.Vec(b.facing*b.size.Width/2, 0))
 		flying := bodyOn(muzzle.Add(geom.Vec(0, shotSize.Height/2)), shotSize)
 		flying.velocity, flying.facing = geom.Vec(b.facing*shotSpeed, 0), b.facing
-		fired := shot{}
-		fired.life.Start(shotTicks)
-		p.shots.New(flying, fired)
+		p.shots.New(flying, shot{life: clock.After(shotTicks)})
 		p.game.sound(p.game.sounds.shot)
 	}
 }
@@ -150,7 +149,7 @@ func (p *play) endanger() {
 	b, _, h := p.player.Get(p.status.hero)
 	l := p.level()
 	if b.at.Y > l.bounds().Max.Y {
-		h.safe = clock.Timer{}
+		h.safe.Stop()
 		p.hurt()
 		return
 	}
@@ -163,12 +162,12 @@ func (p *play) endanger() {
 // it is safe already.
 func (p *play) hurt() {
 	b, _, h := p.player.Get(p.status.hero)
-	if h.safe.IsRunning() {
+	if h.safe.Running {
 		return
 	}
 
 	p.status.lives--
-	h.safe.Start(safeTicks)
+	h.safe.Start()
 	b.place(p.level().start)
 	p.game.sound(p.game.sounds.hurt)
 }

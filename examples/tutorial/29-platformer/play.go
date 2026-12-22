@@ -170,11 +170,15 @@ func (p *play) Tick(context *engine.Context) {
 // shown.
 func (p *play) begin(number int) {
 	p.world.DeleteBatch(p.bodies.Batch())
-	p.status = status{number: number, lives: lives}
-	p.status.banner.Start(bannerTicks)
+	p.status = status{number: number, lives: lives, banner: clock.After(bannerTicks)}
 
 	l := p.level()
-	p.status.hero = p.heroes.New(bodyOn(l.start, heroSize), look{}, hero{}, heavy{})
+	ready := hero{
+		coyote:   clock.Timer{Length: coyoteTicks},
+		cooldown: clock.Timer{Length: fireTicks},
+		safe:     clock.Timer{Length: safeTicks},
+	}
+	p.status.hero = p.heroes.New(bodyOn(l.start, heroSize), look{}, ready, heavy{})
 	for _, foot := range l.slimes {
 		p.slimes.New(bodyOn(foot, slimeSize), look{}, slime{}, heavy{})
 	}

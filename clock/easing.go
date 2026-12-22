@@ -20,7 +20,7 @@ func InOutCubic(t float64) float64 {
 
 	u := 2 - float64(2*t)
 
-	return 1 - float64(u*u*u)/2
+	return 1 - float64(u*u*u/2)
 }
 
 // OutBack returns t eased out past the end and back: fast at the start, a little past one near the
