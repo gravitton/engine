@@ -90,7 +90,7 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 	e.watchers.phase = &e.phase
 	e.context.Random = &e.random
 	e.visitor = e.stream.Visit
-	seed, history := e.replays.open(config.Seed, int(max(config.Rewind, 0)/(time.Second/clock.TickRate)))
+	seed, history := e.replays.open(config.Seed, int(max(config.History, 0)/(time.Second/clock.TickRate)))
 	e.random.Seed(seed)
 	e.timeline.open(history, config.CheckHistory)
 

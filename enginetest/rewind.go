@@ -12,13 +12,13 @@ import (
 // restores the capture in the frame after, and runs through play again. It fails the test,
 // through Fatalf, where the scene of the setup ends the second game holding another value than it
 // ends the first with, naming the field: a value no Snapshot passes, which no restore took back.
-// It compares as CheckReplay does. Both games keep no history, whatever Config.Rewind asks, since
+// It compares as CheckReplay does. Both games keep no history, whatever Config.History asks, since
 // the second runs longer than the first. Play is run three times, so it leaves the input as it
 // found it.
 func CheckRewind(t testing.TB, config engine.Config, setup engine.Setup, play func(g *Game)) {
 	t.Helper()
 	var run, rewound engine.Scene
-	config.Rewind = 0
+	config.History = 0
 
 	g := Start(t, config, keeping(setup, &run))
 	g.Step(1)

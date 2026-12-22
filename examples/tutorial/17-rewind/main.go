@@ -66,7 +66,7 @@ const (
 )
 
 var (
-	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), Rewind: 10 * time.Second}
+	config     = engine.Config{Title: "Rewind", Size: geom.Sz(640, 360), History: 10 * time.Second}
 	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
 	floor      = geom.BoxFromMinMax(geom.Pt(0, floorY), geom.Pt(field.Max.X, floorY+8))
 	bell       = geom.BoxFromCenter(geom.Pt(bellX, floorY-bellSide/2), geom.SzU(bellSide))

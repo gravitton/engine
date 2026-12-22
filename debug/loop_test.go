@@ -51,7 +51,7 @@ func TestLoop_Tick(t *testing.T) {
 	t.Run("stops by its toggle above a console the history shows open", func(t *testing.T) {
 		console := &debug.Console{}
 		loop := &debug.Loop{}
-		g := enginetest.Start(t, engine.Config{Rewind: 10 * tick}, func(services engine.Services) (engine.Scene, error) {
+		g := enginetest.Start(t, engine.Config{History: 10 * tick}, func(services engine.Services) (engine.Scene, error) {
 			console.Theme = themeOf(services.Textures)
 			return &tooled{tools: []engine.Scene{console, loop}}, nil
 		})
@@ -91,7 +91,7 @@ func startLoop(t *testing.T, history time.Duration) (*enginetest.Game, *counting
 	t.Helper()
 	loop := &debug.Loop{}
 	play := &counting{loop: loop}
-	g := enginetest.Start(t, engine.Config{Rewind: history}, func(engine.Services) (engine.Scene, error) {
+	g := enginetest.Start(t, engine.Config{History: history}, func(engine.Services) (engine.Scene, error) {
 		return play, nil
 	})
 

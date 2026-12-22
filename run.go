@@ -53,9 +53,10 @@ type Config struct {
 	// taken, unseen, and ends the frame with ErrRerunDiverged where one leaves another state than
 	// it left live, for a game being made: it doubles what a tick costs. It needs a history.
 	CheckHistory bool
-	// Rewind is how long a history the Timeline keeps, in whole ticks, a capture of each. Zero or
-	// less keeps none and costs nothing. PlayFrom replaces it with its own.
-	Rewind time.Duration
+	// History is how long a history the Timeline keeps, in whole ticks: the input of each and a
+	// capture every so many. Zero or less keeps none and costs nothing. PlayFrom replaces it with
+	// its own.
+	History time.Duration
 
 	// Files are the files the Assets load from. They may be nil for a game of no files.
 	Files fs.FS

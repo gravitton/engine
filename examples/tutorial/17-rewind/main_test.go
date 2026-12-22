@@ -76,7 +76,7 @@ func TestRewind(t *testing.T) {
 	})
 	t.Run("stops at the oldest tick kept", func(t *testing.T) {
 		short := config
-		short.Rewind = 5 * tick
+		short.History = 5 * tick
 		g := enginetest.Start(t, short, setup)
 		toppled(g, 100, 120, 140, 160)
 		held(g, 30)

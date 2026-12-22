@@ -14,7 +14,7 @@ import (
 // restores the capture at or before the tick it moves to and runs the ticks after it again.
 const checkpointInterval = clock.TickRate / 4
 
-// Timeline is the history of a game: its last ticks, as many as Config.Rewind holds, and a cursor
+// Timeline is the history of a game: its last ticks, as many as Config.History holds, and a cursor
 // at the tick the game is at, which Step moves along them. It keeps the input of every tick and a
 // capture of the state every so many ticks, and a step restores the capture at or before the tick
 // it moves to and runs the ticks after it again, unseen, on the input they were given, so a long
@@ -43,7 +43,7 @@ func (t *Timeline) Len() int {
 	return t.moments.Len() - t.oldest
 }
 
-// Cap returns the number of ticks the history keeps at most, those of Config.Rewind.
+// Cap returns the number of ticks the history keeps at most, those of Config.History.
 func (t *Timeline) Cap() int {
 	return t.capacity
 }

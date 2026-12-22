@@ -50,10 +50,10 @@
 // tick left, the scenes on the stack, what the state shared and every Snapshotter pass the visitor
 // and the last voice played, and a restore puts it back after the tick that asks, the changes the
 // tick queued on the stack dropped, no scene told and every voice played since stopped; the actions
-// follow the input and are not restored. Config.Rewind keeps a history of the last ticks, a capture
-// of each, which Step moves along; a game keeps captures of its own besides. A run that rewinds
-// replays as it ran. A restore into scenes that visit other values than they captured ends the
-// frame with snapshot.ErrMismatch.
+// follow the input and are not restored. Config.History keeps the input of the last ticks and a
+// capture every so many, which Step moves along; a game keeps captures of its own besides. A run
+// that rewinds replays as it ran. A restore into scenes that visit other values than they captured
+// ends the frame with snapshot.ErrMismatch.
 //
 // A tick changes the state of its scenes and asks the engine for everything else, since a tick may
 // run again: the stack and the timeline change after it, a sound is numbered in it, and a save it

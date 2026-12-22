@@ -35,7 +35,7 @@ func TestCheckRewind(t *testing.T) {
 	t.Run("keeps no history, so a scene that reads it passes", func(t *testing.T) {
 		failing := &failures{TB: t}
 
-		enginetest.CheckRewind(failing, engine.Config{Rewind: time.Second}, setupRewinding(rewinding{readsHistory: true}), func(g *enginetest.Game) {
+		enginetest.CheckRewind(failing, engine.Config{History: time.Second}, setupRewinding(rewinding{readsHistory: true}), func(g *enginetest.Game) {
 			g.Step(2)
 		})
 		assert.Empty(t, failing.messages)

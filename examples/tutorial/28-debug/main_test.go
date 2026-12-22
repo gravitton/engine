@@ -142,7 +142,7 @@ func TestPlay(t *testing.T) {
 	t.Run("allocates nothing in a tick once the box and the history are full", func(t *testing.T) {
 		g, _ := started(t)
 		typed(g, "spawn 300")
-		g.Step(int(config.Rewind / (time.Second / clock.TickRate)))
+		g.Step(int(config.History / (time.Second / clock.TickRate)))
 
 		assert.Allocates(t, func() {
 			g.Step(1)

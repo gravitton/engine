@@ -37,7 +37,7 @@ const (
 )
 
 var (
-	config     = engine.Config{Title: "Debug", Size: geom.Sz(640, 360), Seed: seed, Rewind: 5 * time.Second}
+	config     = engine.Config{Title: "Debug", Size: geom.Sz(640, 360), Seed: seed, History: 5 * time.Second}
 	field      = geom.BoxFromSize(geom.Sz(640.0, 360.0))
 	background = draw.RGB(24, 24, 40)
 	orange     = draw.RGB(240, 130, 60)

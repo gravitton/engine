@@ -20,7 +20,7 @@ import (
 func TestTimeline_Len(t *testing.T) {
 	t.Run("counts the ticks kept, up to the history", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 4 * tick}, s)
+		g := startWith(t, engine.Config{History: 4 * tick}, s)
 		for _, length := range []int{0, 1, 2, 3, 4, 4} {
 			assert.Equal(t, g.engine.Timeline().Len(), length)
 			g.step(1)
@@ -28,7 +28,7 @@ func TestTimeline_Len(t *testing.T) {
 	})
 	t.Run("keeps the ticks ahead of the cursor until a live tick", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 		s.every = stepping(-2)
 		g.step(1)
@@ -47,7 +47,7 @@ func TestTimeline_Len(t *testing.T) {
 
 func TestTimeline_Cap(t *testing.T) {
 	t.Run("is the whole ticks of the rewind of the config", func(t *testing.T) {
-		g := startWith(t, engine.Config{Rewind: 4*tick + tick/2}, countedOf(nil))
+		g := startWith(t, engine.Config{History: 4*tick + tick/2}, countedOf(nil))
 
 		assert.Equal(t, g.engine.Timeline().Cap(), 4)
 	})
@@ -61,7 +61,7 @@ func TestTimeline_Cap(t *testing.T) {
 func TestTimeline_Cursor(t *testing.T) {
 	t.Run("is at the newest tick while the game runs live", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 4 * tick}, s)
+		g := startWith(t, engine.Config{History: 4 * tick}, s)
 		for _, cursor := range []int{0, 0, 1, 2, 3, 3} {
 			assert.Equal(t, g.engine.Timeline().Cursor(), cursor)
 			g.step(1)
@@ -69,7 +69,7 @@ func TestTimeline_Cursor(t *testing.T) {
 	})
 	t.Run("follows the steps", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 		for _, c := range []struct{ ticks, cursor int }{{-3, 1}, {1, 2}, {0, 2}, {-9, 0}} {
 			s.every = stepping(c.ticks)
@@ -91,7 +91,7 @@ func TestTimeline_IsRerun(t *testing.T) {
 				context.Timeline.Step(-1)
 			}
 		}
-		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g := startWith(t, engine.Config{History: time.Second}, s)
 		g.step(4)
 		back = true
 		g.step(1)
@@ -239,7 +239,7 @@ func TestTimeline_Restore(t *testing.T) {
 	t.Run("keeps the tick in the history as a live one", func(t *testing.T) {
 		var c engine.Capture
 		s := countedOf(script{2: capturing(&c), 5: restoring(&c), 6: stepping(-1)})
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(6)
 
 		assert.Equal(t, s.count, int64(4))
@@ -296,7 +296,7 @@ func TestTimeline_Restore(t *testing.T) {
 func TestTimeline_Step(t *testing.T) {
 	t.Run("runs the game backwards a tick in every tick that steps back one", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 
 		s.every = stepping(-1)
@@ -308,7 +308,7 @@ func TestTimeline_Step(t *testing.T) {
 	t.Run("keeps the actions of the tick, so a key let go before it is not released again", func(t *testing.T) {
 		s := countedOf(script{5: stepping(-3)})
 		s.bindings = bindingsOf(jump, input.KeySpace)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.Input.Keys = input.SetOf(input.KeySpace)
 		g.step(3)
 		g.Input.Keys = input.Set[input.Key]{}
@@ -319,7 +319,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("moves forward along the ticks gone back from, up to the newest", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 		s.every = stepping(-1)
 		g.step(3)
@@ -332,7 +332,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("holds the game at the tick of the cursor for zero, keeping the ticks ahead", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 		s.every = stepping(-1)
 		g.step(2)
@@ -346,7 +346,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("moves by every tick of the number, stopping at the ends", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(8)
 
 		for _, c := range []struct {
@@ -360,7 +360,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("stays at the oldest tick kept", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 3 * tick}, s)
+		g := startWith(t, engine.Config{History: 3 * tick}, s)
 		g.step(6)
 
 		s.every = stepping(-1)
@@ -371,7 +371,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("keeps the whole ticks of the history", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 3*tick + tick/2}, s)
+		g := startWith(t, engine.Config{History: 3*tick + tick/2}, s)
 		g.step(6)
 
 		s.every = stepping(-1)
@@ -380,7 +380,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("drops the ticks ahead after a live tick", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 10 * tick}, s)
+		g := startWith(t, engine.Config{History: 10 * tick}, s)
 		g.step(5)
 		s.every = stepping(-1)
 		g.step(2)
@@ -397,14 +397,14 @@ func TestTimeline_Step(t *testing.T) {
 	t.Run("does nothing with no history, applying the changes of the stack", func(t *testing.T) {
 		var events []string
 		s := countedOf(script{3: both(stepping(-1), push(toldOf("b", &events), engine.KeepNone))})
-		g := startWith(t, engine.Config{Rewind: -tick}, s)
+		g := startWith(t, engine.Config{History: -tick}, s)
 		g.step(3)
 
 		assert.Equal(t, s.count, int64(3))
 		assert.Equal(t, undrawn(events), []string{"b enter"})
 	})
 	t.Run("plays back a run that stepped back as it ran", func(t *testing.T) {
-		recording := engine.Config{Rewind: 10 * tick, RecordTo: &engine.Replay{}}
+		recording := engine.Config{History: 10 * tick, RecordTo: &engine.Replay{}}
 		recorded := steppingBackOnSpace()
 		g := startWith(t, recording, recorded)
 		g.step(4)
@@ -414,7 +414,7 @@ func TestTimeline_Step(t *testing.T) {
 		g.step(3)
 
 		played := steppingBackOnSpace()
-		g = startWith(t, engine.Config{Rewind: 10 * tick, PlayFrom: recording.RecordTo}, played)
+		g = startWith(t, engine.Config{History: 10 * tick, PlayFrom: recording.RecordTo}, played)
 		g.step(9)
 		g.quits(1)
 		assert.Equal(t, played.count, recorded.count)
@@ -422,7 +422,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("puts back a tick between two checkpoints, running the ticks after the one before again", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 2 * time.Second}, s)
+		g := startWith(t, engine.Config{History: 2 * time.Second}, s)
 		g.step(100)
 
 		s.every = stepping(-37)
@@ -435,7 +435,7 @@ func TestTimeline_Step(t *testing.T) {
 	t.Run("puts back the tick of a restore as it left it, not as the ticks before would", func(t *testing.T) {
 		var capture engine.Capture
 		s := countedOf(script{5: capturing(&capture), 20: restoring(&capture)})
-		g := startWith(t, engine.Config{Rewind: 2 * time.Second}, s)
+		g := startWith(t, engine.Config{History: 2 * time.Second}, s)
 		g.step(22)
 		assert.Equal(t, s.count, int64(7))
 
@@ -445,7 +445,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("keeps the oldest ticks of a full history its checkpoints need", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 20 * tick}, s)
+		g := startWith(t, engine.Config{History: 20 * tick}, s)
 		g.step(50)
 		assert.Equal(t, g.engine.Timeline().Len(), 20)
 
@@ -461,7 +461,7 @@ func TestTimeline_Step(t *testing.T) {
 			sounds.Play(clip, audio.Playback{})
 		}
 		recording := &engine.LastFrame{}
-		e, err := engine.New(engine.Config{Rewind: time.Second}, func(services engine.Services) (engine.Scene, error) {
+		e, err := engine.New(engine.Config{History: time.Second}, func(services engine.Services) (engine.Scene, error) {
 			services.Watchers.Add(recording)
 			sounds = services.Audio
 			clip = sounds.Load(mono(0.5))
@@ -479,7 +479,7 @@ func TestTimeline_Step(t *testing.T) {
 	t.Run("fails the frame with ErrMismatch for a checkpoint of scenes that visit other values now", func(t *testing.T) {
 		var events []string
 		s := &shifty{told: *toldOf("shifty", &events), shiftsAt: 3}
-		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g := startWith(t, engine.Config{History: time.Second}, s)
 		g.step(4)
 
 		s.every = stepping(-2)
@@ -499,7 +499,7 @@ func TestTimeline_Step(t *testing.T) {
 				context.Timeline.Step(-1)
 			}
 		}
-		g := startWith(t, engine.Config{Rewind: time.Second}, a)
+		g := startWith(t, engine.Config{History: time.Second}, a)
 		g.step(2)
 		g.Input.Keys = input.SetOf(input.KeySpace)
 		g.step(1)
@@ -526,7 +526,7 @@ func TestTimeline_Step(t *testing.T) {
 				context.Timeline.Restore(&c)
 			}
 		}
-		g := startWith(t, engine.Config{Rewind: time.Second}, s)
+		g := startWith(t, engine.Config{History: time.Second}, s)
 		g.step(9)
 		g.Input.Keys = input.SetOf(input.KeySpace)
 		g.step(1)
@@ -541,7 +541,7 @@ func TestTimeline_Step(t *testing.T) {
 	})
 	t.Run("allocates nothing once the history is full", func(t *testing.T) {
 		s := countedOf(nil)
-		g := startWith(t, engine.Config{Rewind: 4 * tick}, s)
+		g := startWith(t, engine.Config{History: 4 * tick}, s)
 		g.step(8)
 		s.inputs = make([]input.State, 0, 512)
 		s.actions = make([]input.Actions, 0, 512)
@@ -561,13 +561,13 @@ func TestTimeline_Step(t *testing.T) {
 
 func TestConfig_CheckHistory(t *testing.T) {
 	t.Run("runs a history whose ticks do again what they did live", func(t *testing.T) {
-		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, countedOf(nil))
+		g := startWith(t, engine.Config{History: time.Second, CheckHistory: true}, countedOf(nil))
 
 		g.step(100)
 	})
 	t.Run("fails the frame with ErrRerunDiverged for a tick that reads state its snapshot leaves out", func(t *testing.T) {
 		s := &hiding{}
-		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, s)
+		g := startWith(t, engine.Config{History: time.Second, CheckHistory: true}, s)
 
 		g.step(15)
 		err := g.Step(g.engine, 1)
@@ -586,7 +586,7 @@ func TestConfig_CheckHistory(t *testing.T) {
 				context.Timeline.Restore(&capture)
 			}
 		}
-		g := startWith(t, engine.Config{Rewind: time.Second, CheckHistory: true}, s)
+		g := startWith(t, engine.Config{History: time.Second, CheckHistory: true}, s)
 		g.step(19)
 		g.Input.Keys = input.SetOf(input.KeySpace)
 		g.step(1)
@@ -601,7 +601,7 @@ func TestConfig_CheckHistory(t *testing.T) {
 		s := countedOf(script{1: func(*engine.Context) {
 			sounds.Play(clip, audio.Playback{Loop: true})
 		}})
-		e, err := engine.New(engine.Config{Rewind: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
+		e, err := engine.New(engine.Config{History: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
 			sounds = services.Audio
 			clip = sounds.Load(mono(0.5, 0.5))
 

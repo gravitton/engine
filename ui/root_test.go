@@ -757,7 +757,7 @@ func TestRoot_Draw(t *testing.T) {
 func TestRoot_Snapshot(t *testing.T) {
 	t.Run("repeats a key held in the ticks run again from the history as it did live", func(t *testing.T) {
 		var texts []string
-		for _, config := range []engine.Config{{}, {Rewind: time.Second, CheckHistory: true}} {
+		for _, config := range []engine.Config{{}, {History: time.Second, CheckHistory: true}} {
 			field := &ui.TextField{Text: strings.Repeat("a", 40), Width: 100}
 			scene := &rewound{root: &ui.Root{Child: &ui.Anchor{Child: field}}, field: field}
 			scene.root.Focus(field)

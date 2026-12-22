@@ -82,8 +82,8 @@ func TestReplay(t *testing.T) {
 		assert.Equal(t, s.counts, recorded.counts)
 	})
 	t.Run("runs with the history of the replay in place of the config's", func(t *testing.T) {
-		replay := recordTaped(t, engine.Config{Rewind: time.Second}, 1, nil)
-		g, _ := startTaped(t, engine.Config{Rewind: 2 * time.Second, PlayFrom: replay})
+		replay := recordTaped(t, engine.Config{History: time.Second}, 1, nil)
+		g, _ := startTaped(t, engine.Config{History: 2 * time.Second, PlayFrom: replay})
 
 		assert.Equal(t, g.engine.Timeline().Cap(), clock.TickRate)
 	})
@@ -290,7 +290,7 @@ func TestReplay(t *testing.T) {
 }
 
 func TestReplay_MarshalBinary(t *testing.T) {
-	data, err := recordTaped(t, engine.Config{Seed: 0x0102, Rewind: time.Second}, 1, nil).MarshalBinary()
+	data, err := recordTaped(t, engine.Config{Seed: 0x0102, History: time.Second}, 1, nil).MarshalBinary()
 	assert.NoError(t, err)
 
 	d, err := save.NewDecoder(data)

@@ -180,7 +180,7 @@ func TestConsole_Snapshot(t *testing.T) {
 			counter.count += 100
 			return "added"
 		})
-		g := enginetest.Start(t, engine.Config{Rewind: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
+		g := enginetest.Start(t, engine.Config{History: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
 			console.Theme = themeOf(services.Textures)
 			return &holding{counter: counter, console: console}, nil
 		})
@@ -196,7 +196,7 @@ func TestConsole_Snapshot(t *testing.T) {
 	})
 	t.Run("repeats a key held in the ticks run again from the history as it did live", func(t *testing.T) {
 		console := &debug.Console{}
-		g := enginetest.Start(t, engine.Config{Rewind: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
+		g := enginetest.Start(t, engine.Config{History: time.Second, CheckHistory: true}, func(services engine.Services) (engine.Scene, error) {
 			console.Theme = themeOf(services.Textures)
 			return &tooled{tools: []engine.Scene{console}}, nil
 		})

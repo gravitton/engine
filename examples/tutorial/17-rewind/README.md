@@ -17,7 +17,7 @@ dim part past the marker is what lies ahead of it. The game has two ways back in
 - **Three slots**, kept by the game for as long as it runs. 1, 2 or 3 keeps the moment in that
   slot, its marker in the corner lit, and Shift with the number returns to it, however long ago.
 
-New: `Config.Rewind` keeps the history, the input of each tick and a capture every so many, and
+New: `Config.History` keeps the history, the input of each tick and a capture every so many, and
 `context.Timeline` moves along it. While the row stands in its history, the scene asks for
 `Timeline.Step` in every tick, by the axis of R and F: a tick back, a tick forward, or none. A tick
 that asks for a step changes nothing of its own: the engine restores the capture at or before the

@@ -27,7 +27,7 @@ func TestShared_Track(t *testing.T) {
 		var visits []string
 		first, second := &tracked{name: "first", visits: &visits}, &tracked{name: "second", visits: &visits}
 		scene := &trackedScene{tracked: tracked{name: "scene", visits: &visits}}
-		g := startTracking(t, engine.Config{Rewind: time.Second}, scene, first, second)
+		g := startTracking(t, engine.Config{History: time.Second}, scene, first, second)
 		g.step(1)
 
 		assert.Equal(t, visits[:3], []string{"first", "second", "scene"})

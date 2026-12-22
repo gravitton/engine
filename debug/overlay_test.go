@@ -108,7 +108,7 @@ func TestOverlay_Tick(t *testing.T) {
 	})
 	t.Run("shows where the game stands in its history, back from the newest tick kept", func(t *testing.T) {
 		overlay := &debug.Overlay{}
-		g := enginetest.Start(t, engine.Config{Rewind: time.Second}, func(services engine.Services) (engine.Scene, error) {
+		g := enginetest.Start(t, engine.Config{History: time.Second}, func(services engine.Services) (engine.Scene, error) {
 			overlay.Font = text.BasicFont(services.Textures)
 			return &tooled{tools: []engine.Scene{overlay, &debug.Loop{}}}, nil
 		})

@@ -535,8 +535,8 @@ holding otherwise.
 
 ### Rewind
 
-`Config.Rewind` keeps a history of the last ticks, a capture of each, and `context.Timeline`
-moves along it: a `Step` back in every tick runs the game backwards, a step forward runs it again
+`Config.History` keeps the input of the last ticks and a capture every so many, and
+`context.Timeline` moves along them: a `Step` back in every tick runs the game backwards, a step forward runs it again
 along the ticks gone back from, and a step of zero holds it still, the ticks ahead kept until a
 tick that asks for no step goes on live and drops them. A game keeps captures of its own, a quick
 save in memory:
