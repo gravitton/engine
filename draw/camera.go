@@ -131,12 +131,6 @@ func (c Camera) ZoomAt(screen geom.Size[int], point geom.Point[float64], factor 
 	return c.ZoomAround(c.unrounded().WorldAt(screen, point), factor)
 }
 
-// unrounded returns the camera with PixelPerfect off, whose mapping the methods taking a screen
-// keep to, since a move changes how the translation rounds.
-func (c Camera) unrounded() Camera {
-	return Camera{Center: c.Center, Zoom: c.Zoom, Angle: c.Angle}
-}
-
 // Lerp returns the camera the fraction t of the way to the given one: its center and zoom along a
 // straight line, the zero zoom taken as one unless both are zero, its angle the shorter way
 // round, and PixelPerfect of this camera.
@@ -147,16 +141,6 @@ func (c Camera) Lerp(camera Camera, t float64) Camera {
 		Angle:        geom.NormalizeAngle(geom.LerpAngle(c.Angle, camera.Angle, t)),
 		PixelPerfect: c.PixelPerfect,
 	}
-}
-
-// lerpZoom returns the zoom of Lerp, kept zero between two zero zooms so a camera lerped to itself
-// is itself.
-func (c Camera) lerpZoom(camera Camera, t float64) float64 {
-	if c.Zoom == 0 && camera.Zoom == 0 {
-		return 0
-	}
-
-	return geom.Lerp(c.zoom(), camera.zoom(), t)
 }
 
 // Matrix returns the transform from the world onto a screen of the size.
@@ -185,6 +169,22 @@ func (c Camera) WorldAt(screen geom.Size[int], point geom.Point[float64]) geom.P
 // WorldView returns the part of the world a screen of the size shows, turned by the angle.
 func (c Camera) WorldView(screen geom.Size[int]) geom.Rectangle[float64] {
 	return geom.RectangleFromSize(screen.Float()).Transform(c.inverse(screen))
+}
+
+// unrounded returns the camera with PixelPerfect off, whose mapping the methods taking a screen
+// keep to, since a move changes how the translation rounds.
+func (c Camera) unrounded() Camera {
+	return Camera{Center: c.Center, Zoom: c.Zoom, Angle: c.Angle}
+}
+
+// lerpZoom returns the zoom of Lerp, kept zero between two zero zooms so a camera lerped to itself
+// is itself.
+func (c Camera) lerpZoom(camera Camera, t float64) float64 {
+	if c.Zoom == 0 && camera.Zoom == 0 {
+		return 0
+	}
+
+	return geom.Lerp(c.zoom(), camera.zoom(), t)
 }
 
 // inverse returns the inverse of Matrix put together from the parts of the camera rather than

@@ -49,8 +49,8 @@ func (a *Audio) Load(buffer audio.Buffer) audio.Clip {
 // LoadEncoded returns the clip of the QOA file, kept encoded and decoded as it plays, a frame at a
 // time, resampled as Load resamples a buffer, and the error of DecodeQOA for a file it does not
 // decode. It keeps the bytes of the file, which the game leaves unchanged, and allocates the
-// buffers of a voice the first time an encoded clip plays in it, never as it mixes.
-// It panics with ErrInTick asked from a tick.
+// buffers of a voice the first time an encoded clip plays in it, never as it mixes. It panics with
+// ErrInTick asked from a tick.
 func (a *Audio) LoadEncoded(data []byte) (audio.Clip, error) {
 	if a.phase.isTicking() {
 		panic(ErrInTick)

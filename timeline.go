@@ -183,7 +183,7 @@ func (t *Timeline) keep(tick journal.Tick, hash uint64, restored bool) *Capture 
 
 	var checkpoint *Capture
 	if restored || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
-		checkpoint = t.captureOf()
+		checkpoint = t.spareCapture()
 	}
 	t.moments.PushBack(moment{tick: tick, hash: hash, checkpoint: checkpoint})
 	t.cursor = t.moments.Len() - 1
@@ -208,8 +208,8 @@ func (t *Timeline) checkpointAt(index int) int {
 	return index
 }
 
-// captureOf returns a capture to fill: one of a checkpoint dropped, or a new one.
-func (t *Timeline) captureOf() *Capture {
+// spareCapture returns a capture to fill: one of a checkpoint dropped, or a new one.
+func (t *Timeline) spareCapture() *Capture {
 	if len(t.spare) == 0 {
 		return &Capture{}
 	}

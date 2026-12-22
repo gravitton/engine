@@ -159,7 +159,7 @@ func (c *Console) toggle() input.Key {
 //
 //engine:simulation
 func (c *Console) build() {
-	c.log = answers{label: ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logOf()}}
+	c.log = answers{label: ui.Label{Align: ui.AlignStart, Wrap: true, Text: c.logText()}}
 	c.prompt = ui.Label{Align: ui.AlignStart, Text: "> "}
 	c.field.Style = &c.style
 	c.root.Child = &ui.Anchor{Y: ui.AlignStart, X: ui.AlignFill, Child: &ui.Panel{Child: &ui.Column{
@@ -238,13 +238,13 @@ func (c *Console) print(text string) {
 		c.lines = slices.Delete(c.lines, 0, len(c.lines)-keptLines)
 	}
 
-	c.log.label.Text = c.logOf()
+	c.log.label.Text = c.logText()
 }
 
-// logOf returns the text of the lines the console shows, or the hint to type help before any.
+// logText returns the text of the lines the console shows, or the hint to type help before any.
 //
 //engine:simulation
-func (c *Console) logOf() string {
+func (c *Console) logText() string {
 	if len(c.lines) == 0 {
 		return "type help for the commands"
 	}

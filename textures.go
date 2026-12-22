@@ -23,8 +23,8 @@ type Textures struct {
 }
 
 // CreateFromImage returns a texture of the size of the image, holding its pixels, and the zero
-// texture for an empty image. It allocates the pixels converted to premultiplied RGBA.
-// It panics with ErrInTick asked from a tick.
+// texture for an empty image. It allocates the pixels converted to premultiplied RGBA. It panics
+// with ErrInTick asked from a tick.
 func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
 	if t.phase.isTicking() {
 		panic(ErrInTick)
@@ -42,8 +42,8 @@ func (t *Textures) CreateFromImage(picture image.Image) draw.Texture {
 }
 
 // CreateTarget returns a texture of the size a canvas draws into, transparent black until it is
-// drawn into, and keeping its pixels from frame to frame.
-// It panics with ErrEmptyTarget for a size of no area, and with ErrInTick asked from a tick.
+// drawn into, and keeping its pixels from frame to frame. It panics with ErrEmptyTarget for a size
+// of no area, and with ErrInTick asked from a tick.
 func (t *Textures) CreateTarget(size geom.Size[int]) draw.Texture {
 	if t.phase.isTicking() {
 		panic(ErrInTick)

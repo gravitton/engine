@@ -177,7 +177,7 @@ func (r *replays) followLayout(layout uint64) error {
 	if !r.resume {
 		return errors.Wrap(ErrOtherLayout)
 	}
-	slog.Warn("replay", "err", errors.Wrap(ErrOtherLayout))
+	slog.Warn("engine: replay", "err", errors.Wrap(ErrOtherLayout))
 	r.diverged = true
 
 	return nil
@@ -200,7 +200,7 @@ func (r *replays) follow(tick journal.Tick, hash, recorded uint64) error {
 	if !r.resume {
 		return diverged
 	}
-	slog.Warn("replay", "err", diverged)
+	slog.Warn("engine: replay", "err", diverged)
 	r.diverged = true
 
 	return nil

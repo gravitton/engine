@@ -10,6 +10,13 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+const (
+	// stringSize is the length of what String prints: a hash and two digits a channel.
+	stringSize = 9
+	// hexDigits are the hexadecimal digits String prints, in lower case.
+	hexDigits = "0123456789abcdef"
+)
+
 // Color is a color in straight alpha: what a screen is cleared to, and the tint the texels of a
 // sprite are multiplied by. Its zero value is opaque white, which as a tint leaves them unchanged.
 type Color struct {
@@ -146,13 +153,6 @@ func (c *Color) UnmarshalText(text []byte) error {
 
 	return nil
 }
-
-const (
-	// stringSize is the length of what String prints: a hash and two digits a channel.
-	stringSize = 9
-	// hexDigits are the hexadecimal digits String prints, in lower case.
-	hexDigits = "0123456789abcdef"
-)
 
 // appendString appends the color as String prints it to dst and returns the extended slice.
 func (c Color) appendString(dst []byte) []byte {

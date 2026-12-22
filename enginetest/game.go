@@ -79,17 +79,6 @@ func Start(t testing.TB, config engine.Config, setup engine.Setup) *Game {
 	return g
 }
 
-// keep returns the setup, watching the frames before the game's own watchers and keeping the
-// screenshots of the services it is given for Capture.
-func (g *Game) keep(setup engine.Setup) engine.Setup {
-	return func(services engine.Services) (engine.Scene, error) {
-		services.Watchers.Add(g.recording)
-		g.screenshots = services.Screenshots
-
-		return setup(services)
-	}
-}
-
 // Step runs the given number of frames, up to the one the game ends in, and none of a game that
 // ended. It fails the test on an error of a frame, the game ended by it.
 func (g *Game) Step(frames int) {
@@ -122,23 +111,6 @@ func (g *Game) StepUntil(condition func() bool, limit int) bool {
 	}
 
 	return condition()
-}
-
-// run runs the given number of frames of the handler, failing the test on an error of a frame, as
-// Step does.
-func (g *Game) run(frames int) {
-	g.t.Helper()
-	if g.ended {
-		return
-	}
-
-	if err := g.driver.Step(g.engine, frames); err != nil {
-		g.ended = true
-		*g.recording = engine.LastFrame{}
-		if !errors.Is(err, driver.ErrQuit) {
-			g.t.Fatalf("enginetest: the game failed: %v", failure{err})
-		}
-	}
 }
 
 // Press holds the key for a frame and lets it go for the next, beside the keys the test holds.
@@ -213,16 +185,6 @@ func (g *Game) PressGamepadButton(place int, button input.GamepadButton) {
 	g.Step(1)
 	pad.Buttons = pad.Buttons.Difference(input.SetOf(button))
 	g.Step(1)
-}
-
-// press adds the mouse button to those held.
-func (g *Game) press(button input.MouseButton) {
-	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)
-}
-
-// release takes the mouse button from those held.
-func (g *Game) release(button input.MouseButton) {
-	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
 }
 
 // Clears returns a copy of the clears of the screen and of its canvases in the last frame, in the
@@ -317,12 +279,50 @@ func (g *Game) IsEnded() bool {
 	return g.ended
 }
 
+// keep returns the setup, watching the frames before the game's own watchers and keeping the
+// screenshots of the services it is given for Capture.
+func (g *Game) keep(setup engine.Setup) engine.Setup {
+	return func(services engine.Services) (engine.Scene, error) {
+		services.Watchers.Add(g.recording)
+		g.screenshots = services.Screenshots
+
+		return setup(services)
+	}
+}
+
 // end closes the window of a game still running, so it ends and the files it asked to write land;
 // it is registered after the setup ran, so it runs before the removal of any directory the setup
 // asked of the test.
 func (g *Game) end() {
 	g.Input.Close = true
 	g.run(1)
+}
+
+// run runs the given number of frames of the handler, failing the test on an error of a frame, as
+// Step does.
+func (g *Game) run(frames int) {
+	g.t.Helper()
+	if g.ended {
+		return
+	}
+
+	if err := g.driver.Step(g.engine, frames); err != nil {
+		g.ended = true
+		*g.recording = engine.LastFrame{}
+		if !errors.Is(err, driver.ErrQuit) {
+			g.t.Fatalf("enginetest: the game failed: %v", failure{err})
+		}
+	}
+}
+
+// press adds the mouse button to those held.
+func (g *Game) press(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Add(button)
+}
+
+// release takes the mouse button from those held.
+func (g *Game) release(button input.MouseButton) {
+	g.Input.MouseButtons = g.Input.MouseButtons.Difference(input.SetOf(button))
 }
 
 // Center returns the point of the screen the center of the sprite of the command is drawn at.
