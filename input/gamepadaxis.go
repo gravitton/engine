@@ -1,5 +1,7 @@
 package input
 
+import "strconv"
+
 // GamepadAxis is an axis of a gamepad: a direction of a stick or a trigger.
 type GamepadAxis uint8
 
@@ -21,7 +23,8 @@ const (
 	GamepadAxisMax = GamepadAxisRightTrigger
 )
 
-// String returns the name of the axis.
+// String returns the name of the axis without its GamepadAxis prefix, such as "LeftX", and the type
+// with the number for a value that is none of the constants, such as "GamepadAxis(99)".
 func (a GamepadAxis) String() string {
 	switch a {
 	case GamepadAxisLeftX:
@@ -37,6 +40,6 @@ func (a GamepadAxis) String() string {
 	case GamepadAxisRightTrigger:
 		return "RightTrigger"
 	default:
-		return "unknown"
+		return "GamepadAxis(" + strconv.Itoa(int(a)) + ")"
 	}
 }

@@ -109,14 +109,14 @@ func TestCheckbox_Handle(t *testing.T) {
 		held := heardOver(t, checkbox, input.MouseButtonRight)
 
 		assert.False(t, checkbox.Checked)
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 	t.Run("leaves its clicks to the handlers holding it while disabled", func(t *testing.T) {
 		checkbox := &ui.Checkbox{Text: "Sound", Disabled: true}
 		held := heardOver(t, checkbox, input.MouseButtonLeft)
 
 		assert.False(t, checkbox.Checked)
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 }
 

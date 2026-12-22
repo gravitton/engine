@@ -1,5 +1,7 @@
 package input
 
+import "strconv"
+
 // Stick is a stick of a gamepad.
 type Stick uint8
 
@@ -10,14 +12,15 @@ const (
 	StickRight
 )
 
-// String returns the name of the stick.
+// String returns the name of the stick without its Stick prefix, such as "Left", and the type with
+// the number for a value that is none of the constants, such as "Stick(99)".
 func (s Stick) String() string {
 	switch s {
 	case StickLeft:
-		return "left"
+		return "Left"
 	case StickRight:
-		return "right"
+		return "Right"
 	default:
-		return "unknown"
+		return "Stick(" + strconv.Itoa(int(s)) + ")"
 	}
 }

@@ -1,5 +1,7 @@
 package input
 
+import "strconv"
+
 // Device is a device of input a scene may claim from the scenes below it. The zero value is
 // DeviceNone.
 type Device uint8
@@ -16,18 +18,19 @@ const (
 	DeviceGamepad
 )
 
-// String returns the name of the device.
+// String returns the name of the device without its Device prefix, such as "Mouse", and the type
+// with the number for a value that is none of the constants, such as "Device(99)".
 func (d Device) String() string {
 	switch d {
 	case DeviceNone:
-		return "none"
+		return "None"
 	case DeviceKeyboard:
-		return "keyboard"
+		return "Keyboard"
 	case DeviceMouse:
-		return "mouse"
+		return "Mouse"
 	case DeviceGamepad:
-		return "gamepad"
+		return "Gamepad"
 	default:
-		return "unknown"
+		return "Device(" + strconv.Itoa(int(d)) + ")"
 	}
 }

@@ -132,7 +132,7 @@ func TestButton_Handle(t *testing.T) {
 		held := heardOver(t, button, input.MouseButtonLeft)
 
 		assert.Equal(t, clicks, 1)
-		assert.Equal(t, held, []string{"press", "release"})
+		assert.Equal(t, held, []string{"Press", "Release"})
 	})
 	t.Run("leaves a click of another button to the handlers holding it", func(t *testing.T) {
 		clicks := 0
@@ -142,7 +142,7 @@ func TestButton_Handle(t *testing.T) {
 		held := heardOver(t, button, input.MouseButtonRight)
 
 		assert.Equal(t, clicks, 0)
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 	t.Run("leaves its clicks to the handlers holding it while disabled", func(t *testing.T) {
 		clicks := 0
@@ -152,7 +152,7 @@ func TestButton_Handle(t *testing.T) {
 		held := heardOver(t, button, input.MouseButtonLeft)
 
 		assert.Equal(t, clicks, 0)
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 	t.Run("calls OnClick on Enter or Space pressed while it has the focus", func(t *testing.T) {
 		clicks := 0
@@ -171,7 +171,7 @@ func TestButton_Handle(t *testing.T) {
 	t.Run("stops a click with no OnClick", func(t *testing.T) {
 		held := heardOver(t, &ui.Button{Text: "Go"}, input.MouseButtonLeft)
 
-		assert.Equal(t, held, []string{"press", "release"})
+		assert.Equal(t, held, []string{"Press", "Release"})
 	})
 }
 

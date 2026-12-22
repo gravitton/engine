@@ -62,12 +62,12 @@ func TestPush_Direction(t *testing.T) {
 }
 
 func TestPush_String(t *testing.T) {
-	assert.Equal(t, input.PushOf(input.StickLeft, geom.DirectionDown).String(), "left Down")
-	assert.Equal(t, input.Push(0).String(), "none")
+	assert.Equal(t, input.PushOf(input.StickLeft, geom.DirectionDown).String(), "Left Down")
+	assert.Equal(t, input.Push(0).String(), "None")
 }
 
 func ExamplePushOf() {
 	push := input.PushOf(input.StickLeft, geom.DirectionUp)
 	fmt.Println(push, push.Stick(), push.Direction())
-	// Output: left Up left Up
+	// Output: Left Up Left Up
 }

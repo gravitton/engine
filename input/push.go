@@ -51,11 +51,11 @@ func (p Push) Direction() geom.Direction {
 	return geom.Direction((int(p) - 1) % pushDirections)
 }
 
-// String returns the stick and the direction of the push, such as "left Up", and "none" for no
+// String returns the stick and the direction of the push, such as "Left Up", and "None" for no
 // push.
 func (p Push) String() string {
 	if p == 0 {
-		return "none"
+		return "None"
 	}
 
 	return p.Stick().String() + " " + p.Direction().String()

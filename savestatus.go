@@ -1,5 +1,7 @@
 package engine
 
+import "strconv"
+
 // SaveStatus is what Saves.ReadVersion found kept under a name.
 type SaveStatus uint8
 
@@ -16,20 +18,21 @@ const (
 	SaveCurrent
 )
 
-// String returns the name of the status.
+// String returns the name of the status without its Save prefix, such as "Newer", and the type with
+// the number for a value that is none of the constants, such as "SaveStatus(99)".
 func (s SaveStatus) String() string {
 	switch s {
 	case SaveNone:
-		return "none"
+		return "None"
 	case SaveUnreadable:
-		return "unreadable"
+		return "Unreadable"
 	case SaveNewer:
-		return "newer"
+		return "Newer"
 	case SaveOlder:
-		return "older"
+		return "Older"
 	case SaveCurrent:
-		return "current"
+		return "Current"
 	default:
-		return "unknown"
+		return "SaveStatus(" + strconv.Itoa(int(s)) + ")"
 	}
 }

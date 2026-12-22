@@ -60,9 +60,9 @@ func TestShowcase(t *testing.T) {
 		g, f := start(t)
 
 		click(t, g, f, f.showcase.tabs[6])
-		assert.Equal(t, f.showcase.log.lines[0].Text, "click Left, stopped")
-		assert.Equal(t, f.showcase.log.lines[1].Text, "release Left")
-		assert.Equal(t, f.showcase.log.lines[2].Text, "press Left")
+		assert.Equal(t, f.showcase.log.lines[0].Text, "Click Left, stopped")
+		assert.Equal(t, f.showcase.log.lines[1].Text, "Release Left")
+		assert.Equal(t, f.showcase.log.lines[2].Text, "Press Left")
 	})
 	t.Run("stops a click of another button on the box a listener hears", func(t *testing.T) {
 		g, f := start(t)
@@ -70,7 +70,7 @@ func TestShowcase(t *testing.T) {
 		click(t, g, f, f.showcase.tabs[6])
 		g.Step(1)
 		g.Click(input.MouseButtonRight, boundsOf(t, f, &f.showcase.listened).Center())
-		assert.Equal(t, f.showcase.log.lines[0].Text, "click Right, stopped")
+		assert.Equal(t, f.showcase.log.lines[0].Text, "Click Right, stopped")
 	})
 	t.Run("flips the toggle and counts the clicks of the counter", func(t *testing.T) {
 		g, f := start(t)

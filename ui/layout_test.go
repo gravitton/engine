@@ -39,7 +39,7 @@ func TestLayout_Arrange(t *testing.T) {
 		g, root := start(t, centered(outer))
 
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, inner).Center())
-		assert.Equal(t, inner.events, []string{"enter None", "press Left", "release Left", "click Left"})
-		assert.Equal(t, outer.events, []string{"press Left", "release Left", "click Left"})
+		assert.Equal(t, inner.events, []string{"Enter None", "Press Left", "Release Left", "Click Left"})
+		assert.Equal(t, outer.events, []string{"Press Left", "Release Left", "Click Left"})
 	})
 }

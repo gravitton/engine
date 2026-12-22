@@ -12,11 +12,11 @@ func TestAlign_String(t *testing.T) {
 		align ui.Align
 		name  string
 	}{
-		{ui.AlignCenter, "center"},
-		{ui.AlignStart, "start"},
-		{ui.AlignEnd, "end"},
-		{ui.AlignFill, "fill"},
-		{ui.Align(99), "unknown"},
+		{ui.AlignCenter, "Center"},
+		{ui.AlignStart, "Start"},
+		{ui.AlignEnd, "End"},
+		{ui.AlignFill, "Fill"},
+		{ui.Align(99), "Align(99)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -2,6 +2,8 @@
 
 package ui
 
+import "strconv"
+
 // Align is where a widget sits along one axis of the bounds it is given. The zero alignment, and
 // any that names no other, centers it.
 type Align uint8
@@ -17,19 +19,20 @@ const (
 	AlignFill
 )
 
-// String returns the name of the alignment.
+// String returns the name of the alignment without its Align prefix, such as "Start", and the type
+// with the number for a value that is none of the constants, such as "Align(99)".
 func (a Align) String() string {
 	switch a {
 	case AlignCenter:
-		return "center"
+		return "Center"
 	case AlignStart:
-		return "start"
+		return "Start"
 	case AlignEnd:
-		return "end"
+		return "End"
 	case AlignFill:
-		return "fill"
+		return "Fill"
 	default:
-		return "unknown"
+		return "Align(" + strconv.Itoa(int(a)) + ")"
 	}
 }
 

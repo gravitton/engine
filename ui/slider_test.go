@@ -177,14 +177,14 @@ func TestSlider_Handle(t *testing.T) {
 	t.Run("leaves the events of another button to the handlers holding it", func(t *testing.T) {
 		held := heardOver(t, &ui.Slider{Max: 100, Length: 110}, input.MouseButtonRight)
 
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 	t.Run("leaves its events to the handlers holding it while disabled", func(t *testing.T) {
 		slider := &ui.Slider{Max: 100, Length: 110, Disabled: true}
 		held := heardOver(t, slider, input.MouseButtonLeft)
 
 		assert.Equal(t, slider.Value, 0.0)
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 }
 

@@ -64,18 +64,18 @@ func TestEventKind_String(t *testing.T) {
 		kind ui.EventKind
 		name string
 	}{
-		{ui.EventEnter, "enter"},
-		{ui.EventLeave, "leave"},
-		{ui.EventPress, "press"},
-		{ui.EventDrag, "drag"},
-		{ui.EventRelease, "release"},
-		{ui.EventClick, "click"},
-		{ui.EventScroll, "scroll"},
-		{ui.EventFocus, "focus"},
-		{ui.EventBlur, "blur"},
-		{ui.EventKey, "key"},
-		{ui.EventText, "text"},
-		{ui.EventKind(99), "unknown"},
+		{ui.EventEnter, "Enter"},
+		{ui.EventLeave, "Leave"},
+		{ui.EventPress, "Press"},
+		{ui.EventDrag, "Drag"},
+		{ui.EventRelease, "Release"},
+		{ui.EventClick, "Click"},
+		{ui.EventScroll, "Scroll"},
+		{ui.EventFocus, "Focus"},
+		{ui.EventBlur, "Blur"},
+		{ui.EventKey, "Key"},
+		{ui.EventText, "Text"},
+		{ui.EventKind(99), "EventKind(99)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

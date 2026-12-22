@@ -97,6 +97,6 @@ func TestPanel_Handle(t *testing.T) {
 		g, root := start(t, centered(listener))
 
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, panel).Center())
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 }

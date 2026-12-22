@@ -18,7 +18,7 @@ func TestGamepadAxis_String(t *testing.T) {
 		{input.GamepadAxisRightY, "RightY"},
 		{input.GamepadAxisLeftTrigger, "LeftTrigger"},
 		{input.GamepadAxisRightTrigger, "RightTrigger"},
-		{input.GamepadAxisMax + 1, "unknown"},
+		{input.GamepadAxisMax + 1, "GamepadAxis(6)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

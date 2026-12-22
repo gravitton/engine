@@ -199,7 +199,7 @@ func TestScroll_Handle(t *testing.T) {
 	t.Run("leaves the events of the pointer to the handlers holding it", func(t *testing.T) {
 		held := heardOver(t, &ui.Scroll{Child: &block{size: geom.Sz(40.0, 300)}, Size: geom.Sz(100.0, 50)}, input.MouseButtonLeft)
 
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 }
 

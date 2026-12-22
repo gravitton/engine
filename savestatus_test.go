@@ -12,12 +12,12 @@ func TestSaveStatus_String(t *testing.T) {
 		status engine.SaveStatus
 		name   string
 	}{
-		{engine.SaveNone, "none"},
-		{engine.SaveUnreadable, "unreadable"},
-		{engine.SaveNewer, "newer"},
-		{engine.SaveOlder, "older"},
-		{engine.SaveCurrent, "current"},
-		{engine.SaveStatus(255), "unknown"},
+		{engine.SaveNone, "None"},
+		{engine.SaveUnreadable, "Unreadable"},
+		{engine.SaveNewer, "Newer"},
+		{engine.SaveOlder, "Older"},
+		{engine.SaveCurrent, "Current"},
+		{engine.SaveStatus(255), "SaveStatus(255)"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			assert.Equal(t, row.status.String(), row.name)

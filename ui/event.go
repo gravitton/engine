@@ -3,6 +3,8 @@
 package ui
 
 import (
+	"strconv"
+
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/input"
 	geom "github.com/gravitton/geometry"
@@ -110,32 +112,33 @@ const (
 	EventText
 )
 
-// String returns the name of the kind.
+// String returns the name of the kind without its Event prefix, such as "Press", and the type with
+// the number for a value that is none of the constants, such as "EventKind(99)".
 func (k EventKind) String() string {
 	switch k {
 	case EventEnter:
-		return "enter"
+		return "Enter"
 	case EventLeave:
-		return "leave"
+		return "Leave"
 	case EventPress:
-		return "press"
+		return "Press"
 	case EventRelease:
-		return "release"
+		return "Release"
 	case EventClick:
-		return "click"
+		return "Click"
 	case EventDrag:
-		return "drag"
+		return "Drag"
 	case EventScroll:
-		return "scroll"
+		return "Scroll"
 	case EventFocus:
-		return "focus"
+		return "Focus"
 	case EventBlur:
-		return "blur"
+		return "Blur"
 	case EventKey:
-		return "key"
+		return "Key"
 	case EventText:
-		return "text"
+		return "Text"
 	default:
-		return "unknown"
+		return "EventKind(" + strconv.Itoa(int(k)) + ")"
 	}
 }

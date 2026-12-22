@@ -37,14 +37,14 @@ func TestRoot_Tick(t *testing.T) {
 		g.Step(1)
 		g.Input.Cursor = geom.Pt(1.0, 1)
 		g.Step(1)
-		assert.Equal(t, target.events, []string{"enter None", "leave None"})
+		assert.Equal(t, target.events, []string{"Enter None", "Leave None"})
 	})
 	t.Run("presses the handler under where the press went down, and releases and clicks it", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
 		g, root := start(t, centered(target))
 
 		g.Click(input.MouseButtonRight, boundsOf(t, g, root, target).Center())
-		assert.Equal(t, target.events, []string{"enter None", "press Right", "release Right", "click Right"})
+		assert.Equal(t, target.events, []string{"Enter None", "Press Right", "Release Right", "Click Right"})
 	})
 	t.Run("presses at where the button went down, though the cursor moved on in the same frame", func(t *testing.T) {
 		first, second := &probe{size: geom.Sz(40.0, 20)}, &probe{size: geom.Sz(40.0, 20)}
@@ -56,8 +56,8 @@ func TestRoot_Tick(t *testing.T) {
 		g.Input.MouseButtons = input.SetOf(input.MouseButtonLeft)
 		g.Input.Cursor = boundsOf(t, g, root, second).Center()
 		g.Step(1)
-		assert.Equal(t, first.events, []string{"enter None", "leave None", "press Left"})
-		assert.Equal(t, second.events, []string{"enter None"})
+		assert.Equal(t, first.events, []string{"Enter None", "Leave None", "Press Left"})
+		assert.Equal(t, second.events, []string{"Enter None"})
 	})
 	t.Run("releases the handler pressed, and clicks none, where the button goes up over another", func(t *testing.T) {
 		first, second := &probe{size: geom.Sz(40.0, 20)}, &probe{size: geom.Sz(40.0, 20)}
@@ -65,8 +65,8 @@ func TestRoot_Tick(t *testing.T) {
 
 		g.Step(1)
 		g.Drag(input.MouseButtonLeft, boundsOf(t, g, root, first).Center(), boundsOf(t, g, root, second).Center())
-		assert.Equal(t, first.events, []string{"enter None", "press Left", "leave None", "drag Left", "release Left"})
-		assert.Equal(t, second.events, []string{"enter None"})
+		assert.Equal(t, first.events, []string{"Enter None", "Press Left", "Leave None", "Drag Left", "Release Left"})
+		assert.Equal(t, second.events, []string{"Enter None"})
 	})
 	t.Run("drags the handler pressed while the cursor moves with the button held, wherever it is", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -79,7 +79,7 @@ func TestRoot_Tick(t *testing.T) {
 		g.Step(1)
 		g.Input.Cursor = geom.Pt(1.0, 1)
 		g.Step(1)
-		assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None", "drag Left"})
+		assert.Equal(t, target.events, []string{"Enter None", "Press Left", "Leave None", "Drag Left"})
 	})
 	t.Run("releases the handler under the cursor where the button went down over none", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -87,7 +87,7 @@ func TestRoot_Tick(t *testing.T) {
 
 		g.Step(1)
 		g.Drag(input.MouseButtonLeft, geom.Pt(1.0, 1), boundsOf(t, g, root, target).Center())
-		assert.Equal(t, target.events, []string{"enter None", "release Left"})
+		assert.Equal(t, target.events, []string{"Enter None", "Release Left"})
 	})
 	t.Run("drops the release of a handler no longer laid out", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -101,7 +101,7 @@ func TestRoot_Tick(t *testing.T) {
 		root.Child = nil
 		g.Input.MouseButtons = input.Set[input.MouseButton]{}
 		g.Step(1)
-		assert.Equal(t, target.events, []string{"enter None", "press Left", "leave None"})
+		assert.Equal(t, target.events, []string{"Enter None", "Press Left", "Leave None"})
 	})
 	t.Run("forgets a press whose button went up while the root did not tick", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -118,7 +118,7 @@ func TestRoot_Tick(t *testing.T) {
 		scene.paused = false
 		g.Step(2)
 		assert.Equal(t, target.state, ui.StateHovered)
-		assert.Equal(t, target.events, []string{"enter None", "press Left"})
+		assert.Equal(t, target.events, []string{"Enter None", "Press Left"})
 	})
 	t.Run("hands the events up the handlers holding the target until one stops them", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -131,7 +131,7 @@ func TestRoot_Tick(t *testing.T) {
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
 		target.stop = true
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
-		assert.Equal(t, held, []string{"press", "release", "click"})
+		assert.Equal(t, held, []string{"Press", "Release", "Click"})
 	})
 	t.Run("hands an enter and a leave to their target alone", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}
@@ -189,7 +189,7 @@ func TestRoot_Tick(t *testing.T) {
 		g.Click(input.MouseButtonLeft, boundsOf(t, g, root, target).Center())
 		g.Input.Cursor = geom.Pt(1.0, 1)
 		g.Step(1)
-		assert.Equal(t, observed, []string{"enter true", "press true", "release true", "click true", "leave true"})
+		assert.Equal(t, observed, []string{"Enter true", "Press true", "Release true", "Click true", "Leave true"})
 	})
 	t.Run("gives no focus to a widget pressed, and takes it from the one with it", func(t *testing.T) {
 		first, second := &ui.Button{Text: "One"}, &ui.Button{Text: "Two"}
@@ -218,8 +218,8 @@ func TestRoot_Tick(t *testing.T) {
 		g.Step(1)
 		root.Focus(second)
 		g.Step(1)
-		assert.Equal(t, first.events, []string{"focus None", "blur None"})
-		assert.Equal(t, second.events, []string{"focus None"})
+		assert.Equal(t, first.events, []string{"Focus None", "Blur None"})
+		assert.Equal(t, second.events, []string{"Focus None"})
 	})
 	t.Run("moves the focus by Tab in the order laid out, back with Shift, round the ends", func(t *testing.T) {
 		buttons := []ui.Widget{&ui.Button{Text: "One"}, &ui.Button{Text: "Off", Disabled: true}, &ui.Button{Text: "Two"}}
@@ -601,7 +601,7 @@ func TestRoot_Leave(t *testing.T) {
 
 	scene.leave = true
 	g.Step(1)
-	assert.Equal(t, target.events, []string{"focus None", "enter None", "press Left", "blur None", "focus None", "leave None", "blur None"})
+	assert.Equal(t, target.events, []string{"Focus None", "Enter None", "Press Left", "Blur None", "Focus None", "Leave None", "Blur None"})
 	assert.Nil(t, root.Focused())
 	assert.Equal(t, target.state, ui.State(0))
 }

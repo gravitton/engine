@@ -8,7 +8,7 @@ import (
 )
 
 func TestStick_String(t *testing.T) {
-	assert.Equal(t, input.StickLeft.String(), "left")
-	assert.Equal(t, input.StickRight.String(), "right")
-	assert.Equal(t, input.Stick(7).String(), "unknown")
+	assert.Equal(t, input.StickLeft.String(), "Left")
+	assert.Equal(t, input.StickRight.String(), "Right")
+	assert.Equal(t, input.Stick(7).String(), "Stick(7)")
 }
