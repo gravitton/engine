@@ -1,13 +1,9 @@
 package ui
 
 import (
-	"math"
-	"unicode/utf8"
-
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
-	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
 )
 
@@ -30,7 +26,7 @@ type TextField struct {
 	// Style replaces the text field style of the theme.
 	Style *TextFieldStyle
 
-	caret int
+	caret caret
 }
 
 // Measure returns the width and the height of a line of the font, with the padding around them.
@@ -52,7 +48,7 @@ func (t *TextField) Draw(painter *Painter, bounds geom.Box[float64], state State
 
 	style := t.style(painter.Theme())
 	inner := bounds.Inset(style.Padding)
-	caret := style.Font.Measure(t.Text[:t.caretIn()]).Width
+	caret := style.Font.Measure(t.Text[:t.caret.within(t.Text)]).Width
 	left := inner.Min.X - max(caret-inner.Width(), 0)
 	top := inner.Center().Y - float64(style.Font.LineHeight()/2)
 	clipped := painter.StyleWithin(style.Text.In(state), inner)
@@ -81,7 +77,7 @@ func (t *TextField) Handle(event *Event) {
 	case EventPress:
 		t.press(event)
 	case EventText:
-		t.insert(event, event.Text.String())
+		t.change(event, t.caret.insert(t.Text, event.Text.String()))
 	case EventKey:
 		t.pressKey(event)
 	}
@@ -130,94 +126,41 @@ func (t *TextField) press(event *Event) {
 
 	style := t.style(event.Theme())
 	inner := event.Bounds.Inset(style.Padding)
-	caret := style.Font.Measure(t.Text[:t.caretIn()]).Width
-	t.caret = t.nearest(style.Font, event.Cursor.X-inner.Min.X+max(caret-inner.Width(), 0))
-}
-
-// insert puts the text in at the caret, after which it moves the caret.
-//
-//engine:simulation
-func (t *TextField) insert(event *Event, typed string) {
-	at := t.caretIn()
-	t.Text = t.Text[:at] + typed + t.Text[at:]
-	t.caret = at + len(typed)
-	t.change(event)
+	width := style.Font.Measure(t.Text[:t.caret.within(t.Text)]).Width
+	t.caret = caret(style.nearest(t.Text, event.Cursor.X-inner.Min.X+max(width-inner.Width(), 0)))
 }
 
 // pressKey acts on the key of the event where it edits the text or moves the caret, and stops it.
 //
 //engine:simulation
 func (t *TextField) pressKey(event *Event) {
-	caret := t.caretIn()
-
 	switch event.Key {
-	case input.KeyBackspace:
-		if caret > 0 {
-			_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
-			t.Text = t.Text[:caret-size] + t.Text[caret:]
-			t.caret = caret - size
-			t.change(event)
-		}
-	case input.KeyDelete:
-		if caret < len(t.Text) {
-			_, size := utf8.DecodeRuneInString(t.Text[caret:])
-			t.Text = t.Text[:caret] + t.Text[caret+size:]
-			t.change(event)
-		}
-	case input.KeyArrowLeft:
-		_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
-		t.caret = caret - size
-	case input.KeyArrowRight:
-		_, size := utf8.DecodeRuneInString(t.Text[caret:])
-		t.caret = caret + size
 	case input.KeyHome:
 		t.caret = 0
 	case input.KeyEnd:
-		t.caret = len(t.Text)
+		t.caret = caret(len(t.Text))
 	default:
-		return
+		text, ok := t.caret.pressKey(t.Text, event.Key)
+		if !ok {
+			return
+		}
+		t.change(event, text)
 	}
 
 	event.Stop()
 }
 
-// change calls OnChange with the event, where it is set.
+// change sets the text and calls OnChange with the event, where the text is a new one.
 //
 //engine:simulation
-func (t *TextField) change(event *Event) {
+func (t *TextField) change(event *Event, text string) {
+	if text == t.Text {
+		return
+	}
+
+	t.Text = text
+
 	if t.OnChange != nil {
 		t.OnChange(event)
 	}
-}
-
-// caretIn returns the caret kept within the text, which the game may have changed, at the start of
-// the rune it lies in.
-//
-//engine:simulation
-func (t *TextField) caretIn() int {
-	caret := min(max(t.caret, 0), len(t.Text))
-	for caret > 0 && caret < len(t.Text) && !utf8.RuneStart(t.Text[caret]) {
-		caret--
-	}
-
-	return caret
-}
-
-// nearest returns the index of the byte of the rune whose start lies nearest the offset from the
-// start of the text in the font, the length of the text for its end.
-//
-//engine:simulation
-func (t *TextField) nearest(font text.Font, offset float64) int {
-	best, distance := 0, math.Abs(offset)
-	for at := range t.Text {
-		if gap := math.Abs(offset - font.Measure(t.Text[:at]).Width); gap < distance {
-			best, distance = at, gap
-		}
-	}
-
-	if math.Abs(offset-font.Measure(t.Text).Width) < distance {
-		best = len(t.Text)
-	}
-
-	return best
 }

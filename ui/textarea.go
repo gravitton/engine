@@ -2,7 +2,6 @@ package ui
 
 import (
 	"math"
-	"unicode/utf8"
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/draw"
@@ -30,7 +29,7 @@ type TextArea struct {
 	// Style replaces the text field style of the theme.
 	Style *TextFieldStyle
 
-	caret  int
+	caret  caret
 	offset float64
 }
 
@@ -88,7 +87,7 @@ func (t *TextArea) Handle(event *Event) {
 		t.press(event)
 		t.reveal(event)
 	case EventText:
-		t.insert(event, event.Text.String())
+		t.change(event, t.caret.insert(t.Text, event.Text.String()))
 		t.reveal(event)
 	case EventKey:
 		t.pressKey(event)
@@ -144,17 +143,7 @@ func (t *TextArea) press(event *Event) {
 	inner := event.Bounds.Inset(style.Padding)
 	scrolled := t.clamp(style, inner, t.offset)
 	target := int(math.Floor((event.Cursor.Y - inner.Min.Y + scrolled) / style.Font.LineHeight()))
-	t.caret = t.at(style, inner.Width(), max(target, 0), event.Cursor.X-inner.Min.X)
-}
-
-// insert puts the text in at the caret, after which it moves the caret.
-//
-//engine:simulation
-func (t *TextArea) insert(event *Event, typed string) {
-	at := t.caretIn()
-	t.Text = t.Text[:at] + typed + t.Text[at:]
-	t.caret = at + len(typed)
-	t.change(event)
+	t.caret = caret(t.at(style, inner.Width(), max(target, 0), event.Cursor.X-inner.Min.X))
 }
 
 // pressKey acts on the key of the event where it edits the text or moves the caret, and stops it.
@@ -163,47 +152,31 @@ func (t *TextArea) insert(event *Event, typed string) {
 func (t *TextArea) pressKey(event *Event) {
 	style := t.style(event.Theme())
 	width := event.Bounds.Inset(style.Padding).Width()
-	caret := t.caretIn()
 	row, column := t.place(style, width)
 
 	switch event.Key {
 	case input.KeyEnter, input.KeyNumpadEnter:
-		t.insert(event, "\n")
-	case input.KeyBackspace:
-		if caret > 0 {
-			_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
-			t.Text = t.Text[:caret-size] + t.Text[caret:]
-			t.caret = caret - size
-			t.change(event)
-		}
-	case input.KeyDelete:
-		if caret < len(t.Text) {
-			_, size := utf8.DecodeRuneInString(t.Text[caret:])
-			t.Text = t.Text[:caret] + t.Text[caret+size:]
-			t.change(event)
-		}
-	case input.KeyArrowLeft:
-		_, size := utf8.DecodeLastRuneInString(t.Text[:caret])
-		t.caret = caret - size
-	case input.KeyArrowRight:
-		_, size := utf8.DecodeRuneInString(t.Text[caret:])
-		t.caret = caret + size
+		t.change(event, t.caret.insert(t.Text, "\n"))
 	case input.KeyHome:
-		t.caret = t.at(style, width, row, 0)
+		t.caret = caret(t.at(style, width, row, 0))
 	case input.KeyEnd:
-		t.caret = t.at(style, width, row, math.Inf(1))
+		t.caret = caret(t.at(style, width, row, math.Inf(1)))
 	case input.KeyArrowUp:
 		if row == 0 {
 			return
 		}
-		t.caret = t.at(style, width, row-1, column)
+		t.caret = caret(t.at(style, width, row-1, column))
 	case input.KeyArrowDown:
 		if row == t.lines(style, width)-1 {
 			return
 		}
-		t.caret = t.at(style, width, row+1, column)
+		t.caret = caret(t.at(style, width, row+1, column))
 	default:
-		return
+		text, ok := t.caret.pressKey(t.Text, event.Key)
+		if !ok {
+			return
+		}
+		t.change(event, text)
 	}
 
 	event.Stop()
@@ -249,26 +222,19 @@ func (t *TextArea) clamp(style *TextFieldStyle, inner geom.Box[float64], offset 
 	return min(max(offset, 0), max(extent-inner.Height(), 0))
 }
 
-// change calls OnChange with the event, where it is set.
+// change sets the text and calls OnChange with the event, where the text is a new one.
 //
 //engine:simulation
-func (t *TextArea) change(event *Event) {
+func (t *TextArea) change(event *Event, text string) {
+	if text == t.Text {
+		return
+	}
+
+	t.Text = text
+
 	if t.OnChange != nil {
 		t.OnChange(event)
 	}
-}
-
-// caretIn returns the caret kept within the text, which the game may have changed, at the start of
-// the rune it lies in.
-//
-//engine:simulation
-func (t *TextArea) caretIn() int {
-	caret := min(max(t.caret, 0), len(t.Text))
-	for caret > 0 && caret < len(t.Text) && !utf8.RuneStart(t.Text[caret]) {
-		caret--
-	}
-
-	return caret
 }
 
 // place returns the line the caret lies on, counted from the top, and how far into it, in the
@@ -277,7 +243,7 @@ func (t *TextArea) caretIn() int {
 //
 //engine:simulation
 func (t *TextArea) place(style *TextFieldStyle, width float64) (int, float64) {
-	caret := t.caretIn()
+	caret := t.caret.within(t.Text)
 	row, column, index := 0, 0.0, 0
 	for start, line := range style.Font.Lines(t.Text, width) {
 		if start > caret {
@@ -319,34 +285,10 @@ func (t *TextArea) at(style *TextFieldStyle, width float64, row int, offset floa
 	index := 0
 	for start, line := range style.Font.Lines(t.Text, width) {
 		if index == row {
-			return start + t.nearest(style, line, offset)
+			return start + style.nearest(line, offset)
 		}
 		index++
 	}
 
 	return len(t.Text)
-}
-
-// nearest returns the index of the byte of the rune of the line whose start lies nearest the
-// offset, the length of the line for its end and for any offset past it.
-//
-//engine:simulation
-func (t *TextArea) nearest(style *TextFieldStyle, line string, offset float64) int {
-	width := style.Font.Measure(line).Width
-	if offset >= width {
-		return len(line)
-	}
-
-	best, distance := 0, math.Abs(offset)
-	for at := range line {
-		if gap := math.Abs(offset - style.Font.Measure(line[:at]).Width); gap < distance {
-			best, distance = at, gap
-		}
-	}
-
-	if width-offset < distance {
-		best = len(line)
-	}
-
-	return best
 }

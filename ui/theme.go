@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"math"
+
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/text"
 	geom "github.com/gravitton/geometry"
@@ -130,6 +132,30 @@ type TextFieldStyle struct {
 	Text States[draw.Color]
 	// Caret is the color of the caret, drawn while the field has the focus.
 	Caret draw.Color
+}
+
+// nearest returns the index of the byte of the rune of the line whose start lies nearest the
+// offset, the length of the line for its end and for any offset past it.
+//
+//engine:simulation
+func (s *TextFieldStyle) nearest(line string, offset float64) int {
+	width := s.Font.Measure(line).Width
+	if offset >= width {
+		return len(line)
+	}
+
+	best, distance := 0, math.Abs(offset)
+	for at := range line {
+		if gap := math.Abs(offset - s.Font.Measure(line[:at]).Width); gap < distance {
+			best, distance = at, gap
+		}
+	}
+
+	if width-offset < distance {
+		best = len(line)
+	}
+
+	return best
 }
 
 // ScrollStyle is how a scroll looks and how far its wheel moves it.
