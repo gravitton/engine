@@ -77,4 +77,7 @@ var (
 	// lower-case letters, digits, hyphens and underscores, other than a device name Windows
 	// reserves, the same on every platform.
 	ErrInvalidSaveName = storage.ErrInvalidName
+	// ErrNoStorage is returned by Saves.Read in a page with no local storage, and logged for a write
+	// Saves.Write asked there or of a config that places no saves, with the name as a field.
+	ErrNoStorage = storage.ErrNoStorage
 )

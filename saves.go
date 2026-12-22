@@ -33,9 +33,9 @@ func (s *Saves) Write(name string, encoder *save.Encoder) {
 
 // Read returns the decoder of the save kept under the name, once every write asked before has
 // landed, or an error with the name as a field: one matching ErrInvalidSaveName for a name no save
-// is kept under, fs.ErrNotExist where none is kept or Config.Saves places none, the error of
-// reading it, or one matching save.ErrNotSave for what is not a save. It panics with ErrInTick
-// asked from a tick.
+// is kept under, fs.ErrNotExist where none is kept or Config.Saves places none, ErrNoStorage in a
+// page with no local storage, the error of reading it, or one matching save.ErrNotSave for what is
+// not a save. It panics with ErrInTick asked from a tick.
 func (s *Saves) Read(name string) (*save.Decoder, error) {
 	if s.phase.isTicking() {
 		panic(ErrInTick)

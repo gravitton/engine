@@ -60,7 +60,7 @@ func TestSaves_Write(t *testing.T) {
 		g.step(1)
 		g.Input.Close = true
 		g.quits(1)
-		assert.Contains(t, logged.String(), "engine: no storage for saves")
+		assert.Contains(t, logged.String(), engine.ErrNoStorage.Error())
 	})
 }
 
