@@ -1,25 +1,11 @@
 package ui
 
 import (
-	"reflect"
-
 	"github.com/gravitton/engine"
-	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/snapshot"
 	geom "github.com/gravitton/geometry"
-)
-
-const (
-	// treeOffset and treePrime are the offset basis and the prime of 64-bit FNV-1a, which hashes
-	// the shape of a tree.
-	treeOffset = 14695981039346656037
-	treePrime  = 1099511628211
-	// repeatDelay is how many ticks a key is held before it repeats: 400 ms.
-	repeatDelay = clock.TickRate * 2 / 5
-	// repeatInterval is how many ticks a key held past the delay repeats after: 50 ms.
-	repeatInterval = clock.TickRate / 20
 )
 
 // Root is the host of a tree of widgets on the screen: it holds the top widget, laid out over the
@@ -44,24 +30,18 @@ type Root struct {
 	// the call alone.
 	Observe func(event *Event)
 
-	layout    Layout
-	painter   Painter
-	event     Event
-	hovered   Widget
-	pressed   [input.MouseButtonMax + 1]Widget
-	focused   Widget
-	told      Widget
-	held      heldKey
-	visited   places
-	widgets   snapshot.Group
-	shape     uint64
-	tree      uint64
-	measuring bool
-	shaper    snapshot.Stream
-	shaping   func(pointer any)
-	visiting  func(pointer any)
-	walking   func(widget Widget)
-	owner     *Root
+	layout  Layout
+	painter Painter
+	event   Event
+	hovered Widget
+	pressed [input.MouseButtonMax + 1]Widget
+	focused Widget
+	told    Widget
+	held    heldKey
+	visited places
+	widgets snapshot.Group
+	shape   uint64
+	tree    tree
 }
 
 // Tick lays the tree out over the screen of the context and hands the handlers the events of the
@@ -224,93 +204,15 @@ func (r *Root) Snapshot(visit func(pointer any)) {
 		r.place(r.visited)
 	}
 
-	shape := r.shapeOf()
+	shape := r.tree.shapeOf(r.Child)
 	r.shape = shape
 	visit(&r.shape)
 	r.widgets = snapshot.Group{}
 	visit(&r.widgets)
 	if r.shape == shape {
-		r.visitWidgets(visit)
+		r.tree.visit(r.Child, visit)
 	}
 	visit(&r.widgets)
-}
-
-// shapeOf returns the hash of the shape of the tree: the type of every widget, how many it holds,
-// and the layout of the values each passes.
-//
-//engine:simulation
-func (r *Root) shapeOf() uint64 {
-	r.bind()
-	r.shaper, r.tree, r.measuring = snapshot.HashLayout(), treeOffset, true
-	r.visitWidgets(r.shaping)
-	r.measuring = false
-
-	return r.tree ^ r.shaper.Sum()
-}
-
-// visitWidgets passes visit every widget of the tree that is a Snapshotter, each before those it
-// holds.
-//
-//engine:simulation
-func (r *Root) visitWidgets(visit func(pointer any)) {
-	r.bind()
-	if r.Child == nil {
-		return
-	}
-
-	r.visiting = visit
-	r.walk(r.Child)
-	r.visiting = nil
-}
-
-// bind binds the walk and the stream of the shape to this root, once and again for a copy of
-// another, so a visit allocates nothing after the first.
-//
-//engine:simulation
-func (r *Root) bind() {
-	if r.owner == r {
-		return
-	}
-
-	r.owner, r.walking, r.shaping = r, r.walk, r.shaper.Visit
-}
-
-// walk passes the widget to the visit of the walk where it is a Snapshotter, then walks every
-// widget it holds, mixing the type of the widget and the bounds of what it holds into the shape of
-// the tree as it measures it.
-//
-//engine:simulation
-func (r *Root) walk(widget Widget) {
-	if r.measuring {
-		r.mix(reflect.TypeOf(widget).String())
-	}
-	if snapshotter, ok := widget.(engine.Snapshotter); ok {
-		snapshotter.Snapshot(r.visiting)
-	}
-	if container, ok := widget.(Container); ok {
-		r.mixIfMeasuring("(")
-		container.VisitChildren(r.walking)
-		r.mixIfMeasuring(")")
-	}
-}
-
-// mixIfMeasuring mixes the text into the shape of the tree while the walk measures it.
-//
-//engine:simulation
-func (r *Root) mixIfMeasuring(text string) {
-	if r.measuring {
-		r.mix(text)
-	}
-}
-
-// mix mixes the bytes of the text into the shape of the tree, by 64-bit FNV-1a, the same on every
-// architecture.
-//
-//engine:simulation
-func (r *Root) mix(text string) {
-	for i := range len(text) {
-		r.tree = (r.tree ^ uint64(text[i])) * treePrime
-	}
 }
 
 // tickButton hands the handlers the events of the mouse button in the tick, given the index of the
@@ -633,37 +535,6 @@ func (r *Root) stateOf(widget Widget) State {
 	return state | StateHovered
 }
 
-// gamepadKey is a button of a gamepad and the key the interface takes it for.
-type gamepadKey struct {
-	button input.GamepadButton
-	key    input.Key
-}
-
-// gamepadKeys are the buttons of a gamepad the interface takes for keys: the directional pad for
-// the arrows, and the south button for Enter.
-var gamepadKeys = [...]gamepadKey{
-	{input.GamepadButtonDpadUp, input.KeyArrowUp},
-	{input.GamepadButtonDpadDown, input.KeyArrowDown},
-	{input.GamepadButtonDpadLeft, input.KeyArrowLeft},
-	{input.GamepadButtonDpadRight, input.KeyArrowRight},
-	{input.GamepadButtonSouth, input.KeyEnter},
-}
-
-// pushKey is a push of a stick and the key the interface takes it for.
-type pushKey struct {
-	push input.Push
-	key  input.Key
-}
-
-// pushKeys are the pushes of a stick the interface takes for keys: the left stick toward the four
-// sides for the arrows.
-var pushKeys = [...]pushKey{
-	{input.PushOf(input.StickLeft, geom.DirectionUp), input.KeyArrowUp},
-	{input.PushOf(input.StickLeft, geom.DirectionDown), input.KeyArrowDown},
-	{input.PushOf(input.StickLeft, geom.DirectionLeft), input.KeyArrowLeft},
-	{input.PushOf(input.StickLeft, geom.DirectionRight), input.KeyArrowRight},
-}
-
 // places are where the last tick laid out the widgets the root keeps, each the index of its entry,
 // or -1 for none.
 type places struct {
@@ -671,39 +542,4 @@ type places struct {
 	pressed [input.MouseButtonMax + 1]int
 	focused int
 	told    int
-}
-
-// heldKey is the key the root repeats while it is held, pressed on the keyboard or standing for a
-// button or a push of a gamepad, and how many ticks it has been held since it was pressed. The zero
-// value holds no key.
-type heldKey struct {
-	key     input.Key
-	gamepad int
-	button  input.GamepadButton
-	push    input.Push
-	ticks   int
-}
-
-// isHeld reports whether the key is still held in the state, on its gamepad where it stands for a
-// button.
-//
-//engine:simulation
-func (h *heldKey) isHeld(state input.State) bool {
-	if !h.button.IsNone() {
-		return state.Gamepads[h.gamepad].Held.Contains(h.button)
-	}
-	if h.push != 0 {
-		return state.Gamepads[h.gamepad].Pushes.Held.Contains(h.push)
-	}
-
-	return state.Keys.Held.Contains(h.key)
-}
-
-// tick counts one more tick held, and reports whether the key repeats in it.
-//
-//engine:simulation
-func (h *heldKey) tick() bool {
-	h.ticks++
-
-	return h.ticks >= repeatDelay && (h.ticks-repeatDelay)%repeatInterval == 0
 }
