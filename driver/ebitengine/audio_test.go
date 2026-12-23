@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine/driver"
@@ -24,6 +25,10 @@ func TestSpeaker_Play(t *testing.T) {
 	assert.ErrorIs(t, err, failure)
 	assert.Nil(t, player)
 	assert.NotNil(t, source)
+}
+
+func TestAudioBuffer(t *testing.T) {
+	assert.Equal(t, int64(audioBuffer)*driver.SampleRate/int64(time.Second), int64(browserFrames))
 }
 
 func TestStream_Read(t *testing.T) {

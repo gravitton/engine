@@ -11,8 +11,13 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/audio"
 )
 
-// audioBuffer is how far ahead of the speakers Ebitengine reads the stream.
-const audioBuffer = 40 * time.Millisecond
+// browserFrames is how many sample frames Ebitengine takes from a player at once in a browser.
+const browserFrames = 2048
+
+// audioBuffer is how far ahead of the speakers Ebitengine reads the stream: the sample frames a
+// browser takes at once, rounded up to a whole nanosecond, since what a shorter one lacks of them
+// is a gap in the sound each time.
+const audioBuffer = (browserFrames*time.Second + driver.SampleRate - 1) / driver.SampleRate
 
 // speaker plays a mixer through a player of Ebitengine, made by its function: on the one audio
 // context of the process, but for a test.
