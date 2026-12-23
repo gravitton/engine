@@ -40,7 +40,7 @@ func (p *profile) load(saves *engine.Saves) error {
 	switch status {
 	case engine.SaveNone:
 		return nil
-	case engine.SaveUnreadable:
+	case engine.SaveFailed, engine.SaveUnreadable:
 		return err
 	case engine.SaveNewer:
 		return errors.New("platformer: a profile of a newer version")

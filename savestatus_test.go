@@ -13,6 +13,7 @@ func TestSaveStatus_String(t *testing.T) {
 		name   string
 	}{
 		{engine.SaveNone, "None"},
+		{engine.SaveFailed, "Failed"},
 		{engine.SaveUnreadable, "Unreadable"},
 		{engine.SaveNewer, "Newer"},
 		{engine.SaveOlder, "Older"},

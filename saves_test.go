@@ -166,11 +166,20 @@ func TestSaves_ReadVersion(t *testing.T) {
 		assert.Equal(t, found, engine.SaveNone)
 		assert.Nil(t, d)
 	})
-	t.Run("finds a name no save is kept under unreadable, with the error", func(t *testing.T) {
+	t.Run("fails for a name no save is kept under, with the error", func(t *testing.T) {
 		d, found, err := savesOf(t, engine.Config{Saves: t.TempDir()}).ReadVersion("../slot", 2)
 
 		assert.ErrorIs(t, err, engine.ErrInvalidSaveName)
-		assert.Equal(t, found, engine.SaveUnreadable)
+		assert.Equal(t, found, engine.SaveFailed)
+		assert.Nil(t, d)
+	})
+	t.Run("fails for a save it could not read, with the error of reading it", func(t *testing.T) {
+		directory := t.TempDir()
+		assert.NoError(t, os.Mkdir(filepath.Join(directory, "slot.save"), 0o755))
+
+		d, found, err := savesOf(t, engine.Config{Saves: directory}).ReadVersion("slot", 2)
+		assert.Error(t, err)
+		assert.Equal(t, found, engine.SaveFailed)
 		assert.Nil(t, d)
 	})
 	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
@@ -178,7 +187,7 @@ func TestSaves_ReadVersion(t *testing.T) {
 			_, _, _ = services.Saves.ReadVersion("slot", 1)
 		})
 	})
-	t.Run("finds a save it cannot read, with the error of reading it", func(t *testing.T) {
+	t.Run("finds what is not a save unreadable, with the error", func(t *testing.T) {
 		directory := t.TempDir()
 		assert.NoError(t, os.WriteFile(filepath.Join(directory, "slot.save"), []byte("not a save"), 0o644))
 

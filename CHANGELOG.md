@@ -16,6 +16,9 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 ### Added
 - `clock.Done`, a timer already done, and `Timer.Left`, the ticks a timer has still to count
 
+### Changed
+- **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
+
 ## [v0.1.0](https://github.com/gravitton/engine/commits/v0.1.0) (2026-12-23)
 
 The first release: a 2D game engine above a replaceable driver. A game is a stack of scenes ticked sixty times a second and drawn between the last two ticks, on Ebitengine, on raylib, in a browser or with no window at all.

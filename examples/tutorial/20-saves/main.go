@@ -137,7 +137,7 @@ func (s *scene) load(saves *engine.Saves) string {
 	switch status {
 	case engine.SaveNone:
 		return "Nothing saved yet"
-	case engine.SaveUnreadable:
+	case engine.SaveFailed, engine.SaveUnreadable:
 		return "Not loaded: " + err.Error()
 	case engine.SaveNewer:
 		return "Not loaded: a version newer than this game reads"

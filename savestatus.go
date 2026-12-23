@@ -8,7 +8,10 @@ type SaveStatus uint8
 const (
 	// SaveNone is no save kept under the name.
 	SaveNone SaveStatus = iota
-	// SaveUnreadable is a save that could not be read, or bytes that are no save.
+	// SaveFailed is a read that failed before it told what is kept, as of a file the game may not
+	// open: a save may be there whole, so a game keeps none of its own over it.
+	SaveFailed
+	// SaveUnreadable is bytes that are no save, such as a file damaged.
 	SaveUnreadable
 	// SaveNewer is a save of a version after the one the game writes, which it does not read.
 	SaveNewer
@@ -24,6 +27,8 @@ func (s SaveStatus) String() string {
 	switch s {
 	case SaveNone:
 		return "None"
+	case SaveFailed:
+		return "Failed"
 	case SaveUnreadable:
 		return "Unreadable"
 	case SaveNewer:

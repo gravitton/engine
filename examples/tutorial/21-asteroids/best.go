@@ -22,7 +22,7 @@ func (g *game) loadBest(saves *engine.Saves) error {
 	switch status {
 	case engine.SaveNone:
 		return nil
-	case engine.SaveUnreadable:
+	case engine.SaveFailed, engine.SaveUnreadable:
 		return err
 	case engine.SaveNewer:
 		return errors.New("asteroids: a best score of a newer version")

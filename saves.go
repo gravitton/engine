@@ -47,16 +47,19 @@ func (s *Saves) Read(name string) (*save.Decoder, error) {
 
 // ReadVersion returns the decoder of the save kept under the name and its status by the version the
 // game writes: SaveNone where no save is kept under the name, SaveUnreadable with the error of Read
-// where one is kept that it could not read, SaveNewer, with no decoder, for one newer than the
-// current version, SaveOlder for one older to migrate from, and SaveCurrent for one of the current
-// version. It panics with ErrInTick asked from a tick.
+// where what is kept is not a save, SaveFailed with the error of Read where it could not be read,
+// SaveNewer, with no decoder, for one newer than the current version, SaveOlder for one older to
+// migrate from, and SaveCurrent for one of the current version. It panics with ErrInTick asked from
+// a tick.
 func (s *Saves) ReadVersion(name string, current uint32) (*save.Decoder, SaveStatus, error) {
 	d, err := s.Read(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, SaveNone, nil
-	case err != nil:
+	case errors.Is(err, save.ErrNotSave):
 		return nil, SaveUnreadable, err
+	case err != nil:
+		return nil, SaveFailed, err
 	case d.Version() > current:
 		return nil, SaveNewer, nil
 	case d.Version() < current:

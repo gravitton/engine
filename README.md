@@ -504,7 +504,7 @@ d, status, err := services.Saves.ReadVersion("profile", 2)
 switch status {
 case engine.SaveNone:
 	return nil // a new game
-case engine.SaveUnreadable:
+case engine.SaveFailed, engine.SaveUnreadable:
 	return err
 case engine.SaveNewer:
 	return errNewerSave

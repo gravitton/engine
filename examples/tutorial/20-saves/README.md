@@ -10,8 +10,8 @@ engine writes the save after the tick, off the loop. `Config.Saves` places it: a
 configuration directory, moved over the old one once it is on the disk, so the file holds the old
 save or the new one whole, or the local storage of the page in a browser. The game reads the boxes
 back as it starts, through `Saves.ReadVersion`, which says whether the save kept is none,
-unreadable, newer, older or current, and a `save.Decoder`, in the same order, checking `Err` once,
-after the last field; never in a tick, which a replay runs again with whatever is kept by then. The
+failed to read, unreadable, newer, older or current, and a `save.Decoder`, in the same order,
+checking `Err` once, after the last field; never in a tick, which a replay runs again with whatever is kept by then. The
 save is of the second version: the first kept no color, so a save of it is read without one and its
 boxes take the first color, while a version the game does not know is refused, as is a save cut
 short, changed or holding a box the board cannot, and the board starts empty. A save is not a
