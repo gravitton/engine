@@ -59,7 +59,7 @@ func (t *TextArea) Draw(painter *Painter, bounds geom.Box[float64], state State)
 	index := 0
 	for _, line := range style.Font.Lines(t.Text, inner.Width()) {
 		y := top + float64(float64(index)*height)
-		style.Font.Draw(painter.Target(), line, geom.TopLeft, geom.TranslationMatrix(geom.Pt(inner.Min.X, y).Round().XY()), clipped)
+		style.Font.DrawAt(painter.Target(), line, geom.TopLeft, geom.Pt(inner.Min.X, y).Round(), clipped)
 		index++
 	}
 

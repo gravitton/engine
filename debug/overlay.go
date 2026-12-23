@@ -129,7 +129,7 @@ func (o *Overlay) Draw(screen *engine.Screen, _ float64) {
 
 	for i, line := range o.lines {
 		at := corner.AddXY(overlayMargin, overlayMargin+float64(float64(i)*o.Font.LineHeight()))
-		o.Font.Draw(screen, line, geom.TopLeft, geom.TranslationMatrix(at.XY()), draw.Style{Tint: o.Tint})
+		o.Font.DrawAt(screen, line, geom.TopLeft, at, draw.Style{Tint: o.Tint})
 	}
 }
 

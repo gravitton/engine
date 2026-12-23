@@ -134,7 +134,7 @@ func (p *play) drawRing(view *engine.View, at geom.Point[float64], radius float6
 // corner, the next wave in the middle in the calm before it, and a line of help at the bottom.
 func (p *play) drawStatus(screen *engine.Screen) {
 	status := fmt.Sprintf("SCORE %d   LIVES %d   WAVE %d   CRYSTALS %d", p.score, p.lives, p.wave, p.collected)
-	p.game.font.Draw(screen, status, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
+	p.game.font.DrawAt(screen, status, geom.TopLeft, geom.Pt[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
 	bounds := screen.Bounds()
 	if p.calm > 0 {
@@ -142,5 +142,5 @@ func (p *play) drawStatus(screen *engine.Screen) {
 	}
 
 	bottom := bounds.Max.Y - margin - p.game.font.LineHeight()
-	p.game.font.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, bottom), draw.Style{Order: orderText, Tint: muted})
+	p.game.font.DrawAt(screen, help, geom.TopLeft, geom.Pt[float64](margin, bottom), draw.Style{Order: orderText, Tint: muted})
 }

@@ -242,10 +242,10 @@ func (s *scene) drawLines(world *engine.View, alpha float64, pairs []spatial.Pai
 // the top left corner, and a line of help in the bottom left one.
 func (s *scene) drawCount(screen *engine.Screen) {
 	count := fmt.Sprintf("%d circles   %d pairs   %d contacts", len(s.circles), len(s.pairs), len(s.contacts))
-	s.font.Draw(screen, count, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
+	s.font.DrawAt(screen, count, geom.TopLeft, geom.Pt[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
 	bottom := float64(screen.Size().Height) - margin - s.font.LineHeight()
-	s.font.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, bottom), draw.Style{Order: orderText, Tint: white})
+	s.font.DrawAt(screen, help, geom.TopLeft, geom.Pt[float64](margin, bottom), draw.Style{Order: orderText, Tint: white})
 }
 
 // circle is a circle moving at a velocity, in units of the field a tick, and drawn between where

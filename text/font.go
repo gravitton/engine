@@ -197,6 +197,12 @@ func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, tra
 	}
 }
 
+// DrawAt records the glyphs of the text as Draw does, the point of its box the anchor names on the
+// point.
+func (f Font) DrawAt(target engine.Target, text string, anchor geom.Direction, point geom.Point[float64], style draw.Style) {
+	f.Draw(target, text, anchor, geom.TranslationMatrix(point.XY()), style)
+}
+
 // Texts returns an iterator over the texts the font drew among the commands, in the order
 // annotated: those of the annotations whose commands are all glyphs of the font, as Draw was given
 // them.

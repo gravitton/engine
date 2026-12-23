@@ -7,6 +7,6 @@
 // advances nothing. Text is laid out one unit per texel, a newline starting a line one line height
 // below, and drawn with the point of its box an anchor names on the origin of its transform, on a
 // whole unit. A font is a value, never changed once baked, and Draw and Measure allocate nothing.
-// Draw annotates each text beside its glyphs, and Texts reads the texts a font drew back from those
+// Each draw annotates its text beside the glyphs, and Texts reads the texts a font drew back from those
 // annotations.
 package text

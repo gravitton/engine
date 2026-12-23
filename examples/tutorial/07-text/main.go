@@ -83,7 +83,7 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	s.centered(screen, s.title, heading, middle.AddXY(0, -lineGap), orange)
 	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), light)
 	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), light)
-	s.basic.Draw(screen, help, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Tint: muted})
+	s.basic.DrawAt(screen, help, geom.TopLeft, geom.Pt[float64](margin, margin), draw.Style{Tint: muted})
 }
 
 // bake bakes the heading and the body at the scale of the display, a texel a pixel, so they stay
@@ -95,5 +95,5 @@ func (s *scene) bake(scale float64) {
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {
-	font.Draw(screen, line, geom.DirectionNone, geom.TranslationMatrix(center.XY()), draw.Style{Tint: tint})
+	font.DrawAt(screen, line, geom.DirectionNone, center, draw.Style{Tint: tint})
 }

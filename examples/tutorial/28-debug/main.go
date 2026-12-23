@@ -161,7 +161,7 @@ func (p *play) Draw(screen *engine.Screen, _ float64) {
 		p.path.Circle(geom.Circ(b.center, float64(radius)))
 	}
 	screen.Fill(&p.path, geom.IdentityMatrix[float64](), draw.Style{Order: orderBall, Tint: orange})
-	p.font.Draw(screen, help, geom.BottomLeft, geom.TranslationMatrix(float64(margin), field.Max.Y-margin), draw.Style{Order: orderText, Tint: muted})
+	p.font.DrawAt(screen, help, geom.BottomLeft, geom.Pt(float64(margin), field.Max.Y-margin), draw.Style{Order: orderText, Tint: muted})
 }
 
 // Inspect draws the box of every ball and the line of its velocity, and reports how many balls the

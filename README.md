@@ -306,7 +306,7 @@ Tutorial: [camera](examples/tutorial/14-camera#readme).
 
 A typeface is a TrueType or OpenType file, baked into a font at a size with the letters the game
 will draw. `text.BasicFont` needs no file. The point of the text named by an anchor is drawn on the
-origin of the transform, `geom.DirectionNone` being its center:
+point given, `geom.DirectionNone` being its center; `Draw` places it through a transform instead:
 
 ```go
 typeface, err := text.TypefaceFromBytes(ttf)
@@ -315,11 +315,8 @@ if err != nil {
 }
 font := typeface.Font(18, 1, services.Textures, text.ASCII+"ěščřžýáíé")
 
-corner := geom.TranslationMatrix(12.0, 12.0)
-font.Draw(screen, "Score: "+strconv.Itoa(points), geom.TopLeft, corner, draw.Style{Order: 1})
-
-middle := geom.TranslationMatrix(screen.Bounds().Center().XY())
-font.Draw(screen, "Paused", geom.DirectionNone, middle, draw.Style{Order: 1})
+font.DrawAt(screen, "Score: "+strconv.Itoa(points), geom.TopLeft, geom.Pt(12.0, 12.0), draw.Style{Order: 1})
+font.DrawAt(screen, "Paused", geom.DirectionNone, screen.Bounds().Center(), draw.Style{Order: 1})
 ```
 
 Tutorial: [text](examples/tutorial/07-text#readme).

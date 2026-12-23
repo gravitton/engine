@@ -163,5 +163,5 @@ func (m *menu) Draw(screen *engine.Screen, _ float64) {
 }
 
 func (m *menu) centered(screen *engine.Screen, line string, center geom.Point[float64]) {
-	m.play.font.Draw(screen, line, geom.DirectionNone, geom.TranslationMatrix(center.XY()), draw.Style{Order: orderText})
+	m.play.font.DrawAt(screen, line, geom.DirectionNone, center, draw.Style{Order: orderText})
 }

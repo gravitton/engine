@@ -355,6 +355,16 @@ func TestFont_Draw(t *testing.T) {
 	})
 }
 
+func TestFont_DrawAt(t *testing.T) {
+	font := text.BasicFont(textures(t))
+	style := draw.Style{Order: 2, Tint: draw.RGB(240, 130, 60)}
+
+	var at, through enginetest.Target
+	font.DrawAt(&at, "AB\nC", geom.Bottom, geom.Pt(100.4, 50.0), style)
+	font.Draw(&through, "AB\nC", geom.Bottom, geom.TranslationMatrix(100.4, 50.0), style)
+	assert.Equal(t, at, through)
+}
+
 func TestFont_Texts(t *testing.T) {
 	font := text.BasicFont(textures(t))
 

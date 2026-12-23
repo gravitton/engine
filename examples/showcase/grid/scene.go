@@ -190,7 +190,7 @@ func (s *scene) drawPath(world *engine.View, g *grid.Grid[terrain], scout geom.P
 
 // drawLegend draws the legend in the bottom-left corner of the screen, below the map.
 func (s *scene) drawLegend(screen *engine.Screen) {
-	s.font.Draw(screen, legend, geom.BottomLeft, geom.TranslationMatrix(legendMargin, float64(screen.Size().Height-legendMargin)), draw.Style{Order: orderLegend, Tint: muted})
+	s.font.DrawAt(screen, legend, geom.BottomLeft, geom.Pt(legendMargin, float64(screen.Size().Height-legendMargin)), draw.Style{Order: orderLegend, Tint: muted})
 }
 
 // legendHeight returns the room the legend takes at the bottom of the screen, its margin included,

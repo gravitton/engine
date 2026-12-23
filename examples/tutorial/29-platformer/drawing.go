@@ -152,7 +152,7 @@ func (p *play) drawStatus(canvas *engine.Canvas) {
 	font := p.game.font
 	number := strconv.Itoa(p.status.number + 1)
 	status := "LEVEL " + number + "   COINS " + strconv.Itoa(p.status.coins) + "   LIVES " + strconv.Itoa(p.status.lives)
-	font.Draw(canvas, status, geom.TopLeft, geom.TranslationMatrix[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
+	font.DrawAt(canvas, status, geom.TopLeft, geom.Pt[float64](margin, margin), draw.Style{Order: orderText, Tint: white})
 
 	if !p.status.banner.Running {
 		return

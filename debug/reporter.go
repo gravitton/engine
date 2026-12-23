@@ -72,7 +72,7 @@ func (r *Reporter) Draw(screen *engine.Screen, _ float64) {
 	}
 
 	top := geom.Pt(screen.Bounds().Center().X, float64(overlayMargin))
-	r.Font.Draw(screen, r.said, geom.Top, geom.TranslationMatrix(top.XY()), draw.Style{Tint: r.Tint})
+	r.Font.DrawAt(screen, r.said, geom.Top, top, draw.Style{Tint: r.Tint})
 }
 
 // Watch writes the report asked for the frame before, once its picture has arrived, off the loop,
