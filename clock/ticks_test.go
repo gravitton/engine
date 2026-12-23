@@ -29,6 +29,27 @@ func TestTicks(t *testing.T) {
 	}
 }
 
+func TestSeconds(t *testing.T) {
+	for _, row := range []struct {
+		name    string
+		ticks   int
+		alpha   float64
+		seconds float64
+	}{
+		{"is the seconds of the ticks at the last tick", 3 * clock.TickRate, 1, 3},
+		{"is the seconds of a tick fewer at the tick before", clock.TickRate + 1, 0, 1},
+		{"is between them at alpha", 31, 0.5, 30.5 / clock.TickRate},
+		{"is none for no ticks", 0, 0.5, 0},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			assert.Equal(t, clock.Seconds(row.ticks, row.alpha), row.seconds)
+		})
+	}
+	t.Run("goes on evenly from one tick to the next", func(t *testing.T) {
+		assert.Equal(t, clock.Seconds(9, 0), clock.Seconds(8, 1))
+	})
+}
+
 func ExampleTicks() {
 	fmt.Println(clock.Ticks(1500 * time.Millisecond))
 	// Output: 90

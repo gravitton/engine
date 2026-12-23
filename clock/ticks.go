@@ -17,3 +17,13 @@ func Ticks(duration time.Duration) int {
 
 	return int(seconds)*TickRate + int((rest*TickRate+half)/time.Second)
 }
+
+// Seconds returns the seconds the ticks counted last at alpha between the tick before and the last
+// one, and none for no ticks.
+func Seconds(ticks int, alpha float64) float64 {
+	if ticks <= 0 {
+		return 0
+	}
+
+	return (float64(ticks-1) + alpha) / TickRate
+}

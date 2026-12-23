@@ -16,6 +16,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 ### Added
 - `clock.Done`, a timer already done, and `Timer.Left`, the ticks a timer has still to count
 - `Saves.Delete`, a save deleted after the tick that asks for it, in the order of the writes, from the files of a desktop and the local storage of a browser
+- `clock.Seconds`, the seconds of the ticks counted at the alpha of a draw, for what a scene draws moving by its time
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
