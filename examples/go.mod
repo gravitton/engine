@@ -13,9 +13,9 @@ require (
 	github.com/gravitton/assert v1.9.0
 	github.com/gravitton/container v1.2.0
 	github.com/gravitton/ecs v0.2.0
-	github.com/gravitton/engine v0.0.0-00010101000000-000000000000
-	github.com/gravitton/engine/driver/ebitengine v0.0.0-00010101000000-000000000000
-	github.com/gravitton/engine/driver/raylib v0.0.0-00010101000000-000000000000
+	github.com/gravitton/engine v0.1.0
+	github.com/gravitton/engine/driver/ebitengine v0.1.0
+	github.com/gravitton/engine/driver/raylib v0.1.0
 	github.com/gravitton/errors v1.6.0
 	github.com/gravitton/geometry v1.27.0
 	github.com/gravitton/grid v1.9.0
@@ -28,7 +28,7 @@ require (
 	github.com/ebitengine/oto/v3 v3.5.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/gen2brain/raylib-go/raylib v0.63.0 // indirect
-	github.com/gravitton/engine/analysis v0.0.0-00010101000000-000000000000 // indirect
+	github.com/gravitton/engine/analysis v0.1.0 // indirect
 	github.com/gravitton/hexagon v1.10.0 // indirect
 	github.com/hajimehoshi/ebiten/v2 v2.10.6 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect

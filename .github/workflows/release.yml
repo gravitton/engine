@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  modules:
+    runs-on: ubuntu-latest
+    name: Tag the nested modules
+    env:
+      GOWORK: 'off'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          check-latest: true
+
+      - name: Tag
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          engine=$(go list -m)
+          set --
+          for module in analysis driver/ebitengine driver/raylib; do
+            required=$(go -C "$module" mod edit -json | jq -r --arg engine "$engine" '.Require[]? | select(.Path == $engine) | .Version')
+            if [ -n "$required" ] && [ "$required" != "$VERSION" ]; then
+              echo "::error::$module requires $engine $required, not $VERSION"
+              exit 1
+            fi
+            tag="$module/$VERSION"
+            if commit=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
+              [ "$commit" = "$(git rev-parse HEAD)" ] || { echo "::error::$tag is on another commit"; exit 1; }
+              continue
+            fi
+            git tag "$tag"
+            set -- "$@" "refs/tags/$tag"
+          done
+          [ $# -eq 0 ] || git push --atomic origin "$@"
