@@ -15,7 +15,7 @@
 [![Go Version][ico-go-version]][link-go]
 [![Software License][ico-license]][link-licence]
 
-A 2D game engine above a replaceable driver: fixed-step scenes, sprites, sound and interface, with replays, rewind and saves
+A 2D game engine above a replaceable driver: fixed-step scenes, sprites, sound and user interface, with replays, rewind and saves
 
 <hr>
 
@@ -32,7 +32,7 @@ A 2D game engine above a replaceable driver: fixed-step scenes, sprites, sound a
 - **Input** – keyboard, mouse and gamepads read tick by tick, directly or as actions of the game.
 - **Sound** – WAV and QOA clips, panned, looped and mixed on buses, placed around a listener.
 - **Scenes** – a stack of them: a pause over the play, a menu before it, a fade from one to the next.
-- **Interface** – menus, panels and HUDs as trees of widgets, driven by mouse, keys or gamepad.
+- **User interface** – menus, panels and HUDs as trees of widgets, driven by mouse, keys or gamepad.
 - **Cameras and targets** – a world panned, zoomed and turned, and textures drawn into.
 - **Assets** – files loaded by path and reloaded while the game runs, sprite atlases included.
 - **Saves** – versioned and checksummed, in a directory on a desktop or the storage of a browser.
@@ -340,9 +340,9 @@ For motion of the game's own, `clock` has timers, tickers and easings that count
 
 Tutorial: [animation](examples/tutorial/24-animation).
 
-### Interface
+### User interface
 
-An interface is a tree of widgets the scene keeps, under a root it ticks and draws:
+A user interface is a tree of widgets the scene keeps, under a root it ticks and draws:
 
 ```go
 func newMenu(theme ui.Theme) *menu {
@@ -656,11 +656,6 @@ without it:
 
 A scene's `Snapshot` passes a grid or a world of entities on whole, so it replays and rewinds too.
 
-## Resources
-
-- [Fix Your Timestep!][link-gaffer-timestep] – ticks of a fixed step, and the drawing between them.
-- [The Quite OK Audio Format][link-phoboslab-qoa] – the format of the encoded clips.
-
 ## Credits
 
 - [Tomáš Novotný](https://github.com/tomas-novotny)
@@ -685,8 +680,6 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 [link-workflow]:            https://github.com/gravitton/engine/actions
 [link-go-dev-reference]:    https://pkg.go.dev/github.com/gravitton/engine
 [link-coverage]:            https://coveralls.io/github/gravitton/engine
-[link-gaffer-timestep]:     https://gafferongames.com/post/fix_your_timestep/
-[link-phoboslab-qoa]:       https://qoaformat.org/
 
 [link-ecs]:                 https://github.com/gravitton/ecs
 [link-errors]:              https://github.com/gravitton/errors
