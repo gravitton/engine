@@ -53,6 +53,8 @@ type Features struct {
 	Text bool
 	// Fullscreen is whether the driver answers Frame.Fullscreen.
 	Fullscreen bool
+	// CursorHidden is whether the driver answers Frame.CursorHidden.
+	CursorHidden bool
 }
 
 // Config is the window a driver opens. Its zero value is an untitled window of the default size.

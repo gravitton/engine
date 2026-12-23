@@ -34,10 +34,13 @@ type Frame struct {
 	// Fullscreen asks for the window to fill its display, or to be a window again where false,
 	// which a driver with Features.Fullscreen does once it differs from what the window is.
 	Fullscreen bool
+	// CursorHidden asks for the cursor to be hidden over the window, or shown again where false,
+	// which a driver with Features.CursorHidden does; Input.Cursor follows it all the same.
+	CursorHidden bool
 }
 
 // Reset truncates every slice of the frame to zero length, keeping its capacity, lets go of the
-// pixels of its uploads, and asks for no screenshot and no full screen.
+// pixels of its uploads, and asks for no screenshot, no full screen and a cursor shown.
 func (f *Frame) Reset() {
 	f.Creates = f.Creates[:0]
 	clear(f.Uploads)
@@ -49,6 +52,7 @@ func (f *Frame) Reset() {
 	f.Frees = f.Frees[:0]
 	f.Capture = false
 	f.Fullscreen = false
+	f.CursorHidden = false
 }
 
 // Create is the request for a texture, transparent black until uploaded or drawn into.

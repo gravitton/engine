@@ -20,15 +20,29 @@ type game struct {
 
 	fullscreen    bool
 	setFullscreen func(fullscreen bool)
+
+	cursorHidden    bool
+	setCursorHidden func(hidden bool)
 }
 
 func newGame(handler driver.Handler) *game {
-	return &game{handler: handler, renderer: newRenderer(), monitor: ebiten.Monitor, setFullscreen: ebiten.SetFullscreen}
+	return &game{handler: handler, renderer: newRenderer(), monitor: ebiten.Monitor, setFullscreen: ebiten.SetFullscreen, setCursorHidden: setCursorHidden}
+}
+
+// setCursorHidden hides the cursor over the window, or shows it.
+func setCursorHidden(hidden bool) {
+	if hidden {
+		ebiten.SetCursorMode(ebiten.CursorModeHidden)
+		return
+	}
+
+	ebiten.SetCursorMode(ebiten.CursorModeVisible)
 }
 
 // Update measures the time since the previous Update, none for the first, samples the input with
 // the screenshot the previous Draw read, none where Ebitengine skipped it, runs the frame and
-// applies its textures, so none is lost to a skipped Draw, and the window it asks for.
+// applies its textures, so none is lost to a skipped Draw, and the window and the cursor it asks
+// for.
 func (g *game) Update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
@@ -40,6 +54,7 @@ func (g *game) Update() error {
 
 	g.renderer.apply(&g.frame)
 	g.fill()
+	g.point()
 
 	return nil
 }
@@ -64,6 +79,16 @@ func (g *game) fill() {
 
 	g.fullscreen = g.frame.Fullscreen
 	g.setFullscreen(g.fullscreen)
+}
+
+// point hides the cursor or shows it again, where the frame asks for other than the frame before.
+func (g *game) point() {
+	if g.frame.CursorHidden == g.cursorHidden {
+		return
+	}
+
+	g.cursorHidden = g.frame.CursorHidden
+	g.setCursorHidden(g.cursorHidden)
 }
 
 // Draw presents the frame on the screen, and reads the screen back when the frame asks for it.

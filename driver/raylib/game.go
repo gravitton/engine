@@ -17,6 +17,9 @@ type game struct {
 
 	fullscreen       bool
 	toggleFullscreen func()
+
+	cursorHidden    bool
+	setCursorHidden func(hidden bool)
 }
 
 // newGame returns the loop of the handler with a renderer whose shader the function compiles, and
@@ -27,12 +30,22 @@ func newGame(handler driver.Handler, compile func(vertex, fragment string) rl.Sh
 		return nil, err
 	}
 
-	return &game{handler: handler, renderer: r, toggleFullscreen: rl.ToggleBorderlessWindowed}, nil
+	return &game{handler: handler, renderer: r, toggleFullscreen: rl.ToggleBorderlessWindowed, setCursorHidden: setCursorHidden}, nil
+}
+
+// setCursorHidden hides the cursor over the window, or shows it.
+func setCursorHidden(hidden bool) {
+	if hidden {
+		rl.HideCursor()
+		return
+	}
+
+	rl.ShowCursor()
 }
 
 // update measures the time since the previous frame, none for the first, samples the input with the
-// screenshot the previous draw read, runs the frame and applies its textures and the window it asks
-// for. It returns the error of the handler as it is.
+// screenshot the previous draw read, runs the frame and applies its textures and the window and the
+// cursor it asks for. It returns the error of the handler as it is.
 func (g *game) update() error {
 	g.input.Elapsed = g.clock.elapsed()
 	g.sampler.sample(&g.input)
@@ -44,6 +57,7 @@ func (g *game) update() error {
 
 	g.renderer.apply(&g.frame)
 	g.fill()
+	g.point()
 
 	return nil
 }
@@ -57,6 +71,16 @@ func (g *game) fill() {
 
 	g.fullscreen = g.frame.Fullscreen
 	g.toggleFullscreen()
+}
+
+// point hides the cursor or shows it again, where the frame asks for other than the frame before.
+func (g *game) point() {
+	if g.frame.CursorHidden == g.cursorHidden {
+		return
+	}
+
+	g.cursorHidden = g.frame.CursorHidden
+	g.setCursorHidden(g.cursorHidden)
 }
 
 // result returns what Run returns for the error of the handler: nil for an ErrQuit, and any other

@@ -39,6 +39,21 @@ func TestGame_Fill(t *testing.T) {
 	})
 }
 
+func TestGame_Point(t *testing.T) {
+	t.Run("hides or shows the cursor where a frame asks for other than the frame before", func(t *testing.T) {
+		var asked []bool
+		g := &game{setCursorHidden: func(hidden bool) {
+			asked = append(asked, hidden)
+		}}
+
+		for _, hidden := range []bool{false, true, true, false, false} {
+			g.frame.CursorHidden = hidden
+			g.point()
+		}
+		assert.Equal(t, asked, []bool{true, false})
+	})
+}
+
 func TestGame_Layout(t *testing.T) {
 	g := unmonitored()
 
