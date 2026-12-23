@@ -14,6 +14,8 @@ one build, seed and input give another state on another run or machine
   `maps.Values`, or one of those iterators taken by anything but `slices.Sorted` and
   `slices.SortedFunc`, whose order differs from run to run.
 - **Wall clock** – reading or waiting on the time, which no replay reproduces.
+- **System** – anything of `os` or `net` and the packages beneath them, files and the network a tick
+  run again would reach again.
 - **Global random source** – `math/rand` and `math/rand/v2`, whose state no snapshot holds.
 - **Transcendentals** – every function of `math` whose last bit may differ between architectures,
   all but those exact everywhere.
@@ -57,7 +59,7 @@ package physics
 go tool enginevet ./...
 ```
 
-or as the tool of `go vet`, beside its own passes:
+or as the tool of `go vet`, in place of its own passes:
 
 ```shell
 go vet -vettool=$(go tool -n enginevet) ./...

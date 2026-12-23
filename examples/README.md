@@ -27,7 +27,7 @@ hundred lines in files split by subject, its README showing which steps it uses 
 4. [keyboard](tutorial/04-keyboard) – a box steered by the arrows: state changed in ticks, keys
    held and pressed.
 5. [mouse](tutorial/05-mouse) – a box under the cursor: the cursor, the buttons and the wheel.
-6. [random](tutorial/06-random) – boxes scattered at random: a seeded source the scene holds.
+6. [random](tutorial/06-random) – boxes scattered at random: a seeded source the engine holds.
 7. [text](tutorial/07-text) – a heading, Czech and a count in a TrueType font: faces baked once,
    measured and drawn as sprites.
 8. **[snake](tutorial/08-snake)** · **game** – a snake steered round a board of cells, growing by
@@ -40,8 +40,8 @@ hundred lines in files split by subject, its README showing which steps it uses 
 11. [collide](tutorial/11-collide) – a ball bouncing off boxes: a contact, its normal and its
     depth.
 12. [sound](tutorial/12-sound) – a knock where the screen is clicked over a tune that loops: WAV
-    and QOA clips played panned and at a volume, looped, stopped, and the whole mix turned up and
-    down.
+    and QOA clips played panned and at a volume, looped, stopped, and the tune turned up and
+    down on a bus of its own.
 13. **[breakout](tutorial/13-breakout)** · **game** – a wall of bricks cleared with a ball off a
     paddle, three waves of it, won, lost and started again; the ball swept so it never passes a
     brick.

@@ -129,9 +129,10 @@ func New(config Config, setup Setup, features driver.Features) (*Engine, error) 
 // window, the stack is empty or the replay of the config has played, the error of a scene that
 // fails to enter, ErrOtherLayout when the replay started from state laid out otherwise, before its
 // first tick ticks a scene, an error matching ErrDiverged when a tick of the replay leaves another
-// state than it left when recorded, and snapshot.ErrMismatch when a restore of the Timeline meets
-// scenes that visit other values than they captured. Any error ends the game, every scene on the
-// stack exiting, top first.
+// state than it left when recorded, one matching ErrRerunDiverged when, with Config.CheckHistory, a
+// tick of the history run again leaves another state than it left live, and snapshot.ErrMismatch
+// when a restore of the Timeline meets scenes that visit other values than they captured. Any error
+// ends the game, every scene on the stack exiting, top first.
 func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 	frame.Reset()
 	e.screenshots.receive(input.Screenshot)

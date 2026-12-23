@@ -10,8 +10,8 @@ another. What a pushed scene keeps of the one below is in its flags:
 
 - The title fades into the play through a `scene.Fade`, a transition that is a scene itself,
   pushed with `KeepBelowDrawn`: it covers the title in black over its ticks, puts the play in the
-  title's place beneath it with a `Replace`, uncovers the play over as many and pops itself.
-  Neither scene ticks while the screen fades.
+  title's place with `ReplaceBelow`, which swaps the scene beneath the top, uncovers the play over
+  as many and pops itself. Neither scene ticks while the screen fades.
 - The pause is pushed with `KeepBelowDrawn`: the play stays drawn beneath it, but only the top
   scene ticks, so the play stands still until the pause is popped.
 - The minimap is pushed with `KeepBelowTicking` too: the play goes on ticking beneath it, before
