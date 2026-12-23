@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -17,7 +18,9 @@ func TestToward(t *testing.T) {
 		index  int
 	}{
 		{"finds the point ahead that way", []geom.Point[float64]{geom.Pt(-5.0, 0), geom.Pt(4.0, 0)}, 1},
-		{"weighs the distance across twice the distance along", []geom.Point[float64]{geom.Pt(2.0, 3), geom.Pt(7.0, 0)}, 1},
+		{"weighs the distance across one and a half the distance along", []geom.Point[float64]{geom.Pt(2.0, 4), geom.Pt(7.0, 0)}, 1},
+		{"finds the point straight ahead on a lattice of squares", []geom.Point[float64]{geom.Pt(1.0, 1), geom.Pt(1.0, 0), geom.Pt(2.0, 0)}, 1},
+		{"finds a neighbour on a lattice of hexes, before the hex two rows ahead", []geom.Point[float64]{geom.Pt(math.Sqrt(3), 0), geom.Pt(math.Sqrt(3)/2, 0.5), geom.Pt(math.Sqrt(3)/2, -0.5)}, 1},
 		{"takes the first of points that tie", []geom.Point[float64]{geom.Pt(3.0, 1), geom.Pt(3.0, -1)}, 0},
 		{"finds nothing where no point lies ahead", []geom.Point[float64]{geom.Pt(0.0, 4), geom.Pt(-2.0, 0)}, -1},
 		{"finds nothing among no points", nil, -1},

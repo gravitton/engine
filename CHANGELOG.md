@@ -20,6 +20,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
 - `Saves.Write` given no encoder panics with the new `ErrNoEncoder` where it is asked, in place of ending the game off its loop
+- `ui.Toward`, and the focus an arrow moves, weigh the distance across one and a half times the distance along, not twice, so on a lattice of hexes an arrow goes to a neighbour, not over it to the hex two rows ahead
 
 ## [v0.1.0](https://github.com/gravitton/engine/commits/v0.1.0) (2026-12-23)
 
