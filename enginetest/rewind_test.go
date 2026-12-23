@@ -6,6 +6,8 @@ import (
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/debug"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
@@ -48,6 +50,14 @@ func TestCheckRewind(t *testing.T) {
 		})
 		assert.Empty(t, failing.messages)
 	})
+	t.Run("leaves out the services of the engine and the tools of debug a scene keeps", func(t *testing.T) {
+		failing := &failures{TB: t}
+
+		enginetest.CheckRewind(failing, engine.Config{}, setupRewinding(rewinding{plays: true}), func(g *enginetest.Game) {
+			g.Step(2)
+		})
+		assert.Empty(t, failing.messages)
+	})
 	t.Run("fails a game whose restore fails", func(t *testing.T) {
 		failing := &failures{TB: t}
 
@@ -61,7 +71,8 @@ func TestCheckRewind(t *testing.T) {
 // rewinding is a scene of a count it raises from its random source and by a press of Space and
 // snapshots; it raises a count it does not snapshot when it forgets, visits its count as another
 // type after its first tick when it shifts, keeps the length of the history when it reads it, and
-// keeps the screen, a view and a canvas it draws through when it draws.
+// keeps the screen, a view and a canvas it draws through when it draws, and plays a clip and runs a
+// line of a console every tick when it plays.
 type rewinding struct {
 	count         int64
 	unsnapshotted int64
@@ -69,12 +80,16 @@ type rewinding struct {
 	shifts        bool
 	readsHistory  bool
 	draws         bool
+	plays         bool
 	ticks         int
 	kept          int
 	target        draw.Texture
 	screen        *engine.Screen
 	view          engine.View
 	canvas        engine.Canvas
+	audio         *engine.Audio
+	clip          audio.Clip
+	console       debug.Console
 }
 
 func (r *rewinding) Snapshot(visit func(pointer any)) {
@@ -101,6 +116,10 @@ func (r *rewinding) Tick(context *engine.Context) {
 	if r.readsHistory {
 		r.kept = context.Timeline.Len()
 	}
+	if r.plays {
+		r.audio.Play(r.clip, audio.Playback{})
+		r.console.Run(context, "help")
+	}
 }
 
 func (r *rewinding) Draw(screen *engine.Screen, _ float64) {
@@ -121,6 +140,10 @@ func setupRewinding(settings rewinding) engine.Setup {
 		r := settings
 		if r.draws {
 			r.target = services.Textures.CreateTarget(geom.SzU(4))
+		}
+		if r.plays {
+			r.audio = services.Audio
+			r.clip = services.Audio.Load(audio.Buffer{Samples: make([]float32, 4800), SampleRate: 48000, Channels: 1})
 		}
 
 		return &r, nil

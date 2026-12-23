@@ -782,6 +782,18 @@ func TestRoot_Snapshot(t *testing.T) {
 		assert.Equal(t, texts[1], texts[0])
 		assert.Less(t, len(texts[0]), 39)
 	})
+	t.Run("leaves the root as a game run on does, once restored and run again", func(t *testing.T) {
+		enginetest.CheckRewind(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			field := &ui.TextField{Text: "abc", Width: 100}
+			scene := &rewound{root: &ui.Root{Child: &ui.Anchor{Child: field}, Theme: newTheme(services.Textures)}, field: field}
+			scene.root.Focus(field)
+
+			return scene, nil
+		}, func(g *enginetest.Game) {
+			g.Press(input.KeyBackspace)
+			g.Step(3)
+		})
+	})
 	t.Run("gives the focus back to the widget laid out where it had it", func(t *testing.T) {
 		first, second := &ui.Button{Text: "One"}, &ui.Button{Text: "Two"}
 		g, root := start(t, row(first, second))

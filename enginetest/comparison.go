@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/gravitton/engine"
+	"github.com/gravitton/engine/debug"
 )
 
 // comparison compares two values field by field, through what they point to, and keeps the pairs
@@ -16,10 +17,10 @@ type comparison struct {
 
 // difference returns the path to the first value in which a and b differ, the path of a extended
 // by a field, an index or a key, and whether they differ. Numbers differ by their bits, so a
-// negative zero differs from a zero and a NaN equals itself. A screen, a view and a canvas differ
+// negative zero differs from a zero and a NaN equals itself. A value outside the timeline differs
 // in nothing.
 func (c *comparison) difference(path string, a, b reflect.Value) (string, bool) {
-	if presentation[a.Type()] {
+	if untimed[a.Type()] {
 		return path, false
 	}
 
@@ -126,10 +127,26 @@ func (c *comparison) dynamic(path string, a, b reflect.Value) (string, bool) {
 	return c.difference(path, a.Elem(), b.Elem())
 }
 
-// presentation is the types a scene draws through, left out of a comparison: they hold the frame
-// they were aimed in, which the game that runs longer has gone past.
-var presentation = map[reflect.Type]bool{
+// untimed is the types outside the timeline, left out of a comparison: what a scene draws through,
+// which holds the frame it was aimed in, the services of the engine, whose voices, files and frames
+// no restore takes back, and the tools of debug, which show the ticks that ran live.
+var untimed = map[reflect.Type]bool{
 	reflect.TypeFor[engine.Screen](): true,
 	reflect.TypeFor[engine.View]():   true,
 	reflect.TypeFor[engine.Canvas](): true,
+
+	reflect.TypeFor[engine.Textures]():    true,
+	reflect.TypeFor[engine.Audio]():       true,
+	reflect.TypeFor[engine.Assets]():      true,
+	reflect.TypeFor[engine.Screenshots](): true,
+	reflect.TypeFor[engine.Window]():      true,
+	reflect.TypeFor[engine.Watchers]():    true,
+	reflect.TypeFor[engine.Saves]():       true,
+	reflect.TypeFor[engine.Shared]():      true,
+
+	reflect.TypeFor[debug.Console]():  true,
+	reflect.TypeFor[debug.Overlay]():  true,
+	reflect.TypeFor[debug.Loop]():     true,
+	reflect.TypeFor[debug.Rebuild]():  true,
+	reflect.TypeFor[debug.Reporter](): true,
 }

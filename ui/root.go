@@ -213,6 +213,7 @@ func (r *Root) Snapshot(visit func(pointer any)) {
 		r.tree.visit(r.Child, visit)
 	}
 	visit(&r.widgets)
+	r.visited, r.shape, r.widgets = places{}, 0, snapshot.Group{}
 }
 
 // tickButton hands the handlers the events of the mouse button in the tick, given the index of the
