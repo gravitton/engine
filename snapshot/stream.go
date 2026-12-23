@@ -4,6 +4,7 @@ package snapshot
 
 import (
 	"encoding/binary"
+	"math"
 	"reflect"
 	"slices"
 	"sync"
@@ -21,6 +22,9 @@ const (
 	groupSize = 16
 	// groupLayout is what a stream of the layout hashes of a group, whatever it holds.
 	groupLayout = 0x67726f7570
+	// nan32 and nan64 are the bits every NaN of a type is hashed as.
+	nan32 = 0x7fc00000
+	nan64 = 0x7ff8000000000000
 )
 
 // The modes of a stream.
@@ -387,7 +391,8 @@ func (l leaf) of(memory []byte) []byte {
 
 // littleEndian returns the bytes of the number of the leaf within memory, lowest first whatever
 // the order of the machine, and how many there are: an int or a uint widened to 64 bits whatever
-// its size on the machine.
+// its size on the machine, and every NaN as one, since the bits of a computed one differ between
+// architectures.
 func (l leaf) littleEndian(memory []byte) ([8]byte, int) {
 	var bytes [8]byte
 	pointer := unsafe.Pointer(&memory[l.offset])
@@ -398,6 +403,10 @@ func (l leaf) littleEndian(memory []byte) ([8]byte, int) {
 	case l.kind == reflect.Uint:
 		binary.LittleEndian.PutUint64(bytes[:], uint64(*(*uint)(pointer)))
 		return bytes, 8
+	case l.kind == reflect.Float32 && math.IsNaN(float64(*(*float32)(pointer))):
+		binary.LittleEndian.PutUint32(bytes[:], nan32)
+	case l.kind == reflect.Float64 && math.IsNaN(*(*float64)(pointer)):
+		binary.LittleEndian.PutUint64(bytes[:], nan64)
 	case l.size == 1:
 		bytes[0] = *(*uint8)(pointer)
 	case l.size == 2:

@@ -37,11 +37,12 @@ type Config struct {
 	// history, each tick given the input and the screen recorded, and ends after the last tick
 	// recorded. State laid out otherwise than when recorded ends the first frame with
 	// ErrOtherLayout once the first scene has entered, and a tick that leaves another state than
-	// it left when recorded ends the frame with ErrDiverged.
+	// it left when recorded ends the frame with ErrDiverged. The saves its ticks ask for are not
+	// written, since they were when recorded.
 	PlayFrom *Replay
 	// FastForward plays the ticks of PlayFrom unseen, every one in the first frame rather than at
 	// the rate of the clock: the sounds they play are dropped, though their voices are numbered,
-	// and the saves they ask for are not written, since they reached the world when recorded.
+	// since they reached the world when recorded.
 	FastForward bool
 	// Resume hands the game to the input of the driver once PlayFrom has played its last tick,
 	// rather than ending it. A tick that diverges and a replay of another layout are logged as a

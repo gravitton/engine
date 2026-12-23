@@ -244,6 +244,34 @@ func TestTimeline_Restore(t *testing.T) {
 
 		assert.Equal(t, s.count, int64(4))
 	})
+	t.Run("gives a scene in another place the actions the topmost of its bindings read", func(t *testing.T) {
+		var capture engine.Capture
+		bindings := bindingsOf(jump, input.KeySpace)
+		first, second := countedOf(nil), countedOf(nil)
+		first.bindings, second.bindings = bindings, bindings
+		first.script = script{1: capturing(&capture), 2: replace(&scripted{script: script{1: push(second, engine.KeepNone)}}, engine.KeepNone)}
+		second.script = script{2: restoring(&capture)}
+		g := startWith(t, engine.Config{}, first)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(5)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(1)
+
+		assert.True(t, first.actions[len(first.actions)-1].Released.Contains(jump))
+	})
+	t.Run("gives a scene whose bindings no scene on the stack had no actions", func(t *testing.T) {
+		var capture engine.Capture
+		first, second := countedOf(nil), countedOf(script{2: restoring(&capture)})
+		first.bindings, second.bindings = bindingsOf(jump, input.KeySpace), bindingsOf(jump, input.KeySpace)
+		first.script = script{1: capturing(&capture), 2: replace(second, engine.KeepNone)}
+		g := startWith(t, engine.Config{}, first)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(4)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(1)
+
+		assert.False(t, first.actions[len(first.actions)-1].Released.Contains(jump))
+	})
 	t.Run("stops every voice played since the capture, numbering the next after its last again", func(t *testing.T) {
 		var c engine.Capture
 		var voices []audio.Voice
@@ -316,6 +344,49 @@ func TestTimeline_Step(t *testing.T) {
 
 		assert.True(t, s.actions[3].Released.Contains(jump))
 		assert.False(t, s.actions[len(s.actions)-1].Released.Contains(jump))
+	})
+	t.Run("stops the voices played after the tick it moves to, and none played before", func(t *testing.T) {
+		var sounds *engine.Audio
+		var quiet, loud audio.Clip
+		s := countedOf(nil)
+		s.every = func(context *engine.Context) {
+			switch {
+			case s.count == 3:
+				sounds.Play(quiet, audio.Playback{Loop: true})
+			case s.count == 7:
+				sounds.Play(loud, audio.Playback{Loop: true})
+			case s.count == 9:
+				context.Timeline.Step(-3)
+			}
+		}
+		e, err := engine.New(engine.Config{History: time.Second}, func(services engine.Services) (engine.Scene, error) {
+			sounds = services.Audio
+			quiet, loud = sounds.Load(mono(0.25, 0.25)), sounds.Load(mono(0.5, 0.5))
+
+			return s, nil
+		}, driver.Features{})
+		assert.NoError(t, err)
+		g := &game{Driver: headless.New(), t: t, engine: e}
+
+		g.step(8)
+		assert.Equal(t, g.Samples[len(g.Samples)-1], float32(0.75))
+		g.step(1)
+		assert.Equal(t, s.count, int64(5))
+		g.step(1)
+		assert.Equal(t, g.Samples[len(g.Samples)-1], float32(0.25))
+	})
+	t.Run("gives the scenes that share bindings each the actions it read", func(t *testing.T) {
+		bindings := bindingsOf(jump, input.KeySpace)
+		below, top := countedOf(nil), countedOf(script{6: stepping(-1)})
+		below.bindings, top.bindings = bindings, bindings
+		below.script = script{1: push(top, engine.KeepBelowDrawn)}
+		g := startWith(t, engine.Config{History: 10 * tick}, below)
+		g.Input.Keys = input.SetOf(input.KeySpace)
+		g.step(7)
+		g.Input.Keys = input.Set[input.Key]{}
+		g.step(1)
+
+		assert.True(t, top.actions[len(top.actions)-1].Released.Contains(jump))
 	})
 	t.Run("moves forward along the ticks gone back from, up to the newest", func(t *testing.T) {
 		s := countedOf(nil)
@@ -594,6 +665,30 @@ func TestConfig_CheckHistory(t *testing.T) {
 
 		g.step(40)
 		assert.Equal(t, s.count, int64(45))
+	})
+	t.Run("checks no tick before a file was loaded again against the value made of it", func(t *testing.T) {
+		var capture engine.Capture
+		files := files()
+		s := countedOf(script{7: capturing(&capture), 8: restoring(&capture)})
+		var level engine.Asset[[]string]
+		var assets *engine.Assets
+		s.every = func(*engine.Context) {
+			s.count += int64(len(level.Get(assets)))
+		}
+		e, err := engine.New(engine.Config{History: time.Second, CheckHistory: true, Files: files, HotReload: true}, func(services engine.Services) (engine.Scene, error) {
+			assets = services.Assets
+			loaded, err := assets.Load("level.txt", lines)
+			level = loaded
+
+			return s, err
+		}, driver.Features{})
+		assert.NoError(t, err)
+		g := &game{Driver: headless.New(), t: t, engine: e}
+
+		g.step(40)
+		touch(files, "level.txt", []byte("#\n#\n#\n#"))
+		g.step(80)
+		assert.Equal(t, level.Get(assets), []string{"#", "#", "#", "#"})
 	})
 	t.Run("keeps the sounds playing and the scenes drawn between their ticks", func(t *testing.T) {
 		var sounds *engine.Audio

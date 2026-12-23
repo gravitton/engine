@@ -7,6 +7,10 @@ import (
 	"github.com/gravitton/errors"
 )
 
+// minSampleRate is the lowest sample rate decoded, far below any sound recorded, so a broken one does
+// not fill the memory as the sound is resampled.
+const minSampleRate = 1000
+
 // Buffer is decoded sound in memory: samples, sample frame by sample frame.
 type Buffer struct {
 	// SampleRate is the number of sample frames per second.

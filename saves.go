@@ -67,9 +67,9 @@ func (s *Saves) ReadVersion(name string, current uint32) (*save.Decoder, SaveSta
 }
 
 // flush writes what the ticks asked since the last flush on a goroutine of its own, once every
-// write asked before has landed, and drops it where the ticks ran unseen.
-func (s *Saves) flush(unseen bool) {
-	if unseen {
+// write asked before has landed, or drops it where the ticks wrote it when they first ran.
+func (s *Saves) flush(written bool) {
+	if written {
 		clear(s.asked)
 		s.asked = s.asked[:0]
 	}
@@ -80,8 +80,8 @@ func (s *Saves) flush(unseen bool) {
 	writes := slices.Clone(s.asked)
 	clear(s.asked)
 	s.asked = s.asked[:0]
-	before, written := s.written, make(chan struct{})
-	s.written = written
+	before, landed := s.written, make(chan struct{})
+	s.written = landed
 
 	go func() {
 		if before != nil {
@@ -90,7 +90,7 @@ func (s *Saves) flush(unseen bool) {
 		for _, w := range writes {
 			w.land(s.store)
 		}
-		close(written)
+		close(landed)
 	}()
 }
 

@@ -9,8 +9,9 @@ import (
 
 // Scroll is one child seen through the scroll, moved up by the offset, and the bar beside it while
 // the child is longer than the scroll: a list or a log longer than the room it has. The wheel over
-// it scrolls it. It is exactly its size on each axis where that is positive, and what the child
-// asks for, with the bar beside it, on an axis of zero.
+// it scrolls it, and so does the focus given to a widget it holds, but by a press, to show the
+// widget. It is exactly its size on each axis where that is positive, and what the child asks for,
+// with the bar beside it, on an axis of zero.
 type Scroll struct {
 	// Child is the widget scrolled.
 	Child Widget
@@ -113,6 +114,18 @@ func (s *Scroll) Handle(event *Event) {
 //engine:simulation
 func (s *Scroll) Snapshot(visit func(pointer any)) {
 	visit(&s.Offset)
+}
+
+// reveal scrolls the child the least that brings the box, within the child arranged at the top, into
+// view, its top where it is taller than the scroll, and returns the box moved to where it then lies
+// in the bounds of the scroll.
+//
+//engine:simulation
+func (s *Scroll) reveal(box, bounds geom.Box[float64], top float64) geom.Box[float64] {
+	from, to := box.Min.Y-top, box.Max.Y-top
+	s.Offset = s.clamp(min(max(s.Offset, to-s.height), from))
+
+	return box.Translate(geom.Vec(0, bounds.Min.Y-s.Offset-top))
 }
 
 // style returns the style of the scroll, its own or the theme's.

@@ -760,6 +760,10 @@ func TestStream_Sum(t *testing.T) {
 	t.Run("tells zero from negative zero", func(t *testing.T) {
 		assert.NotEqual(t, sum(math.Copysign(0, -1)), sum(0.0))
 	})
+	t.Run("is the same for every NaN", func(t *testing.T) {
+		assert.Equal(t, sum(math.Float64frombits(0xfff8000000000000)), sum(math.NaN()))
+		assert.Equal(t, sum(math.Float32frombits(0xffc00000)), sum(float32(math.NaN())))
+	})
 	t.Run("reads the values, not the bytes between them", func(t *testing.T) {
 		padded := struct {
 			A uint8

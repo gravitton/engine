@@ -216,6 +216,8 @@ func (q *qoaReader) format(format *qoaFormat, channels, sampleRate, samples int)
 		return q.fail(ErrInvalidQOA, "frame of no channel, sample rate or sample")
 	case format.channels == 0 && channels > 2:
 		return q.fail(ErrUnsupportedQOA, "another number of channels").WithField("channels", channels)
+	case format.channels == 0 && sampleRate < minSampleRate:
+		return q.fail(ErrUnsupportedQOA, "sample rate too low").WithField("rate", sampleRate)
 	case format.channels == 0:
 		*format = qoaFormat{channels: channels, sampleRate: sampleRate}
 		return nil

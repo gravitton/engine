@@ -85,6 +85,7 @@ func TestParse(t *testing.T) {
 		{"refuses a tag of an unknown direction", document(`[`+frame(0, 1)+`]`, `"frameTags": [{"name": "t", "direction": "sideways"}]`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "unknown direction", "name": "t", "direction": "sideways"}},
 		{"refuses a negative repeat", document(`[`+frame(0, 1)+`]`, `"frameTags": [{"name": "t", "repeat": "-1"}]`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "repeat of no count", "name": "t", "repeat": "-1"}},
 		{"refuses a repeat of a fraction", document(`[`+frame(0, 1)+`]`, `"frameTags": [{"name": "t", "repeat": 1.5}]`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "repeat of no count", "name": "t", "repeat": "1.5"}},
+		{"refuses a repeat of too many frames", document(`[`+frame(0, 1)+`, `+frame(1, 1)+`]`, `"frameTags": [{"name": "t", "from": 0, "to": 1, "repeat": "32769"}]`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "repeat of too many frames", "name": "t", "repeat": "32769"}},
 		{"refuses a frame of a tag of no duration", document(`[`+frame(0, 1)+`, {"frame": {"x": 1, "w": 1, "h": 1}}]`, `"frameTags": [{"name": "t", "from": 0, "to": 1}]`), atlas.ErrInvalidAtlas, "atlas: invalid atlas", map[string]any{"reason": "frame of no duration", "name": "t", "frame": 1}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

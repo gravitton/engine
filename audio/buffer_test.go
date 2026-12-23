@@ -151,6 +151,12 @@ func TestDecodeWAV(t *testing.T) {
 
 		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
 	})
+	t.Run("fails a sound of too low a sample rate", func(t *testing.T) {
+		_, err := decode(wav(format(1, 1, 999, 8), chunk("data", nil)))
+
+		assert.ErrorIs(t, err, audio.ErrUnsupportedWAV)
+		errorstest.AssertFields(t, err, map[string]any{"reason": "sample rate too low", "offset": int64(36), "rate": 999})
+	})
 	t.Run("fails integers of another width", func(t *testing.T) {
 		_, err := decode(wav(format(1, 1, 8000, 12), chunk("data", nil)))
 
@@ -284,6 +290,11 @@ func TestDecodeQOA(t *testing.T) {
 		_, err := audio.DecodeQOA(bytes.NewReader(qoa(1, qoaFrame(1, 0, 1, 0, qoaState([4]int16{}, [4]int16{}), slice(0)))))
 
 		assert.ErrorIs(t, err, audio.ErrInvalidQOA)
+	})
+	t.Run("fails a sound of too low a sample rate", func(t *testing.T) {
+		_, err := audio.DecodeQOA(bytes.NewReader(qoa(1, qoaFrame(1, 999, 1, 0, qoaState([4]int16{}, [4]int16{}), slice(0)))))
+
+		assert.ErrorIs(t, err, audio.ErrUnsupportedQOA)
 	})
 	t.Run("fails a frame of another sample rate than the first", func(t *testing.T) {
 		changed := bytes.Clone(stereo)

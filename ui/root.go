@@ -406,7 +406,8 @@ func (r *Root) navigate(key input.Key, shifted bool) {
 }
 
 // tellFocus hands the widget told it has the focus a blur and the one with it a focus, where the
-// focus moved since it was last told.
+// focus moved since it was last told, and scrolls the scrolls holding it to show it, unless a press
+// moved it, which would slip from under the cursor before its release.
 //
 //engine:simulation
 func (r *Root) tellFocus(context *engine.Context) {
@@ -419,6 +420,10 @@ func (r *Root) tellFocus(context *engine.Context) {
 	r.dispatchTo(r.told, Event{Kind: EventBlur, Cursor: cursor, context: context})
 	r.told = r.focused
 	r.dispatchTo(r.focused, Event{Kind: EventFocus, Cursor: cursor, context: context})
+
+	if !r.isPressing(context.Input.Mouse) {
+		r.layout.reveal(r.focused, r.Theme.Focus.Offset)
+	}
 }
 
 // placed returns where the last tick laid out the widgets hovered, pressed, focused and told they

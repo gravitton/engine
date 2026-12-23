@@ -3,6 +3,8 @@
 package engine
 
 import (
+	"slices"
+
 	"github.com/gravitton/engine/input"
 )
 
@@ -254,17 +256,23 @@ func (s *Scenes) holdActions() {
 // the actions follow the input, which no restore takes back, and any other none.
 func (s *Scenes) putActions() {
 	for i := range s.entries {
-		s.entries[i].actions = s.actionsBefore(s.entries[i].bindings)
+		s.entries[i].actions = s.actionsBefore(i)
 	}
 	clear(s.before)
 	s.before = s.before[:0]
 }
 
-// actionsBefore returns the actions the scene of the bindings read last on the stack before a
-// restore, none where none of its bindings was on it.
-func (s *Scenes) actionsBefore(bindings *input.Bindings) input.Actions {
-	for _, entry := range s.before {
-		if bindings != nil && entry.bindings == bindings {
+// actionsBefore returns the actions the scene at the index of the stack read last before a restore:
+// those of the scene of its bindings in its place then, or of the topmost of them, which reads the
+// input first, and none where none of its bindings was on the stack.
+func (s *Scenes) actionsBefore(index int) input.Actions {
+	bindings := s.entries[index].bindings
+	if index < len(s.before) && s.before[index].bindings == bindings {
+		return s.before[index].actions
+	}
+
+	for _, entry := range slices.Backward(s.before) {
+		if entry.bindings == bindings {
 			return entry.actions
 		}
 	}

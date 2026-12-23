@@ -35,8 +35,9 @@ type Rebuild struct {
 	Dir string
 	// Package is the package go build builds within Dir; empty is the directory itself.
 	Package string
-	// Work is the directory the build and the replay are written to, game and run.replay; empty is
-	// a directory of its own in the temporary one of the system, made at the first build.
+	// Work is the directory the build and the replay are written to, game, or game.exe on Windows,
+	// and run.replay; empty is a directory of its own in the temporary one of the system, made at
+	// the first build.
 	Work string
 	// Replay is the run of the game so far, its Config.RecordTo.
 	Replay *engine.Replay
@@ -150,11 +151,11 @@ func (r *Rebuild) build() {
 		r.Work = work
 	}
 
-	binary := filepath.Join(r.Work, "game")
-	command := exec.Command("go", "build", "-o", binary, r.target())
-	command.Dir = r.dir()
+	binary := filepath.Join(r.Work, binaryName)
+	cmd := exec.Command("go", "build", "-o", binary, r.target())
+	cmd.Dir = r.dir()
 	r.builds.run(func() built {
-		output, err := command.CombinedOutput()
+		output, err := cmd.CombinedOutput()
 
 		return built{binary: binary, output: string(output), err: err}
 	})

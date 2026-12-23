@@ -35,6 +35,7 @@ type Timeline struct {
 	stepped  bool
 	rerun    bool
 	checked  bool
+	renewed  bool
 	captures []*Capture
 }
 
@@ -107,6 +108,20 @@ func (t *Timeline) isChecked() bool {
 	return t.checked
 }
 
+// renew makes the next tick kept a checkpoint, since a value the ticks read was made again and the
+// ticks before it, run again, would read the new one.
+func (t *Timeline) renew() {
+	t.renewed = true
+}
+
+// takeRenewed reports whether the history was renewed since it was last asked.
+func (t *Timeline) takeRenewed() bool {
+	renewed := t.renewed
+	t.renewed = false
+
+	return renewed
+}
+
 // at returns the place of the cursor among the moments.
 func (t *Timeline) at() int {
 	return t.cursor
@@ -172,17 +187,17 @@ func (t *Timeline) isLive() bool {
 
 // keep keeps a live tick after the cursor, given its input and the hash of the state it left,
 // dropping the ticks ahead of the cursor first and the oldest once the history is full, and returns
-// the capture to fill with the state it left where it is a checkpoint: the first kept, one after a
-// restore, whose state no tick before it gives, and one every checkpointInterval ticks; nil
+// the capture to fill with the state it left where it is a checkpoint: the first kept, a fresh one,
+// whose state the ticks before it do not give, and one every checkpointInterval ticks; nil
 // otherwise.
-func (t *Timeline) keep(tick journal.Tick, hash uint64, restored bool) *Capture {
+func (t *Timeline) keep(tick journal.Tick, hash uint64, fresh bool) *Capture {
 	for t.moments.Len() > t.cursor+1 {
 		dropped, _ := t.moments.PopBack()
 		t.drop(dropped)
 	}
 
 	var checkpoint *Capture
-	if restored || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
+	if fresh || t.moments.Len() == 0 || t.cursor-t.checkpointAt(t.cursor) == checkpointInterval-1 {
 		checkpoint = t.spareCapture()
 	}
 	t.moments.PushBack(moment{tick: tick, hash: hash, checkpoint: checkpoint})

@@ -139,7 +139,7 @@ func (e *Engine) Frame(input *driver.Input, frame *driver.Frame) error {
 
 	if err := e.simulate(input); err != nil {
 		e.scenes.end(&e.context)
-		e.saves.flush(false)
+		e.saves.flush(e.phase.unseen || e.replays.isPlaying())
 		e.saves.wait()
 		return err
 	}
@@ -203,7 +203,11 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	if playing && !e.replays.isPlaying() {
 		e.assets.endReplay()
 	}
-	e.replays.recordFiles(e.assets.takeMade())
+	made := e.assets.takeMade()
+	e.replays.recordFiles(made)
+	if len(made) > 0 {
+		e.timeline.renew()
+	}
 
 	e.phase.ticking = true
 	defer e.endTick()
@@ -217,7 +221,7 @@ func (e *Engine) step(screen geom.Size[int]) error {
 	if err := e.settle(tick); err != nil {
 		return err
 	}
-	e.saves.flush(e.phase.unseen)
+	e.saves.flush(e.phase.unseen || e.replays.isPlaying())
 
 	if err := e.follow(tick, recorded); err != nil {
 		return err
@@ -347,7 +351,7 @@ func (e *Engine) settle(tick journal.Tick) error {
 
 // keep keeps a live tick, given its input, in the history, capturing it where it is a checkpoint,
 // and with the history checked, its hash, and the ticks since the checkpoint before run again from
-// it once it is taken.
+// it once it is taken, unless a value of the assets was made since, which those ticks did not read.
 //
 //engine:simulation
 func (e *Engine) keep(tick journal.Tick, restored bool) error {
@@ -356,13 +360,14 @@ func (e *Engine) keep(tick journal.Tick, restored bool) error {
 		hash = e.hash()
 	}
 
-	checkpoint := e.timeline.keep(tick, hash, restored)
+	renewed := e.timeline.takeRenewed()
+	checkpoint := e.timeline.keep(tick, hash, restored || renewed)
 	if checkpoint == nil {
 		return nil
 	}
 
 	e.capture(checkpoint)
-	if !e.timeline.isChecked() || e.timeline.at() == 0 {
+	if !e.timeline.isChecked() || renewed || e.timeline.at() == 0 {
 		return nil
 	}
 
@@ -399,17 +404,19 @@ func (e *Engine) check(restored bool) error {
 
 // rewind puts the game back at the tick of the cursor of the history: it restores the checkpoint at
 // or before it and runs the ticks after that again, unseen, leaves each scene the actions it read
-// last, as a restore the game asks does, and draws the scenes there with nothing interpolated.
+// last, as a restore the game asks does, stops every voice played after that tick, those before it
+// playing still, and draws the scenes there with nothing interpolated.
 //
 //engine:simulation
 func (e *Engine) rewind() error {
 	at := e.timeline.at()
 	from := e.timeline.checkpointAt(at)
 	e.scenes.holdActions()
-	e.audio.rewind(e.timeline.momentAt(from).checkpoint.voice)
+	e.audio.renumber(e.timeline.momentAt(from).checkpoint.voice)
 	if err := e.rerunFrom(from, at, false); err != nil {
 		return err
 	}
+	e.audio.rewind(e.audio.lastVoice())
 	e.scenes.putActions()
 	e.scenes.freeze()
 

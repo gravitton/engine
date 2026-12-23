@@ -11,8 +11,8 @@
 // other, naming the field that is not, and Visit with [ErrNotPointer] for anything but a pointer.
 //
 // The hash reads every number in little-endian order, an int or a uint as 64 bits whatever its
-// size, never the bytes between the fields of a struct, so equal state hashes the same on every
-// architecture. A [Capture] holds the numbers as they lie in memory, to be restored by the same
+// size and every NaN as one, never the bytes between the fields of a struct, so equal state hashes
+// the same on every architecture. A [Capture] holds the numbers as they lie in memory, to be restored by the same
 // process alone, and the type of every value, so a restore into other values than were captured
 // fails with [ErrMismatch].
 //

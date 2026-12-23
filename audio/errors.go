@@ -8,7 +8,7 @@ var (
 	// ErrTruncatedWAV is returned by DecodeWAV for a file that ends before its sound does.
 	ErrTruncatedWAV = errors.Sentinel("audio: truncated wav file")
 	// ErrUnsupportedWAV is returned by DecodeWAV for a sound it does not decode, of no format, of
-	// another number of channels or of another encoding.
+	// another number of channels, of a sample rate below 1000 or of another encoding.
 	ErrUnsupportedWAV = errors.Sentinel("audio: unsupported wav file")
 	// ErrNotQOA is returned by DecodeQOA for a file that does not open as a QOA file.
 	ErrNotQOA = errors.Sentinel("audio: not a qoa file")
@@ -19,6 +19,6 @@ var (
 	// what it holds.
 	ErrInvalidQOA = errors.Sentinel("audio: invalid qoa file")
 	// ErrUnsupportedQOA is returned by DecodeQOA for a sound it does not decode, streamed with no
-	// count of its samples or of more than two channels.
+	// count of its samples, of more than two channels or of a sample rate below 1000.
 	ErrUnsupportedQOA = errors.Sentinel("audio: unsupported qoa file")
 )

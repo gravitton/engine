@@ -12,6 +12,10 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
+// maxOrder is the most frames a tag that repeats plays, past any animation drawn by hand, so a broken
+// count does not fill the memory.
+const maxOrder = 1 << 16
+
 // Atlas is the sprites packed into one picture, each the region of a frame or a slice named in the
 // JSON beside it, and the animations of its tags, each a strip of its frames. The zero value names
 // no sprite and no animation.
@@ -242,7 +246,8 @@ type tagFile struct {
 }
 
 // order returns the indices of the frames the tag plays, in order, and whether it loops, or the
-// error of a tag past the count of the frames, of an unknown direction or of a repeat of no count.
+// error of a tag past the count of the frames, of an unknown direction or of a repeat of no count or
+// of more than maxOrder frames.
 func (t tagFile) order(count int) ([]int, bool, error) {
 	if t.From < 0 || t.To >= count || t.From > t.To {
 		return nil, false, errors.Wrap(ErrInvalidAtlas).WithField("reason", "tag past the frames").WithField("name", t.Name).WithField("from", t.From).WithField("to", t.To)
@@ -250,6 +255,10 @@ func (t tagFile) order(count int) ([]int, bool, error) {
 	repeat, err := t.repeat()
 	if err != nil {
 		return nil, false, err
+	}
+
+	if repeat > maxOrder/(t.To-t.From+1) {
+		return nil, false, errors.Wrap(ErrInvalidAtlas).WithField("reason", "repeat of too many frames").WithField("name", t.Name).WithField("repeat", t.Repeat.String())
 	}
 
 	pass := make([]int, 0, t.To-t.From+1)

@@ -43,6 +43,16 @@ func testRead(t *testing.T) {
 		assert.ErrorContains(t, err, "storage is not allowed")
 		errorstest.AssertFields(t, err, map[string]any{"name": "slot"})
 	})
+	t.Run("fails with the exception a page that may not use its local storage throws", func(t *testing.T) {
+		js.Global().Call("eval", "Object.defineProperty(globalThis, 'localStorage', {get() { throw new Error('access is denied') }, configurable: true})")
+		t.Cleanup(func() {
+			js.Global().Call("eval", "delete globalThis.localStorage")
+		})
+
+		_, err := storage.At("game").Read("slot")
+		assert.ErrorContains(t, err, "access is denied")
+		errorstest.AssertFields(t, err, map[string]any{"name": "slot"})
+	})
 	t.Run("fails with the error of a local storage that is not an object", func(t *testing.T) {
 		localStorage(t, "1")
 

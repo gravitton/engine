@@ -140,6 +140,24 @@ func (l *Layout) focusableToward(widget Widget, direction geom.Vector[float64]) 
 	return l.entries[l.focuses[nearest]].widget
 }
 
+// reveal scrolls every scroll holding the widget, from the nearest out, the least that shows the
+// widget with the margin around it, from the next tick on; it does nothing for a widget not laid out.
+//
+//engine:simulation
+func (l *Layout) reveal(widget Widget, margin float64) {
+	index := l.indexOf(widget)
+	if index < 0 {
+		return
+	}
+
+	box := l.entries[index].bounds.Outset(geom.PadU(margin))
+	for parent := l.entries[index].parent; parent >= 0; parent = l.entries[parent].parent {
+		if scroll, ok := l.entries[parent].widget.(*Scroll); ok {
+			box = scroll.reveal(box, l.entries[parent].bounds, l.entries[parent+1].bounds.Min.Y)
+		}
+	}
+}
+
 // isFocusable reports whether the widget takes the focus now: a handler that is focusable.
 //
 //engine:simulation

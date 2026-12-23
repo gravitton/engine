@@ -73,8 +73,8 @@ func (w *wavReader) format(size uint32) (wavFormat, error) {
 	switch {
 	case f.channels < 1 || f.channels > 2:
 		return wavFormat{}, w.fail(ErrUnsupportedWAV, "another number of channels").WithField("channels", f.channels)
-	case f.sampleRate < 1:
-		return wavFormat{}, w.fail(ErrUnsupportedWAV, "no sample rate")
+	case f.sampleRate < minSampleRate:
+		return wavFormat{}, w.fail(ErrUnsupportedWAV, "sample rate too low").WithField("rate", f.sampleRate)
 	case f.decoder() == nil:
 		return wavFormat{}, w.fail(ErrUnsupportedWAV, "another encoding").WithField("encoding", f.encoding).WithField("bits", f.bits)
 	}

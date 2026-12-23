@@ -625,6 +625,15 @@ func TestRoot_Focus(t *testing.T) {
 		g.Step(1)
 		assert.Nil(t, root.Focused())
 	})
+	t.Run("scrolls the scroll holding the widget to show it", func(t *testing.T) {
+		scroll, buttons := listOf(8)
+		g, root := start(t, centered(scroll))
+		last := buttons[7]
+
+		root.Focus(last)
+		g.Step(2)
+		assert.True(t, boundsOf(t, g, root, scroll).ContainsBox(boundsOf(t, g, root, last)))
+	})
 	t.Run("gives no focus to a widget that takes none", func(t *testing.T) {
 		button := &ui.Button{Text: "Off", Disabled: true}
 		g, root := start(t, centered(button))

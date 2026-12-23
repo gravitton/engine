@@ -33,6 +33,21 @@ func TestSaves_Write(t *testing.T) {
 		g.quits(1)
 		assert.Equal(t, savedAt(t, filepath.Join(directory, "slot.save")), uint64(3))
 	})
+	t.Run("writes nothing a replay asks for, nor as it ends", func(t *testing.T) {
+		replay := &engine.Replay{}
+		saving := func() *scripted {
+			return &scripted{every: writing("slot", 1)}
+		}
+		g := startWith(t, engine.Config{RecordTo: replay}, saving())
+		g.step(3)
+
+		directory := filepath.Join(t.TempDir(), "game")
+		g = startWith(t, engine.Config{PlayFrom: replay, Saves: directory}, saving())
+		g.step(3)
+		g.quits(1)
+		_, err := os.Stat(directory)
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+	})
 	t.Run("logs a write that fails as a warning", func(t *testing.T) {
 		directory := t.TempDir()
 		assert.NoError(t, os.Mkdir(filepath.Join(directory, "slot.save"), 0o755))

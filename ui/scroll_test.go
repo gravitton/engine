@@ -203,6 +203,52 @@ func TestScroll_Handle(t *testing.T) {
 	})
 }
 
+func TestScroll_focus(t *testing.T) {
+	t.Run("scrolls to show the widget the keys move the focus to", func(t *testing.T) {
+		scroll, buttons := listOf(8)
+		g, root := start(t, centered(scroll))
+		shows := func(button *ui.Button) {
+			t.Helper()
+			g.Step(1)
+			assert.True(t, boundsOf(t, g, root, scroll).ContainsBox(boundsOf(t, g, root, button)))
+		}
+
+		g.Press(input.KeyTab)
+		assert.Equal(t, scroll.Offset, 0.0)
+		for _, button := range buttons[1:] {
+			g.Press(input.KeyArrowDown)
+			assert.Equal[ui.Widget](t, root.Focused(), button)
+			shows(button)
+		}
+		g.Press(input.KeyTab)
+		shows(buttons[0])
+	})
+	t.Run("scrolls the scrolls holding it, from the nearest out", func(t *testing.T) {
+		inner, buttons := listOf(8)
+		outer := &ui.Scroll{Child: &ui.Column{Children: []ui.Widget{&block{size: geom.Sz(40.0, 200)}, inner}}, Size: geom.Sz(150.0, 60)}
+		g, root := start(t, centered(outer))
+
+		root.Focus(buttons[7])
+		g.Step(2)
+		assert.True(t, boundsOf(t, g, root, inner).ContainsBox(boundsOf(t, g, root, buttons[7])))
+		assert.True(t, boundsOf(t, g, root, outer).ContainsBox(boundsOf(t, g, root, buttons[7])))
+	})
+	t.Run("stays where it is as a press moves the focus, so the click lands", func(t *testing.T) {
+		scroll, buttons := listOf(8)
+		clicked := false
+		buttons[0].OnClick = func(*ui.Event) {
+			clicked = true
+		}
+		g, root := start(t, centered(scroll))
+		scroll.Offset = 5
+		g.Step(1)
+
+		g.Click(input.MouseButtonLeft, geom.Pt(boundsOf(t, g, root, buttons[0]).Center().X, boundsOf(t, g, root, scroll).Min.Y+3))
+		assert.True(t, clicked)
+		assert.Equal(t, scroll.Offset, 5.0)
+	})
+}
+
 func TestScroll_Snapshot(t *testing.T) {
 	scroll := &ui.Scroll{Offset: 12}
 	capture := captureOf(scroll)
@@ -210,4 +256,18 @@ func TestScroll_Snapshot(t *testing.T) {
 	scroll.Offset = 0
 	restore(t, capture, scroll)
 	assert.Equal(t, scroll.Offset, 12.0)
+}
+
+// listOf returns a scroll of a column of the number of buttons, more than it has room for, and the
+// buttons.
+func listOf(count int) (*ui.Scroll, []*ui.Button) {
+	column := &ui.Column{}
+	var buttons []*ui.Button
+	for range count {
+		button := &ui.Button{Text: "Row"}
+		buttons = append(buttons, button)
+		column.Children = append(column.Children, button)
+	}
+
+	return &ui.Scroll{Child: column, Size: geom.Sz(100.0, 60)}, buttons
 }
