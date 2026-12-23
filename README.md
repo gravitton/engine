@@ -111,14 +111,14 @@ far that frame is between the last two ticks. `clock.Interpolated` keeps a value
 the box moves smoothly at any rate. Points, vectors, matrices and shapes are those of
 [`gravitton/geometry`][link-geometry].
 
-The [examples](examples) teach the engine from here: a tutorial of small games, one idea each, with
-whole games along the way, from [snake](examples/tutorial/08-snake) and
-[breakout](examples/tutorial/13-breakout) to [asteroids](examples/tutorial/21-asteroids) and a
-[platformer](examples/tutorial/29-platformer). Every one of them
-[plays in the browser](https://gravitton.github.io/engine/). The sections below name the steps that
-teach them.
+The [examples](examples#readme) teach the engine from here: a tutorial of small games, one idea
+each, with whole games along the way, from [snake](examples/tutorial/08-snake#readme) and
+[breakout](examples/tutorial/13-breakout#readme) to
+[asteroids](examples/tutorial/21-asteroids#readme) and a
+[platformer](examples/tutorial/29-platformer#readme). Every one of them [plays in the
+browser](https://gravitton.github.io/engine/). The sections below name the steps that teach them.
 
-Tutorial: [hello](examples/tutorial/01-hello), [motion](examples/tutorial/09-motion).
+Tutorial: [hello](examples/tutorial/01-hello#readme), [motion](examples/tutorial/09-motion#readme).
 
 ### Scenes
 
@@ -140,7 +140,7 @@ fade := &scene.Fade{Next: newPlay(), Ticks: 20, Color: draw.RGB(0, 0, 0)}
 context.Scenes.Push(fade, engine.KeepBelowDrawn)
 ```
 
-Tutorial: [scenes](examples/tutorial/10-scenes).
+Tutorial: [scenes](examples/tutorial/10-scenes#readme).
 
 ### Input
 
@@ -199,8 +199,8 @@ func (p *play) Tick(context *engine.Context) {
 `PressedWithin` still sees a jump pressed a few ticks before landing. What a scene binds is hidden
 from the scenes below it, so a menu over a running game takes its own keys and leaves the rest.
 
-Tutorial: [keyboard](examples/tutorial/04-keyboard), [mouse](examples/tutorial/05-mouse),
-[actions](examples/tutorial/15-actions).
+Tutorial: [keyboard](examples/tutorial/04-keyboard#readme),
+[mouse](examples/tutorial/05-mouse#readme), [actions](examples/tutorial/15-actions#readme).
 
 ### Drawing
 
@@ -249,8 +249,9 @@ Edges are antialiased and curves stay smooth at any zoom, the same on every driv
 <sub>The shapes step of the tutorial. Every picture here is one of an example, and opens it in the browser.</sub>
 </p>
 
-Tutorial: [sprite](examples/tutorial/02-sprite), [picture](examples/tutorial/03-picture),
-[shapes](examples/tutorial/18-shapes), [effects](examples/tutorial/23-effects).
+Tutorial: [sprite](examples/tutorial/02-sprite#readme),
+[picture](examples/tutorial/03-picture#readme), [shapes](examples/tutorial/18-shapes#readme),
+[effects](examples/tutorial/23-effects#readme).
 
 ### Targets
 
@@ -276,7 +277,7 @@ A target keeps its pixels until it is cleared.
 </a>
 </p>
 
-Tutorial: [targets](examples/tutorial/22-targets).
+Tutorial: [targets](examples/tutorial/22-targets#readme).
 
 ### Camera
 
@@ -299,7 +300,7 @@ s.view.Draw(hero, geom.TranslationMatrix(s.position.XY()), draw.Style{})
 </a>
 </p>
 
-Tutorial: [camera](examples/tutorial/14-camera).
+Tutorial: [camera](examples/tutorial/14-camera#readme).
 
 ### Text
 
@@ -321,7 +322,7 @@ middle := geom.TranslationMatrix(screen.Bounds().Center().XY())
 font.Draw(screen, "Paused", geom.DirectionNone, middle, draw.Style{Order: 1})
 ```
 
-Tutorial: [text](examples/tutorial/07-text).
+Tutorial: [text](examples/tutorial/07-text#readme).
 
 ### Animation
 
@@ -338,7 +339,7 @@ screen.Draw(s.animations.Sprite(s.player), transform, draw.Style{})
 
 For motion of the game's own, `clock` has timers, tickers and easings that count ticks.
 
-Tutorial: [animation](examples/tutorial/24-animation).
+Tutorial: [animation](examples/tutorial/24-animation#readme).
 
 ### User interface
 
@@ -379,8 +380,8 @@ few colors, and a widget may take a style of its own.
 </a>
 </p>
 
-Tutorial: [ui](examples/tutorial/27-ui), and every widget in the
-[ui showcase](examples/showcase/ui).
+Tutorial: [ui](examples/tutorial/27-ui#readme), and every widget in the
+[ui showcase](examples/showcase/ui#readme).
 
 ### Sound
 
@@ -407,7 +408,7 @@ if placed, heard := listener.Place(rock, audio.Playback{Volume: -6}); heard {
 }
 ```
 
-Tutorial: [sound](examples/tutorial/12-sound).
+Tutorial: [sound](examples/tutorial/12-sound#readme).
 
 ### Assets
 
@@ -424,7 +425,7 @@ level, err := services.Assets.Load("level.txt", parseLevel)
 the game runs is shown at once. `atlas.Parse` reads the sprites and animations of a sheet exported
 from Aseprite or packed by TexturePacker.
 
-Tutorial: [assets](examples/tutorial/25-assets).
+Tutorial: [assets](examples/tutorial/25-assets#readme).
 
 ### Replays
 
@@ -451,7 +452,8 @@ func (p *play) Snapshot(visit func(pointer any)) {
 `WriteFile` and `ReadFile` keep a replay in a file. It belongs to the build that recorded it: one of
 state laid out otherwise is refused.
 
-Tutorial: [random](examples/tutorial/06-random), [replay](examples/tutorial/16-replay).
+Tutorial: [random](examples/tutorial/06-random#readme),
+[replay](examples/tutorial/16-replay#readme).
 
 ### Rewind
 
@@ -481,7 +483,7 @@ if actions.Pressed.Contains(restore) {
 </a>
 </p>
 
-Tutorial: [rewind](examples/tutorial/17-rewind).
+Tutorial: [rewind](examples/tutorial/17-rewind#readme).
 
 ### Saves
 
@@ -519,7 +521,7 @@ return d.Err()
 
 The write happens after the tick and is whole or not at all, so a crash never leaves half a save.
 
-Tutorial: [saves](examples/tutorial/20-saves).
+Tutorial: [saves](examples/tutorial/20-saves#readme).
 
 ### Determinism
 
@@ -562,7 +564,7 @@ context.Scenes.Push(console, engine.KeepBelowTicking)
 An error carries what varies as fields beside a fixed message, as those of
 [`gravitton/errors`][link-errors] do. `slog` prints them, `log.Fatal` does not.
 
-Tutorial: [debug](examples/tutorial/28-debug).
+Tutorial: [debug](examples/tutorial/28-debug#readme).
 
 ### Tests
 
@@ -587,14 +589,23 @@ otherwise. Every example has its test beside it.
 
 ### Drivers
 
-The game above runs on [raylib](https://www.raylib.com) once `main` passes `raylib.New()`:
+The engine comes with three, and only `main` changes from one to another:
+
+- **[Ebitengine](https://ebitengine.org)** – [`driver/ebitengine`](driver/ebitengine#readme), run by
+  `ebitengine.New()`: the desktop and the browser, pure Go on Windows and macOS.
+- **[raylib](https://www.raylib.com)** – [`driver/raylib`](driver/raylib#readme), run by
+  `raylib.New()`: the desktop, built from C through cgo, or loaded as a shared library without it.
+- **Headless** – `driver/headless`, run by `headless.New()`: no window, for tests and tools.
+
+The first two are modules of their own, each added by its `go get`:
 
 ```shell
+go get github.com/gravitton/engine/driver/ebitengine
 go get github.com/gravitton/engine/driver/raylib
 ```
 
-`driver/headless` opens no window, for tests and tools. A driver written elsewhere implements the
-`driver` package, and is checked by the same suite as these, `driver/drivertest`:
+A driver written elsewhere implements the `driver` package, and is checked by the same suite as
+these, `driver/drivertest`:
 
 ```go
 var outcome = drivertest.Pending()
@@ -648,11 +659,12 @@ without it:
 
 - **Collisions** – [`gravitton/geometry`][link-geometry]: contacts, sweeps and raycasts of shapes,
   and [`gravitton/spatial`][link-spatial] for the pairs that may touch. There is no solver of rigid
-  bodies. Tutorial: [collide](examples/tutorial/11-collide), [crowd](examples/tutorial/19-crowd).
+  bodies. Tutorial: [collide](examples/tutorial/11-collide#readme),
+  [crowd](examples/tutorial/19-crowd#readme).
 - **Maps** – [`gravitton/grid`][link-grid]: square, isometric and hexagonal grids of tiles, with
-  pathfinding, line of sight and field of view. Showcase: [grid](examples/showcase/grid).
+  pathfinding, line of sight and field of view. Showcase: [grid](examples/showcase/grid#readme).
 - **Entities** – [`gravitton/ecs`][link-ecs]: entities of components and the queries that range
-  them. Tutorial: [ecs](examples/tutorial/26-ecs).
+  them. Tutorial: [ecs](examples/tutorial/26-ecs#readme).
 
 A scene's `Snapshot` passes a grid or a world of entities on whole, so it replays and rewinds too.
 
