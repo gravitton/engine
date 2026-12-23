@@ -30,6 +30,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `text.DisplayScale` bakes a font of a typeface at the density of the display, and again as the window moves to another, measured the same on each; `Textures.Bake` calls a function of the game for the same, letting go of the textures it made before
 - `ui.Popup` stands a widget above the rest of a root, beside a box and within the screen, outside of every scroll, for a tooltip or a card, which the pointer passes through where asked
 - `ui.Root.Arrange` lays a root out with no tick, for an interface that only shows, built by the draw that draws it
+- `audio/synth` makes effects and loops of music from tones: a wave that glides, an envelope, a low-pass filter, a pan and an echo, given as a buffer to load, so a game has sound before it has a sound file
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole

@@ -106,6 +106,7 @@ var (
 		"draw":              "io",
 		"input":             "io",
 		"audio":             "io",
+		"audio/synth":       "layers",
 		"snapshot":          "simulation",
 		"clock":             "simulation",
 		"random":            "simulation",

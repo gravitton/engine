@@ -413,6 +413,15 @@ if placed, heard := listener.Place(rock, audio.Playback{Volume: -6}); heard {
 }
 ```
 
+A game without a sound file makes its effects and its music from tones, as `audio/synth` mixes them:
+
+```go
+hit := services.Audio.Load(synth.Effect(
+	synth.Tone{From: 180, To: 40, Length: 0.3, Attack: 0.002, Level: 0.6},
+	synth.Tone{Shape: synth.ShapeNoise, Length: 0.1, Attack: 0.001, Level: 0.2, Cutoff: 2000},
+).Extend(0.4).Echo(0.1, 0.3).Buffer())
+```
+
 Tutorial: [sound](examples/tutorial/12-sound#readme).
 
 ### Assets
@@ -632,7 +641,7 @@ Each arrow points from a group of packages to one it builds on:
 
 ```mermaid
 flowchart TD
-    layers["<b>Layers</b><br/>scene, text, atlas, ui, debug, enginetest"]
+    layers["<b>Layers</b><br/>scene, text, atlas, ui, debug, audio/synth, enginetest"]
     engine["<b>Engine</b><br/>the root and its internals"]
     simulation["<b>Simulation</b><br/>snapshot, random, save, animation, clock"]
     driver["<b>Driver</b><br/>the contract"]
