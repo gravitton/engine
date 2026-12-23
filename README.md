@@ -15,7 +15,7 @@
 [![Go Version][ico-go-version]][link-go]
 [![Software License][ico-license]][link-licence]
 
-2D game engine above a replaceable driver: fixed-step scenes, sprites, sound and user interface, with replays, rewind and saves
+2D game engine with swappable drivers, deterministic replays and rewind
 
 <hr>
 
