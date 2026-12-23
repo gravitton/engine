@@ -55,11 +55,7 @@ type Root struct {
 //
 //engine:simulation
 func (r *Root) Tick(context *engine.Context) {
-	r.layout.reset(&r.Theme)
-
-	if r.Child != nil {
-		r.layout.Arrange(r.Child, geom.BoxFromSize(context.Screen.Float()))
-	}
+	r.Arrange(context.Screen)
 
 	mouse := context.Input.Mouse
 	target := r.layout.handlerAt(mouse.Cursor)
@@ -94,6 +90,15 @@ func (r *Root) Tick(context *engine.Context) {
 	}
 	r.tellFocus(context)
 	r.event = Event{}
+}
+
+// Arrange lays the tree out over a screen of the size and hands no widget an event, as Tick does
+// first: for an interface that only shows, built and laid out by the draw that draws it, so it
+// follows what the draw places between two ticks.
+//
+//engine:simulation
+func (r *Root) Arrange(screen geom.Size[int]) {
+	r.layout.arrange(r.Child, &r.Theme, geom.BoxFromSize(screen.Float()))
 }
 
 // Claim returns the mouse while the cursor of the state is over a handler as the last tick laid the

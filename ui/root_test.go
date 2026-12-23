@@ -550,6 +550,29 @@ func TestRoot_Tick(t *testing.T) {
 	})
 }
 
+func TestRoot_Arrange(t *testing.T) {
+	t.Run("lays the tree out over the screen and hands out no event", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		root := &ui.Root{Child: &ui.Anchor{Child: target}}
+
+		root.Arrange(geom.Sz(100, 60))
+		bounds, laid := root.Bounds(target)
+		assert.True(t, laid)
+		assert.Equal(t, bounds, geom.Bx(geom.Pt(30.0, 20), geom.Pt(70.0, 40)))
+		assert.Empty(t, target.events)
+	})
+	t.Run("lays out nothing in place of the child taken away", func(t *testing.T) {
+		target := &probe{size: geom.Sz(40.0, 20)}
+		root := &ui.Root{Child: target}
+		root.Arrange(geom.Sz(100, 60))
+
+		root.Child = nil
+		root.Arrange(geom.Sz(100, 60))
+		_, laid := root.Bounds(target)
+		assert.False(t, laid)
+	})
+}
+
 func TestRoot_Claim(t *testing.T) {
 	t.Run("claims the mouse over a handler", func(t *testing.T) {
 		target := &probe{size: geom.Sz(40.0, 20)}

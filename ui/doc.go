@@ -20,6 +20,9 @@
 // [Root.Observe] sees every event, and [Root.Claim] tells whether the pointer is over the interface
 // rather than what lies under it.
 //
+// A [Popup] stands above the rest of the interface, beside a box of the screen and outside of every
+// scroll. An interface that only shows is laid out by [Root.Arrange] and drawn with no tick.
+//
 // What a widget shows and where it sits are its own fields; how its kind looks is a style of the
 // [Theme] of the root, which a widget replaces with a style of its own where its Style is not nil.
 // A disabled widget takes no focus and ignores the pointer and the keys, leaving their events to

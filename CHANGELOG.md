@@ -28,6 +28,8 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `input.State.Unfocused` is whether the window has lost the focus, reported by the drivers in `driver.Input.Unfocused` and recorded with the input of a tick, for a game that pauses then; recordings made before play as focused
 - `Window.SetCursorHidden` hides the cursor over the window, by a driver with `Features.CursorHidden`, for a game that aims by something of its own
 - `text.DisplayScale` bakes a font of a typeface at the density of the display, and again as the window moves to another, measured the same on each; `Textures.Bake` calls a function of the game for the same, letting go of the textures it made before
+- `ui.Popup` stands a widget above the rest of a root, beside a box and within the screen, outside of every scroll, for a tooltip or a card, which the pointer passes through where asked
+- `ui.Root.Arrange` lays a root out with no tick, for an interface that only shows, built by the draw that draws it
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
