@@ -24,6 +24,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `FillBar` records a bar over a box, the part of it filled over a track, outside of a `ui` layout
 - `draw.Corners`, a set of the corners of a box, with `Path.ChamferedCorners` and `ui.FlatBoxOptions.Corners`, a box with the corners of the set cut or rounded and the others square
 - `ui.FlatThemeOptions` takes a `Chamfer`, which cuts the corners of every box of the theme in place of the radius, and the `Corners` it cuts
+- `audio.Playback.FadeIn` and `Audio.FadeOut` fade a clip in as it starts and out as it is stopped, over a duration, so one music passes into another
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole

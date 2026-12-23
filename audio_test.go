@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gravitton/assert"
 	"github.com/gravitton/engine"
@@ -342,6 +343,30 @@ func TestAudio_Play(t *testing.T) {
 
 			return &scripted{}
 		})
+	})
+}
+
+func TestAudio_FadeOut(t *testing.T) {
+	t.Run("fades the voice out over the duration, while the next one fades in", func(t *testing.T) {
+		e, a := sounding(t)
+		clip := a.Load(mono(0.5))
+		voice := a.Play(clip, audio.Playback{Loop: true})
+
+		a.FadeOut(voice, time.Second)
+		a.Play(clip, audio.Playback{Loop: true, FadeIn: time.Second, Pan: 1})
+		samples := mixed(e, driver.SampleRate)
+		assert.EqualDelta(t, samples[len(samples)-2], 0.25, 1e-3)
+		assert.EqualDelta(t, samples[len(samples)-1], 0.5, 1e-3)
+
+		mixed(e, driver.SampleRate)
+		assert.Equal(t, mixed(e, 2), []float32{0, 0.5})
+	})
+	t.Run("leaves alone the zero voice", func(t *testing.T) {
+		e, a := sounding(t)
+		a.Play(a.Load(mono(0.5)), audio.Playback{Loop: true})
+
+		a.FadeOut(0, time.Second)
+		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
 	})
 }
 

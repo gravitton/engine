@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
@@ -107,6 +108,14 @@ func (a *Audio) Play(clip audio.Clip, playback audio.Playback) audio.Voice {
 // the zero voice, one that ended already, whose place a later clip may play in, and one that was
 // dropped.
 func (a *Audio) Stop(playing audio.Voice) {
+	a.FadeOut(playing, 0)
+}
+
+// FadeOut ends the voice as Stop does, its sound falling to silence over the duration, or over the
+// five milliseconds of Stop where it is less. The voice is stopped as it is asked: it can not be
+// stopped sooner after, and it keeps its place among the clips playing at once until it is silent.
+// With Playback.FadeIn of the clip that follows, one music passes into another.
+func (a *Audio) FadeOut(playing audio.Voice, over time.Duration) {
 	if playing == 0 {
 		return
 	}
@@ -114,7 +123,7 @@ func (a *Audio) Stop(playing audio.Voice) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 
-	a.mixer.Stop(playing)
+	a.mixer.Stop(playing, over)
 }
 
 // SetVolume sets the change of loudness of everything playing and played later, in decibels:

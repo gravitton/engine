@@ -401,7 +401,7 @@ if err != nil {
 tune := services.Audio.Play(music, audio.Playback{Volume: -9, Loop: true, Bus: musicBus})
 
 services.Audio.SetBusVolume(musicBus, audio.Volume(0.5)) // a slider half way
-services.Audio.Stop(tune)
+services.Audio.FadeOut(tune, time.Second)               // and the next one rises by its Playback.FadeIn
 ```
 
 A listener pans a sound by where it is in the world, and fades it with the distance:

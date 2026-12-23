@@ -8,6 +8,7 @@ package mixer
 
 import (
 	"math"
+	"time"
 
 	"github.com/gravitton/engine/audio"
 	"github.com/gravitton/engine/driver"
@@ -71,27 +72,30 @@ func (m *Mixer) Start(playing audio.Voice, clip Clip, playback audio.Playback) {
 	}
 }
 
-// Stop ends the voice, fading it out over the declick under no number, and leaves alone the zero
-// voice and one that ended already.
-func (m *Mixer) Stop(playing audio.Voice) {
+// Stop ends the voice, fading it out over the duration, or the declick where it is less, and
+// leaves alone the zero voice, one that ended already and one stopped before, whose number a later
+// clip may play under.
+func (m *Mixer) Stop(playing audio.Voice, over time.Duration) {
 	if playing == 0 {
 		return
 	}
 
 	for i := range m.voices {
-		if m.voices[i].id == playing {
-			m.voices[i].fadeOut()
+		if m.voices[i].id == playing && m.voices[i].falling == 0 {
+			m.voices[i].fadeOut(framesOf(over))
 
 			return
 		}
 	}
 }
 
-// StopAfter ends every voice numbered after the given one, as Stop ends it.
+// StopAfter ends every voice numbered after the given one, fading it out over the declick, one
+// fading out already from where it is.
 func (m *Mixer) StopAfter(last audio.Voice) {
 	for i := range m.voices {
 		if m.voices[i].id > last {
-			m.voices[i].fadeOut()
+			m.voices[i].fadeOut(declick)
+			m.voices[i].hasten()
 		}
 	}
 }
@@ -141,10 +145,10 @@ func (m *Mixer) isPlaying(bus int) bool {
 	return false
 }
 
-// voice is a clip playing: the voice Start was given for it, none once it is stopped, its samples
-// or the stream of its encoded clip, both nil once it ended, how far it played of its samples, the
-// gain of each channel, whether it starts again where it ends, its bus, and the sample frames left
-// of its fade out once stopped.
+// voice is a clip playing: the voice Start was given for it, its samples or the stream of its
+// encoded clip, both nil once it ended, how far it played of its samples, the gain of each channel,
+// whether it starts again where it ends, its bus, the sample frames of its fade in and those left
+// of it, and the same of its fade out once stopped.
 type voice struct {
 	id       audio.Voice
 	samples  []float32
@@ -154,7 +158,10 @@ type voice struct {
 	right    float32
 	loop     bool
 	bus      audio.Bus
-	fading   int
+	rise     int
+	rising   int
+	fall     int
+	falling  int
 }
 
 // voiceOf returns the voice of the identity starting with the playback, of no clip yet.
@@ -165,7 +172,14 @@ func voiceOf(id audio.Voice, playback audio.Playback) voice {
 		pan = 0
 	}
 
-	return voice{id: id, left: gain * min(1, 1-pan), right: gain * min(1, 1+pan), loop: playback.Loop, bus: playback.Bus}
+	rise := framesOf(playback.FadeIn)
+
+	return voice{id: id, left: gain * min(1, 1-pan), right: gain * min(1, 1+pan), loop: playback.Loop, bus: playback.Bus, rise: rise, rising: rise}
+}
+
+// framesOf returns the sample frames of the duration, none for a negative one.
+func framesOf(duration time.Duration) int {
+	return max(int(duration.Seconds()*driver.SampleRate), 0)
 }
 
 // isPlaying reports whether the voice plays a clip.
@@ -174,12 +188,12 @@ func (v *voice) isPlaying() bool {
 }
 
 // mix adds the next sample frames of the voice to the samples, changed by the gain of its bus as it
-// moves, and faded once it is stopped, ending when its fade does. Where its clip ends, the voice
+// moves and by its fades, ending when it has faded out. Where its clip ends, the voice
 // starts it again if it loops and the clip holds a sample, and ends otherwise.
 func (v *voice) mix(samples []float32, bus ramp) {
 	frames := len(samples) / 2
-	if v.fading > 0 {
-		frames = min(frames, v.fading)
+	if v.falling > 0 {
+		frames = min(frames, v.falling)
 	}
 
 	for written := 0; v.isPlaying() && written < frames; {
@@ -196,31 +210,45 @@ func (v *voice) mix(samples []float32, bus ramp) {
 			v.restart()
 		}
 	}
-	if v.fading == 0 {
+	v.rising = max(v.rising-frames, 0)
+	if v.falling == 0 {
 		return
 	}
 
-	v.fading -= frames
-	if v.fading == 0 {
+	v.falling -= frames
+	if v.falling == 0 {
 		*v = voice{}
 	}
 }
 
-// fadeOut stops a voice playing, fading it out over the declick under no number.
-func (v *voice) fadeOut() {
-	if v.isPlaying() && v.fading == 0 {
-		v.id, v.fading = 0, declick
+// fadeOut stops a voice playing, fading it out over the frames, or the declick where they are less.
+func (v *voice) fadeOut(frames int) {
+	if v.isPlaying() && v.falling == 0 {
+		v.fall = max(frames, declick)
+		v.falling = v.fall
 	}
 }
 
-// fade returns the part of its gain the voice plays at the frame of the mix: all of it until it is
-// stopped, and less each frame of its fade out after.
+// hasten ends a longer fade out over the declick, from the part of its gain it has fallen to.
+func (v *voice) hasten() {
+	if v.falling > declick {
+		v.fall = int(declick * float64(v.fall) / float64(v.falling))
+		v.falling = declick
+	}
+}
+
+// fade returns the part of its gain the voice plays at the frame of the mix: more each frame of its
+// fade in, all of it then, and less each frame of its fade out once it is stopped.
 func (v *voice) fade(frame int) float32 {
-	if v.fading == 0 {
-		return 1
+	part := float32(1)
+	if v.rising > frame {
+		part = 1 - float32(v.rising-frame)/float32(v.rise)
+	}
+	if v.falling > 0 {
+		part *= float32(v.falling-frame) / float32(v.fall)
 	}
 
-	return float32(v.fading-frame) / declick
+	return part
 }
 
 // next returns at most the number of sample frames of the clip next, in stereo, and moves the

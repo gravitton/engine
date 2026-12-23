@@ -1,5 +1,7 @@
 package audio
 
+import "time"
+
 // MaxBuses is the number of buses a clip plays on.
 const MaxBuses = 16
 
@@ -33,6 +35,9 @@ type Playback struct {
 	Loop bool
 	// Bus is the bus it plays on, whose volume changes its loudness beside its own.
 	Bus Bus
+	// FadeIn is how long the clip rises from silence to its loudness once it starts, not each time
+	// it loops; zero, or less, starts it at its loudness at once.
+	FadeIn time.Duration
 }
 
 // Bus is a group of the clips played whose volume is set apart from the others', numbered from zero
