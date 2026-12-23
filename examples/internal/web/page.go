@@ -64,7 +64,8 @@ type section struct {
 }
 
 var (
-	// indexPage is the index of the games, each linked to its page and its code.
+	// indexPage is the index of the games, each linked to its page, opened in a new tab, and
+	// its code.
 	indexPage = template.Must(template.New("index").Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,7 +85,7 @@ browser. The tutorial is a ladder: each step adds one idea to the one before.</p
 {{range .}}
 <h2>{{.Title}}</h2>
 <ol>
-{{range .Games}}<li><a href="{{.Dir}}/"><strong>{{.Title}}</strong></a> – {{.Description}} <a href="{{.Source}}">Code</a></li>
+{{range .Games}}<li><a href="{{.Dir}}/" target="_blank"><strong>{{.Title}}</strong></a> – {{.Description}} <a href="{{.Source}}">Code</a></li>
 {{end}}</ol>
 {{end}}
 </main>
