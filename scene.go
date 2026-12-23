@@ -24,7 +24,9 @@ type Scene interface {
 // Enterer is a scene told when it goes on the stack.
 type Enterer interface {
 	// Enter is called once when the scene is pushed, before its first tick and before it is asked
-	// for its bindings. An error ends the game with it, the scene never on the stack.
+	// for its bindings. An error ends the game with it, the scene never on the stack. Where a
+	// history runs the tick of the push again, the same scene is entered again, so Enter sets its
+	// state anew rather than adding to what it holds.
 	Enter(context *Context) error
 }
 

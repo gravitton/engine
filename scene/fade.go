@@ -13,7 +13,9 @@ import (
 // leaves. A fade of no ticks replaces the scene at its first tick and draws nothing. A fade makes
 // one transition.
 type Fade struct {
-	// Next is the scene that takes the place of the scene below, keeping nothing below it.
+	// Next is the scene that takes the place of the scene below, keeping nothing below it. It is
+	// entered again where a history runs the ticks of the fade again, so it starts in its Enter and
+	// not in its constructor.
 	Next engine.Scene
 	// Ticks is the number of ticks the screen takes to fade out, and as many to fade back in.
 	Ticks int
