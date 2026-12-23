@@ -62,6 +62,11 @@ func TestState_Without(t *testing.T) {
 
 		assert.Equal(t, without.Last, input.DeviceGamepad)
 	})
+	t.Run("keeps whether the window is unfocused", func(t *testing.T) {
+		without := input.State{Unfocused: true}.Without(input.SetOf(input.DeviceKeyboard, input.DeviceMouse, input.DeviceGamepad))
+
+		assert.True(t, without.Unfocused)
+	})
 }
 
 func TestState_Below(t *testing.T) {

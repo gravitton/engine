@@ -21,13 +21,16 @@ type State struct {
 	// trigger pushed past half way, kept from tick to tick and through a claim, DeviceNone before
 	// any.
 	Last Device
+	// Unfocused is whether the window has lost the focus of the desktop, the player at another one,
+	// for a game that pauses then. The ticks run on, and a driver that does not know reports none.
+	Unfocused bool
 }
 
 // Without returns the state with the devices taken away: the keys of the keyboard neither held,
 // pressed nor released and no text typed, the buttons, the wheel and the travel of the mouse
 // neither held, pressed, released, scrolled nor traveled, and the buttons of every gamepad neither
 // held, pressed nor released and its sticks and triggers let go, its pushes too. Where the cursor
-// is, which gamepads are connected, and the device used last stay.
+// is, which gamepads are connected, the device used last and whether the window is unfocused stay.
 func (s State) Without(devices Set[Device]) State {
 	if devices.Contains(DeviceKeyboard) {
 		s.Keys = Buttons[Key]{}

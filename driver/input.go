@@ -34,6 +34,10 @@ type Input struct {
 	// Text is the text typed since the previous display frame, in the order typed.
 	Text input.Text
 
+	// Unfocused is whether another window of the desktop has the focus. The driver runs its frames
+	// on all the same.
+	Unfocused bool
+
 	// Audio is whether the sound of a handler that is a Mixer is heard: false on a driver without
 	// Features.Audio, and on one with it that found no device to play the sound on, which runs the
 	// handler silent.

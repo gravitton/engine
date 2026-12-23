@@ -34,6 +34,11 @@ func TestState_AppendBinary(t *testing.T) {
 		want[542] = byte(input.DeviceMouse)
 		assert.Equal(t, data, want)
 	})
+	t.Run("encodes the window unfocused in the top bit of the device", func(t *testing.T) {
+		data, _ := input.State{Last: input.DeviceMouse, Unfocused: true}.AppendBinary(nil)
+
+		assert.Equal(t, data[542], byte(input.DeviceMouse)|0x80)
+	})
 	t.Run("is StateSize long for every state", func(t *testing.T) {
 		empty, _ := input.State{}.AppendBinary(nil)
 		full, _ := everything().AppendBinary(nil)
@@ -59,6 +64,8 @@ func TestState_UnmarshalBinary(t *testing.T) {
 		assert.Equal(t, read.Gamepads[2].Axes, state.Gamepads[2].Axes)
 		assert.False(t, read.Gamepads[3].Connected)
 		assert.Equal(t, read.Text.String(), state.Text.String())
+		assert.True(t, read.Unfocused)
+		assert.Equal(t, read.Last, state.Last)
 		again, _ := read.AppendBinary(nil)
 		assert.Equal(t, again, data)
 	})
@@ -164,10 +171,11 @@ func everything() input.State {
 	}
 
 	return input.State{
-		Last:     input.DeviceGamepad,
-		Gamepads: [input.MaxGamepads]input.Gamepad{pad, pad, pad},
-		Text:     text,
-		Keys:     input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},
+		Last:      input.DeviceGamepad,
+		Unfocused: true,
+		Gamepads:  [input.MaxGamepads]input.Gamepad{pad, pad, pad},
+		Text:      text,
+		Keys:      input.Buttons[input.Key]{Held: keys, Pressed: keys, Released: keys},
 		Mouse: input.Mouse{
 			Buttons:   input.Buttons[input.MouseButton]{Held: buttons, Pressed: buttons, Released: buttons},
 			Cursor:    geom.Pt(math.Copysign(0, -1), 12.5),

@@ -18,8 +18,8 @@ type sampler struct {
 	runes  []rune
 }
 
-// sample sets the keys and mouse buttons held, the cursor, the wheel, the gamepads, the text typed
-// and whether the window is being closed.
+// sample sets the keys and mouse buttons held, the cursor, the wheel, the gamepads, the text typed,
+// and whether the window is unfocused and being closed.
 func (s *sampler) sample(report *driver.Input) {
 	report.Keys = s.held(keys, ebiten.IsKeyPressed)
 	report.MouseButtons = s.held(mouseButtons, ebiten.IsMouseButtonPressed)
@@ -29,6 +29,7 @@ func (s *sampler) sample(report *driver.Input) {
 	report.Gamepads = s.gamepads(s.ids, ebitenPads)
 	s.runes = ebiten.AppendInputChars(s.runes[:0])
 	report.Text = s.text(s.runes)
+	report.Unfocused = !ebiten.IsFocused()
 	report.Close = ebiten.IsWindowBeingClosed()
 }
 

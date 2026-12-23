@@ -30,8 +30,10 @@ const (
 	// textBytes is the bytes a Text is encoded in: its count and every rune it holds room for.
 	textBytes = 1 + MaxText*4
 	// stateBytes is the bytes a State is encoded in: three sets of keys, a mouse, the gamepads, the
-	// text and the device used last.
+	// text, and the device used last with whether the window is unfocused in its top bit.
 	stateBytes = 3*keyBytes + mouseBytes + MaxGamepads*gamepadBytes + textBytes + 1
+	// unfocusedBit is the bit of the last byte set while the window is unfocused.
+	unfocusedBit = 0x80
 )
 
 // AppendBinary implements encoding.BinaryAppender: the state in a fixed number of bytes, the
@@ -44,7 +46,12 @@ func (s State) AppendBinary(dst []byte) ([]byte, error) {
 	}
 	dst = s.Text.appendBinary(dst)
 
-	return append(dst, byte(s.Last)), nil
+	last := byte(s.Last)
+	if s.Unfocused {
+		last |= unfocusedBit
+	}
+
+	return append(dst, last), nil
 }
 
 // UnmarshalBinary implements encoding.BinaryUnmarshaler for the bytes AppendBinary appends, and
@@ -74,7 +81,8 @@ func (s *State) UnmarshalBinary(data []byte) error {
 	if !state.Text.unmarshalBinary(text[:textBytes]) {
 		return errors.Wrap(ErrNotState).WithField("reason", "a text of more runes than it holds")
 	}
-	state.Last = Device(text[textBytes])
+	last := text[textBytes]
+	state.Last, state.Unfocused = Device(last&^unfocusedBit), last&unfocusedBit != 0
 	if state.Last > DeviceGamepad {
 		return errors.Wrap(ErrNotState).WithField("reason", "an unknown device")
 	}

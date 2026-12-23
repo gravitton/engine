@@ -346,6 +346,18 @@ func TestTracker_Sample(t *testing.T) {
 	})
 }
 
+func TestTracker_Unfocused(t *testing.T) {
+	t.Run("is unfocused as the latest frame is, through a clear", func(t *testing.T) {
+		var tracking tracker.Tracker
+		tracking.Sample(&driver.Input{Unfocused: true}, 1)
+		tracking.Clear()
+		assert.True(t, tracking.State().Unfocused)
+
+		tracking.Sample(&driver.Input{}, 1)
+		assert.False(t, tracking.State().Unfocused)
+	})
+}
+
 func TestTracker_State(t *testing.T) {
 	var tracking tracker.Tracker
 

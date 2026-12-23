@@ -11,8 +11,8 @@ import (
 type sampler struct{}
 
 // sample sets the size of the screen and its scale, the keys and mouse buttons held, the cursor
-// and the wheel, both in the pixels of the screen, the gamepads, the text typed and whether the
-// window is being closed.
+// and the wheel, both in the pixels of the screen, the gamepads, the text typed, and whether the
+// window is unfocused and being closed.
 func (s sampler) sample(report *driver.Input) {
 	scale := rl.GetWindowScaleDPI()
 	position := rl.GetMousePosition()
@@ -26,6 +26,7 @@ func (s sampler) sample(report *driver.Input) {
 	report.Wheel = geom.Vec(float64(wheel.X), float64(wheel.Y))
 	report.Gamepads = s.gamepads(raylibPads)
 	report.Text = s.text(rl.GetCharPressed)
+	report.Unfocused = !rl.IsWindowFocused()
 	report.Close = rl.WindowShouldClose()
 }
 

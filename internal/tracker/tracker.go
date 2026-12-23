@@ -72,6 +72,7 @@ func (t *Tracker) Sample(report *driver.Input, scale float64) {
 		gamepad.Pushes = t.track(gamepad.Pushes, gamepad.Pushed())
 	}
 	t.state.Text = t.state.Text.Append(report.Text)
+	t.state.Unfocused = report.Unfocused
 }
 
 // State returns the state of input of the next tick.
