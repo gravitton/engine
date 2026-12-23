@@ -53,6 +53,23 @@ func TestFlatBox(t *testing.T) {
 		assert.Equal(t, picture.RGBAAt(303, 163), opaque(background))
 		assert.Equal(t, picture.RGBAAt(310, 170), opaque(fill))
 	})
+	t.Run("keeps the corners out of the set square", func(t *testing.T) {
+		fill, border := draw.RGB(200, 0, 0), draw.RGB(0, 0, 200)
+		corners := draw.Corners{TopLeft: true, BottomRight: true}
+		for _, options := range []ui.FlatBoxOptions{
+			{Fill: fill, Border: border, Width: 2, Chamfer: 10, Corners: corners},
+			{Fill: fill, Border: border, Width: 2, Radius: 10, Corners: corners},
+		} {
+			picture := captured(t, options)
+
+			assert.Equal(t, picture.RGBAAt(300, 160), opaque(background))
+			assert.Equal(t, picture.RGBAAt(339, 199), opaque(background))
+			assert.Equal(t, picture.RGBAAt(339, 160), opaque(border))
+			assert.Equal(t, picture.RGBAAt(300, 199), opaque(border))
+			assert.Equal(t, picture.RGBAAt(337, 162), opaque(fill))
+			assert.Equal(t, picture.RGBAAt(302, 197), opaque(fill))
+		}
+	})
 	t.Run("mixes no other color into the edge of a box of no border", func(t *testing.T) {
 		picture := captured(t, ui.FlatBoxOptions{Fill: draw.RGB(200, 0, 0), Radius: 8})
 

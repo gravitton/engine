@@ -23,6 +23,8 @@ type FlatBoxOptions struct {
 	// Chamfer cuts each corner straight across, at 45°, this many points along each edge, in place
 	// of the radius; zero leaves the corners to the radius.
 	Chamfer int
+	// Corners are the corners rounded or cut, the others kept square; the zero value has them all.
+	Corners draw.Corners
 }
 
 // FlatBox returns a background of colors alone, as the options describe it, rasterized into a
@@ -40,7 +42,7 @@ func FlatBox(textures *engine.Textures, options FlatBoxOptions) NineSlice {
 
 	for y := range side {
 		for x := range side {
-			outer := options.distance(math.Abs(float64(x)+0.5-half), math.Abs(float64(y)+0.5-half), half)
+			outer := options.distance(float64(x)+0.5-half, float64(y)+0.5-half, half)
 			color := options.Fill
 			if options.Width > 0 {
 				color = options.Border.Lerp(options.Fill, options.coverage(outer+float64(options.Width)))
@@ -53,9 +55,15 @@ func FlatBox(textures *engine.Textures, options FlatBoxOptions) NineSlice {
 	return NineSlice{Sprite: textures.CreateFromImage(picture).Sprite(), Insets: geom.PadU(inset)}
 }
 
-// distance returns how far a point lies outside the edge of the box, negative inside, from the
-// center of a box of the half side, its coordinates folded into the bottom right quarter.
+// distance returns how far a point from the center of a box of the half side lies outside its edge,
+// negative inside.
 func (o FlatBoxOptions) distance(x, y, half float64) float64 {
+	square := !o.Corners.Has(o.cornerAt(x, y))
+	x, y = math.Abs(x), math.Abs(y)
+	if square {
+		return max(x-half, y-half)
+	}
+
 	if o.Chamfer > 0 {
 		edge := max(x-half, y-half)
 		cut := (x + y - 2*half + float64(o.Chamfer)) / math.Sqrt2
@@ -69,6 +77,23 @@ func (o FlatBoxOptions) distance(x, y, half float64) float64 {
 	inside := min(max(cornerX, cornerY), 0)
 
 	return outside + inside - radius
+}
+
+// cornerAt returns the direction of the corner nearest to a point from the center of a box.
+func (o FlatBoxOptions) cornerAt(x, y float64) geom.Direction {
+	if y < 0 {
+		if x < 0 {
+			return geom.DirectionUpLeft
+		}
+
+		return geom.DirectionUpRight
+	}
+
+	if x < 0 {
+		return geom.DirectionDownLeft
+	}
+
+	return geom.DirectionDownRight
 }
 
 // coverage returns how much of a texel at the distance from an edge lies inside it, over a texel.

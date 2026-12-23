@@ -296,6 +296,26 @@ func TestPath_ChamferedBox(t *testing.T) {
 	})
 }
 
+func TestPath_ChamferedCorners(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(0.0, 0.0), geom.Pt(6.0, 4.0))
+	t.Run("cuts the corners of the set alone", func(t *testing.T) {
+		var path draw.Path
+		path.ChamferedCorners(box, 1, draw.Corners{TopLeft: true, BottomRight: true})
+
+		assert.Equal(t, contours(&path), []shape{{points: []geom.Point[float64]{
+			geom.Pt(0.0, 1.0), geom.Pt(1.0, 0.0), geom.Pt(6.0, 0.0),
+			geom.Pt(6.0, 3.0), geom.Pt(5.0, 4.0), geom.Pt(0.0, 4.0),
+		}, closed: true}})
+	})
+	t.Run("cuts every corner for the zero set", func(t *testing.T) {
+		var path, every draw.Path
+		path.ChamferedCorners(box, 1, draw.Corners{})
+		every.ChamferedBox(box, 1)
+
+		assert.Equal(t, contours(&path), contours(&every))
+	})
+}
+
 func TestPath_RoundedBox(t *testing.T) {
 	box := geom.BoxFromMinMax(geom.Pt(0.0, 0.0), geom.Pt(6.0, 4.0))
 	t.Run("rounds each corner to a quarter circle, the contour within the box and touching every side", func(t *testing.T) {

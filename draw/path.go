@@ -161,6 +161,12 @@ func (p *Path) Box(box geom.Box[float64]) {
 // of its own, from the top of its left side, clockwise as drawn on a screen with Y pointing down: a
 // cut held to half the shorter side, and the box itself for a cut of none or less.
 func (p *Path) ChamferedBox(box geom.Box[float64], cut float64) {
+	p.ChamferedCorners(box, cut, Corners{})
+}
+
+// ChamferedCorners adds the box with the corners of the set cut and the others kept square, as
+// ChamferedBox cuts them all.
+func (p *Path) ChamferedCorners(box geom.Box[float64], cut float64, corners Corners) {
 	cut = p.cornerOf(box, cut)
 	if cut == 0 {
 		p.Box(box)
@@ -168,13 +174,23 @@ func (p *Path) ChamferedBox(box geom.Box[float64], cut float64) {
 	}
 
 	p.Break()
-	for _, point := range [...]geom.Point[float64]{
-		geom.Pt(box.Min.X, box.Min.Y+cut), geom.Pt(box.Min.X+cut, box.Min.Y),
-		geom.Pt(box.Max.X-cut, box.Min.Y), geom.Pt(box.Max.X, box.Min.Y+cut),
-		geom.Pt(box.Max.X, box.Max.Y-cut), geom.Pt(box.Max.X-cut, box.Max.Y),
-		geom.Pt(box.Min.X+cut, box.Max.Y), geom.Pt(box.Min.X, box.Max.Y-cut),
+	for _, corner := range [...]struct {
+		direction  geom.Direction
+		at         geom.Point[float64]
+		start, end geom.Vector[float64]
+	}{
+		{geom.DirectionUpLeft, box.Min, geom.Vec(0, cut), geom.Vec(cut, 0)},
+		{geom.DirectionUpRight, geom.Pt(box.Max.X, box.Min.Y), geom.Vec(-cut, 0), geom.Vec(0, cut)},
+		{geom.DirectionDownRight, box.Max, geom.Vec(0, -cut), geom.Vec(-cut, 0)},
+		{geom.DirectionDownLeft, geom.Pt(box.Min.X, box.Max.Y), geom.Vec(cut, 0), geom.Vec(0, -cut)},
 	} {
-		p.Point(point)
+		if !corners.Has(corner.direction) {
+			p.Point(corner.at)
+			continue
+		}
+
+		p.Point(corner.at.Add(corner.start))
+		p.Point(corner.at.Add(corner.end))
 	}
 	p.Close()
 }

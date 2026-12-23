@@ -52,6 +52,35 @@ func TestFlatTheme(t *testing.T) {
 			assert.Equal(t, theme.Button.Background.Normal.Insets, geom.PadU(1))
 		}
 	})
+	t.Run("cuts the corners of the set by the chamfer, a panel by twice it and the focus by one more", func(t *testing.T) {
+		var theme ui.Theme
+		var button, panel, focus ui.NineSlice
+		startWith(t, func(textures *engine.Textures) {
+			options := withFont(textures)
+			options.Chamfer, options.Corners = 8, draw.Corners{TopLeft: true}
+			theme = ui.FlatTheme(textures, options)
+			button = ui.FlatBox(textures, ui.FlatBoxOptions{Width: 1, Chamfer: 8})
+			panel = ui.FlatBox(textures, ui.FlatBoxOptions{Width: 1, Chamfer: 16})
+			focus = ui.FlatBox(textures, ui.FlatBoxOptions{Width: 2, Chamfer: 9})
+		})
+
+		assert.Equal(t, theme.Button.Background.Normal.Insets, button.Insets)
+		assert.Equal(t, theme.Panel.Background.Insets, panel.Insets)
+		assert.Equal(t, theme.Focus.Outline.Insets, focus.Insets)
+	})
+	t.Run("keeps the corners out of the set square", func(t *testing.T) {
+		g, _ := start(t, func(textures *engine.Textures) ui.Widget {
+			options := withFont(textures)
+			options.Chamfer, options.Corners = 8, draw.Corners{TopLeft: true}
+			theme := ui.FlatTheme(textures, options)
+
+			return &ui.Anchor{Child: &ui.Image{NineSlice: theme.Button.Background.Normal, Size: geom.SzU(40.0), Style: &ui.ImageStyle{}}}
+		})
+		g.Step(1)
+
+		assert.Equal(t, g.Capture().RGBAAt(300, 160), opaque(background))
+		assert.Equal(t, g.Capture().RGBAAt(339, 160), opaque(flatOptions.Border))
+	})
 	t.Run("fills a panel with the background", func(t *testing.T) {
 		g, _ := start(t, func(textures *engine.Textures) ui.Widget {
 			theme := ui.FlatTheme(textures, withFont(textures))

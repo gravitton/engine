@@ -34,6 +34,13 @@ type FlatThemeOptions struct {
 	// Radius is the radius of the corners of the controls in points, twice it that of a panel and
 	// two more that of the focus; zero, or less, keeps them all square.
 	Radius int
+	// Chamfer cuts the corners of the controls straight across, at 45°, this many points along each
+	// edge, in place of the radius, twice as many those of a panel and one more those of the focus;
+	// zero, or less, leaves the corners to the radius.
+	Chamfer int
+	// Corners are the corners of every box rounded or cut, the others kept square; the zero value
+	// has them all.
+	Corners draw.Corners
 }
 
 // FlatTheme returns a theme of flat boxes of the options, every box rasterized once into a texture
@@ -42,13 +49,23 @@ type FlatThemeOptions struct {
 // its text in the disabled color; the scroll bar, the focus and the mark of the accent. It panics
 // with engine.ErrInTick asked from a tick, as the textures it creates do.
 func FlatTheme(textures *engine.Textures, options FlatThemeOptions) Theme {
-	options.Width, options.Radius = max(options.Width, 0), max(options.Radius, 0)
-	focus := options.Radius + 2
-	if options.Radius == 0 {
-		focus = 0
-	}
+	options.Width, options.Radius, options.Chamfer = max(options.Width, 0), max(options.Radius, 0), max(options.Chamfer, 0)
+	control := FlatBoxOptions{Width: options.Width, Radius: options.Radius, Chamfer: options.Chamfer, Corners: options.Corners}
 	box := func(fill, border draw.Color) NineSlice {
-		return FlatBox(textures, FlatBoxOptions{Fill: fill, Border: border, Width: options.Width, Radius: options.Radius})
+		control.Fill, control.Border = fill, border
+
+		return FlatBox(textures, control)
+	}
+	panel := control
+	panel.Fill, panel.Border = options.Background, options.Border
+	panel.Radius, panel.Chamfer = 2*options.Radius, 2*options.Chamfer
+	focus := control
+	focus.Fill, focus.Border, focus.Width = draw.Transparent(), options.Accent, max(options.Width, 1)+1
+	if options.Radius > 0 {
+		focus.Radius += 2
+	}
+	if options.Chamfer > 0 {
+		focus.Chamfer++
 	}
 	line := options.Font.LineHeight()
 	unit := math.Round(line / 2)
@@ -66,7 +83,7 @@ func FlatTheme(textures *engine.Textures, options FlatThemeOptions) Theme {
 	return Theme{
 		Label: LabelStyle{Font: options.Font, Tint: options.Text},
 		Panel: PanelStyle{
-			Background: FlatBox(textures, FlatBoxOptions{Fill: options.Background, Border: options.Border, Width: options.Width, Radius: 2 * options.Radius}),
+			Background: FlatBox(textures, panel),
 			Padding:    geom.PadU(line),
 		},
 		Button: ButtonStyle{Font: options.Font, Padding: geom.PadXY(line, unit), IconSize: line, Spacing: unit, Background: controls, Text: texts},
@@ -95,8 +112,8 @@ func FlatTheme(textures *engine.Textures, options FlatThemeOptions) Theme {
 		},
 		Scroll: ScrollStyle{Bar: field, Thumb: controls.Normal, Width: unit, Step: 3 * line},
 		Focus: FocusStyle{
-			Outline: FlatBox(textures, FlatBoxOptions{Fill: draw.Transparent(), Border: options.Accent, Width: max(options.Width, 1) + 1, Radius: focus}),
-			Offset:  float64(max(options.Width, 1) + 1),
+			Outline: FlatBox(textures, focus),
+			Offset:  float64(focus.Width),
 		},
 	}
 }
