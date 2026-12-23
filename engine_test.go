@@ -442,6 +442,21 @@ func BenchmarkEngine_Frame(b *testing.B) {
 	}
 }
 
+func TestEngine_IsSettled(t *testing.T) {
+	passing := &transition{}
+	g := start(t, &scripted{script: script{2: func(context *engine.Context) {
+		context.Scenes.Push(passing, engine.KeepNone)
+	}}})
+
+	assert.False(t, g.engine.IsSettled(), "before the first scene enters: ")
+	g.step(1)
+	assert.True(t, g.engine.IsSettled(), "with no Settler on the stack: ")
+	g.step(1)
+	assert.False(t, g.engine.IsSettled(), "with one going on to another: ")
+	passing.settled = true
+	assert.True(t, g.engine.IsSettled(), "with one that is done: ")
+}
+
 func TestEngine_Timeline(t *testing.T) {
 	var c engine.Capture
 	s := countedOf(nil)
@@ -537,6 +552,21 @@ func (s *scripted) note(event string) {
 	if s.events != nil {
 		*s.events = append(*s.events, s.name+" "+event)
 	}
+}
+
+// transition is a scene that goes on to another until it is settled.
+type transition struct {
+	settled bool
+}
+
+func (n *transition) IsSettled() bool {
+	return n.settled
+}
+
+func (n *transition) Tick(*engine.Context) {
+}
+
+func (n *transition) Draw(*engine.Screen, float64) {
 }
 
 // at returns the transform a scene draws a sprite under, moved along x.

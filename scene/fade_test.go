@@ -99,6 +99,21 @@ func fading(t *testing.T, events *[]string, ticks int) *enginetest.Game {
 	return enginetest.Start(t, engine.Config{}, setupFade(events, ticks, black))
 }
 
+func TestFade_IsSettled(t *testing.T) {
+	fade := &scene.Fade{Next: &marker{name: "game"}, Ticks: 3}
+	menu := &marker{name: "menu", first: func(context *engine.Context) {
+		context.Scenes.Push(fade, engine.KeepBelowDrawn)
+	}}
+	g := enginetest.Start(t, engine.Config{}, func(engine.Services) (engine.Scene, error) {
+		return menu, nil
+	})
+
+	g.Step(1 + 5)
+	assert.False(t, fade.IsSettled())
+	g.Step(1)
+	assert.True(t, fade.IsSettled())
+}
+
 // marker is a scene that notes its calls in its events when given them, runs first on its first
 // tick, and draws nothing.
 type marker struct {

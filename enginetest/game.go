@@ -29,6 +29,7 @@ import (
 
 	"github.com/gravitton/engine"
 	"github.com/gravitton/engine/audio"
+	"github.com/gravitton/engine/clock"
 	"github.com/gravitton/engine/draw"
 	"github.com/gravitton/engine/driver"
 	"github.com/gravitton/engine/driver/headless"
@@ -36,6 +37,9 @@ import (
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
+
+// settleFrames is how many frames Settle waits for a transition.
+const settleFrames = 10 * clock.TickRate
 
 // Game is a game run by a headless driver, its frames a tick long unless the test changes
 // Input.Elapsed.
@@ -111,6 +115,17 @@ func (g *Game) StepUntil(condition func() bool, limit int) bool {
 	}
 
 	return condition()
+}
+
+// Settle runs frames until no scene is on its way to another, as a fade is until it has faded back
+// in, and one more, in which the scene it left ticks and is drawn. It fails the test for a game
+// that has not settled in ten seconds of frames.
+func (g *Game) Settle() {
+	g.t.Helper()
+	if !g.StepUntil(g.engine.IsSettled, settleFrames) && !g.ended {
+		g.t.Fatalf("enginetest: the game has not settled in %d frames", settleFrames)
+	}
+	g.Step(1)
 }
 
 // Press holds the key for a frame and lets it go for the next, beside the keys the test holds.

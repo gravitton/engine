@@ -6,7 +6,7 @@ import (
 
 // Scene is what a game runs: a simulation advanced in ticks of a fixed duration, and its
 // presentation. A scene may also be an Enterer, an Exiter, a Pauser, a Resumer, a Binder, a
-// Claimer and a Snapshotter, which are asked once, when it is pushed.
+// Claimer and a Snapshotter, which are asked once, when it is pushed, and a Settler.
 type Scene interface {
 	// Tick advances the simulation by one tick, while the scene is the top scene or one the scenes
 	// above it keep ticking, after the scenes it keeps ticking below it. It changes the state of
@@ -56,6 +56,13 @@ type Claimer interface {
 	// the state of input the scenes above it leave. The scenes below are given the state without
 	// them, in their Context.Input and through their bindings.
 	Claim(state input.State) input.Set[input.Device]
+}
+
+// Settler is a scene that goes on to another by itself, as a transition does.
+type Settler interface {
+	// IsSettled reports whether the scene is done going on to another, asked between frames by
+	// Engine.IsSettled.
+	IsSettled() bool
 }
 
 // Binder is a scene that reads its input through actions.

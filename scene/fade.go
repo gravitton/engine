@@ -62,6 +62,11 @@ func (f *Fade) Snapshot(visit func(pointer any)) {
 	visit(&f.fadingIn)
 }
 
+// IsSettled reports whether the fade has faded back in, and so is off the stack.
+func (f *Fade) IsSettled() bool {
+	return f.fadingIn && f.tick >= f.Ticks
+}
+
 // cover returns how much of the color covers the screen alpha of a tick past the last tick, from
 // none to all.
 func (f *Fade) cover(alpha float64) float64 {

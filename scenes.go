@@ -346,6 +346,17 @@ func (s *Scenes) lowest(flag SceneFlags) int {
 	return max(i, 0)
 }
 
+// isSettled reports whether every scene on the stack that is a Settler is settled.
+func (s *Scenes) isSettled() bool {
+	for _, entry := range s.entries {
+		if settler, ok := entry.scene.(Settler); ok && !settler.IsSettled() {
+			return false
+		}
+	}
+
+	return true
+}
+
 // isEmpty reports whether the stack holds no scene.
 func (s *Scenes) isEmpty() bool {
 	return len(s.entries) == 0

@@ -16,6 +16,7 @@ import (
 	"github.com/gravitton/engine/enginetest"
 	"github.com/gravitton/engine/input"
 	"github.com/gravitton/engine/save"
+	"github.com/gravitton/engine/scene"
 	"github.com/gravitton/errors"
 	geom "github.com/gravitton/geometry"
 )
@@ -135,6 +136,40 @@ func TestGame_Step(t *testing.T) {
 		g.Step(5)
 		assert.Equal(t, failing.messages, []string{`enginetest: the game failed: err.msg="engine: replay diverged" err.fields.tick=1 err.fields.ticks=2`})
 		assert.True(t, g.IsEnded())
+	})
+}
+
+func TestGame_Settle(t *testing.T) {
+	t.Run("runs frames past a fade, and one in which the scene it left ticks", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(&fading{next: p, ticks: 5}))
+
+		g.Settle()
+		assert.Equal(t, p.ticks, 1)
+	})
+	t.Run("runs a frame of a game in no transition", func(t *testing.T) {
+		p := &probe{}
+		g := enginetest.Start(t, engine.Config{}, setupOf(p))
+		g.Step(1)
+
+		g.Settle()
+		assert.Equal(t, p.ticks, 2)
+	})
+	t.Run("runs no frame past the end of the game", func(t *testing.T) {
+		p := &probe{quits: true}
+		g := enginetest.Start(t, engine.Config{}, setupOf(&fading{next: p, ticks: 1}))
+		g.Settle()
+
+		g.Settle()
+		g.Settle()
+		assert.True(t, g.IsEnded())
+	})
+	t.Run("fails a game that does not settle", func(t *testing.T) {
+		failing := &failures{TB: t}
+		g := enginetest.Start(failing, engine.Config{}, setupOf(&fading{next: &probe{}, ticks: 1000}))
+
+		g.Settle()
+		assert.Equal(t, failing.messages, []string{"enginetest: the game has not settled in 600 frames"})
 	})
 }
 
@@ -511,10 +546,28 @@ func triangleAt(x float64) draw.Path {
 }
 
 // setupOf returns the setup that starts with the scene.
-func setupOf(scene engine.Scene) engine.Setup {
+func setupOf(first engine.Scene) engine.Setup {
 	return func(engine.Services) (engine.Scene, error) {
-		return scene, nil
+		return first, nil
 	}
+}
+
+// fading is a scene that fades to the next in as many ticks each way as it enters.
+type fading struct {
+	next  engine.Scene
+	ticks int
+}
+
+func (f *fading) Enter(context *engine.Context) error {
+	context.Scenes.Push(&scene.Fade{Next: f.next, Ticks: f.ticks}, engine.KeepBelowDrawn)
+
+	return nil
+}
+
+func (f *fading) Tick(*engine.Context) {
+}
+
+func (f *fading) Draw(*engine.Screen, float64) {
 }
 
 // watcherFunc is a watcher that calls the function with the drawing.

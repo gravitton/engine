@@ -157,6 +157,13 @@ func (e *Engine) Timeline() *Timeline {
 	return &e.timeline
 }
 
+// IsSettled reports whether the first scene has entered and no scene on the stack is on its way to
+// another, every Settler among them settled, so a test steps past a transition without counting its
+// ticks.
+func (e *Engine) IsSettled() bool {
+	return e.first == nil && e.scenes.isSettled()
+}
+
 // Mix fills the samples with the next sound of the clips the scenes play, as the driver asks for it
 // on a goroutine of its own.
 func (e *Engine) Mix(samples []float32) {
