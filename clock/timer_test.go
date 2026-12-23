@@ -32,6 +32,14 @@ func TestAfter(t *testing.T) {
 	})
 }
 
+func TestDone(t *testing.T) {
+	timer := clock.Done()
+
+	assert.True(t, timer.IsDone())
+	assert.False(t, timer.Tick())
+	assert.Equal(t, timer.Progress(0), 1.0)
+}
+
 func TestTimer_Start(t *testing.T) {
 	t.Run("starts the timer running", func(t *testing.T) {
 		timer := clock.Timer{Length: 3}
@@ -158,6 +166,26 @@ func TestTimer_Remaining(t *testing.T) {
 	timer := ticked(4, 1)
 
 	assert.Equal(t, timer.Remaining(1), 1-timer.Progress(1))
+}
+
+func TestTimer_Left(t *testing.T) {
+	for _, row := range []struct {
+		name  string
+		timer clock.Timer
+		left  int
+	}{
+		{"is the length for a timer not started", clock.Timer{Length: 4}, 4},
+		{"is the length as it starts", ticked(4, 0), 4},
+		{"falls by one a tick", ticked(4, 3), 1},
+		{"is none as it ends", ticked(4, 4), 0},
+		{"stays none once done", ticked(4, 6), 0},
+		{"is none for a timer of fewer ticks than none", clock.Timer{Length: -2}, 0},
+		{"is none for a timer ended by clearing Running", clock.Timer{Length: 4, Elapsed: 2}, 0},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			assert.Equal(t, row.timer.Left(), row.left)
+		})
+	}
 }
 
 func ExampleTimer() {

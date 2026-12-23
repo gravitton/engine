@@ -24,6 +24,12 @@ func After(ticks int) Timer {
 	return timer
 }
 
+// Done returns a timer already done, of no ticks, for a span that has not come yet and is drawn as
+// one that is over.
+func Done() Timer {
+	return After(0)
+}
+
 // Start starts the timer anew, to end once it has counted its length.
 func (t *Timer) Start() {
 	t.Elapsed, t.Running = 0, t.Length > 0
@@ -80,4 +86,14 @@ func (t Timer) Progress(alpha float64) float64 {
 // a timer not started.
 func (t Timer) Remaining(alpha float64) float64 {
 	return 1 - t.Progress(alpha)
+}
+
+// Left returns the ticks the timer has still to count before it ends, none once it is done, and its
+// length for a timer not started.
+func (t Timer) Left() int {
+	if t.IsDone() {
+		return 0
+	}
+
+	return max(t.Length-t.Elapsed, 0)
 }
