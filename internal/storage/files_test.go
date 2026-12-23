@@ -59,6 +59,21 @@ func testWrite(t *testing.T) {
 	})
 }
 
+// testDelete runs the sections of Store.Delete that only files have.
+func testDelete(t *testing.T) {
+	t.Run("fails with the error of a file it cannot remove", func(t *testing.T) {
+		directory := t.TempDir()
+		assert.NoError(t, os.MkdirAll(filepath.Join(directory, "slot.save", "full"), 0o755))
+
+		assert.Error(t, storage.At(directory).Delete("slot"))
+	})
+	t.Run("fails with no configuration directory for a relative place", func(t *testing.T) {
+		withoutConfiguration(t)
+
+		assert.Error(t, storage.At("game").Delete("slot"))
+	})
+}
+
 // place returns a place of the test no save is kept in yet, a directory of its own.
 func place(t *testing.T) string {
 	return t.TempDir()

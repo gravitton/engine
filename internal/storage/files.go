@@ -3,6 +3,7 @@
 package storage
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -31,6 +32,20 @@ func (s Store) write(name string, encoder *save.Encoder) error {
 	}
 
 	return encoder.WriteFile(path)
+}
+
+// delete removes the file of the name, where there is one.
+func (s Store) delete(name string) error {
+	path, err := s.path(name)
+	if err != nil {
+		return err
+	}
+
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errors.Wrap(err)
+	}
+
+	return nil
 }
 
 // path returns the path of the file of the save of the name in the directory of the store, and the

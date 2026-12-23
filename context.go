@@ -8,15 +8,15 @@ import (
 
 // Context is what a tick is given. A tick changes the state of its scenes and asks the engine for
 // everything else, since a tick may run again, from a checkpoint or to check a snapshot: the stack,
-// the timeline and the writes of files are queued and applied after the tick, a sound is numbered
-// in it, and a texture or an asset is never loaded in it. The engine sets Scenes, Timeline, Saves
-// and Random; a Context made elsewhere has none of them.
+// the timeline and the changes of the saves are queued and applied after the tick, a sound is
+// numbered in it, and a texture or an asset is never loaded in it. The engine sets Scenes,
+// Timeline, Saves and Random; a Context made elsewhere has none of them.
 type Context struct {
 	// Scenes is the stack of scenes, changed after the tick.
 	Scenes *Scenes
 	// Timeline is the history of the game, changed after the tick.
 	Timeline *Timeline
-	// Saves writes the files the tick asks for, after it.
+	// Saves writes and deletes the saves the tick asks for, after it.
 	Saves *Saves
 	// Screen is the size of the screen in points, the space of the cursor and of what the scenes
 	// draw.

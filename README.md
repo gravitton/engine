@@ -520,6 +520,7 @@ return d.Err()
 ```
 
 The write happens after the tick and is whole or not at all, so a crash never leaves half a save.
+`context.Saves.Delete("profile")` deletes one the same way, in the order asked.
 
 Tutorial: [saves](examples/tutorial/20-saves#readme).
 

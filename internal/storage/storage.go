@@ -64,6 +64,24 @@ func (s Store) Write(name string, encoder *save.Encoder) error {
 	return nil
 }
 
+// Delete deletes the save kept under the name, and nothing where none is kept or the store keeps
+// none, or returns an error with the name as a field: ErrInvalidName for a name no save is kept
+// under, ErrNoStorage where there is nowhere to delete it from, or the error of deleting it.
+func (s Store) Delete(name string) error {
+	if !s.isName(name) {
+		return errors.Wrap(ErrInvalidName).WithField("name", name)
+	}
+	if s.place == "" {
+		return nil
+	}
+
+	if err := s.delete(name); err != nil {
+		return errors.Wrap(err).WithField("name", name)
+	}
+
+	return nil
+}
+
 // isName reports whether a save is kept under the name: one of one to maxName lower-case letters,
 // digits, hyphens and underscores, other than a device name Windows reserves, so it is one file of
 // the directory on every desktop and one key in a browser, the same name everywhere.

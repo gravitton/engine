@@ -45,6 +45,19 @@ func (s Store) write(name string, encoder *save.Encoder) (err error) {
 	return nil
 }
 
+// delete removes the key of the name, where there is one.
+func (s Store) delete(name string) (err error) {
+	defer s.catch(&err)
+
+	items, err := s.localStorage()
+	if err != nil {
+		return err
+	}
+	items.Call("removeItem", s.key(name))
+
+	return nil
+}
+
 // localStorage returns the local storage of the page, and ErrNoStorage for a page of none. It reads
 // it through a call, whose exception is a panic catch recovers, since one thrown to js.Value.Get, as
 // by a page that may not use its storage, ends the program.

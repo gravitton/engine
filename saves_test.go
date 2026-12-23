@@ -77,6 +77,57 @@ func TestSaves_Write(t *testing.T) {
 		g.quits(1)
 		assert.Contains(t, logged.String(), engine.ErrNoStorage.Error())
 	})
+	t.Run("panics with ErrNoEncoder for no encoder, leaving the save kept", func(t *testing.T) {
+		g, saves := startSaving(t, engine.Config{Saves: t.TempDir()}, &scripted{script: script{
+			1: writing("slot", 7),
+			2: func(context *engine.Context) {
+				assert.PanicsWith(t, func() {
+					context.Saves.Write("slot", nil)
+				}, engine.ErrNoEncoder)
+			},
+		}})
+
+		g.step(2)
+		d, err := saves.Read("slot")
+		assert.NoError(t, err)
+		assert.Equal(t, d.Uint(), uint64(7))
+	})
+}
+
+func TestSaves_Delete(t *testing.T) {
+	t.Run("deletes the save after the tick, in the order asked", func(t *testing.T) {
+		g, saves := startSaving(t, engine.Config{Saves: t.TempDir()}, &scripted{script: script{
+			1: writing("first", 1), 2: deleting("first"), 3: deleting("second"), 4: writing("second", 2),
+		}})
+
+		g.step(4)
+		_, err := saves.Read("first")
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+		d, err := saves.Read("second")
+		assert.NoError(t, err)
+		assert.Equal(t, d.Uint(), uint64(2))
+	})
+	t.Run("deletes nothing a replay asks for", func(t *testing.T) {
+		replay := &engine.Replay{}
+		g := startWith(t, engine.Config{RecordTo: replay}, &scripted{every: deleting("slot")})
+		g.step(3)
+
+		directory := t.TempDir()
+		assert.NoError(t, encoded(5).WriteFile(filepath.Join(directory, "slot.save")))
+		g = startWith(t, engine.Config{PlayFrom: replay, Saves: directory}, &scripted{every: deleting("slot")})
+		g.step(3)
+		g.quits(1)
+		assert.Equal(t, savedAt(t, filepath.Join(directory, "slot.save")), uint64(5))
+	})
+	t.Run("logs one of a name no save is kept under as a warning", func(t *testing.T) {
+		logged := warnings(t)
+		g := startWith(t, engine.Config{Saves: t.TempDir()}, &scripted{script: script{1: deleting("../slot")}})
+
+		g.step(1)
+		g.Input.Close = true
+		g.quits(1)
+		assert.Contains(t, logged.String(), "engine: save not deleted")
+	})
 }
 
 func TestSaves_Read(t *testing.T) {
@@ -202,6 +253,13 @@ func TestSaves_ReadVersion(t *testing.T) {
 func writing(name string, number uint64) func(*engine.Context) {
 	return func(context *engine.Context) {
 		context.Saves.Write(name, encoded(number))
+	}
+}
+
+// deleting returns the action that asks for the save kept under the name to be deleted.
+func deleting(name string) func(*engine.Context) {
+	return func(context *engine.Context) {
+		context.Saves.Delete(name)
 	}
 }
 

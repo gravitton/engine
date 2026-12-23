@@ -94,21 +94,22 @@
 // silent.
 //
 // Scenes.Push, Scenes.Replace, Scenes.ReplaceBelow and Scenes.Reset panic with [ErrNoScene] for a
-// nil scene, the methods of a View that never looked and of a Canvas never aimed with
-// [ErrNoScreen], and of one of an earlier frame with [ErrPastFrame], Screen.Stroke, Canvas.Stroke
-// and View.Stroke with [ErrUnknownJoin] and [ErrUnknownCap] for a stroke of no join or no cap, the
-// methods of Screen, Canvas and View that record a sprite or a path with [ErrUnknownBlend] and
-// [ErrUnknownFilter] for a style of no blend or no filter, Canvas.Aim with [ErrNotTarget] for a
-// texture that is not a target, Canvas.Draw and View.Draw of a canvas with [ErrOwnTexture] for a
-// sprite of the texture of the canvas, Textures.CreateTarget with [ErrEmptyTarget] for a size of no
-// area, the methods of Textures that create, those of Assets that load, the methods of Audio that
-// load, Audio.IsHeard, Saves.Read, Saves.ReadVersion and Watchers.Add with [ErrInTick] asked from a
-// tick, Asset.Get with [ErrUnknownAsset] for an asset the assets did not load, Shared.Track with
-// [ErrNotInSetup] asked once the setup has returned, [Hash] with snapshot.ErrNotPointer and
-// snapshot.ErrNotPlain for a value passed that is no pointer or no plain data, Audio.Load with
-// [ErrNoFormat] for a buffer of no format it loads, Audio.Play with [ErrInDraw] asked from a draw
-// or a frame watcher and with [ErrUnknownClip] for a clip it did not load, and Audio.Play and
-// Audio.SetBusVolume with [ErrUnknownBus] for a bus beyond the buses.
+// nil scene, Saves.Write with [ErrNoEncoder] for no encoder, the methods of a View that never
+// looked and of a Canvas never aimed with [ErrNoScreen], and of one of an earlier frame with
+// [ErrPastFrame], Screen.Stroke, Canvas.Stroke and View.Stroke with [ErrUnknownJoin] and
+// [ErrUnknownCap] for a stroke of no join or no cap, the methods of Screen, Canvas and View that
+// record a sprite or a path with [ErrUnknownBlend] and [ErrUnknownFilter] for a style of no blend
+// or no filter, Canvas.Aim with [ErrNotTarget] for a texture that is not a target, Canvas.Draw and
+// View.Draw of a canvas with [ErrOwnTexture] for a sprite of the texture of the canvas,
+// Textures.CreateTarget with [ErrEmptyTarget] for a size of no area, the methods of Textures that
+// create, those of Assets that load, the methods of Audio that load, Audio.IsHeard, Saves.Read,
+// Saves.ReadVersion and Watchers.Add with [ErrInTick] asked from a tick, Asset.Get with
+// [ErrUnknownAsset] for an asset the assets did not load, Shared.Track with [ErrNotInSetup] asked
+// once the setup has returned, [Hash] with snapshot.ErrNotPointer and snapshot.ErrNotPlain for a
+// value passed that is no pointer or no plain data, Audio.Load with [ErrNoFormat] for a buffer of
+// no format it loads, Audio.Play with [ErrInDraw] asked from a draw or a frame watcher and with
+// [ErrUnknownClip] for a clip it did not load, and Audio.Play and Audio.SetBusVolume with
+// [ErrUnknownBus] for a bus beyond the buses.
 //
 // What the scenes drew and played in a frame, and how the frame ran, is read back as plain data by
 // the [FrameWatcher]s added to the [Watchers] of the services, so a test asserts what was asked to

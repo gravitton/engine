@@ -83,6 +83,20 @@ func testWrite(t *testing.T) {
 	})
 }
 
+// testDelete runs the sections of Store.Delete that only the local storage has.
+func testDelete(t *testing.T) {
+	t.Run("fails with ErrNoStorage in a page of no local storage", func(t *testing.T) {
+		localStorage(t, "undefined")
+
+		assert.ErrorIs(t, storage.At("game").Delete("slot"), storage.ErrNoStorage)
+	})
+	t.Run("fails with the exception the local storage throws", func(t *testing.T) {
+		localStorage(t, throwing)
+
+		assert.ErrorContains(t, storage.At("game").Delete("slot"), "storage is not allowed")
+	})
+}
+
 // localStorage makes the value of the JavaScript expression the local storage of the page while
 // the test runs, and returns it.
 func localStorage(t *testing.T, expression string) js.Value {
@@ -109,7 +123,7 @@ var places int
 
 const (
 	// memory is a local storage that keeps its items while the test runs.
-	memory = "(() => { const items = new Map(); return {getItem: (key) => items.has(key) ? items.get(key) : null, setItem: (key, value) => { items.set(key, String(value)) }} })()"
+	memory = "(() => { const items = new Map(); return {getItem: (key) => items.has(key) ? items.get(key) : null, setItem: (key, value) => { items.set(key, String(value)) }, removeItem: (key) => { items.delete(key) }} })()"
 	// throwing is a local storage that throws on every call.
-	throwing = "{getItem() { throw new Error('storage is not allowed') }, setItem() { throw new Error('storage is full') }}"
+	throwing = "{getItem() { throw new Error('storage is not allowed') }, removeItem() { throw new Error('storage is not allowed') }, setItem() { throw new Error('storage is full') }}"
 )

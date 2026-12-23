@@ -72,12 +72,15 @@ var (
 	ErrInDraw = errors.Sentinel("engine: asked in a draw")
 	// ErrUnknownAsset is the panic of Asset.Get given an asset the assets did not load.
 	ErrUnknownAsset = errors.Sentinel("engine: unknown asset")
-	// ErrInvalidSaveName is returned by Saves.Read, and logged for a write Saves.Write asked, for a
-	// name no save is kept under, with the name as a field: a save is named by one to sixty-four
-	// lower-case letters, digits, hyphens and underscores, other than a device name Windows
-	// reserves, the same on every platform.
+	// ErrNoEncoder is the panic of Saves.Write given no encoder.
+	ErrNoEncoder = errors.Sentinel("engine: no encoder")
+	// ErrInvalidSaveName is returned by Saves.Read, and logged for what Saves.Write and
+	// Saves.Delete asked, for a name no save is kept under, with the name as a field: a save is
+	// named by one to sixty-four lower-case letters, digits, hyphens and underscores, other than a
+	// device name Windows reserves, the same on every platform.
 	ErrInvalidSaveName = storage.ErrInvalidName
-	// ErrNoStorage is returned by Saves.Read in a page with no local storage, and logged for a write
-	// Saves.Write asked there or of a config that places no saves, with the name as a field.
+	// ErrNoStorage is returned by Saves.Read in a page with no local storage, and logged for what
+	// Saves.Write and Saves.Delete asked there and for a write of a config that places no saves,
+	// with the name as a field.
 	ErrNoStorage = storage.ErrNoStorage
 )

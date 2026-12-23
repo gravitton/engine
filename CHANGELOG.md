@@ -15,9 +15,11 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 
 ### Added
 - `clock.Done`, a timer already done, and `Timer.Left`, the ticks a timer has still to count
+- `Saves.Delete`, a save deleted after the tick that asks for it, in the order of the writes, from the files of a desktop and the local storage of a browser
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
+- `Saves.Write` given no encoder panics with the new `ErrNoEncoder` where it is asked, in place of ending the game off its loop
 
 ## [v0.1.0](https://github.com/gravitton/engine/commits/v0.1.0) (2026-12-23)
 

@@ -90,6 +90,32 @@ func TestStore_Write(t *testing.T) {
 	testWrite(t)
 }
 
+func TestStore_Delete(t *testing.T) {
+	t.Run("deletes the save kept under the name alone", func(t *testing.T) {
+		s := storage.At(place(t))
+		assert.NoError(t, s.Write("first", encoded(1)))
+		assert.NoError(t, s.Write("second", encoded(2)))
+		assert.NoError(t, s.Delete("first"))
+
+		_, err := s.Read("first")
+		assert.ErrorIs(t, err, fs.ErrNotExist)
+		assert.Equal(t, number(t, s, "second"), uint64(2))
+	})
+	t.Run("deletes nothing of a name of no save", func(t *testing.T) {
+		assert.NoError(t, storage.At(place(t)).Delete("slot"))
+	})
+	t.Run("deletes nothing in a store of none", func(t *testing.T) {
+		assert.NoError(t, storage.Store{}.Delete("slot"))
+	})
+	t.Run("fails with ErrInvalidName for a name no save is kept under", func(t *testing.T) {
+		err := storage.At(place(t)).Delete("../slot")
+
+		assert.ErrorIs(t, err, storage.ErrInvalidName)
+		errorstest.AssertFields(t, err, map[string]any{"name": "../slot"})
+	})
+	testDelete(t)
+}
+
 // number returns the number the save kept under the name holds.
 func number(t *testing.T, s storage.Store, name string) uint64 {
 	t.Helper()
