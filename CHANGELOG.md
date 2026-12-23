@@ -20,6 +20,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `debug.Console.Show` and `Hide`, a console shown and hidden from code as its toggle does
 - `enginetest.Game.Settle`, frames run until a fade is over and the scene it left has ticked, through `Engine.IsSettled` and `Settler`, a scene that goes on to another by itself, as `scene.Fade` is
 - `text.Font.DrawAt`, a text drawn with its anchor on a point, where `Draw` takes a transform
+- `text.Typeface.OutlinedFont`, a font baked with an outline around every glyph, and `Font.DrawOutlined`, a text drawn over its outlines in a color that fades with it
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole

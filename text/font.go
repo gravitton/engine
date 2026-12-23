@@ -26,7 +26,7 @@ const padding = 1
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
 // far each advances the pen and how far the pairs of them are kerned, in points, and the pixels of
 // the display a point of it spans; a font baked from a typeface also keeps that typeface and its
-// size.
+// size, and the outlines of its glyphs where it was baked with them.
 // Its zero value draws and measures nothing.
 type Font struct {
 	glyphs   map[rune]glyph
@@ -50,6 +50,12 @@ func FontFromFace(face font.Face, textures *engine.Textures, runes string) Font 
 // texel a pixel, so a text is as large on any display and as sharp as its pixels. A scale that is
 // not positive bakes a texel a point.
 func FontFromScaledFace(face font.Face, scale float64, textures *engine.Textures, runes string) Font {
+	return fontFromFace(face, scale, 0, textures, runes)
+}
+
+// fontFromFace returns the face baked as FontFromScaledFace bakes it, with the outline of every
+// glyph as wide as the points given, and none for no width.
+func fontFromFace(face font.Face, scale, outline float64, textures *engine.Textures, runes string) Font {
 	if scale <= 0 || math.IsNaN(scale) {
 		scale = 1
 	}
@@ -76,6 +82,9 @@ func FontFromScaledFace(face font.Face, scale float64, textures *engine.Textures
 		f.glyphs[r] = glyph{advance: f.float(advance)}
 		if m, visible := f.mask(r, bounds, picture, at); visible {
 			masks = append(masks, m)
+			if outline > 0 && !math.IsInf(outline, 1) {
+				masks = append(masks, m.outline(outline*scale))
+			}
 		}
 	}
 	f.bake(textures, masks)
@@ -164,10 +173,57 @@ func (f Font) Lines(text string, width float64) iter.Seq2[int, string] {
 // glyph sits on one, so text drawn through a transform that keeps pixels whole stays sharp,
 // wherever it is anchored.
 func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, transform geom.Matrix[float64], style draw.Style) {
+	if drawn := f.record(target, text, f.placed(text, anchor, transform), style, false); drawn > 0 {
+		target.Annotate(text, drawn)
+	}
+}
+
+// DrawAt records the glyphs of the text as Draw does, the point of its box the anchor names on the
+// point.
+func (f Font) DrawAt(target engine.Target, text string, anchor geom.Direction, point geom.Point[float64], style draw.Style) {
+	f.Draw(target, text, anchor, geom.TranslationMatrix(point.XY()), style)
+}
+
+// DrawOutlined records the text as DrawAt does over its outlines, which are drawn in the color, its
+// alpha multiplied by the alpha of the tint of the style, so the two fade together; the outlines of
+// the whole text lie under its glyphs. A font baked with no outlines draws the text alone. The text
+// is annotated once.
+func (f Font) DrawOutlined(target engine.Target, text string, anchor geom.Direction, point geom.Point[float64], style draw.Style, outline draw.Color) {
+	placed := f.placed(text, anchor, geom.TranslationMatrix(point.XY()))
+	under := style
+	under.Tint = outline.MultiplyAlpha(float64(style.Tint.NRGBA().A) / 255)
+
+	if drawn := f.record(target, text, placed, under, true) + f.record(target, text, placed, style, false); drawn > 0 {
+		target.Annotate(text, drawn)
+	}
+}
+
+// Texts returns an iterator over the texts the font drew among the commands, in the order
+// annotated: those of the annotations whose commands are all glyphs of the font, as Draw was given
+// them.
+func (f Font) Texts(annotations []draw.Annotation, commands []draw.Command) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, annotation := range annotations {
+			if f.drew(annotation, commands) && !yield(annotation.Text) {
+				return
+			}
+		}
+	}
+}
+
+// placed returns the transform of the top-left corner of the box of the text, moved onto a whole
+// unit, the point of the box the anchor names on the origin of the transform given.
+func (f Font) placed(text string, anchor geom.Direction, transform geom.Matrix[float64]) geom.Matrix[float64] {
 	point := geom.BoxFromSize(f.Measure(text)).Anchor(anchor)
 	placed := transform.Translate(-point.X, -point.Y)
 	placed.C, placed.F = f.round(placed.C), f.round(placed.F)
 
+	return placed
+}
+
+// record records the glyphs of the text in the style, or the outlines of them, and returns how many
+// it recorded.
+func (f Font) record(target engine.Target, text string, placed geom.Matrix[float64], style draw.Style, outlined bool) int {
 	pen := geom.Pt(0, f.ascent)
 	previous := rune(-1)
 	drawn := 0
@@ -183,37 +239,16 @@ func (f Font) Draw(target engine.Target, text string, anchor geom.Direction, tra
 		}
 
 		pen.X += f.kerning(previous, r)
-		if !g.sprite.Region.IsZero() {
+		if sprite := g.spriteOf(outlined); !sprite.Region.IsZero() {
 			x := f.round(pen.X)
-			target.Draw(g.sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y).Scale(1/f.scale, 1/f.scale), style)
+			target.Draw(sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y).Scale(1/f.scale, 1/f.scale), style)
 			drawn++
 		}
 		pen.X += g.advance
 		previous = r
 	}
 
-	if drawn > 0 {
-		target.Annotate(text, drawn)
-	}
-}
-
-// DrawAt records the glyphs of the text as Draw does, the point of its box the anchor names on the
-// point.
-func (f Font) DrawAt(target engine.Target, text string, anchor geom.Direction, point geom.Point[float64], style draw.Style) {
-	f.Draw(target, text, anchor, geom.TranslationMatrix(point.XY()), style)
-}
-
-// Texts returns an iterator over the texts the font drew among the commands, in the order
-// annotated: those of the annotations whose commands are all glyphs of the font, as Draw was given
-// them.
-func (f Font) Texts(annotations []draw.Annotation, commands []draw.Command) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for _, annotation := range annotations {
-			if f.drew(annotation, commands) && !yield(annotation.Text) {
-				return
-			}
-		}
-	}
+	return drawn
 }
 
 // mask returns the coverage of the glyph of the rune copied out of the face, which may reuse its
@@ -245,8 +280,13 @@ func (f *Font) bake(textures *engine.Textures, masks []mask) {
 
 	for i, m := range masks {
 		g := f.glyphs[m.rune]
-		g.sprite = draw.Sprite{Texture: texture, Region: regions[i]}
+		sprite := draw.Sprite{Texture: texture, Region: regions[i]}
 		g.center = geom.BoxFromImage[float64](m.bounds).Center().Vector().Divide(f.scale)
+		if m.outlined {
+			g.outline = sprite
+		} else {
+			g.sprite = sprite
+		}
 		f.glyphs[m.rune] = g
 	}
 	f.texture = texture.ID
@@ -318,12 +358,23 @@ func (f Font) kerning(previous, next rune) float64 {
 	return f.kerns[pair{previous: previous, next: next}]
 }
 
-// glyph is a baked rune: its sprite, none for a glyph that covers nothing, the offset of the
-// sprite's center from the pen on the baseline, and how far it advances the pen.
+// glyph is a baked rune: its sprite, none for a glyph that covers nothing, the sprite of its
+// outline, none in a font without one, the offset of the center of both from the pen on the
+// baseline, and how far it advances the pen.
 type glyph struct {
 	sprite  draw.Sprite
+	outline draw.Sprite
 	center  geom.Vector[float64]
 	advance float64
+}
+
+// spriteOf returns the sprite of the glyph, or of its outline.
+func (g glyph) spriteOf(outlined bool) draw.Sprite {
+	if outlined {
+		return g.outline
+	}
+
+	return g.sprite
 }
 
 // pair is two runes in the order they are drawn.
@@ -332,11 +383,43 @@ type pair struct {
 	next     rune
 }
 
-// mask is the coverage of the glyph of a rune, at its bounds about the pen.
+// mask is the coverage of the glyph of a rune, or of its outline, at its bounds about the pen.
 type mask struct {
-	rune   rune
-	bounds image.Rectangle
-	pixels *image.Alpha
+	rune     rune
+	outlined bool
+	bounds   image.Rectangle
+	pixels   *image.Alpha
+}
+
+// outline returns the mask of the glyph grown by the radius in pixels on every side, its edge as
+// smooth as that of the glyph: a pixel is covered as the pixel of the glyph within the radius of it
+// that covers it most, one on the rim of the radius in part.
+func (m mask) outline(radius float64) mask {
+	reach := int(math.Ceil(radius))
+	bounds := m.bounds.Inset(-reach)
+	pixels := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	for dy := -reach; dy <= reach; dy++ {
+		for dx := -reach; dx <= reach; dx++ {
+			part := geom.Clamp(radius+0.5-math.Hypot(float64(dx), float64(dy)), 0, 1)
+			if part > 0 {
+				m.spread(pixels, geom.Vec(reach+dx, reach+dy), part)
+			}
+		}
+	}
+
+	return mask{rune: m.rune, outlined: true, bounds: bounds, pixels: pixels}
+}
+
+// spread raises the pixels to the part of the coverage of the glyph moved by the offset, where it
+// is more.
+func (m mask) spread(pixels *image.Alpha, offset geom.Vector[int], part float64) {
+	for y := range m.pixels.Rect.Dy() {
+		from := m.pixels.Pix[y*m.pixels.Stride:][:m.pixels.Rect.Dx()]
+		to := pixels.Pix[(y+offset.Y)*pixels.Stride+offset.X:]
+		for x, value := range from {
+			to[x] = max(to[x], uint8(math.Round(float64(value)*part)))
+		}
+	}
 }
 
 // shelves packs boxes in rows from the top, each row as tall as its tallest box, keeping a texel

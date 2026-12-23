@@ -37,6 +37,18 @@ func LoadTypeface(_ *engine.Assets, _ string, data []byte) (Typeface, error) {
 // A scale that is not positive bakes a texel a point; a size that is not positive and finite, and
 // the zero typeface, give the zero font.
 func (t Typeface) Font(size, scale float64, textures *engine.Textures, runes string) Font {
+	return t.bake(size, scale, 0, textures, runes)
+}
+
+// OutlinedFont returns the font Font does, baked with an outline around every glyph too, as wide as
+// the points given on every side, for DrawOutlined. A width that is not positive
+// and finite bakes none.
+func (t Typeface) OutlinedFont(size, scale, width float64, textures *engine.Textures, runes string) Font {
+	return t.bake(size, scale, width, textures, runes)
+}
+
+// bake returns the typeface baked as Font and OutlinedFont do, with outlines of the width.
+func (t Typeface) bake(size, scale, outline float64, textures *engine.Textures, runes string) Font {
 	if t.font == nil || size <= 0 || math.IsNaN(size) || math.IsInf(size, 1) {
 		return Font{}
 	}
@@ -45,7 +57,7 @@ func (t Typeface) Font(size, scale float64, textures *engine.Textures, runes str
 	}
 
 	face, _ := opentype.NewFace(t.font, &opentype.FaceOptions{Size: size, DPI: 72 * scale, Hinting: font.HintingFull})
-	baked := FontFromScaledFace(face, scale, textures, runes)
+	baked := fontFromFace(face, scale, outline, textures, runes)
 	baked.typeface, baked.size = t, size
 
 	return baked

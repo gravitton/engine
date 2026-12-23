@@ -7,6 +7,7 @@
 // advances nothing. Text is laid out one unit per texel, a newline starting a line one line height
 // below, and drawn with the point of its box an anchor names on the origin of its transform, on a
 // whole unit. A font is a value, never changed once baked, and Draw and Measure allocate nothing.
-// Each draw annotates its text beside the glyphs, and Texts reads the texts a font drew back from those
-// annotations.
+// A font baked with outlines by Typeface.OutlinedFont draws a text over them by Font.DrawOutlined,
+// so it reads on whatever lies beneath it. Each draw annotates its text beside the glyphs, and
+// Texts reads the texts a font drew back from those annotations.
 package text

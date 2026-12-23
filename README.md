@@ -319,6 +319,14 @@ font.DrawAt(screen, "Score: "+strconv.Itoa(points), geom.TopLeft, geom.Pt(12.0, 
 font.DrawAt(screen, "Paused", geom.DirectionNone, screen.Bounds().Center(), draw.Style{Order: 1})
 ```
 
+A text over a busy picture reads better outlined. The outline is baked with the letters, as wide as
+asked, and fades with the text:
+
+```go
+bold := typeface.OutlinedFont(40, 1, 2, services.Textures, text.ASCII)
+bold.DrawOutlined(screen, "x12", geom.Bottom, point, draw.Style{Tint: gold}, draw.RGB(0, 0, 0))
+```
+
 Tutorial: [text](examples/tutorial/07-text#readme).
 
 ### Animation

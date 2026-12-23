@@ -15,6 +15,7 @@ import (
 	geom "github.com/gravitton/geometry"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/basicfont"
+	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -363,6 +364,51 @@ func TestFont_DrawAt(t *testing.T) {
 	font.DrawAt(&at, "AB\nC", geom.Bottom, geom.Pt(100.4, 50.0), style)
 	font.Draw(&through, "AB\nC", geom.Bottom, geom.TranslationMatrix(100.4, 50.0), style)
 	assert.Equal(t, at, through)
+}
+
+func TestFont_DrawOutlined(t *testing.T) {
+	typeface, _ := text.TypefaceFromBytes(goregular.TTF)
+	font := typeface.OutlinedFont(16, 2, 1.5, textures(t), text.ASCII)
+	style := draw.Style{Order: 2, Tint: draw.NRGBA(240, 130, 60, 51)}
+
+	var target enginetest.Target
+	font.DrawOutlined(&target, "A b", geom.Bottom, geom.Pt(100.0, 50.0), style, draw.RGB(1, 2, 3))
+	t.Run("draws the outlines of the whole text under its glyphs, around the same centers", func(t *testing.T) {
+		assert.Length(t, target.Commands, 4)
+		for i, outline := range target.Commands[:2] {
+			glyph := target.Commands[2+i]
+			assert.Equal(t, enginetest.Center(outline), enginetest.Center(glyph))
+			assert.Equal(t, outline.Sprite.Region.Size(), glyph.Sprite.Region.Size().GrowXY(6, 6))
+		}
+	})
+	t.Run("draws the glyphs as DrawAt does", func(t *testing.T) {
+		var plain enginetest.Target
+		font.DrawAt(&plain, "A b", geom.Bottom, geom.Pt(100.0, 50.0), style)
+
+		assert.Equal(t, target.Commands[2:], plain.Commands)
+	})
+	t.Run("draws the outlines in their color, faded with the text", func(t *testing.T) {
+		assert.Equal(t, target.Commands[0].Style, draw.Style{Order: 2, Tint: draw.NRGBA(1, 2, 3, 51)})
+	})
+	t.Run("annotates the text once, as a text of the font", func(t *testing.T) {
+		assert.Equal(t, target.Annotations, []draw.Annotation{{Text: "A b", First: 0, Count: 4}})
+		assert.Equal(t, slices.Collect(font.Texts(target.Annotations, target.Commands)), []string{"A b"})
+	})
+	t.Run("draws the text alone in a font baked with no outlines", func(t *testing.T) {
+		font := text.BasicFont(textures(t))
+		var outlined, plain enginetest.Target
+		font.DrawOutlined(&outlined, "AB", geom.TopLeft, geom.Pt(0.0, 0.0), style, draw.Color{})
+		font.DrawAt(&plain, "AB", geom.TopLeft, geom.Pt(0.0, 0.0), style)
+
+		assert.Equal(t, outlined, plain)
+	})
+	t.Run("draws nothing of no glyph", func(t *testing.T) {
+		var blank enginetest.Target
+		font.DrawOutlined(&blank, "  ", geom.TopLeft, geom.Pt(0.0, 0.0), style, draw.Color{})
+
+		assert.Empty(t, blank.Commands)
+		assert.Empty(t, blank.Annotations)
+	})
 }
 
 func TestFont_Texts(t *testing.T) {
