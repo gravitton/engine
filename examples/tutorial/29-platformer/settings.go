@@ -84,9 +84,9 @@ func (s *settings) Tick(context *engine.Context) {
 	s.root.Tick(context)
 }
 
-func (s *settings) Draw(screen *engine.Screen, _ float64) {
+func (s *settings) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(night)
-	s.root.Draw(screen)
+	s.root.Draw(screen, alpha)
 }
 
 func (s *settings) setMusic(*ui.Event) {

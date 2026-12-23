@@ -124,9 +124,9 @@ func (m *menu) Tick(context *engine.Context) {
 	m.root.Tick(context)
 }
 
-func (m *menu) Draw(screen *engine.Screen, _ float64) {
+func (m *menu) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	m.root.Draw(screen)
+	m.root.Draw(screen, alpha)
 }
 
 //engine:simulation
@@ -188,7 +188,7 @@ func (p *play) Tick(context *engine.Context) {
 	p.root.Tick(context)
 }
 
-func (p *play) Draw(screen *engine.Screen, _ float64) {
+func (p *play) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	p.root.Draw(screen)
+	p.root.Draw(screen, alpha)
 }

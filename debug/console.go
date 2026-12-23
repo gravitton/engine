@@ -140,12 +140,12 @@ func (c *Console) Tick(context *engine.Context) {
 
 // Draw records the console along the top of the screen while it is shown: the lines it answered,
 // a hint to type help before any, over the line typed and its caret.
-func (c *Console) Draw(screen *engine.Screen, _ float64) {
+func (c *Console) Draw(screen *engine.Screen, alpha float64) {
 	if !c.shown {
 		return
 	}
 
-	c.root.Draw(screen)
+	c.root.Draw(screen, alpha)
 }
 
 // Claim returns the keyboard while the console is shown, and the mouse over it.

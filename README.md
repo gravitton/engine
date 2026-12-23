@@ -371,8 +371,8 @@ func (m *menu) Tick(context *engine.Context) {
 	m.root.Tick(context)
 }
 
-func (m *menu) Draw(screen *engine.Screen, _ float64) {
-	m.root.Draw(screen)
+func (m *menu) Draw(screen *engine.Screen, alpha float64) {
+	m.root.Draw(screen, alpha)
 }
 ```
 

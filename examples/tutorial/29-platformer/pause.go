@@ -70,8 +70,8 @@ func (p *pause) Tick(context *engine.Context) {
 	p.root.Tick(context)
 }
 
-func (p *pause) Draw(screen *engine.Screen, _ float64) {
-	p.root.Draw(screen)
+func (p *pause) Draw(screen *engine.Screen, alpha float64) {
+	p.root.Draw(screen, alpha)
 }
 
 func (p *pause) resumeGame(event *ui.Event) {

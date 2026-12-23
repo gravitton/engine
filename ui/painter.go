@@ -7,12 +7,13 @@ import (
 	geom "github.com/gravitton/geometry"
 )
 
-// Painter is what a widget draws through: the target of the root, its theme, and the order of its
-// style and the clip of the widget drawn.
+// Painter is what a widget draws through: the target of the root, its theme, the order of its
+// style, the alpha of the frame and the clip of the widget drawn.
 type Painter struct {
 	target engine.Target
 	theme  *Theme
 	order  int32
+	alpha  float64
 	clip   draw.Clip
 }
 
@@ -24,6 +25,12 @@ func (p *Painter) Theme() *Theme {
 // Target returns the target the root draws onto, for what a widget draws itself.
 func (p *Painter) Target() engine.Target {
 	return p.target
+}
+
+// Alpha returns how far the frame is past the last tick, in ticks, for a widget that moves between
+// them, as through clock.Interpolated.
+func (p *Painter) Alpha() float64 {
+	return p.alpha
 }
 
 // Style returns the style of the root with the tint, clipped to the scroll the widget drawn is in.

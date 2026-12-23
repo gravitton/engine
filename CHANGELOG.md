@@ -34,6 +34,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `ui.Toward`, and the focus an arrow moves, weigh the distance across one and a half times the distance along, not twice, so on a lattice of hexes an arrow goes to a neighbour, not over it to the hex two rows ahead
 - `enginetest.CheckRewind` and `CheckReplay` leave the services of the engine, the voices of `Audio` among them, and the tools of `debug` out of the comparison, so they check a scene that plays sounds or keeps a console
 - A mix that would pass full is turned down by a limiter and recovers over three tenths of a second, in place of its peaks cut flat; a mix within the range sounds as before
+- **breaking** `ui.Root.Draw` takes the alpha of the frame after the target, which a widget reads from `ui.Painter.Alpha` to move between ticks; a scene passes the alpha its own `Draw` is given
 
 ### Fixed
 - The line of a `debug.Console` is drawn with no outline of the focus, whatever the theme it is given outlines

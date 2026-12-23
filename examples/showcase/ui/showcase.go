@@ -98,8 +98,8 @@ func (s *showcase) Tick(context *engine.Context) {
 	s.root.Tick(context)
 }
 
-func (s *showcase) Draw(screen *engine.Screen, _ float64) {
-	s.root.Draw(screen)
+func (s *showcase) Draw(screen *engine.Screen, alpha float64) {
+	s.root.Draw(screen, alpha)
 }
 
 // showPage shows the page at the index, its tab drawn selected.

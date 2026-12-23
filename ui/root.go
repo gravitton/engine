@@ -161,9 +161,10 @@ func (r *Root) Bounds(widget Widget) (geom.Box[float64], bool) {
 
 // Draw records the tree onto the target as the last tick laid it out, over the backdrop, each
 // widget after the one that holds it, and the focus outline around the widget with the focus above
-// them all.
-func (r *Root) Draw(target engine.Target) {
-	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order}
+// them all. It is given the alpha of the frame, how far it is past the last tick, for the widgets
+// that move between ticks.
+func (r *Root) Draw(target engine.Target, alpha float64) {
+	r.painter = Painter{target: target, theme: &r.Theme, order: r.Order, alpha: alpha}
 	if r.Backdrop != (draw.Color{}) && len(r.layout.entries) > 0 {
 		engine.FillBox(target, r.layout.entries[0].bounds, draw.Style{Order: r.Order, Tint: r.Backdrop})
 	}

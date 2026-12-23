@@ -77,9 +77,9 @@ func (t *title) Tick(context *engine.Context) {
 	t.root.Tick(context)
 }
 
-func (t *title) Draw(screen *engine.Screen, _ float64) {
+func (t *title) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(night)
-	t.root.Draw(screen)
+	t.root.Draw(screen, alpha)
 }
 
 // list lays out the title: its name, the result of the last run where there is one, the button to

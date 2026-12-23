@@ -681,6 +681,14 @@ func TestRoot_Draw(t *testing.T) {
 		assert.Equal(t, order, []string{"outer", "inner"})
 		assert.Equal(t, inner.bounds, boundsOf(t, g, root, inner))
 	})
+	t.Run("gives the widgets the alpha of the frame", func(t *testing.T) {
+		moving := &probe{size: geom.Sz(40.0, 20)}
+		g, root := start(t, centered(moving))
+		g.Step(1)
+
+		root.Draw(&enginetest.Target{}, 0.25)
+		assert.Equal(t, moving.alpha, 0.25)
+	})
 	t.Run("draws the backdrop over the whole screen under the tree, at the order of the root", func(t *testing.T) {
 		g, root := start(t, centered(&probe{size: geom.Sz(40.0, 20)}))
 		root.Backdrop, root.Order = draw.NRGBA(0, 0, 0, 128), 3
@@ -958,9 +966,9 @@ func (h *host) Tick(context *engine.Context) {
 	h.root.Tick(context)
 }
 
-func (h *host) Draw(screen *engine.Screen, _ float64) {
+func (h *host) Draw(screen *engine.Screen, alpha float64) {
 	screen.Clear(background)
-	h.root.Draw(screen)
+	h.root.Draw(screen, alpha)
 }
 
 // rewound is a scene of a root over a text field, whose state it passes the stream.
@@ -977,8 +985,8 @@ func (r *rewound) Tick(context *engine.Context) {
 	r.root.Tick(context)
 }
 
-func (r *rewound) Draw(screen *engine.Screen, _ float64) {
-	r.root.Draw(screen)
+func (r *rewound) Draw(screen *engine.Screen, alpha float64) {
+	r.root.Draw(screen, alpha)
 }
 
 // probe is a handler of a fixed size that keeps the events, the state and the bounds it is given.
@@ -989,6 +997,7 @@ type probe struct {
 	order     *[]string
 	events    []string
 	state     ui.State
+	alpha     float64
 	bounds    geom.Box[float64]
 	theme     *ui.Theme
 	available geom.Size[float64]
@@ -1000,8 +1009,8 @@ func (p *probe) Measure(layout *ui.Layout, available geom.Size[float64]) geom.Si
 	return p.size
 }
 
-func (p *probe) Draw(_ *ui.Painter, bounds geom.Box[float64], state ui.State) {
-	p.bounds, p.state = bounds, state
+func (p *probe) Draw(painter *ui.Painter, bounds geom.Box[float64], state ui.State) {
+	p.bounds, p.state, p.alpha = bounds, state, painter.Alpha()
 	if p.order != nil {
 		*p.order = append(*p.order, p.name)
 	}
