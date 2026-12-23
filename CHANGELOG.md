@@ -17,11 +17,15 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `clock.Done`, a timer already done, and `Timer.Left`, the ticks a timer has still to count
 - `Saves.Delete`, a save deleted after the tick that asks for it, in the order of the writes, from the files of a desktop and the local storage of a browser
 - `clock.Seconds`, the seconds of the ticks counted at the alpha of a draw, for what a scene draws moving by its time
+- `debug.Console.Show` and `Hide`, a console shown and hidden from code as its toggle does
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
 - `Saves.Write` given no encoder panics with the new `ErrNoEncoder` where it is asked, in place of ending the game off its loop
 - `ui.Toward`, and the focus an arrow moves, weigh the distance across one and a half times the distance along, not twice, so on a lattice of hexes an arrow goes to a neighbour, not over it to the hex two rows ahead
+
+### Fixed
+- The line of a `debug.Console` is drawn with no outline of the focus, whatever the theme it is given outlines
 
 ## [v0.1.0](https://github.com/gravitton/engine/commits/v0.1.0) (2026-12-23)
 

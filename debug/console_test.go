@@ -48,6 +48,47 @@ func TestConsole_Register(t *testing.T) {
 	})
 }
 
+func TestConsole_Show(t *testing.T) {
+	t.Run("shows the console, taking what is typed from the next tick on", func(t *testing.T) {
+		g, console := start(t)
+
+		console.Show()
+		assert.True(t, console.IsShown())
+		g.Type("help")
+		g.Press(input.KeyEnter)
+		assert.Equal(t, console.Lines()[0], "> help")
+	})
+	t.Run("shows a console no tick has built yet, drawing nothing until one has", func(t *testing.T) {
+		console := &debug.Console{}
+		console.Show()
+		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			console.Theme = themeOf(services.Textures)
+
+			return console, nil
+		})
+
+		console.Draw(nil, 1)
+		g.Step(1)
+		assert.NotEmpty(t, g.Commands())
+	})
+}
+
+func TestConsole_Hide(t *testing.T) {
+	g, console := start(t)
+	console.Show()
+	g.Type("he")
+	g.Step(1)
+
+	console.Hide()
+	g.Step(1)
+	assert.False(t, console.IsShown())
+	assert.Empty(t, g.Commands())
+	console.Show()
+	g.Type("lp")
+	g.Press(input.KeyEnter)
+	assert.Equal(t, console.Lines()[0], "> help")
+}
+
 func TestConsole_Run(t *testing.T) {
 	t.Run("answers a command it does not know so", func(t *testing.T) {
 		var console debug.Console
@@ -164,12 +205,24 @@ func TestConsole_Tick(t *testing.T) {
 }
 
 func TestConsole_Draw(t *testing.T) {
-	g, console := start(t)
+	t.Run("draws the lines answered, the prompt and the line typed", func(t *testing.T) {
+		g, console := start(t)
 
-	g.Press(input.KeyBackquote)
-	g.Type("abc")
-	g.Step(1)
-	assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"type help for the commands", "> ", "abc"})
+		g.Press(input.KeyBackquote)
+		g.Type("abc")
+		g.Step(1)
+		assert.Equal(t, slices.Collect(console.Theme.Label.Font.Texts(g.Annotations(), g.Commands())), []string{"type help for the commands", "> ", "abc"})
+	})
+	t.Run("outlines no focus around the line", func(t *testing.T) {
+		g, console := start(t)
+		console.Show()
+		g.Step(2)
+		drawn := len(g.Commands())
+
+		console.Theme.Focus = ui.FocusStyle{Outline: console.Theme.Panel.Background}
+		g.Step(1)
+		assert.Length(t, g.Commands(), drawn)
+	})
 }
 
 func TestConsole_Snapshot(t *testing.T) {

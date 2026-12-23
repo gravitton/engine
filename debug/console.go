@@ -21,16 +21,16 @@ type Command func(context *engine.Context, arguments []string) string
 
 // Console is a line to type commands into over the game, and the last lines they answered: a scene
 // a game pushes above its play, keeping it drawn and ticking beneath, shown and hidden by its
-// toggle key. While shown it takes the keyboard from the scenes below it and edits its line as a
-// text field: the text typed goes in at the caret, Backspace and Delete take a rune away, the
-// arrows, Home and End move the caret, a key held repeats, and Enter runs the line. A command runs
-// in the tick its line is entered in, so a replay runs it again, and the console snapshots whether
-// it is shown, its interface and its line, so a tick run again from the history types and runs it
-// again too, printing nothing the second time. Its zero value is hidden, toggled by the backquote,
-// and knows the command help alone.
+// toggle key, or by Show and Hide. While shown it takes the keyboard from the scenes below it and
+// edits its line as a text field: the text typed goes in at the caret, Backspace and Delete take a
+// rune away, the arrows, Home and End move the caret, a key held repeats, and Enter runs the line.
+// A command runs in the tick its line is entered in, so a replay runs it again, and the console
+// snapshots whether it is shown, its interface and its line, so a tick run again from the history
+// types and runs it again too, printing nothing the second time. Its zero value is hidden, toggled
+// by the backquote, and knows the command help alone.
 type Console struct {
 	// Theme is how the console looks: its panel and its labels, the line typed in the font and the
-	// tint of the labels.
+	// tint of the labels, with no outline of the focus, which the line never gives up.
 	Theme ui.Theme
 	// Toggle is the key that shows and hides the console; KeyNone takes the backquote.
 	Toggle input.Key
@@ -55,6 +55,21 @@ func (c *Console) Register(name string, run Command) {
 	}
 
 	c.commands = slices.Insert(c.commands, at, command{name: name, run: run})
+}
+
+// Show shows the console from the next tick on, as its toggle does, so a scene that pushes it only
+// while it is shown, or a button of its own, opens it.
+//
+//engine:simulation
+func (c *Console) Show() {
+	c.shown = true
+}
+
+// Hide hides the console, keeping the line typed and those it answered.
+//
+//engine:simulation
+func (c *Console) Hide() {
+	c.shown = false
 }
 
 // Run runs the line as if it were typed, in the tick of the context: its first word names the
@@ -112,6 +127,7 @@ func (c *Console) Tick(context *engine.Context) {
 		c.root.Focus(&c.field)
 	}
 	c.root.Theme = c.Theme
+	c.root.Theme.Focus = ui.FocusStyle{}
 	c.style = c.fieldStyle()
 	c.root.Tick(context)
 
