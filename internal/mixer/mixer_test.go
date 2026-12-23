@@ -38,7 +38,7 @@ func TestMixer_Start(t *testing.T) {
 	})
 	t.Run("plays a clip in the place of one that ended", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(1, clip(0.5), audio.Playback{})
+		m.Start(1, clip(0.25), audio.Playback{})
 		for i := range 63 {
 			m.Start(audio.Voice(i+2), clip(0.01, 0.01), audio.Playback{})
 		}
@@ -359,12 +359,54 @@ func TestMixer_Mix(t *testing.T) {
 
 		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
 	})
-	t.Run("sums the voices and clamps the sum", func(t *testing.T) {
+	t.Run("sums the voices", func(t *testing.T) {
 		var m mixer.Mixer
-		m.Start(1, clip(0.75, -0.75), audio.Playback{})
-		m.Start(1, clip(0.75, -0.75), audio.Playback{})
+		m.Start(1, clip(0.25, -0.5), audio.Playback{})
+		m.Start(1, clip(0.5, -0.5), audio.Playback{})
 
-		assert.Equal(t, mixed(&m, 2), []float32{1, 1, -1, -1})
+		assert.Equal(t, mixed(&m, 2), []float32{0.75, 0.75, -1, -1})
+	})
+	t.Run("turns a sum beyond the range down to it, and what follows by as much", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1, 0.5, -1), audio.Playback{})
+		m.Start(1, clip(1, 0.5, -1), audio.Playback{})
+
+		samples := mixed(&m, 3)
+		assert.Equal(t, samples[:2], []float32{1, 1})
+		assert.EqualDelta(t, samples[2], 0.5, 1e-4)
+		assert.EqualDelta(t, samples[4], -1, 1e-4)
+	})
+	t.Run("turns both channels down by the louder", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{})
+		m.Start(2, clip(1), audio.Playback{Pan: -1})
+
+		assert.Equal(t, mixed(&m, 1), []float32{1, 0.5})
+	})
+	t.Run("turns back up slowly once the sum is within the range, to all of it", func(t *testing.T) {
+		var m mixer.Mixer
+		m.Start(1, clip(1), audio.Playback{})
+		m.Start(1, clip(1), audio.Playback{})
+		mixed(&m, 1)
+		m.Start(1, clip(0.5), audio.Playback{Loop: true})
+
+		samples := mixed(&m, driver.SampleRate/10)
+		assert.Less(t, samples[len(samples)-1], float32(0.4))
+		for i := 2; i < len(samples); i += 2 {
+			assert.GreaterOrEqual(t, samples[i], samples[i-2])
+		}
+		mixed(&m, 3*driver.SampleRate)
+		assert.Equal(t, mixed(&m, 1), []float32{0.5, 0.5})
+	})
+	t.Run("holds a loud mix within the range", func(t *testing.T) {
+		var m mixer.Mixer
+		for i := range 40 {
+			m.Start(1, clip(sine(110*(i+1))...), audio.Playback{Volume: 6})
+		}
+
+		for _, sample := range mixed(&m, driver.SampleRate/10) {
+			assert.LessOrEqual(t, max(sample, -sample), float32(1))
+		}
 	})
 	t.Run("mixes silence where a volume beyond float32 leaves no value", func(t *testing.T) {
 		var m mixer.Mixer
@@ -429,4 +471,14 @@ func mixed(m *mixer.Mixer, frames int) []float32 {
 	m.Mix(samples)
 
 	return samples
+}
+
+// sine returns a tenth of a second of a full wave of the frequency.
+func sine(frequency int) []float32 {
+	frames := make([]float32, driver.SampleRate/10)
+	for i := range frames {
+		frames[i] = float32(math.Sin(2 * math.Pi * float64(frequency*i) / driver.SampleRate))
+	}
+
+	return frames
 }

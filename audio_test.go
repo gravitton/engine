@@ -261,13 +261,16 @@ func TestAudio_Play(t *testing.T) {
 
 		assert.Equal(t, mixed(e, 2), []float32{0, 0.5})
 	})
-	t.Run("sums the clips playing and clamps the sum", func(t *testing.T) {
+	t.Run("sums the clips playing and turns a sum beyond the range down to it", func(t *testing.T) {
 		e, a := sounding(t)
 		loud, quiet := a.Load(mono(0.75, -0.75)), a.Load(mono(0.5, -0.125))
 		a.Play(loud, audio.Playback{})
 		a.Play(quiet, audio.Playback{})
 
-		assert.Equal(t, mixed(e, 4), []float32{1, 1, -0.875, -0.875})
+		samples := mixed(e, 4)
+		assert.Equal(t, samples[:2], []float32{1, 1})
+		assert.EqualDelta(t, samples[2], -0.7, 1e-4)
+		assert.EqualDelta(t, samples[3], -0.7, 1e-4)
 	})
 	t.Run("mixes silence where a volume beyond float32 leaves no value", func(t *testing.T) {
 		e, a := sounding(t)
@@ -448,14 +451,14 @@ func TestAudio_SetVolume(t *testing.T) {
 		a.SetVolume(float32(math.NaN()))
 		assert.Equal(t, mixed(e, 2), []float32{0.5, 0.5})
 	})
-	t.Run("clamps a sum made louder", func(t *testing.T) {
+	t.Run("turns a sum made louder down to the range", func(t *testing.T) {
 		e, a := sounding(t)
 		a.SetVolume(20)
 		a.Play(a.Load(mono(0.5, -0.05)), audio.Playback{})
 
 		samples := mixed(e, 4)
 		assert.Equal(t, samples[:2], []float32{1, 1})
-		assert.EqualDelta(t, samples[2], float32(-0.5), 1e-6)
+		assert.EqualDelta(t, samples[2], -0.1, 1e-4)
 	})
 	t.Run("may be set while it is mixed", func(t *testing.T) {
 		e, a := sounding(t)

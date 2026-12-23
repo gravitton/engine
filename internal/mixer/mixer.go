@@ -1,9 +1,9 @@
 // Package mixer mixes the clips a game plays into a stereo stream: each clip a voice of stereo
 // samples at the rate of the stream, held whole or decoded and resampled from a QOA file as it
 // plays, at the gain and the pan of its playback and the volume of its bus, the voices summed,
-// changed by one volume and clamped to [-1, 1]. A voice stopped fades out, and a volume changed
-// while a voice plays moves to its gain, over the declick, so neither clicks. It is not safe for
-// concurrent use.
+// changed by one volume and held within [-1, 1] by a limiter. A voice stopped fades out, and a
+// volume changed while a voice plays moves to its gain, over the declick, so neither clicks. It is
+// not safe for concurrent use.
 package mixer
 
 import (
@@ -28,6 +28,7 @@ type Mixer struct {
 	streams [maxVoices]*stream
 	volume  ramp
 	buses   [audio.MaxBuses]ramp
+	limiter limiter
 }
 
 // Clip is the sound of a clip as a voice plays it: its samples, or the bytes of a QOA file it
@@ -108,16 +109,20 @@ func (m *Mixer) SetBusVolume(bus audio.Bus, volume float32) {
 }
 
 // Mix fills the samples with the next sample frames of every voice, each changed by the volume of
-// its bus, summed, changed by the volume and clamped to [-1, 1], and moves the voices on by them.
-// A sum a volume beyond float32 leaves without a value is silence.
+// its bus, summed, changed by the volume and turned down where the sum would leave [-1, 1], and
+// moves the voices on by them. A sum a volume beyond float32 leaves without a value is silence.
 func (m *Mixer) Mix(samples []float32) {
 	clear(samples)
 	for i := range m.voices {
 		m.voices[i].mix(samples, m.buses[m.voices[i].bus])
 	}
 
-	for i, sample := range samples {
-		samples[i] = geom.Clamp(finite(float32(sample*m.volume.at(i/2))), -1, 1)
+	for i := 0; i+1 < len(samples); i += 2 {
+		volume := m.volume.at(i / 2)
+		left, right := finite(float32(samples[i]*volume)), finite(float32(samples[i+1]*volume))
+		gain := m.limiter.gain(max(geom.Abs(left), geom.Abs(right)))
+		samples[i] = geom.Clamp(float32(left*gain), -1, 1)
+		samples[i+1] = geom.Clamp(float32(right*gain), -1, 1)
 	}
 	m.volume.advance(len(samples) / 2)
 	for i := range m.buses {
