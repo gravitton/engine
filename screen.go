@@ -30,6 +30,18 @@ func FillBox(target Target, box geom.Box[float64], style draw.Style) {
 	target.Draw(draw.UnitSprite(), box.Matrix(), style)
 }
 
+// FillBar records onto the target a bar over the box: the whole of it filled with the style of the
+// track, and over that the part from the left with the style of the fill. A part outside nothing
+// and the whole is kept within, and NaN fills nothing. A ui.ProgressBar is the bar in a layout.
+func FillBar(target Target, box geom.Box[float64], part float64, track, fill draw.Style) {
+	FillBox(target, box, track)
+
+	if part > 0 {
+		filled := float64(box.Width() * min(part, 1))
+		FillBox(target, geom.BoxFromMin(box.Min, geom.Sz(filled, box.Height())), fill)
+	}
+}
+
 // Screen is what the scenes record onto in one display frame: clears of the screen and of its
 // canvases, sprites and paths. The engine empties it before every frame.
 type Screen struct {

@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -23,6 +24,47 @@ func TestFillBox(t *testing.T) {
 	engine.FillBox(&target, box, draw.Style{Order: 2, Tint: dark})
 
 	assert.Equal(t, target.Commands, []draw.Command{{Sprite: draw.UnitSprite(), Transform: box.Matrix().Cast[float32](), Style: draw.Style{Order: 2, Tint: dark}}})
+}
+
+func TestFillBar(t *testing.T) {
+	box := geom.BoxFromMinMax(geom.Pt(2.0, 3.0), geom.Pt(10.0, 5.0))
+	track, fill := draw.Style{Order: 2, Tint: dark}, draw.Style{Order: 3, Tint: draw.RGB(240, 240, 250)}
+
+	for _, row := range []struct {
+		name   string
+		part   float64
+		filled float64
+	}{
+		{"fills the part from the left", 0.25, 2},
+		{"fills the whole", 1, 8},
+		{"keeps a part over the whole within", 1.5, 8},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			var target, expected enginetest.Target
+			engine.FillBar(&target, box, row.part, track, fill)
+			engine.FillBox(&expected, box, track)
+			engine.FillBox(&expected, geom.BoxFromMin(box.Min, geom.Sz(row.filled, 2.0)), fill)
+
+			assert.Equal(t, target.Commands, expected.Commands)
+		})
+	}
+
+	for _, row := range []struct {
+		name string
+		part float64
+	}{
+		{"nothing leaves the track", 0},
+		{"a negative part leaves the track", -1},
+		{"NaN leaves the track", math.NaN()},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			var target, expected enginetest.Target
+			engine.FillBar(&target, box, row.part, track, fill)
+			engine.FillBox(&expected, box, track)
+
+			assert.Equal(t, target.Commands, expected.Commands)
+		})
+	}
 }
 
 func TestScreen_Size(t *testing.T) {
