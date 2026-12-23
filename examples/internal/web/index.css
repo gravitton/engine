@@ -1,0 +1,72 @@
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.games li {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease;
+}
+
+.games li:hover {
+  border-color: var(--rule-strong);
+}
+
+.games .play {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.games .play:hover {
+  color: var(--accent);
+}
+
+.games .play:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.games img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--rule);
+}
+
+.games h3 {
+  margin: 16px 18px 0;
+  font-size: 1.15rem;
+}
+
+.steps h3::before {
+  content: counter(step) ". ";
+  counter-increment: step;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.games p {
+  margin: 6px 18px 12px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.games .code {
+  align-self: start;
+  margin: auto 18px 16px;
+  font: 0.85rem/1.5 var(--sans);
+}
