@@ -88,4 +88,4 @@ The MIT License (MIT). Please see [License File][link-licence] for more informat
 [link-go-dev-reference]:    https://pkg.go.dev/github.com/gravitton/engine/analysis
 [link-go-dev-reference-determinism]: https://pkg.go.dev/github.com/gravitton/engine/analysis/determinism
 [link-contributors]:        https://github.com/gravitton/engine/contributors
-[link-licence]:             ../LICENSE.md
+[link-licence]:             ./LICENSE.md
