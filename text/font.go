@@ -1,11 +1,8 @@
 package text
 
 import (
-	"image"
-	imagedraw "image/draw"
 	"iter"
 	"math"
-	"slices"
 	"strings"
 
 	"github.com/gravitton/engine"
@@ -26,13 +23,13 @@ const padding = 1
 // Font is a face at one size baked into a texture: the glyphs of the runes it was baked with, how
 // far each advances the pen and how far the pairs of them are kerned, in points, and the pixels of
 // the display a point of it spans; a font baked from a typeface also keeps that typeface and its
-// size, and the outlines of its glyphs where it was baked with them.
+// size, and the outlines of its glyphs where it was baked with them. The copies of a font share its
+// glyphs, so one baked again for another display is so in every copy.
 // Its zero value draws and measures nothing.
 type Font struct {
-	glyphs   map[rune]glyph
+	advances map[rune]float64
 	kerns    map[pair]float64
-	texture  draw.TextureID
-	scale    float64
+	sheet    *sheet
 	ascent   float64
 	height   float64
 	typeface Typeface
@@ -60,35 +57,29 @@ func fontFromFace(face font.Face, scale, outline float64, textures *engine.Textu
 		scale = 1
 	}
 
+	f := measured(face, scale, runes)
+	f.sheet.bake(face, scale, outline, textures, runes)
+
+	return f
+}
+
+// measured returns the font of the face, sized in the pixels of the scale, that measures the runes
+// and draws none of them until its sheet is baked.
+func measured(face font.Face, scale float64, runes string) Font {
 	metrics := face.Metrics()
 	f := Font{
-		glyphs: map[rune]glyph{},
-		kerns:  map[pair]float64{},
-		scale:  scale,
-		ascent: float64(metrics.Ascent.Ceil()) / scale,
-		height: float64(metrics.Height.Ceil()) / scale,
+		advances: map[rune]float64{},
+		kerns:    map[pair]float64{},
+		sheet:    &sheet{scale: scale},
+		ascent:   float64(metrics.Ascent.Ceil()) / scale,
+		height:   float64(metrics.Height.Ceil()) / scale,
 	}
-
-	var masks []mask
 	for _, r := range runes {
-		if _, baked := f.glyphs[r]; baked || r == '\n' {
-			continue
-		}
-		bounds, picture, at, advance, ok := face.Glyph(fixed.Point26_6{}, r)
-		if !ok {
-			continue
-		}
-
-		f.glyphs[r] = glyph{advance: f.float(advance)}
-		if m, visible := f.mask(r, bounds, picture, at); visible {
-			masks = append(masks, m)
-			if outline > 0 && !math.IsInf(outline, 1) {
-				masks = append(masks, m.outline(outline*scale))
-			}
+		if advance, ok := face.GlyphAdvance(r); ok && r != '\n' {
+			f.advances[r] = pointsOf(advance, scale)
 		}
 	}
-	f.bake(textures, masks)
-	f.kern(face)
+	f.kern(face, scale)
 
 	return f
 }
@@ -124,11 +115,11 @@ func (f Font) Measure(text string) geom.Size[float64] {
 		width := float64(0)
 		previous := rune(-1)
 		for _, r := range strings.TrimSuffix(line, "\n") {
-			g, ok := f.glyphs[r]
+			advance, ok := f.advances[r]
 			if !ok {
 				continue
 			}
-			width += f.kerning(previous, r) + g.advance
+			width += f.kerning(previous, r) + advance
 			previous = r
 		}
 		size.Width = max(size.Width, width)
@@ -233,84 +224,44 @@ func (f Font) record(target engine.Target, text string, placed geom.Matrix[float
 			previous = -1
 			continue
 		}
-		g, ok := f.glyphs[r]
+		advance, ok := f.advances[r]
 		if !ok {
 			continue
 		}
 
 		pen.X += f.kerning(previous, r)
+		g := f.sheet.glyphs[r]
 		if sprite := g.spriteOf(outlined); !sprite.Region.IsZero() {
-			x := f.round(pen.X)
-			target.Draw(sprite, placed.Translate(x+g.center.X, pen.Y+g.center.Y).Scale(1/f.scale, 1/f.scale), style)
+			x, y, pixel := f.round(pen.X), f.round(pen.Y), 1/f.sheet.scale
+			target.Draw(sprite, placed.Translate(x+g.center.X, y+g.center.Y).Scale(pixel, pixel), style)
 			drawn++
 		}
-		pen.X += g.advance
+		pen.X += advance
 		previous = r
 	}
 
 	return drawn
 }
 
-// mask returns the coverage of the glyph of the rune copied out of the face, which may reuse its
-// own, and false for a glyph that covers nothing.
-func (f *Font) mask(r rune, bounds image.Rectangle, picture image.Image, at image.Point) (mask, bool) {
-	pixels := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	imagedraw.DrawMask(pixels, pixels.Rect, image.Opaque, image.Point{}, picture, at, imagedraw.Src)
-	if !slices.ContainsFunc(pixels.Pix, func(value byte) bool { return value != 0 }) {
-		return mask{}, false
-	}
-
-	return mask{rune: r, bounds: bounds, pixels: pixels}, true
-}
-
-// bake packs the masks into one picture, made a texture, and gives each glyph its region.
-func (f *Font) bake(textures *engine.Textures, masks []mask) {
-	packing := newShelves(masks)
-	regions := make([]geom.Box[int], len(masks))
-	for i, m := range masks {
-		size := geom.SizeFromImage[int](m.bounds)
-		regions[i] = geom.BoxFromMin(packing.place(size), size)
-	}
-
-	atlas := image.NewAlpha(image.Rect(0, 0, packing.width, packing.height()))
-	for i, m := range masks {
-		imagedraw.Draw(atlas, regions[i].Rectangle().Rectangle(), m.pixels, image.Point{}, imagedraw.Src)
-	}
-	texture := textures.CreateFromImage(atlas)
-
-	for i, m := range masks {
-		g := f.glyphs[m.rune]
-		sprite := draw.Sprite{Texture: texture, Region: regions[i]}
-		g.center = geom.BoxFromImage[float64](m.bounds).Center().Vector().Divide(f.scale)
-		if m.outlined {
-			g.outline = sprite
-		} else {
-			g.sprite = sprite
-		}
-		f.glyphs[m.rune] = g
-	}
-	f.texture = texture.ID
-}
-
-// kern keeps the kerning of every pair of baked runes the face kerns.
-func (f *Font) kern(face font.Face) {
-	for previous := range f.glyphs {
-		for next := range f.glyphs {
+// kern keeps the kerning of every pair of the runes measured the face kerns, in points of the
+// scale.
+func (f *Font) kern(face font.Face, scale float64) {
+	for previous := range f.advances {
+		for next := range f.advances {
 			if kern := face.Kern(previous, next); kern != 0 {
-				f.kerns[pair{previous: previous, next: next}] = f.float(kern)
+				f.kerns[pair{previous: previous, next: next}] = pointsOf(kern, scale)
 			}
 		}
 	}
 }
 
-// float returns the value of a 26.6 fixed-point number of pixels in points.
-func (f *Font) float(value fixed.Int26_6) float64 {
-	return float64(value) / 64 / f.scale
-}
-
 // round returns the length in points moved onto the nearest whole pixel of the font.
 func (f Font) round(length float64) float64 {
-	return math.Round(float64(length*f.scale)) / f.scale
+	if f.sheet == nil {
+		return math.Round(length)
+	}
+
+	return math.Round(float64(length*f.sheet.scale)) / f.sheet.scale
 }
 
 // fit returns how much of the paragraph its first line takes: the words that fit the width, the
@@ -325,8 +276,8 @@ func (f Font) fit(paragraph string, width float64) int {
 			}
 			cut = i
 		}
-		if g, ok := f.glyphs[r]; ok {
-			measured += f.kerning(previous, r) + g.advance
+		if advance, ok := f.advances[r]; ok {
+			measured += f.kerning(previous, r) + advance
 			previous = r
 		}
 	}
@@ -340,12 +291,12 @@ func (f Font) fit(paragraph string, width float64) int {
 // drew reports whether the font drew the annotation: whether it covers commands, all of them glyphs
 // of the font.
 func (f Font) drew(annotation draw.Annotation, commands []draw.Command) bool {
-	if f.texture == 0 || annotation.Count <= 0 || annotation.First < 0 || annotation.First+annotation.Count > len(commands) {
+	if f.sheet == nil || f.sheet.texture == 0 || annotation.Count <= 0 || annotation.First < 0 || annotation.First+annotation.Count > len(commands) {
 		return false
 	}
 
 	for _, command := range commands[annotation.First : annotation.First+annotation.Count] {
-		if command.Kind != draw.KindSprite || command.Sprite.Texture.ID != f.texture {
+		if command.Kind != draw.KindSprite || command.Sprite.Texture.ID != f.sheet.texture {
 			return false
 		}
 	}
@@ -358,105 +309,13 @@ func (f Font) kerning(previous, next rune) float64 {
 	return f.kerns[pair{previous: previous, next: next}]
 }
 
-// glyph is a baked rune: its sprite, none for a glyph that covers nothing, the sprite of its
-// outline, none in a font without one, the offset of the center of both from the pen on the
-// baseline, and how far it advances the pen.
-type glyph struct {
-	sprite  draw.Sprite
-	outline draw.Sprite
-	center  geom.Vector[float64]
-	advance float64
-}
-
-// spriteOf returns the sprite of the glyph, or of its outline.
-func (g glyph) spriteOf(outlined bool) draw.Sprite {
-	if outlined {
-		return g.outline
-	}
-
-	return g.sprite
-}
-
 // pair is two runes in the order they are drawn.
 type pair struct {
 	previous rune
 	next     rune
 }
 
-// mask is the coverage of the glyph of a rune, or of its outline, at its bounds about the pen.
-type mask struct {
-	rune     rune
-	outlined bool
-	bounds   image.Rectangle
-	pixels   *image.Alpha
-}
-
-// outline returns the mask of the glyph grown by the radius in pixels on every side, its edge as
-// smooth as that of the glyph: a pixel is covered as the pixel of the glyph within the radius of it
-// that covers it most, one on the rim of the radius in part.
-func (m mask) outline(radius float64) mask {
-	reach := int(math.Ceil(radius))
-	bounds := m.bounds.Inset(-reach)
-	pixels := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	for dy := -reach; dy <= reach; dy++ {
-		for dx := -reach; dx <= reach; dx++ {
-			part := geom.Clamp(radius+0.5-math.Hypot(float64(dx), float64(dy)), 0, 1)
-			if part > 0 {
-				m.spread(pixels, geom.Vec(reach+dx, reach+dy), part)
-			}
-		}
-	}
-
-	return mask{rune: m.rune, outlined: true, bounds: bounds, pixels: pixels}
-}
-
-// spread raises the pixels to the part of the coverage of the glyph moved by the offset, where it
-// is more.
-func (m mask) spread(pixels *image.Alpha, offset geom.Vector[int], part float64) {
-	for y := range m.pixels.Rect.Dy() {
-		from := m.pixels.Pix[y*m.pixels.Stride:][:m.pixels.Rect.Dx()]
-		to := pixels.Pix[(y+offset.Y)*pixels.Stride+offset.X:]
-		for x, value := range from {
-			to[x] = max(to[x], uint8(math.Round(float64(value)*part)))
-		}
-	}
-}
-
-// shelves packs boxes in rows from the top, each row as tall as its tallest box, keeping a texel
-// between them so no glyph samples its neighbour.
-type shelves struct {
-	width   int
-	next    geom.Point[int]
-	tallest int
-}
-
-// newShelves returns shelves as wide as the widest mask and about as wide as they are tall once
-// every mask is placed.
-func newShelves(masks []mask) shelves {
-	widest, area := 0, 0
-	for _, m := range masks {
-		size := geom.SizeFromImage[int](m.bounds)
-		widest = max(widest, size.Width+padding)
-		area += (size.Width + padding) * (size.Height + padding)
-	}
-
-	return shelves{width: max(widest, int(math.Ceil(math.Sqrt(float64(area)))))}
-}
-
-// place returns where a box of the size goes, starting a row where the current one has no room.
-func (s *shelves) place(size geom.Size[int]) geom.Point[int] {
-	if s.next.X+size.Width+padding > s.width {
-		s.next = geom.Pt(0, s.next.Y+s.tallest+padding)
-		s.tallest = 0
-	}
-	at := s.next
-	s.next.X += size.Width + padding
-	s.tallest = max(s.tallest, size.Height)
-
-	return at
-}
-
-// height returns the height the rows placed so far take.
-func (s *shelves) height() int {
-	return s.next.Y + s.tallest
+// pointsOf returns the value of a 26.6 fixed-point number of pixels of the scale in points.
+func pointsOf(value fixed.Int26_6, scale float64) float64 {
+	return float64(value) / 64 / scale
 }

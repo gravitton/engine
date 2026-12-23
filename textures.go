@@ -19,6 +19,8 @@ type Textures struct {
 	uploads []driver.Upload
 	frees   []draw.TextureID
 	made    *[]draw.TextureID
+	bakes   []*bake
+	scale   float64
 	phase   *phase
 }
 
@@ -56,6 +58,48 @@ func (t *Textures) CreateTarget(size geom.Size[int]) draw.Texture {
 	t.creates = append(t.creates, driver.Create{Texture: texture.ID, Size: size, Target: true})
 
 	return texture
+}
+
+// Bake calls the function with how many pixels of the display a point spans, as Screen.Scale gives
+// it, before the first frame is drawn, and again before the first drawn at another scale, as a
+// window moves to another display, for what is made at the density of the display. Asked once a
+// frame was drawn, it calls it at once. The textures the function creates are let go of once it is
+// called again, so what it makes replaces what it made. It is called outside the ticks, so nothing
+// a tick reads may follow from the scale; it is kept as long as the game runs. It panics with
+// ErrInTick asked from a tick.
+func (t *Textures) Bake(call func(scale float64)) {
+	if t.phase.isTicking() {
+		panic(ErrInTick)
+	}
+
+	asked := &bake{call: call}
+	t.bakes = append(t.bakes, asked)
+	if t.scale > 0 {
+		t.run(asked)
+	}
+}
+
+// bakeAt runs every bake for the scale of the frame to draw, where it is not the one of the last.
+func (t *Textures) bakeAt(scale float64) {
+	if scale == t.scale {
+		return
+	}
+
+	t.scale = scale
+	for _, asked := range t.bakes {
+		t.run(asked)
+	}
+}
+
+// run calls the bake at the scale of the display, and lets go of the textures it made before.
+func (t *Textures) run(asked *bake) {
+	replaced := asked.made
+	asked.made = nil
+
+	outer := t.record(&asked.made)
+	asked.call(t.scale)
+	t.record(outer)
+	t.free(replaced)
 }
 
 // next returns the ID of a texture created, noted among those made while a recording runs.
@@ -102,4 +146,10 @@ func (t *Textures) flush(frame *driver.Frame) {
 	clear(t.uploads)
 	t.uploads = t.uploads[:0]
 	t.frees = t.frees[:0]
+}
+
+// bake is a function called for the scale of the display and the textures it made last.
+type bake struct {
+	call func(scale float64)
+	made []draw.TextureID
 }

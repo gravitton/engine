@@ -87,6 +87,56 @@ func TestTextures_CreateFromImage(t *testing.T) {
 	})
 }
 
+func TestTextures_Bake(t *testing.T) {
+	baking := func(t *testing.T) (creating, *[]float64) {
+		var scales []float64
+		d := created(t, func(services engine.Services) {
+			services.Textures.Bake(func(scale float64) {
+				scales = append(scales, scale)
+				services.Textures.CreateFromImage(picture(int(scale), 1))
+			})
+			assert.Empty(t, scales)
+		})
+
+		return d, &scales
+	}
+
+	t.Run("bakes for the display before the first frame is drawn, once for each scale", func(t *testing.T) {
+		d, scales := baking(t)
+
+		assert.Equal(t, *scales, []float64{1})
+		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 1, Size: geom.Sz(1, 1)}})
+		assert.NoError(t, d.Step(d.engine, 2))
+		assert.Equal(t, *scales, []float64{1})
+	})
+	t.Run("bakes again at another scale, letting go of what it baked before", func(t *testing.T) {
+		d, scales := baking(t)
+
+		d.Input.Scale = 2
+		assert.NoError(t, d.Step(d.engine, 1))
+		assert.Equal(t, *scales, []float64{1, 2})
+		assert.Equal(t, d.Frame.Creates, []driver.Create{{Texture: 2, Size: geom.Sz(2, 1)}})
+		assert.Equal(t, d.Frame.Frees, []draw.TextureID{1})
+	})
+	t.Run("bakes at once where a frame was drawn", func(t *testing.T) {
+		var textures *engine.Textures
+		created(t, func(services engine.Services) {
+			textures = services.Textures
+		})
+
+		baked := 0.0
+		textures.Bake(func(scale float64) {
+			baked = scale
+		})
+		assert.Equal(t, baked, 1.0)
+	})
+	t.Run("panics with ErrInTick asked from a tick", func(t *testing.T) {
+		assertRefusedInTick(t, func(services engine.Services) {
+			services.Textures.Bake(func(float64) {})
+		})
+	})
+}
+
 func TestTextures_CreateTarget(t *testing.T) {
 	t.Run("returns targets of the size, numbered with the other textures", func(t *testing.T) {
 		var textures []draw.Texture

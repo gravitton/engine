@@ -4,12 +4,12 @@ A heading centered on the screen, a line of Czech and a count of left clicks und
 TrueType font of the program's own, and two lines of help in the corner in the basic font.
 
 New: text is drawn with a `text.Font`. The font file, Go Regular, is embedded in the program and
-parsed once into a `text.Typeface`, whose `Font` bakes it at a size and the scale of the display
-with the runes it will draw, here `text.ASCII`, the printable runes of ASCII, and the Czech letters,
-rasterizing each glyph once into a texture of its own, a texel a pixel of the display. The draw
-bakes them again whenever `Screen.Scale`, the pixels a point spans, changes, as the window moves to
-a display of another density, so the text is as large in points and sharp on any of them. A rune
-left out of the runes draws nothing.
+parsed once into a `text.Typeface`, whose `Font` bakes it at a size with the runes it will draw,
+here `text.ASCII`, the printable runes of ASCII, and the Czech letters, rasterizing each glyph once
+into a texture. At the scale of `text.DisplayScale` the font follows the display: it is baked a
+texel a pixel before the first frame is drawn, and again as the window moves to a display of another
+density, so the text is as large in points and sharp on any of them. A rune left out of the runes
+draws nothing.
 
 `Draw` then records a sprite of each glyph onto the screen, the point of the text's box its anchor
 names on the origin of its transform, a newline starting a line one line height below: the heading,

@@ -70,6 +70,25 @@ func TestFlatBox(t *testing.T) {
 			assert.Equal(t, picture.RGBAAt(302, 197), opaque(fill))
 		}
 	})
+	t.Run("is as sharp as a dense display, and as large", func(t *testing.T) {
+		fill, border := draw.RGB(200, 0, 0), draw.RGB(0, 0, 200)
+		var box ui.NineSlice
+		g, _ := start(t, func(textures *engine.Textures) ui.Widget {
+			box = ui.FlatBox(textures, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 1, Chamfer: 10})
+
+			return &ui.Anchor{Child: &ui.Image{NineSlice: box, Size: geom.SzU(40.0), Style: &ui.ImageStyle{}}}
+		})
+		g.Input.Screen, g.Input.Scale = g.Input.Screen.Scale(2), 2
+		g.Step(1)
+
+		picture := g.Capture()
+		assert.Equal(t, picture.RGBAAt(600, 360), opaque(border))
+		assert.Equal(t, picture.RGBAAt(601, 360), opaque(border))
+		assert.Equal(t, picture.RGBAAt(602, 360), opaque(fill))
+		assert.Equal(t, picture.RGBAAt(609, 329), opaque(background))
+		assert.NotEqual(t, picture.RGBAAt(610, 329), picture.RGBAAt(611, 329))
+		assert.Equal(t, g.Commands()[0].Sprite.Region.Size(), geom.SzU(22))
+	})
 	t.Run("mixes no other color into the edge of a box of no border", func(t *testing.T) {
 		picture := captured(t, ui.FlatBoxOptions{Fill: draw.RGB(200, 0, 0), Radius: 8})
 

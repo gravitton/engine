@@ -51,20 +51,18 @@ func setup(services engine.Services) (engine.Scene, error) {
 		return nil, err
 	}
 
-	s := &scene{typeface: typeface, textures: services.Textures, basic: text.BasicFont(services.Textures)}
-	s.bake(1)
-
-	return s, nil
+	return &scene{
+		title: typeface.Font(titleSize, text.DisplayScale, services.Textures, alphabet),
+		body:  typeface.Font(bodySize, text.DisplayScale, services.Textures, alphabet),
+		basic: text.BasicFont(services.Textures),
+	}, nil
 }
 
 type scene struct {
-	typeface text.Typeface
-	textures *engine.Textures
-	scale    float64
-	title    text.Font
-	body     text.Font
-	basic    text.Font
-	clicks   int
+	title  text.Font
+	body   text.Font
+	basic  text.Font
+	clicks int
 }
 
 func (s *scene) Tick(context *engine.Context) {
@@ -74,9 +72,6 @@ func (s *scene) Tick(context *engine.Context) {
 }
 
 func (s *scene) Draw(screen *engine.Screen, _ float64) {
-	if screen.Scale() != s.scale {
-		s.bake(screen.Scale())
-	}
 	screen.Clear(background)
 
 	middle := screen.Bounds().Center()
@@ -84,14 +79,6 @@ func (s *scene) Draw(screen *engine.Screen, _ float64) {
 	s.centered(screen, s.body, czech, middle.AddXY(0, lineGap), light)
 	s.centered(screen, s.body, "Clicks: "+strconv.Itoa(s.clicks), middle.AddXY(0, 2*lineGap), light)
 	s.basic.DrawAt(screen, help, geom.TopLeft, geom.Pt[float64](margin, margin), draw.Style{Tint: muted})
-}
-
-// bake bakes the heading and the body at the scale of the display, a texel a pixel, so they stay
-// sharp on a display of any density.
-func (s *scene) bake(scale float64) {
-	s.title = s.typeface.Font(titleSize, scale, s.textures, alphabet)
-	s.body = s.typeface.Font(bodySize, scale, s.textures, alphabet)
-	s.scale = scale
 }
 
 func (s *scene) centered(screen *engine.Screen, font text.Font, line string, center geom.Point[float64], tint draw.Color) {

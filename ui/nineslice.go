@@ -14,6 +14,8 @@ type NineSlice struct {
 	Sprite draw.Sprite
 	// Insets are the texels of each edge of the sprite that keep their size.
 	Insets geom.Padding[int]
+
+	dense *denseSlice
 }
 
 // Draw records the nine-slice stretched over the bounds in the style, one point a texel at its
@@ -24,12 +26,15 @@ func (n NineSlice) Draw(target engine.Target, bounds geom.Box[float64], style dr
 		return
 	}
 
-	region := n.Sprite.Region
-	sources := n.parts(region, region.Inset(n.Insets))
+	sprite, insets := n.Sprite, n.Insets
+	if n.dense != nil && n.dense.scale > 0 {
+		sprite, insets = n.dense.sprite, insets.Scale(n.dense.scale)
+	}
+	sources := n.parts(sprite.Region, sprite.Region.Inset(insets))
 	parts := n.parts(bounds, bounds.Inset(n.fit(bounds.Size())))
 
 	for i, source := range sources {
-		n.drawPart(target, source, parts[i], style)
+		n.drawPart(target, draw.Sprite{Texture: sprite.Texture, Region: source}, parts[i], style)
 	}
 }
 
@@ -55,14 +60,20 @@ func (n NineSlice) fit(size geom.Size[float64]) geom.Padding[float64] {
 	return insets.Scale(min(insets.FitFactor(size), 1))
 }
 
-// drawPart records the texels of the source stretched over the part of the bounds, where both have
-// an area.
-func (n NineSlice) drawPart(target engine.Target, source geom.Box[int], part geom.Box[float64], style draw.Style) {
-	if source.Width() <= 0 || source.Height() <= 0 || part.Width() <= 0 || part.Height() <= 0 {
+// drawPart records the sprite of a part of the picture stretched over the part of the bounds, where
+// both have an area.
+func (n NineSlice) drawPart(target engine.Target, sprite draw.Sprite, part geom.Box[float64], style draw.Style) {
+	source := sprite.Region.Size()
+	if source.Width <= 0 || source.Height <= 0 || part.Width() <= 0 || part.Height() <= 0 {
 		return
 	}
 
-	sprite := draw.Sprite{Texture: n.Sprite.Texture, Region: source}
+	target.Draw(sprite, part.Matrix().Unscale(float64(source.Width), float64(source.Height)), style)
+}
 
-	target.Draw(sprite, part.Matrix().Unscale(float64(source.Width()), float64(source.Height())), style)
+// denseSlice is the picture of a nine-slice at a scale, the texels a point spans, drawn in place of
+// its sprite on a display that dense, and none of no scale. The copies of a nine-slice share it.
+type denseSlice struct {
+	sprite draw.Sprite
+	scale  float64
 }

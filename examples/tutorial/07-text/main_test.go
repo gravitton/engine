@@ -34,11 +34,11 @@ func TestScene(t *testing.T) {
 		g, s := start(t)
 
 		g.Step(1)
-		height := s.title.LineHeight()
+		height, letter := s.title.LineHeight(), g.Commands()[0].Sprite.Region.Height()
 		g.Input.Scale = 2
 		g.Step(1)
-		assert.Equal(t, s.scale, 2.0)
-		assert.EqualDelta(t, s.title.LineHeight(), height, 0.5)
+		assert.Equal(t, s.title.LineHeight(), height)
+		assert.EqualDelta(t, float64(g.Commands()[0].Sprite.Region.Height()), float64(2*letter), 2)
 		assert.Equal(t, slices.Collect(s.title.Texts(g.Annotations(), g.Commands())), []string{heading})
 	})
 	t.Run("counts each left click", func(t *testing.T) {

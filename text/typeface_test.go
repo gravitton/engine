@@ -71,8 +71,32 @@ func TestTypeface_Font(t *testing.T) {
 		assert.Equal(t, baked.LineHeight(), reference.LineHeight())
 	})
 	t.Run("bakes a texel a point for a scale that is not positive", func(t *testing.T) {
-		for _, scale := range []float64{0, -2, math.NaN()} {
+		for _, scale := range []float64{-2, math.NaN()} {
 			assert.Equal(t, typeface.Font(20, scale, shared, "A").LineHeight(), typeface.Font(20, 1, shared, "A").LineHeight())
+		}
+	})
+	t.Run("bakes at the density of the display, measuring the same on each", func(t *testing.T) {
+		var baked text.Font
+		g := enginetest.Start(t, engine.Config{}, func(services engine.Services) (engine.Scene, error) {
+			baked = typeface.Font(21, text.DisplayScale, services.Textures, text.ASCII)
+
+			return writer{}, nil
+		})
+		reference := typeface.Font(21, 2, shared, text.ASCII)
+
+		for _, scale := range []float64{1, 1.5, 2} {
+			g.Input.Scale = scale
+			g.Step(1)
+
+			assert.Equal(t, baked.LineHeight(), reference.LineHeight())
+			assert.Equal(t, baked.Measure("Hello, text"), reference.Measure("Hello, text"))
+			glyphs, exact := drawn(baked, "Hello"), drawn(typeface.Font(21, scale, shared, text.ASCII), "Hello")
+			assert.Length(t, glyphs, 5)
+			for i, glyph := range glyphs {
+				assert.Equal(t, glyph.Sprite.Region.Size(), exact[i].Sprite.Region.Size())
+				left := float64(glyph.Transform.C)*scale - float64(glyph.Sprite.Region.Width())/2
+				assert.EqualDelta(t, left, math.Round(left), 1e-4)
+			}
 		}
 	})
 	t.Run("keeps the typeface and the size", func(t *testing.T) {

@@ -27,6 +27,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `audio.Playback.FadeIn` and `Audio.FadeOut` fade a clip in as it starts and out as it is stopped, over a duration, so one music passes into another
 - `input.State.Unfocused` is whether the window has lost the focus, reported by the drivers in `driver.Input.Unfocused` and recorded with the input of a tick, for a game that pauses then; recordings made before play as focused
 - `Window.SetCursorHidden` hides the cursor over the window, by a driver with `Features.CursorHidden`, for a game that aims by something of its own
+- `text.DisplayScale` bakes a font of a typeface at the density of the display, and again as the window moves to another, measured the same on each; `Textures.Bake` calls a function of the game for the same, letting go of the textures it made before
 
 ### Changed
 - **breaking** `Saves.ReadVersion` answers the new `SaveFailed` for a save it could not read, where it answered `SaveUnreadable`, now of what is not a save alone, so a game tells a damaged save it may replace from one that may still be whole
@@ -35,6 +36,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - `enginetest.CheckRewind` and `CheckReplay` leave the services of the engine, the voices of `Audio` among them, and the tools of `debug` out of the comparison, so they check a scene that plays sounds or keeps a console
 - A mix that would pass full is turned down by a limiter and recovers over three tenths of a second, in place of its peaks cut flat; a mix within the range sounds as before
 - **breaking** `ui.Root.Draw` takes the alpha of the frame after the target, which a widget reads from `ui.Painter.Alpha` to move between ticks; a scene passes the alpha its own `Draw` is given
+- **breaking** `text.Typeface.Font` of a zero scale, which baked a texel a point, bakes at the density of the display; `ui.FlatBox` is rasterized at that density too, so the boxes of a menu are as sharp as its text
 
 ### Fixed
 - The line of a `debug.Console` is drawn with no outline of the focus, whatever the theme it is given outlines
