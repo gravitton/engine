@@ -11,7 +11,9 @@ more expensive of the two. A breaking change opens its entry with **breaking**, 
 opens with a **Breaking** group. Renames land as a rename; no deprecated alias is kept.
 
 
-## [Unreleased](https://github.com/gravitton/engine/compare/v0.1.0...main)
+## [Unreleased](https://github.com/gravitton/engine/compare/v0.2.0...main)
+
+## [v0.2.0](https://github.com/gravitton/engine/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 ### Added
 - `clock.Done`, a timer already done, and `Timer.Left`, the ticks a timer has still to count

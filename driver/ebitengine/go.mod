@@ -6,7 +6,7 @@ replace github.com/gravitton/engine => ../..
 
 require (
 	github.com/gravitton/assert v1.9.0
-	github.com/gravitton/engine v0.1.0
+	github.com/gravitton/engine v0.2.0
 	github.com/gravitton/errors v1.6.0
 	github.com/gravitton/geometry v1.28.0
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
