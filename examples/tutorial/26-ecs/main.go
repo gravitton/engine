@@ -87,8 +87,8 @@ func setup(services engine.Services) (engine.Scene, error) {
 }
 
 // scene is the night: its font, bindings and paths; its state, which it snapshots, the world of
-// the rockets and sparks and the ticks to the next launch; and the mappers that make the rockets and
-// the sparks and the queries its systems range, kept from one tick to the next.
+// the rockets and sparks and the ticks to the next launch; and the mappers that make the rockets
+// and the sparks and the queries its systems range, kept from one tick to the next.
 type scene struct {
 	font      text.Font
 	bindings  input.Bindings

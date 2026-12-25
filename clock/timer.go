@@ -9,7 +9,8 @@ type Timer struct {
 	// Length is the ticks the timer runs for; one of no ticks, or fewer, is done as it starts. A
 	// timer made shorter than it has run ends on its next tick.
 	Length int
-	// Elapsed is the ticks counted since the start, going one past Length on the tick after the end.
+	// Elapsed is the ticks counted since the start, going one past Length on the tick after the
+	// end.
 	Elapsed int
 	// Running is whether the timer has started and not yet ended. A timer made with it set has
 	// started, and clearing it once a tick is counted ends the timer.

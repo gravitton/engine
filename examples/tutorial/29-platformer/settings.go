@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	// nameWidth is the width kept for the name of a volume before its slider, so the sliders line up.
+	// nameWidth is the width kept for the name of a volume before its slider, so the sliders line
+	// up.
 	nameWidth = 72.0
 	// shareWidth is the width kept for a volume beside its slider, so the screen keeps its width
 	// whatever the volume is.

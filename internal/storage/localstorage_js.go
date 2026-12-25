@@ -59,8 +59,8 @@ func (s Store) delete(name string) (err error) {
 }
 
 // localStorage returns the local storage of the page, and ErrNoStorage for a page of none. It reads
-// it through a call, whose exception is a panic catch recovers, since one thrown to js.Value.Get, as
-// by a page that may not use its storage, ends the program.
+// it through a call, whose exception is a panic catch recovers, since one thrown to js.Value.Get,
+// as by a page that may not use its storage, ends the program.
 func (s Store) localStorage() (js.Value, error) {
 	items := js.Global().Get("Reflect").Call("get", js.Global(), "localStorage")
 	if items.IsUndefined() || items.IsNull() {
