@@ -40,6 +40,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 - A mix that would pass full is turned down by a limiter and recovers over three tenths of a second, in place of its peaks cut flat; a mix within the range sounds as before
 - **breaking** `ui.Root.Draw` takes the alpha of the frame after the target, which a widget reads from `ui.Painter.Alpha` to move between ticks; a scene passes the alpha its own `Draw` is given
 - **breaking** `text.Typeface.Font` of a zero scale, which baked a texel a point, bakes at the density of the display; `ui.FlatBox` is rasterized at that density too, so the boxes of a menu are as sharp as its text
+- Require `geometry` v1.28.0
 
 ### Fixed
 - The line of a `debug.Console` is drawn with no outline of the focus, whatever the theme it is given outlines

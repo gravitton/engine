@@ -17,7 +17,7 @@ require (
 	github.com/gravitton/engine/driver/ebitengine v0.1.0
 	github.com/gravitton/engine/driver/raylib v0.1.0
 	github.com/gravitton/errors v1.6.0
-	github.com/gravitton/geometry v1.27.0
+	github.com/gravitton/geometry v1.28.0
 	github.com/gravitton/grid v1.9.0
 	github.com/gravitton/spatial v0.2.0
 )
