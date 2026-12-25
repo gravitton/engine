@@ -3,6 +3,7 @@ package ui_test
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/gravitton/assert"
@@ -88,6 +89,33 @@ func TestFlatBox(t *testing.T) {
 		assert.Equal(t, picture.RGBAAt(609, 329), opaque(background))
 		assert.NotEqual(t, picture.RGBAAt(610, 329), picture.RGBAAt(611, 329))
 		assert.Equal(t, g.Commands()[0].Sprite.Region.Size(), geom.SzU(22))
+	})
+	t.Run("keeps its border whole where its bounds end within a pixel", func(t *testing.T) {
+		fill, border := draw.RGB(200, 0, 0), draw.RGB(0, 0, 200)
+		for _, scale := range []float64{1, 1.5, 2} {
+			for _, part := range []float64{0.1, 0.25, 0.5, 0.75, 0.9} {
+				g, _ := start(t, func(textures *engine.Textures) ui.Widget {
+					box := ui.FlatBox(textures, ui.FlatBoxOptions{Fill: fill, Border: border, Width: 1, Chamfer: 8, Corners: draw.Corners{TopLeft: true}})
+
+					return &ui.Anchor{X: ui.AlignStart, Y: ui.AlignStart, Child: &ui.Image{NineSlice: box, Size: geom.SzU(40 + part), Style: &ui.ImageStyle{}}}
+				})
+				g.Input.Screen, g.Input.Scale = g.Input.Screen.Scale(scale), scale
+				g.Step(1)
+
+				picture, last := g.Capture(), int(math.Round((40+part)*scale))-1
+				for at := range last + 1 {
+					assert.Equal(t, picture.RGBAAt(at, last), opaque(border))
+					assert.Equal(t, picture.RGBAAt(last, at), opaque(border))
+					assert.Equal(t, picture.RGBAAt(at, last+1), opaque(background))
+					assert.Equal(t, picture.RGBAAt(last+1, at), opaque(background))
+				}
+				within := last - int(math.Round(scale))
+				for at := int(10 * scale); at <= within; at++ {
+					assert.Equal(t, picture.RGBAAt(at, within), opaque(fill))
+					assert.Equal(t, picture.RGBAAt(within, at), opaque(fill))
+				}
+			}
+		}
 	})
 	t.Run("mixes no other color into the edge of a box of no border", func(t *testing.T) {
 		picture := captured(t, ui.FlatBoxOptions{Fill: draw.RGB(200, 0, 0), Radius: 8})

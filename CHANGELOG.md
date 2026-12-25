@@ -45,6 +45,7 @@ opens with a **Breaking** group. Renames land as a rename; no deprecated alias i
 ### Fixed
 - The line of a `debug.Console` is drawn with no outline of the focus, whatever the theme it is given outlines
 - `enginetest.CheckRewind` passes a scene that keeps a `ui.Root`, whose snapshot left behind what it walked with
+- The border of a `ui.NineSlice`, such as a `ui.FlatBox`, is whole and as wide all along where its bounds end within a pixel, as those of a button of a font with a line height of half a point do
 
 ## [v0.1.0](https://github.com/gravitton/engine/commits/v0.1.0) (2026-12-23)
 
